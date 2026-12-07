@@ -73,7 +73,7 @@ namespace Singularity.Apps.Atelier {
             return b.to_path ();
         }
 
-        public static void snapshot_piece (Gtk.Snapshot s, PieceGeometry g, Gsk.Path outline, Gsk.Path? seam, Gsk.Path? internals, PatternStyle st, bool selected = false, Rgba? outline_color = null) {
+        public static void snapshot_piece (Sit.Snapshot s, PieceGeometry g, Gsk.Path outline, Gsk.Path? seam, Gsk.Path? internals, PatternStyle st, bool selected = false, Rgba? outline_color = null) {
             if (g.cut.length < 3 && g.seam.length < 3) return;
             var ink = outline_color ?? st.ink;
             if (!st.print_mode) s.append_fill (outline, Gsk.FillRule.WINDING, rgba (st.piece_fill, selected ? 1 : 0.8));

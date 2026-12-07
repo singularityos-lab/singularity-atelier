@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Atelier {
@@ -13,7 +13,7 @@ namespace Singularity.Apps.Atelier {
             return store;
         }
 
-        public static async File? save (Gtk.Window parent, string title, string suggested, string filter_name, string[] suffixes) {
+        public static async File? save (Sit.Window parent, string title, string suggested, string filter_name, string[] suffixes) {
             var d = new FileDialog ();
             d.title = title;
             d.initial_name = suggested;
@@ -25,7 +25,7 @@ namespace Singularity.Apps.Atelier {
             }
         }
 
-        public static async File? open (Gtk.Window parent, string title, string filter_name, string[] suffixes) {
+        public static async File? open (Sit.Window parent, string title, string filter_name, string[] suffixes) {
             var d = new FileDialog ();
             d.title = title;
             d.filters = filters (filter_name, suffixes);
@@ -36,7 +36,7 @@ namespace Singularity.Apps.Atelier {
             }
         }
 
-        public static async File? folder (Gtk.Window parent, string title) {
+        public static async File? folder (Sit.Window parent, string title) {
             var d = new FileDialog ();
             d.title = title;
             try {
@@ -50,7 +50,7 @@ namespace Singularity.Apps.Atelier {
             return path.down ().has_suffix ("." + suffix) ? path : path + "." + suffix;
         }
 
-        public static void confirm (Gtk.Window parent, string title, string body, string action, owned ConfirmedFunc done, bool destructive = true) {
+        public static void confirm (Sit.Window parent, string title, string body, string action, owned ConfirmedFunc done, bool destructive = true) {
             var app = parent.application;
             var dlg = new ConfirmDialog (app, title, null, body, action, destructive ? ConfirmDialog.ActionStyle.DESTRUCTIVE : ConfirmDialog.ActionStyle.SUGGESTED);
             dlg.transient_for = parent;
@@ -62,7 +62,7 @@ namespace Singularity.Apps.Atelier {
 
         public delegate void ConfirmedFunc ();
 
-        public static AppDialog form (Gtk.Window parent, string title, string action, out Box body, owned ConfirmedFunc done) {
+        public static AppDialog form (Sit.Window parent, string title, string action, out Box body, owned ConfirmedFunc done) {
             var dlg = new AppDialog (parent.application, true, false);
             dlg.set_title (title);
             dlg.transient_for = parent;

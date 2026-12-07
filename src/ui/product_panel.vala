@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Atelier {
@@ -468,7 +468,7 @@ namespace Singularity.Apps.Atelier {
             var d = new FileDialog ();
             d.title = _("Export");
             d.initial_name = "%s.%s".printf (project.title != "" ? project.title : _("Product"), kind == "fbxbin" ? "fbx" : kind);
-            d.save.begin (get_root () as Gtk.Window, null, (o, res) => {
+            d.save.begin (get_root () as Sit.Window, null, (o, res) => {
                 try {
                     var file = d.save.end (res);
                     if (file == null) return;
@@ -489,7 +489,7 @@ namespace Singularity.Apps.Atelier {
                     }
                     message (_("Exported %s").printf (file.get_basename ()));
                 } catch (Error e) {
-                    if (!(e is Gtk.DialogError.DISMISSED)) message (e.message);
+                    if (!(e is Sit.DialogError.DISMISSED)) message (e.message);
                 }
             });
         }

@@ -50,8 +50,8 @@ namespace Singularity.Apps.Atelier {
             unref ();
         }
 
-        private static Gtk.Button? find_button (Gtk.Widget w, string label) {
-            if (w is Gtk.Button && w.is_visible () && (((Gtk.Button) w).label == label || face_text (((Gtk.Button) w).child) == label)) return (Gtk.Button) w;
+        private static Sit.Button? find_button (Sit.Widget w, string label) {
+            if (w is Sit.Button && w.is_visible () && (((Sit.Button) w).label == label || face_text (((Sit.Button) w).child) == label)) return (Sit.Button) w;
             for (var c = w.get_first_child (); c != null; c = c.get_next_sibling ()) {
                 var r = find_button (c, label);
                 if (r != null) return r;
@@ -59,9 +59,9 @@ namespace Singularity.Apps.Atelier {
             return null;
         }
 
-        private static string? face_text (Gtk.Widget? w) {
+        private static string? face_text (Sit.Widget? w) {
             if (w == null) return null;
-            if (w is Gtk.Label) return ((Gtk.Label) w).label;
+            if (w is Sit.Label) return ((Sit.Label) w).label;
             for (var c = w.get_first_child (); c != null; c = c.get_next_sibling ()) {
                 var t = face_text (c);
                 if (t != null && t != "") return t;
@@ -69,7 +69,7 @@ namespace Singularity.Apps.Atelier {
             return null;
         }
 
-        private static Singularity.Widgets.ActionRow? find_row (Gtk.Widget w, string title) {
+        private static Singularity.Widgets.ActionRow? find_row (Sit.Widget w, string title) {
             if (w is Singularity.Widgets.ActionRow && ((Singularity.Widgets.ActionRow) w).title == title && w.get_mapped ()) return (Singularity.Widgets.ActionRow) w;
             for (var c = w.get_first_child (); c != null; c = c.get_next_sibling ()) {
                 var r = find_row (c, title);
@@ -78,9 +78,9 @@ namespace Singularity.Apps.Atelier {
             return null;
         }
 
-        private static Gtk.ScrolledWindow? side_scroller (Gtk.Widget w) {
-            Gtk.ScrolledWindow? best = null;
-            if (w is Gtk.ScrolledWindow && w.get_mapped () && w.get_width () <= 420) best = (Gtk.ScrolledWindow) w;
+        private static Sit.ScrolledWindow? side_scroller (Sit.Widget w) {
+            Sit.ScrolledWindow? best = null;
+            if (w is Sit.ScrolledWindow && w.get_mapped () && w.get_width () <= 420) best = (Sit.ScrolledWindow) w;
             for (var c = w.get_first_child (); c != null; c = c.get_next_sibling ()) {
                 var r = side_scroller (c);
                 if (r != null && (best == null || r.vadjustment.upper - r.vadjustment.page_size > best.vadjustment.upper - best.vadjustment.page_size)) best = r;
@@ -464,7 +464,7 @@ namespace Singularity.Apps.Atelier {
                 case "scroll": {
                     var row = find_row (win, rest);
                     if (row == null) throw new FormatError.INVALID ("no row %s".printf (rest));
-                    var scrolled = (Gtk.ScrolledWindow?) row.get_ancestor (typeof (Gtk.ScrolledWindow));
+                    var scrolled = (Sit.ScrolledWindow?) row.get_ancestor (typeof (Sit.ScrolledWindow));
                     Graphene.Point at = Graphene.Point.zero ();
                     if (scrolled != null && row.compute_point (scrolled.child, Graphene.Point.zero (), out at)) scrolled.vadjustment.value = at.y - 12;
                     return 600;
@@ -493,7 +493,7 @@ namespace Singularity.Apps.Atelier {
                     return 600;
                 }
                 case "close-dialogs":
-                    var others = new Gee.ArrayList<Gtk.Window> ();
+                    var others = new Gee.ArrayList<Sit.Window> ();
                     foreach (var w in win.application.get_windows ().copy ()) if (w != win) others.add (w);
                     foreach (var w in others) {
                         var cancel = find_button (w, _("Cancel"));

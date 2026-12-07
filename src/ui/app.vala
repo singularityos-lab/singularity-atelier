@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 
 namespace Singularity.Apps.Atelier {
 
@@ -38,7 +38,7 @@ namespace Singularity.Apps.Atelier {
             base.startup ();
             about_version = "0.1.0";
             about_license = _("GNU General Public License, version 3 only");
-            Gtk.IconTheme.get_for_display (Gdk.Display.get_default ()).add_resource_path ("/dev/sinty/atelier/icons");
+            Sit.IconTheme.get_for_display (Gdk.Display.get_default ()).add_resource_path ("/dev/sinty/atelier/icons");
             Singularity.Application.add_app_css (CSS);
             var new_action = new SimpleAction ("new", VariantType.STRING);
             new_action.activate.connect ((v) => {
@@ -62,7 +62,7 @@ namespace Singularity.Apps.Atelier {
             add_action (open_action);
             var quit = new SimpleAction ("quit", null);
             quit.activate.connect (() => {
-                var windows = new Gee.ArrayList<Gtk.Window> ();
+                var windows = new Gee.ArrayList<Sit.Window> ();
                 foreach (var w in get_windows ().copy ()) windows.add (w);
                 foreach (var w in windows) w.close ();
             });
@@ -213,11 +213,11 @@ namespace Singularity.Apps.Atelier {
         public async void restore_model (Variant model) throws Error {
         }
 
-        public string window_kind (Gtk.Window w) {
+        public string window_kind (Sit.Window w) {
             return (w is AtelierWindow) ? "atelier" : "";
         }
 
-        public Variant save_window (Gtk.Window w) {
+        public Variant save_window (Sit.Window w) {
             return ((AtelierWindow) w).save_migration ();
         }
 
@@ -231,7 +231,7 @@ namespace Singularity.Apps.Atelier {
             return found;
         }
 
-        public async Gtk.Window? rebuild_window (string kind, Variant data) throws Error {
+        public async Sit.Window? rebuild_window (string kind, Variant data) throws Error {
             if (kind != "atelier") return null;
             foreach (var old in get_windows ().copy ()) {
                 var aw = old as AtelierWindow;
