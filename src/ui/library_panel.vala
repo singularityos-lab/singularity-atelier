@@ -40,7 +40,7 @@ namespace Singularity.Apps.Atelier {
                     var st = new StatusPage ();
                     st.icon_name = "system-search";
                     st.title = _("No Matches");
-                    st.description = _("Try another search.");
+                    st.description = _("No results.");
                     var clear = new Button.with_label (_("Clear Search"));
                     clear.halign = Align.CENTER;
                     clear.clicked.connect (() => search.text = "");

@@ -514,7 +514,7 @@ namespace Singularity.Apps.Atelier {
                 }
                 RecentManager.get_default ().add_item (file.get_uri ());
             } catch (Error e) {
-                show_error (_("Could Not Open"), _("\"%s\" could not be opened: %s").printf (file.get_basename (), e.message));
+                show_error (_("Can't Open"), _("Can't open \"%s\": %s").printf (file.get_basename (), e.message));
             }
         }
 
@@ -554,7 +554,7 @@ namespace Singularity.Apps.Atelier {
                     write_project (project.path);
                     CloudActions.sync_back (this, File.new_for_path (project.path));
                 } catch (Error e) {
-                    show_error (_("Could Not Save"), e.message);
+                    show_error (_("Can't Save"), e.message);
                 }
                 return;
             }
@@ -564,7 +564,7 @@ namespace Singularity.Apps.Atelier {
                 try {
                     write_project (Dialogs.ensure_suffix (f.get_path (), "atelier"));
                 } catch (Error e) {
-                    show_error (_("Could Not Save"), e.message);
+                    show_error (_("Can't Save"), e.message);
                 }
             });
         }
@@ -666,7 +666,7 @@ namespace Singularity.Apps.Atelier {
 
         private bool on_close_request () {
             if (close_confirmed || project == null || !project.modified) return false;
-            Dialogs.confirm (this, _("Save Changes?"), _("The project has unsaved changes that will be lost."), _("Close Without Saving"), () => {
+            Dialogs.confirm (this, _("Save Changes?"), _("Unsaved changes will be lost."), _("Close Without Saving"), () => {
                 close_confirmed = true;
                 close ();
             });
@@ -676,7 +676,7 @@ namespace Singularity.Apps.Atelier {
         public void close_project () {
             if (project == null) return;
             if (project.modified) {
-                Dialogs.confirm (this, _("Close Without Saving?"), _("The project has unsaved changes that will be lost."), _("Close"), () => {
+                Dialogs.confirm (this, _("Close Without Saving?"), _("Unsaved changes will be lost."), _("Close"), () => {
                     project = null;
                     show_welcome ();
                 });
@@ -824,7 +824,7 @@ namespace Singularity.Apps.Atelier {
                     writer (path);
                     add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
                 } catch (Error e) {
-                    show_error (_("Could Not Export"), e.message);
+                    show_error (_("Can't Export"), e.message);
                 }
             });
         }
@@ -868,7 +868,7 @@ namespace Singularity.Apps.Atelier {
                             Export.save_raster (SketchRenderer.render_image (p.sketch, 3, out area), path);
                             add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
                         } catch (Error e) {
-                            show_error (_("Could Not Export"), e.message);
+                            show_error (_("Can't Export"), e.message);
                         }
                     });
                     break;
@@ -890,7 +890,7 @@ namespace Singularity.Apps.Atelier {
                                 string result = Timelapse.export.end (rr);
                                 add_toast (new Toast (_("Time-lapse saved as %s").printf (Path.get_basename (result))));
                             } catch (Error e) {
-                                show_error (_("Could Not Export"), e.message);
+                                show_error (_("Can't Export"), e.message);
                             }
                         });
                     });
@@ -987,7 +987,7 @@ namespace Singularity.Apps.Atelier {
                     reader (f.get_path ());
                     refresh_all ();
                 } catch (Error e) {
-                    show_error (_("Could Not Import"), e.message);
+                    show_error (_("Can't Import"), e.message);
                 }
             });
         }

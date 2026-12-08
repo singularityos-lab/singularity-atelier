@@ -35,7 +35,7 @@ namespace Singularity.Apps.Atelier {
             try {
                 NativeFormat.save_to (window.project, source.get_path ());
             } catch (Error e) {
-                window.show_error (_("Could Not Save"), e.message);
+                window.show_error (_("Can't Save"), e.message);
             }
             CloudFile? cloud = null;
             if (source.query_exists ()) cloud = yield CloudFileDialog.save (window, source, name);

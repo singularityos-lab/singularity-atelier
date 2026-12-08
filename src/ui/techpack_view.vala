@@ -461,7 +461,7 @@ namespace Singularity.Apps.Atelier {
                     var restore = new Button.with_label (_("Restore"));
                     restore.valign = Align.CENTER;
                     restore.clicked.connect (() => {
-                        Dialogs.confirm ((Gtk.Window) get_root (), _("Restore Revision %d?").printf (rev.number), _("The project goes back to this revision. You can undo it."), _("Restore"), () => {
+                        Dialogs.confirm ((Gtk.Window) get_root (), _("Restore Revision %d?").printf (rev.number), _("Reverts the project to this revision. Undo is available."), _("Restore"), () => {
                             try {
                                 history.checkpoint ();
                                 var old = NativeFormat.from_json (rev.snapshot);
