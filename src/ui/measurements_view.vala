@@ -262,7 +262,7 @@ namespace Singularity.Apps.Atelier {
                         FileUtils.set_contents (Dialogs.ensure_suffix (path, "csv"), Tables.measurements_csv (table ()));
                     }
                 } catch (Error e) {
-                    win.show_error (_("Could Not Export"), e.message);
+                    win.show_error (_("Can't Export"), e.message);
                 }
             });
         }

@@ -98,7 +98,7 @@ namespace Singularity.Apps.Atelier {
                 canvas.project.touch ("pattern");
                 win.add_toast (new Toast (ngettext ("%d grade rule", "%d grade rules", pattern.rules.rules.size).printf (pattern.rules.rules.size)));
             } catch (Error e) {
-                win.show_error (_("Could Not Apply the Rules"), e.message);
+                win.show_error (_("Can't Apply the Rules"), e.message);
             }
         }
 
