@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Vector;
 
 namespace Singularity.Apps.Atelier {
@@ -252,11 +252,11 @@ namespace Singularity.Apps.Atelier {
             return null;
         }
 
-        protected virtual bool snapshot_content (Gtk.Snapshot snapshot) {
+        protected virtual bool snapshot_content (Sit.Snapshot snapshot) {
             return false;
         }
 
-        public override void snapshot (Gtk.Snapshot snapshot) {
+        public override void snapshot (Sit.Snapshot snapshot) {
             gpu_drawn = false;
             var bg = gpu_background ();
             if (bg != null) {
@@ -327,7 +327,7 @@ namespace Singularity.Apps.Atelier {
         private Gsk.Path? grid_path = null;
         private double[] grid_key = {};
 
-        protected void snapshot_grid (Gtk.Snapshot snapshot, Rect view, double step, double zoom, bool dark) {
+        protected void snapshot_grid (Sit.Snapshot snapshot, Rect view, double step, double zoom, bool dark) {
             while (step * zoom < 12) step *= 5;
             double x0 = Math.floor (view.x / step) * step, y0 = Math.floor (view.y / step) * step;
             Gdk.RGBA color = dark ? Gdk.RGBA () { red = 1, green = 1, blue = 1, alpha = 0.06f } : Gdk.RGBA () { red = 0, green = 0, blue = 0, alpha = 0.06f };

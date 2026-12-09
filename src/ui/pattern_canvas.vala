@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Vector;
 
 namespace Singularity.Apps.Atelier {
@@ -129,7 +129,7 @@ namespace Singularity.Apps.Atelier {
             return entry;
         }
 
-        protected override bool snapshot_content (Gtk.Snapshot snapshot) {
+        protected override bool snapshot_content (Sit.Snapshot snapshot) {
             if (result == null || (mode != "draft" && mode != "pieces")) return false;
             if (paths_result != (void*) result) {
                 piece_paths.remove_all ();

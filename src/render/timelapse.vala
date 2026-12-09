@@ -55,7 +55,7 @@ namespace Singularity.Apps.Atelier {
             return frames;
         }
 
-        public static async string export (Sketch sk, string folder, Gtk.Window? parent) throws Error {
+        public static async string export (Sketch sk, string folder, Sit.Window? parent) throws Error {
             string frames_dir = Path.build_filename (folder, "timelapse-frames");
             DirUtils.create_with_parents (frames_dir, 0755);
             int n = render_frames (sk, frames_dir);

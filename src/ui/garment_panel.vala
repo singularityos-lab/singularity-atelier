@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Atelier {
@@ -1066,8 +1066,8 @@ namespace Singularity.Apps.Atelier {
             if (sim != null) sim.release ();
         }
 
-        private Gtk.Window? window () {
-            return get_root () as Gtk.Window;
+        private Sit.Window? window () {
+            return get_root () as Sit.Window;
         }
 
         private Gee.List<Mesh> export_list () {
@@ -1086,7 +1086,7 @@ namespace Singularity.Apps.Atelier {
                         var folder = fd.select_folder.end (res);
                         if (folder != null) turntable (folder.get_path ());
                     } catch (Error e) {
-                        if (!(e is Gtk.DialogError.DISMISSED)) message (e.message);
+                        if (!(e is Sit.DialogError.DISMISSED)) message (e.message);
                     }
                 });
                 return;
@@ -1118,7 +1118,7 @@ namespace Singularity.Apps.Atelier {
                     }
                     message (_("Exported %s").printf (Path.get_basename (path)));
                 } catch (Error e) {
-                    if (!(e is Gtk.DialogError.DISMISSED)) message (e.message);
+                    if (!(e is Sit.DialogError.DISMISSED)) message (e.message);
                 }
             });
         }

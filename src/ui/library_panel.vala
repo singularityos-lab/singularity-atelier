@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 using Singularity.Assets;
 
@@ -104,7 +104,7 @@ namespace Singularity.Apps.Atelier {
         }
 
         private void edit (Asset? existing) {
-            var win = get_root () as Gtk.Window;
+            var win = get_root () as Sit.Window;
             if (win == null) return;
             var a = existing != null ? existing.copy () : new Asset ();
             if (existing == null) {

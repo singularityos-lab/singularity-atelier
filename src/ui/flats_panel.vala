@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 using Singularity.Vector;
 
@@ -148,7 +148,7 @@ namespace Singularity.Apps.Atelier {
                 Box body;
                 Entry? e = null;
                 SpinButton? sc = null;
-                var dlg = Dialogs.form ((Gtk.Window) get_root (), _("Drawing"), _("Apply"), out body, () => {
+                var dlg = Dialogs.form ((Sit.Window) get_root (), _("Drawing"), _("Apply"), out body, () => {
                     history.checkpoint ();
                     if (e.text.strip () != "") sh.name = e.text.strip ();
                     sh.scale_mm = sc.value;
@@ -532,7 +532,7 @@ namespace Singularity.Apps.Atelier {
             Dialogs.button_row (g, _("Rename Colorway"), cw.name, _("Rename"), () => {
                 Box body;
                 Entry? e = null;
-                var dlg = Dialogs.form ((Gtk.Window) get_root (), _("Rename Colorway"), _("Rename"), out body, () => {
+                var dlg = Dialogs.form ((Sit.Window) get_root (), _("Rename Colorway"), _("Rename"), out body, () => {
                     string nm = e.text.strip ();
                     if (nm == "" || project.find_colorway (nm) != null) return;
                     history.checkpoint ();
