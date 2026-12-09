@@ -96,7 +96,7 @@ namespace Singularity.Apps.Atelier {
             view.overlay.connect ((o) => {
                 if (!get_mapped ()) return;
                 if (tape_ring.length > 2) {
-                    var yellow = Gdk.RGBA () { red = 0.98f, green = 0.78f, blue = 0.12f, alpha = 1 };
+                    var yellow = Sit.RGBA () { red = 0.98f, green = 0.78f, blue = 0.12f, alpha = 1 };
                     Scene.Vec3[] loop = {};
                     foreach (var q in tape_ring) loop += Scene.Vec3 (q.x, q.y, q.z);
                     o.polyline (loop, yellow, 3, false, true);
@@ -107,7 +107,7 @@ namespace Singularity.Apps.Atelier {
                     Vec3 a, b;
                     int seam = sim.stitch (i, out a, out b);
                     var c = GarmentCanvas.seam_color (seam);
-                    var col = Gdk.RGBA () { red = (float) c.r, green = (float) c.g, blue = (float) c.b, alpha = 0.9f };
+                    var col = Sit.RGBA () { red = (float) c.r, green = (float) c.g, blue = (float) c.b, alpha = 0.9f };
                     if (seam == canvas.selected_seam) o.point (Scene.Vec3 (a.x, a.y, a.z), col, 7);
                     if (a.distance (b) < 6) continue;
                     o.line (Scene.Vec3 (a.x, a.y, a.z), Scene.Vec3 (b.x, b.y, b.z), col, 1.2);
@@ -119,7 +119,7 @@ namespace Singularity.Apps.Atelier {
             var keys = new EventControllerKey ();
             keys.key_pressed.connect ((keyval, code, state) => {
                 if (!get_mapped ()) return false;
-                if (keyval == Gdk.Key.space) {
+                if (keyval == Sit.Key.space) {
                     toggle ();
                     return true;
                 }
@@ -229,7 +229,7 @@ namespace Singularity.Apps.Atelier {
         private void color_row (PreferencesGroup group, string title, string key, string fallback) {
             var row = new ActionRow (title);
             var start = Rgba.parse (project.garment.look_text (key, fallback));
-            var picker = new ColorPickerButton (Gdk.RGBA () { red = (float) start.r, green = (float) start.g, blue = (float) start.b, alpha = 1 });
+            var picker = new ColorPickerButton (Sit.RGBA () { red = (float) start.r, green = (float) start.g, blue = (float) start.b, alpha = 1 });
             picker.valign = Align.CENTER;
             picker.color_changed.connect ((col) => {
                 project.garment.look[key] = Rgba (col.red, col.green, col.blue, 1).to_hex ();
@@ -381,12 +381,12 @@ namespace Singularity.Apps.Atelier {
             string current_shade = shade_names[1];
             for (int i = 0; i < shade_values.length; i++) if (shade_values[i] == project.garment.avatar_hair_color) current_shade = shade_names[i];
             var start_color = Rgba.parse (project.garment.avatar_hair_color);
-            var hair_picker = new ColorPickerButton (Gdk.RGBA () { red = (float) start_color.r, green = (float) start_color.g, blue = (float) start_color.b, alpha = 1 });
+            var hair_picker = new ColorPickerButton (Sit.RGBA () { red = (float) start_color.r, green = (float) start_color.g, blue = (float) start_color.b, alpha = 1 });
             var shade_row = new SelectionRow (_("Hair Colour"), shade_names, current_shade);
             shade_row.selected.connect ((label) => {
                 for (int i = 0; i < shade_names.length; i++) if (shade_names[i] == label) project.garment.avatar_hair_color = shade_values[i];
                 var c = Rgba.parse (project.garment.avatar_hair_color);
-                hair_picker.color = Gdk.RGBA () { red = (float) c.r, green = (float) c.g, blue = (float) c.b, alpha = 1 };
+                hair_picker.color = Sit.RGBA () { red = (float) c.r, green = (float) c.g, blue = (float) c.b, alpha = 1 };
                 project.touch ("garment");
                 body_changed ();
             });
@@ -508,7 +508,7 @@ namespace Singularity.Apps.Atelier {
                     cr.clip_preserve ();
                     double k = double.max ((double) w / pix.width, (double) h / pix.height);
                     cr.scale (k, k);
-                    Gdk.cairo_set_source_pixbuf (cr, pix, 0, 0);
+                    Singularity.Imaging.cairo_set_source_pixbuf (cr, pix, 0, 0);
                     cr.paint ();
                     cr.restore ();
                 } else {
@@ -597,7 +597,7 @@ namespace Singularity.Apps.Atelier {
             });
             g.add_row (type_row);
             var color_row = new ActionRow (_("Colour"));
-            var picker = new ColorPickerButton (Gdk.RGBA () { red = (float) f.color.r, green = (float) f.color.g, blue = (float) f.color.b, alpha = 1 });
+            var picker = new ColorPickerButton (Sit.RGBA () { red = (float) f.color.r, green = (float) f.color.g, blue = (float) f.color.b, alpha = 1 });
             picker.valign = Align.CENTER;
             picker.color_changed.connect ((col) => {
                 f.color = Rgba (col.red, col.green, col.blue, 1);
@@ -606,7 +606,7 @@ namespace Singularity.Apps.Atelier {
             });
             color_row.add_suffix (picker);
             g.add_row (color_row);
-            var tex_row = new ActionRow (_("Print"), f.texture != "" ? Path.get_basename (f.texture) : _("No image"));
+            var tex_row = new ActionRow (_("Print"), f.texture != "" ? GLib.Path.get_basename (f.texture) : _("No image"));
             var choose = new Button.with_label (_("Choose"));
             choose.valign = Align.CENTER;
             choose.clicked.connect (() => {
@@ -774,31 +774,31 @@ namespace Singularity.Apps.Atelier {
         private bool view_key (uint keyval) {
             double yaw = 0, pitch = 0.08;
             switch (keyval) {
-                case Gdk.Key.@2:
-                case Gdk.Key.KP_2:
+                case Sit.Key.@2:
+                case Sit.Key.KP_2:
                     break;
-                case Gdk.Key.@8:
-                case Gdk.Key.KP_8:
+                case Sit.Key.@8:
+                case Sit.Key.KP_8:
                     yaw = Math.PI;
                     break;
-                case Gdk.Key.@4:
-                case Gdk.Key.KP_4:
+                case Sit.Key.@4:
+                case Sit.Key.KP_4:
                     yaw = -Math.PI / 2;
                     break;
-                case Gdk.Key.@6:
-                case Gdk.Key.KP_6:
+                case Sit.Key.@6:
+                case Sit.Key.KP_6:
                     yaw = Math.PI / 2;
                     break;
-                case Gdk.Key.@5:
-                case Gdk.Key.KP_5:
+                case Sit.Key.@5:
+                case Sit.Key.KP_5:
                     pitch = 1.5;
                     break;
-                case Gdk.Key.@0:
-                case Gdk.Key.KP_0:
+                case Sit.Key.@0:
+                case Sit.Key.KP_0:
                     pitch = -1.5;
                     break;
-                case Gdk.Key.f:
-                case Gdk.Key.F:
+                case Sit.Key.f:
+                case Sit.Key.F:
                     view.frame_all (true);
                     return true;
                 default:
@@ -1018,7 +1018,7 @@ namespace Singularity.Apps.Atelier {
             return null;
         }
 
-        private bool on_press (double x, double y, Gdk.ModifierType state) {
+        private bool on_press (double x, double y, Sit.ModifierType state) {
             if (!get_mapped ()) return false;
             if (measuring && body != null) {
                 Scene.Hit found;
@@ -1053,7 +1053,7 @@ namespace Singularity.Apps.Atelier {
             return true;
         }
 
-        private void on_drag (double x, double y, Gdk.ModifierType state) {
+        private void on_drag (double x, double y, Sit.ModifierType state) {
             if (!grabbing || sim == null) return;
             Scene.Vec3 r, u, f, at;
             view.camera.basis (out r, out u, out f);
@@ -1116,7 +1116,7 @@ namespace Singularity.Apps.Atelier {
                             Gltf.save (path, list);
                             break;
                     }
-                    message (_("Exported %s").printf (Path.get_basename (path)));
+                    message (_("Exported %s").printf (GLib.Path.get_basename (path)));
                 } catch (Error e) {
                     if (!(e is Sit.DialogError.DISMISSED)) message (e.message);
                 }
@@ -1127,10 +1127,10 @@ namespace Singularity.Apps.Atelier {
             var frames = new Gee.ArrayList<Cairo.ImageSurface> ();
             for (int i = 0; i < 36; i++) {
                 var img = view.snapshot_at (480, 640, i * 10);
-                img.write_to_png (Path.build_filename (folder, "turntable-%02d.png".printf (i)));
+                img.write_to_png (GLib.Path.build_filename (folder, "turntable-%02d.png".printf (i)));
                 frames.add (img);
             }
-            View3D.contact_sheet (frames, 6).write_to_png (Path.build_filename (folder, "turntable-sheet.png"));
+            View3D.contact_sheet (frames, 6).write_to_png (GLib.Path.build_filename (folder, "turntable-sheet.png"));
             message (_("Saved 36 frames and a contact sheet"));
         }
     }

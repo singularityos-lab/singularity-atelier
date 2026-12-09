@@ -516,7 +516,7 @@ namespace Singularity.Apps.Atelier {
                 string[] pl = { _("Screen Colours") };
                 int psel = 0;
                 for (int i = 0; i < profiles.size; i++) {
-                    pl += Path.get_basename (profiles[i]);
+                    pl += GLib.Path.get_basename (profiles[i]);
                     if (profiles[i] == canvas.proof_profile) psel = i + 1;
                 }
                 var proof = Dialogs.choice_row (g, _("Proof For"), pl, psel);

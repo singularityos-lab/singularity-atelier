@@ -38,7 +38,7 @@ namespace Singularity.Apps.Atelier {
             base.startup ();
             about_version = "0.1.0";
             about_license = _("GNU General Public License, version 3 only");
-            Sit.IconTheme.get_for_display (Gdk.Display.get_default ()).add_resource_path ("/dev/sinty/atelier/icons");
+            Sit.IconTheme.get_for_display (Sit.Display.get_default ()).add_resource_path ("/dev/sinty/atelier/icons");
             Singularity.Application.add_app_css (CSS);
             var new_action = new SimpleAction ("new", VariantType.STRING);
             new_action.activate.connect ((v) => {
@@ -359,7 +359,7 @@ namespace Singularity.Apps.Atelier {
         string locale_dir = "/usr/share/locale";
         try {
             string exe = FileUtils.read_link ("/proc/self/exe");
-            locale_dir = Path.build_filename (Path.get_dirname (Path.get_dirname (exe)), "share", "locale");
+            locale_dir = GLib.Path.build_filename (GLib.Path.get_dirname (GLib.Path.get_dirname (exe)), "share", "locale");
         } catch (Error e) {
         }
         Intl.bindtextdomain ("singularity-atelier", locale_dir);

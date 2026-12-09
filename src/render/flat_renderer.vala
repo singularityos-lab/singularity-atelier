@@ -152,7 +152,7 @@ namespace Singularity.Apps.Atelier {
                         var pb = new Gdk.Pixbuf.from_file (img);
                         var s = new Cairo.ImageSurface (Cairo.Format.ARGB32, pb.width, pb.height);
                         var c = new Cairo.Context (s);
-                        Gdk.cairo_set_source_pixbuf (c, pb, 0, 0);
+                        Singularity.Imaging.cairo_set_source_pixbuf (c, pb, 0, 0);
                         c.paint ();
                         fabric_cache[img] = s;
                     } catch (Error e) {

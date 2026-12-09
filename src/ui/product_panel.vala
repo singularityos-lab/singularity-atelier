@@ -198,7 +198,7 @@ namespace Singularity.Apps.Atelier {
             view.pick.connect (on_pick);
             view.overlay.connect ((o) => {
                 if (!get_mapped () || model.is_empty ()) return;
-                var hot = Gdk.RGBA () { red = 1.0f, green = 0.6f, blue = 0.1f, alpha = 1 };
+                var hot = Sit.RGBA () { red = 1.0f, green = 0.6f, blue = 0.1f, alpha = 1 };
                 if (component == "vertex" && selected_vertex >= 0 && selected_vertex < model.cage.vertices.size) {
                     var v = model.cage.vertices[selected_vertex];
                     o.point (Scene.Vec3 (v.x, v.y, v.z), hot, 11);
@@ -247,7 +247,7 @@ namespace Singularity.Apps.Atelier {
                     ids += edge_a;
                     ids += edge_b;
                 } else {
-                    if ((state & Gdk.ModifierType.SHIFT_MASK) == 0) {
+                    if ((state & Sit.ModifierType.SHIFT_MASK) == 0) {
                         var n = model.face_normal (selected_face);
                         delta = n.scale (delta.dot (n));
                     }
@@ -333,7 +333,7 @@ namespace Singularity.Apps.Atelier {
 
         private void draw_package (Scene.Overlay o) {
             var t = VehicleTemplate.preset (model.vehicle);
-            var ink = Gdk.RGBA () { red = 0.15f, green = 0.3f, blue = 0.55f, alpha = 0.55f };
+            var ink = Sit.RGBA () { red = 0.15f, green = 0.3f, blue = 0.55f, alpha = 0.55f };
             Singularity.Vector.PathData[] paths = { t.body (), t.wheels (), t.guides (), t.ground_line () };
             foreach (var path in paths) {
                 foreach (var poly in path.flatten (2)) {

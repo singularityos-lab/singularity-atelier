@@ -92,17 +92,17 @@ namespace Singularity.Apps.Atelier {
             cr.paint ();
         }
 
-        protected override Gdk.RGBA? gpu_background () {
-            return Gdk.RGBA () { red = 0.97f, green = 0.965f, blue = 0.955f, alpha = 1 };
+        protected override Sit.RGBA? gpu_background () {
+            return Sit.RGBA () { red = 0.97f, green = 0.965f, blue = 0.955f, alpha = 1 };
         }
 
         private class PiecePaths {
             public void* cut;
             public void* seam;
             public double[] matrix;
-            public Gsk.Path outline;
-            public Gsk.Path? seam_path;
-            public Gsk.Path internals;
+            public Sit.Path outline;
+            public Sit.Path? seam_path;
+            public Sit.Path internals;
         }
 
         private void* paths_result = null;
@@ -303,7 +303,7 @@ namespace Singularity.Apps.Atelier {
             return best;
         }
 
-        protected override void press (Point p, uint button, Gdk.ModifierType mods, StrokeSample s) {
+        protected override void press (Point p, uint button, Sit.ModifierType mods, StrokeSample s) {
             drag_what = "";
             drag_origin = p;
             if (mode == "pieces") {
@@ -376,7 +376,7 @@ namespace Singularity.Apps.Atelier {
             }
             string? hit = point_at (p);
             string? hit_curve = hit == null ? curve_at (p) : null;
-            bool add = (mods & Gdk.ModifierType.SHIFT_MASK) != 0 || tool == "curve" || tool == "piece" || tool == "grain" || tool == "dart" || tool == "pleat";
+            bool add = (mods & Sit.ModifierType.SHIFT_MASK) != 0 || tool == "curve" || tool == "piece" || tool == "grain" || tool == "dart" || tool == "pleat";
             if (hit == null && hit_curve == null) {
                 if (!add) {
                     selection.clear ();
@@ -406,7 +406,7 @@ namespace Singularity.Apps.Atelier {
             queue_draw ();
         }
 
-        protected override void move (Point p, Gdk.ModifierType mods, StrokeSample s) {
+        protected override void move (Point p, Sit.ModifierType mods, StrokeSample s) {
             if (measuring) {
                 string? pid = point_at (p);
                 measure_b = pid != null ? result.points[pid] : p;
@@ -426,7 +426,7 @@ namespace Singularity.Apps.Atelier {
                 double um = pattern.unit_mm ();
                 double nx = orig_x + (p.x - drag_origin.x) / um;
                 double ny = orig_y + (p.y - drag_origin.y) / um;
-                if ((mods & Gdk.ModifierType.CONTROL_MASK) == 0) {
+                if ((mods & Sit.ModifierType.CONTROL_MASK) == 0) {
                     nx = Math.round (nx * 10) / 10;
                     ny = Math.round (ny * 10) / 10;
                 }
@@ -437,7 +437,7 @@ namespace Singularity.Apps.Atelier {
             }
         }
 
-        protected override void release (Point p, Gdk.ModifierType mods) {
+        protected override void release (Point p, Sit.ModifierType mods) {
             if (measuring) {
                 measuring = false;
                 message (_("Distance %s %s").printf (PathData.fmt (measure_a.distance (measure_b) / pattern.unit_mm (), 2), pattern.unit));
@@ -479,7 +479,7 @@ namespace Singularity.Apps.Atelier {
         }
 
         private void popup (Singularity.Widgets.ContextMenu m, double x, double y) {
-            var r = Gdk.Rectangle ();
+            var r = Sit.Rectangle ();
             r.x = (int) x;
             r.y = (int) y;
             r.width = 1;
@@ -492,12 +492,12 @@ namespace Singularity.Apps.Atelier {
             m.popup ();
         }
 
-        protected override bool key_pressed (uint keyval, Gdk.ModifierType state) {
-            if (keyval == Gdk.Key.Delete) {
+        protected override bool key_pressed (uint keyval, Sit.ModifierType state) {
+            if (keyval == Sit.Key.Delete) {
                 delete_selection ();
                 return true;
             }
-            if (keyval == Gdk.Key.Escape) {
+            if (keyval == Sit.Key.Escape) {
                 selection.clear ();
                 selection_changed ();
                 queue_draw ();

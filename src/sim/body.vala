@@ -1075,7 +1075,7 @@ namespace Singularity.Apps.Atelier {
             mesh.positions = posed[0:n * 3];
             mesh.triangles = data.triangles;
             mesh.compute_normals ();
-            mesh.material.color = Gdk.RGBA () { red = (float) look.skin.r, green = (float) look.skin.g, blue = (float) look.skin.b, alpha = 1 };
+            mesh.material.color = Sit.RGBA () { red = (float) look.skin.r, green = (float) look.skin.g, blue = (float) look.skin.b, alpha = 1 };
             mesh.material.roughness = 0.62;
             mesh.material.sheen = 0.12;
             split_eyes ();
@@ -1338,7 +1338,7 @@ namespace Singularity.Apps.Atelier {
             m.triangles = data.proxy_tris[data.proxy_tri_first[index]:data.proxy_tri_first[index] + data.proxy_tri_count[index]];
             m.compute_normals ();
             m.pickable = false;
-            m.material.color = Gdk.RGBA () { red = (float) color.r, green = (float) color.g, blue = (float) color.b, alpha = 1 };
+            m.material.color = Sit.RGBA () { red = (float) color.r, green = (float) color.g, blue = (float) color.b, alpha = 1 };
             m.material.roughness = roughness;
             m.material.sheen = sheen;
             m.material.double_sided = true;
@@ -1351,7 +1351,7 @@ namespace Singularity.Apps.Atelier {
             m.normals = mesh.normals;
             m.triangles = triangles;
             m.pickable = false;
-            m.material.color = Gdk.RGBA () { red = r, green = g, blue = b, alpha = 1 };
+            m.material.color = Sit.RGBA () { red = r, green = g, blue = b, alpha = 1 };
             m.material.roughness = roughness;
             m.material.double_sided = false;
             m.material.cast_shadow = false;

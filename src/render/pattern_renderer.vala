@@ -43,8 +43,8 @@ namespace Singularity.Apps.Atelier {
             return Rgba (r, g, b, 1);
         }
 
-        public static Gsk.Path poly_path (Point[] pts, bool closed) {
-            var b = new Gsk.PathBuilder ();
+        public static Sit.Path poly_path (Point[] pts, bool closed) {
+            var b = new Sit.PathBuilder ();
             if (pts.length > 0) {
                 b.move_to ((float) pts[0].x, (float) pts[0].y);
                 for (int i = 1; i < pts.length; i++) b.line_to ((float) pts[i].x, (float) pts[i].y);
@@ -53,18 +53,18 @@ namespace Singularity.Apps.Atelier {
             return b.to_path ();
         }
 
-        private static Gdk.RGBA rgba (Rgba c, double alpha = 1) {
+        private static Sit.RGBA rgba (Rgba c, double alpha = 1) {
             return { (float) c.r, (float) c.g, (float) c.b, (float) (c.a * alpha) };
         }
 
-        private static Gsk.Stroke stroke (double width) {
-            var s = new Gsk.Stroke ((float) width);
+        private static Sit.Stroke stroke (double width) {
+            var s = new Sit.Stroke ((float) width);
             s.set_miter_limit (10);
             return s;
         }
 
-        public static Gsk.Path internals_path (PieceGeometry g) {
-            var b = new Gsk.PathBuilder ();
+        public static Sit.Path internals_path (PieceGeometry g) {
+            var b = new Sit.PathBuilder ();
             foreach (var il in g.internals) {
                 if (il.pts.length == 0) continue;
                 b.move_to ((float) il.pts[0].x, (float) il.pts[0].y);
@@ -73,10 +73,10 @@ namespace Singularity.Apps.Atelier {
             return b.to_path ();
         }
 
-        public static void snapshot_piece (Sit.Snapshot s, PieceGeometry g, Gsk.Path outline, Gsk.Path? seam, Gsk.Path? internals, PatternStyle st, bool selected = false, Rgba? outline_color = null) {
+        public static void snapshot_piece (Sit.Snapshot s, PieceGeometry g, Sit.Path outline, Sit.Path? seam, Sit.Path? internals, PatternStyle st, bool selected = false, Rgba? outline_color = null) {
             if (g.cut.length < 3 && g.seam.length < 3) return;
             var ink = outline_color ?? st.ink;
-            if (!st.print_mode) s.append_fill (outline, Gsk.FillRule.WINDING, rgba (st.piece_fill, selected ? 1 : 0.8));
+            if (!st.print_mode) s.append_fill (outline, Sit.FillRule.WINDING, rgba (st.piece_fill, selected ? 1 : 0.8));
             s.append_stroke (outline, stroke (st.px (selected ? 2.2 : 1.5)), rgba (selected ? st.selected : ink));
             if (seam != null && st.show_seam && g.cut.length > 2 && g.seam.length > 2 && !g.piece.built_in) {
                 var dashed = stroke (st.px (0.9));

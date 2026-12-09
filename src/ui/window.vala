@@ -64,9 +64,9 @@ namespace Singularity.Apps.Atelier {
             build_bubbles ();
             install_actions ();
             close_request.connect (on_close_request);
-            var drop = new DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY);
+            var drop = new DropTarget (typeof (Sit.FileList), Sit.DragAction.COPY);
             drop.drop.connect ((value, x, y) => {
-                var list = (Gdk.FileList) value.get_boxed ();
+                var list = (Sit.FileList) value.get_boxed ();
                 foreach (var f in list.get_files ()) open_file (f);
                 return true;
             });
@@ -136,7 +136,7 @@ namespace Singularity.Apps.Atelier {
         private void popup_at (ContextMenu menu, Widget bubble) {
             Graphene.Rect bounds;
             if (bubble.compute_bounds (content_stack, out bounds)) {
-                var rect = Gdk.Rectangle ();
+                var rect = Sit.Rectangle ();
                 rect.x = (int) bounds.origin.x;
                 rect.y = (int) bounds.origin.y;
                 rect.width = (int) bounds.size.width;
@@ -524,7 +524,7 @@ namespace Singularity.Apps.Atelier {
             SeamlyReport rep;
             var pat = Seamly.read_pattern (text, out rep);
             if (rep.measurements_file != "") {
-                string mp = Path.is_absolute (rep.measurements_file) ? rep.measurements_file : Path.build_filename (Path.get_dirname (path), rep.measurements_file);
+                string mp = GLib.Path.is_absolute (rep.measurements_file) ? rep.measurements_file : GLib.Path.build_filename (GLib.Path.get_dirname (path), rep.measurements_file);
                 if (FileUtils.test (mp, FileTest.EXISTS)) {
                     string mt;
                     FileUtils.get_contents (mp, out mt);
@@ -822,7 +822,7 @@ namespace Singularity.Apps.Atelier {
                 string path = Dialogs.ensure_suffix (f.get_path (), ext);
                 try {
                     writer (path);
-                    add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
+                    add_toast (new Toast (_("Exported %s").printf (GLib.Path.get_basename (path))));
                 } catch (Error e) {
                     show_error (_("Can't Export"), e.message);
                 }
@@ -866,7 +866,7 @@ namespace Singularity.Apps.Atelier {
                         try {
                             Rect area;
                             Export.save_raster (SketchRenderer.render_image (p.sketch, 3, out area), path);
-                            add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
+                            add_toast (new Toast (_("Exported %s").printf (GLib.Path.get_basename (path))));
                         } catch (Error e) {
                             show_error (_("Can't Export"), e.message);
                         }
@@ -888,7 +888,7 @@ namespace Singularity.Apps.Atelier {
                         Timelapse.export.begin (p.sketch, f.get_path (), this, (oo, rr) => {
                             try {
                                 string result = Timelapse.export.end (rr);
-                                add_toast (new Toast (_("Time-lapse saved as %s").printf (Path.get_basename (result))));
+                                add_toast (new Toast (_("Time-lapse saved as %s").printf (GLib.Path.get_basename (result))));
                             } catch (Error e) {
                                 show_error (_("Can't Export"), e.message);
                             }
@@ -913,8 +913,8 @@ namespace Singularity.Apps.Atelier {
                 }
                 case "seamly":
                     save_as (_("Export for Seamly2D"), "sm2d", _("Seamly2D patterns"), (path) => {
-                        string mname = Path.get_basename (path).replace (".sm2d", p.pattern.table.kind == TableKind.INDIVIDUAL ? ".smis" : ".smms");
-                        Export.write_text (Path.build_filename (Path.get_dirname (path), mname), Seamly.write_measurements (p.pattern.table));
+                        string mname = GLib.Path.get_basename (path).replace (".sm2d", p.pattern.table.kind == TableKind.INDIVIDUAL ? ".smis" : ".smms");
+                        Export.write_text (GLib.Path.build_filename (GLib.Path.get_dirname (path), mname), Seamly.write_measurements (p.pattern.table));
                         Export.write_text (path, Seamly.write_pattern (p.pattern, mname));
                     });
                     break;
@@ -1061,7 +1061,7 @@ namespace Singularity.Apps.Atelier {
                         var sc = pb.scale_simple ((int) (pb.width * k), (int) (pb.height * k), Gdk.InterpType.BILINEAR);
                         var surf = new Cairo.ImageSurface (Cairo.Format.ARGB32, sc.width, sc.height);
                         var cr = new Cairo.Context (surf);
-                        Gdk.cairo_set_source_pixbuf (cr, sc, 0, 0);
+                        Singularity.Imaging.cairo_set_source_pixbuf (cr, sc, 0, 0);
                         cr.paint ();
                         new DigitizeDialog (this, surf).present ();
                     });
@@ -1093,7 +1093,7 @@ namespace Singularity.Apps.Atelier {
                             }
                             p.touch ("flats");
                         } else {
-                            p.sketch.layers.add (SvgImport.to_layer (paths, p.sketch.new_id (), Path.get_basename (path)));
+                            p.sketch.layers.add (SvgImport.to_layer (paths, p.sketch.new_id (), GLib.Path.get_basename (path)));
                             p.touch ("layers");
                             show_workspace ("sketch");
                         }

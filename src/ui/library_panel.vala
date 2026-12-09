@@ -96,8 +96,8 @@ namespace Singularity.Apps.Atelier {
                 more.clicked.connect (() => edit (asset));
                 row.add_suffix (more);
                 var drag = new DragSource ();
-                drag.actions = Gdk.DragAction.COPY;
-                drag.prepare.connect ((x, y) => new Gdk.ContentProvider.for_value (AssetLibrary.drag_text (asset)));
+                drag.actions = Sit.DragAction.COPY;
+                drag.prepare.connect ((x, y) => new Sit.ContentProvider.for_value (AssetLibrary.drag_text (asset)));
                 row.add_controller (drag);
                 group.add_row (row);
             }

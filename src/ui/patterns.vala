@@ -295,10 +295,10 @@ namespace Singularity.Apps.Atelier {
             box.append (more);
             row.child = box;
             var drag = new DragSource ();
-            drag.actions = Gdk.DragAction.MOVE;
-            drag.prepare.connect ((x, y) => new Gdk.ContentProvider.for_value ("atelier-layer:" + it.id));
+            drag.actions = Sit.DragAction.MOVE;
+            drag.prepare.connect ((x, y) => new Sit.ContentProvider.for_value ("atelier-layer:" + it.id));
             row.add_controller (drag);
-            var drop = new DropTarget (typeof (string), Gdk.DragAction.MOVE);
+            var drop = new DropTarget (typeof (string), Sit.DragAction.MOVE);
             drop.drop.connect ((val, x, y) => {
                 string s = (string) val;
                 if (!s.has_prefix ("atelier-layer:")) return false;

@@ -430,7 +430,7 @@ namespace Singularity.Apps.Atelier {
                 var pb = new Gdk.Pixbuf.from_stream (stream);
                 var surf = new Cairo.ImageSurface (Cairo.Format.ARGB32, pb.width, pb.height);
                 var cr = new Cairo.Context (surf);
-                Gdk.cairo_set_source_pixbuf (cr, pb, 0, 0);
+                Singularity.Imaging.cairo_set_source_pixbuf (cr, pb, 0, 0);
                 cr.paint ();
                 return surf;
             } catch (Error e) {

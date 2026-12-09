@@ -160,8 +160,8 @@ namespace Singularity.Apps.Atelier {
             return b;
         }
 
-        public static Gdk.RGBA to_gdk (Rgba c) {
-            var g = Gdk.RGBA ();
+        public static Sit.RGBA to_gdk (Rgba c) {
+            var g = Sit.RGBA ();
             g.red = (float) c.r;
             g.green = (float) c.g;
             g.blue = (float) c.b;
@@ -169,7 +169,7 @@ namespace Singularity.Apps.Atelier {
             return g;
         }
 
-        public static Rgba from_gdk (Gdk.RGBA g) {
+        public static Rgba from_gdk (Sit.RGBA g) {
             return Rgba (g.red, g.green, g.blue, g.alpha);
         }
 

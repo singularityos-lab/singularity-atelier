@@ -31,9 +31,9 @@ namespace Singularity.Apps.Atelier {
             var scroll = new EventControllerScroll (EventControllerScrollFlags.BOTH_AXES);
             scroll.scroll.connect ((dx, dy) => {
                 var st = scroll.get_current_event_state ();
-                if (wheel_zooms || (st & Gdk.ModifierType.CONTROL_MASK) != 0) {
+                if (wheel_zooms || (st & Sit.ModifierType.CONTROL_MASK) != 0) {
                     zoom_at (pointer_x, pointer_y, dy < 0 ? 1.15 : 1 / 1.15);
-                } else if ((st & Gdk.ModifierType.SHIFT_MASK) != 0) {
+                } else if ((st & Sit.ModifierType.SHIFT_MASK) != 0) {
                     pan_x -= dy * 30;
                     changed_view ();
                 } else {
@@ -52,7 +52,7 @@ namespace Singularity.Apps.Atelier {
             });
             add_controller (motion);
             var mid = new GestureDrag ();
-            mid.button = Gdk.BUTTON_MIDDLE;
+            mid.button = Sit.BUTTON_MIDDLE;
             mid.drag_begin.connect ((x, y) => {
                 pan_start_x = pan_x;
                 pan_start_y = pan_y;
@@ -99,14 +99,14 @@ namespace Singularity.Apps.Atelier {
             rg.group (zg);
             var keys = new EventControllerKey ();
             keys.key_pressed.connect ((kv, code, st) => {
-                if (kv == Gdk.Key.space) {
+                if (kv == Sit.Key.space) {
                     space_down = true;
                     return true;
                 }
                 return key_pressed (kv, st);
             });
             keys.key_released.connect ((kv, code, st) => {
-                if (kv == Gdk.Key.space) space_down = false;
+                if (kv == Sit.Key.space) space_down = false;
             });
             add_controller (keys);
             var drag = new GestureDrag ();
@@ -115,7 +115,7 @@ namespace Singularity.Apps.Atelier {
                 grab_focus ();
                 var ev = drag.get_current_event ();
                 uint b = drag.get_current_button ();
-                if (b == Gdk.BUTTON_MIDDLE) {
+                if (b == Sit.BUTTON_MIDDLE) {
                     drag.set_state (EventSequenceState.DENIED);
                     return;
                 }
@@ -127,7 +127,7 @@ namespace Singularity.Apps.Atelier {
                 }
                 panning = false;
                 var dev = ev != null ? ev.get_device () : null;
-                bool touch = dev != null && dev.source == Gdk.InputSource.TOUCHSCREEN;
+                bool touch = dev != null && dev.source == Sit.InputSource.TOUCHSCREEN;
                 if (touch && !touch_draws ()) {
                     panning = true;
                     pan_start_x = pan_x;
@@ -160,7 +160,7 @@ namespace Singularity.Apps.Atelier {
             });
             add_controller (drag);
             var ctx = new GestureClick ();
-            ctx.button = Gdk.BUTTON_SECONDARY;
+            ctx.button = Sit.BUTTON_SECONDARY;
             ctx.pressed.connect ((n, x, y) => context_menu (to_doc (x, y), x, y));
             add_controller (ctx);
         }
@@ -169,16 +169,16 @@ namespace Singularity.Apps.Atelier {
             return false;
         }
 
-        private StrokeSample read_sample (Gdk.Event? ev, double x, double y) {
+        private StrokeSample read_sample (Sit.Event? ev, double x, double y) {
             var d = to_doc (x, y);
             double p = 1, tx = 0, ty = 0;
             if (ev != null) {
                 double v;
-                if (ev.get_axis (Gdk.AxisUse.PRESSURE, out v)) p = v;
-                if (ev.get_axis (Gdk.AxisUse.XTILT, out v)) tx = v;
-                if (ev.get_axis (Gdk.AxisUse.YTILT, out v)) ty = v;
+                if (ev.get_axis (Sit.AxisUse.PRESSURE, out v)) p = v;
+                if (ev.get_axis (Sit.AxisUse.XTILT, out v)) tx = v;
+                if (ev.get_axis (Sit.AxisUse.YTILT, out v)) ty = v;
                 var dev = ev.get_device ();
-                if (dev != null && dev.source == Gdk.InputSource.MOUSE) p = 0.65;
+                if (dev != null && dev.source == Sit.InputSource.MOUSE) p = 0.65;
             }
             return StrokeSample (d.x, d.y, p.clamp (0, 1), tx, ty, (ev != null ? ev.get_time () : 0) / 1000.0);
         }
@@ -248,7 +248,7 @@ namespace Singularity.Apps.Atelier {
 
         protected bool gpu_drawn;
 
-        protected virtual Gdk.RGBA? gpu_background () {
+        protected virtual Sit.RGBA? gpu_background () {
             return null;
         }
 
@@ -305,13 +305,13 @@ namespace Singularity.Apps.Atelier {
         protected virtual void draw_overlay (Cairo.Context cr, int w, int h) {
         }
 
-        protected virtual void press (Point p, uint button, Gdk.ModifierType mods, StrokeSample s) {
+        protected virtual void press (Point p, uint button, Sit.ModifierType mods, StrokeSample s) {
         }
 
-        protected virtual void move (Point p, Gdk.ModifierType mods, StrokeSample s) {
+        protected virtual void move (Point p, Sit.ModifierType mods, StrokeSample s) {
         }
 
-        protected virtual void release (Point p, Gdk.ModifierType mods) {
+        protected virtual void release (Point p, Sit.ModifierType mods) {
         }
 
         protected virtual void hover (Point p) {
@@ -320,25 +320,25 @@ namespace Singularity.Apps.Atelier {
         protected virtual void context_menu (Point p, double x, double y) {
         }
 
-        protected virtual bool key_pressed (uint keyval, Gdk.ModifierType state) {
+        protected virtual bool key_pressed (uint keyval, Sit.ModifierType state) {
             return false;
         }
 
-        private Gsk.Path? grid_path = null;
+        private Sit.Path? grid_path = null;
         private double[] grid_key = {};
 
         protected void snapshot_grid (Sit.Snapshot snapshot, Rect view, double step, double zoom, bool dark) {
             while (step * zoom < 12) step *= 5;
             double x0 = Math.floor (view.x / step) * step, y0 = Math.floor (view.y / step) * step;
-            Gdk.RGBA color = dark ? Gdk.RGBA () { red = 1, green = 1, blue = 1, alpha = 0.06f } : Gdk.RGBA () { red = 0, green = 0, blue = 0, alpha = 0.06f };
+            Sit.RGBA color = dark ? Sit.RGBA () { red = 1, green = 1, blue = 1, alpha = 0.06f } : Sit.RGBA () { red = 0, green = 0, blue = 0, alpha = 0.06f };
             double[] key = { x0, y0, view.x, view.y, view.x2 (), view.y2 (), step };
             bool same = grid_path != null && grid_key.length == key.length;
             for (int i = 0; same && i < key.length; i++) if (grid_key[i] != key[i]) same = false;
             if (same) {
-                snapshot.append_stroke (grid_path, new Gsk.Stroke ((float) (1 / zoom)), color);
+                snapshot.append_stroke (grid_path, new Sit.Stroke ((float) (1 / zoom)), color);
                 return;
             }
-            var b = new Gsk.PathBuilder ();
+            var b = new Sit.PathBuilder ();
             for (double x = x0; x <= view.x2 (); x += step) {
                 b.move_to ((float) x, (float) view.y);
                 b.line_to ((float) x, (float) view.y2 ());
@@ -349,7 +349,7 @@ namespace Singularity.Apps.Atelier {
             }
             grid_path = b.to_path ();
             grid_key = key;
-            snapshot.append_stroke (grid_path, new Gsk.Stroke ((float) (1 / zoom)), color);
+            snapshot.append_stroke (grid_path, new Sit.Stroke ((float) (1 / zoom)), color);
         }
 
         public static void draw_grid (Cairo.Context cr, Rect view, double step, double zoom, bool dark) {

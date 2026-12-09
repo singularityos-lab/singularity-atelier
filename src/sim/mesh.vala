@@ -130,7 +130,7 @@ namespace Singularity.Apps.Atelier {
             }
             if (triangles.size > 0) m.compute_normals ();
             m.visible = visible;
-            m.material.color = Gdk.RGBA () { red = (float) color.r, green = (float) color.g, blue = (float) color.b, alpha = (float) color.a };
+            m.material.color = Sit.RGBA () { red = (float) color.r, green = (float) color.g, blue = (float) color.b, alpha = (float) color.a };
             m.material.roughness = roughness;
             m.material.metallic = metallic;
             m.material.clearcoat = clearcoat;

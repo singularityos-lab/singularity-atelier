@@ -533,9 +533,9 @@ namespace Singularity.Apps.Atelier {
             selection_changed ();
         }
 
-        protected override void press (Point p, uint button, Gdk.ModifierType mods, StrokeSample s) {
+        protected override void press (Point p, uint button, Sit.ModifierType mods, StrokeSample s) {
             grab_focus ();
-            if (button != Gdk.BUTTON_PRIMARY) return;
+            if (button != Sit.BUTTON_PRIMARY) return;
             string piece;
             int edge;
             double t;
@@ -730,7 +730,7 @@ namespace Singularity.Apps.Atelier {
             selection_changed ();
         }
 
-        protected override void move (Point p, Gdk.ModifierType mods, StrokeSample s) {
+        protected override void move (Point p, Sit.ModifierType mods, StrokeSample s) {
             if (tool == "rect" && dragging_rect) {
                 draft_at = p;
                 queue_draw ();
@@ -747,7 +747,7 @@ namespace Singularity.Apps.Atelier {
             queue_draw ();
         }
 
-        protected override void release (Point p, Gdk.ModifierType mods) {
+        protected override void release (Point p, Sit.ModifierType mods) {
             if (tool == "rect" && dragging_rect) {
                 dragging_rect = false;
                 var a = draft[0];
@@ -815,14 +815,14 @@ namespace Singularity.Apps.Atelier {
 
         public void drag_between (Point a, Point b) {
             hover (a);
-            press (a, Gdk.BUTTON_PRIMARY, 0, StrokeSample (a.x, a.y, 1, 0, 0, 0));
+            press (a, Sit.BUTTON_PRIMARY, 0, StrokeSample (a.x, a.y, 1, 0, 0, 0));
             move (b, 0, StrokeSample (b.x, b.y, 1, 0, 0, 0));
             release (b, 0);
         }
 
         public void click_at (Point p) {
             hover (p);
-            press (p, Gdk.BUTTON_PRIMARY, 0, StrokeSample (p.x, p.y, 1, 0, 0, 0));
+            press (p, Sit.BUTTON_PRIMARY, 0, StrokeSample (p.x, p.y, 1, 0, 0, 0));
         }
 
         public void delete_selected_seam () {
@@ -861,51 +861,51 @@ namespace Singularity.Apps.Atelier {
             return Polyline.length (g.edges[e].pts) * ((second ? sp.b1 - sp.b0 : sp.a1 - sp.a0).abs ());
         }
 
-        protected override bool key_pressed (uint keyval, Gdk.ModifierType state) {
+        protected override bool key_pressed (uint keyval, Sit.ModifierType state) {
             switch (keyval) {
-                case Gdk.Key.Escape:
+                case Sit.Key.Escape:
                     cancel ();
                     queue_draw ();
                     return true;
-                case Gdk.Key.Delete:
-                case Gdk.Key.BackSpace:
+                case Sit.Key.Delete:
+                case Sit.Key.BackSpace:
                     if (tool == "edit") delete_node ();
                     else delete_selected_seam ();
                     return true;
-                case Gdk.Key.Return:
-                case Gdk.Key.KP_Enter:
+                case Sit.Key.Return:
+                case Sit.Key.KP_Enter:
                     if (tool == "polygon") finish_polygon ();
                     return true;
-                case Gdk.Key.c:
-                case Gdk.Key.C:
+                case Sit.Key.c:
+                case Sit.Key.C:
                     if (tool == "edit") toggle_node ();
                     return true;
-                case Gdk.Key.s:
-                case Gdk.Key.S:
+                case Sit.Key.s:
+                case Sit.Key.S:
                     choose_tool ("rect");
                     return true;
-                case Gdk.Key.h:
-                case Gdk.Key.H:
+                case Sit.Key.h:
+                case Sit.Key.H:
                     choose_tool ("polygon");
                     return true;
-                case Gdk.Key.z:
-                case Gdk.Key.Z:
+                case Sit.Key.z:
+                case Sit.Key.Z:
                     choose_tool ("edit");
                     return true;
-                case Gdk.Key.a:
-                case Gdk.Key.A:
+                case Sit.Key.a:
+                case Sit.Key.A:
                     choose_tool ("select");
                     return true;
-                case Gdk.Key.n:
-                case Gdk.Key.N:
+                case Sit.Key.n:
+                case Sit.Key.N:
                     choose_tool ("sew");
                     return true;
-                case Gdk.Key.m:
-                case Gdk.Key.M:
+                case Sit.Key.m:
+                case Sit.Key.M:
                     choose_tool ("free-sew");
                     return true;
-                case Gdk.Key.b:
-                case Gdk.Key.B:
+                case Sit.Key.b:
+                case Sit.Key.B:
                     choose_tool ("edit-sew");
                     return true;
             }

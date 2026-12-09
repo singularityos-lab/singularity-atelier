@@ -509,8 +509,8 @@ namespace Singularity.Apps.Atelier {
         public void apply_material (ClothPiece piece) {
             var f = piece.fabric;
             var mat = piece.mesh.material;
-            mat.color = Gdk.RGBA () { red = (float) f.color.r, green = (float) f.color.g, blue = (float) f.color.b, alpha = 1 };
-            mat.back_color = Gdk.RGBA () { red = (float) (f.color.r * 0.78), green = (float) (f.color.g * 0.78), blue = (float) (f.color.b * 0.80), alpha = 1 };
+            mat.color = Sit.RGBA () { red = (float) f.color.r, green = (float) f.color.g, blue = (float) f.color.b, alpha = 1 };
+            mat.back_color = Sit.RGBA () { red = (float) (f.color.r * 0.78), green = (float) (f.color.g * 0.78), blue = (float) (f.color.b * 0.80), alpha = 1 };
             mat.roughness = f.roughness;
             mat.metallic = f.metallic;
             mat.sheen = f.sheen;
@@ -518,7 +518,7 @@ namespace Singularity.Apps.Atelier {
             mat.weave_scale = f.weave_scale;
             mat.texture = f.image ();
             mat.texture_size = f.texture_size;
-            if (mat.texture != null) mat.color = Gdk.RGBA () { red = 1, green = 1, blue = 1, alpha = 1 };
+            if (mat.texture != null) mat.color = Sit.RGBA () { red = 1, green = 1, blue = 1, alpha = 1 };
             mat.double_sided = true;
         }
 

@@ -31,7 +31,7 @@ namespace Singularity.Apps.Atelier {
                 window.add_toast (new Toast (e.message));
                 return;
             }
-            var source = GLib.File.new_for_path (Path.build_filename (dir, name));
+            var source = GLib.File.new_for_path (GLib.Path.build_filename (dir, name));
             try {
                 NativeFormat.save_to (window.project, source.get_path ());
             } catch (Error e) {

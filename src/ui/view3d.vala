@@ -15,8 +15,8 @@ namespace Singularity.Apps.Atelier {
 
         private bool tool_active;
 
-        public signal bool tool_pressed (double x, double y, Gdk.ModifierType state);
-        public signal void tool_dragged (double x, double y, Gdk.ModifierType state);
+        public signal bool tool_pressed (double x, double y, Sit.ModifierType state);
+        public signal void tool_dragged (double x, double y, Sit.ModifierType state);
         public signal void tool_released (double x, double y);
         public signal void pick (int mesh_index, int vertex, int triangle);
         public signal void plane_point (double a, double b, bool first);
@@ -37,12 +37,12 @@ namespace Singularity.Apps.Atelier {
             overlay.connect ((o) => {
                 foreach (var m in source) {
                     if (m.name != "cage" || !m.visible) continue;
-                    var c = Gdk.RGBA () { red = (float) m.color.r, green = (float) m.color.g, blue = (float) m.color.b, alpha = 1 };
+                    var c = Sit.RGBA () { red = (float) m.color.r, green = (float) m.color.g, blue = (float) m.color.b, alpha = 1 };
                     foreach (var v in m.vertices) o.point (Scene.Vec3 (v.x, v.y, v.z), c, 5);
                 }
             });
             pressed.connect ((x, y, button, state) => {
-                if (button != Gdk.BUTTON_PRIMARY) return false;
+                if (button != Sit.BUTTON_PRIMARY) return false;
                 press_x = x;
                 press_y = y;
                 tool_active = tool_pressed (x, y, state);

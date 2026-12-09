@@ -141,8 +141,8 @@ namespace Singularity.Apps.Atelier {
             }
         }
 
-        private Point snap (Point p, Gdk.ModifierType mods) {
-            if ((mods & Gdk.ModifierType.SHIFT_MASK) != 0 && building != null && building.segs.size > 0) {
+        private Point snap (Point p, Sit.ModifierType mods) {
+            if ((mods & Sit.ModifierType.SHIFT_MASK) != 0 && building != null && building.segs.size > 0) {
                 var last = building.segs[building.segs.size - 1];
                 double dx = p.x - last.x, dy = p.y - last.y;
                 if (dx.abs () > dy.abs ()) return Point (p.x, last.y);
@@ -199,8 +199,8 @@ namespace Singularity.Apps.Atelier {
             queue_draw ();
         }
 
-        protected override void press (Point p, uint button, Gdk.ModifierType mods, StrokeSample s) {
-            if (sheet == null || button == Gdk.BUTTON_SECONDARY) return;
+        protected override void press (Point p, uint button, Sit.ModifierType mods, StrokeSample s) {
+            if (sheet == null || button == Sit.BUTTON_SECONDARY) return;
             drag_start = p;
             var q = snap (p, mods);
             switch (tool) {
@@ -308,7 +308,7 @@ namespace Singularity.Apps.Atelier {
             return out_path;
         }
 
-        private void select_press (Point p, Gdk.ModifierType mods) {
+        private void select_press (Point p, Sit.ModifierType mods) {
             drag_mode = "";
             node_index = -1;
             if (selection.size == 1) {
@@ -350,14 +350,14 @@ namespace Singularity.Apps.Atelier {
             }
             var hit = item_at (p);
             if (hit == null) {
-                if ((mods & Gdk.ModifierType.SHIFT_MASK) == 0) selection.clear ();
+                if ((mods & Sit.ModifierType.SHIFT_MASK) == 0) selection.clear ();
                 banding = true;
                 band = Rect (p.x, p.y, 0, 0);
                 selection_changed ();
                 queue_draw ();
                 return;
             }
-            if ((mods & Gdk.ModifierType.SHIFT_MASK) != 0) {
+            if ((mods & Sit.ModifierType.SHIFT_MASK) != 0) {
                 if (selection.contains (hit.id)) selection.remove (hit.id);
                 else selection.add (hit.id);
             } else if (!selection.contains (hit.id)) {
@@ -375,7 +375,7 @@ namespace Singularity.Apps.Atelier {
             queue_draw ();
         }
 
-        protected override void move (Point p, Gdk.ModifierType mods, StrokeSample s) {
+        protected override void move (Point p, Sit.ModifierType mods, StrokeSample s) {
             if (sheet == null) return;
             hover_pt = p;
             double dx = p.x - drag_start.x, dy = p.y - drag_start.y;
@@ -444,7 +444,7 @@ namespace Singularity.Apps.Atelier {
             }
         }
 
-        protected override void release (Point p, Gdk.ModifierType mods) {
+        protected override void release (Point p, Sit.ModifierType mods) {
             if (banding) {
                 banding = false;
                 foreach (var it in sheet.items) {
@@ -488,18 +488,18 @@ namespace Singularity.Apps.Atelier {
             add_item (it);
         }
 
-        protected override bool key_pressed (uint keyval, Gdk.ModifierType state) {
-            if (keyval == Gdk.Key.Return || keyval == Gdk.Key.KP_Enter) {
+        protected override bool key_pressed (uint keyval, Sit.ModifierType state) {
+            if (keyval == Sit.Key.Return || keyval == Sit.Key.KP_Enter) {
                 finish_path ();
                 return true;
             }
-            if (keyval == Gdk.Key.Escape) {
+            if (keyval == Sit.Key.Escape) {
                 building = null;
                 clicks = {};
                 queue_draw ();
                 return true;
             }
-            if (keyval == Gdk.Key.Delete || keyval == Gdk.Key.BackSpace) {
+            if (keyval == Sit.Key.Delete || keyval == Sit.Key.BackSpace) {
                 delete_selection ();
                 return true;
             }
@@ -540,7 +540,7 @@ namespace Singularity.Apps.Atelier {
             });
             m.add_separator ();
             m.add_item (_("Delete"), "user-trash-symbolic", () => delete_selection ());
-            var r = Gdk.Rectangle ();
+            var r = Sit.Rectangle ();
             r.x = (int) x;
             r.y = (int) y;
             r.width = 1;

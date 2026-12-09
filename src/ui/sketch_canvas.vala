@@ -171,10 +171,10 @@ namespace Singularity.Apps.Atelier {
             return layer != null && !layer.locked && layer.visible && (layer.kind == LayerKind.STROKES || layer.kind == LayerKind.UNDERLAY || layer.kind == LayerKind.IMAGE);
         }
 
-        protected override void press (Point p, uint button, Gdk.ModifierType mods, StrokeSample s) {
+        protected override void press (Point p, uint button, Sit.ModifierType mods, StrokeSample s) {
             last_doc = p;
             drag_start = p;
-            if (button == Gdk.BUTTON_SECONDARY) return;
+            if (button == Sit.BUTTON_SECONDARY) return;
             if (guide_press (p)) return;
             switch (tool) {
                 case "brush":
@@ -206,7 +206,7 @@ namespace Singularity.Apps.Atelier {
             }
         }
 
-        protected override void move (Point p, Gdk.ModifierType mods, StrokeSample s) {
+        protected override void move (Point p, Sit.ModifierType mods, StrokeSample s) {
             if (guide_handle != "") {
                 guide_move (p);
                 return;
@@ -235,7 +235,7 @@ namespace Singularity.Apps.Atelier {
             last_doc = p;
         }
 
-        protected override void release (Point p, Gdk.ModifierType mods) {
+        protected override void release (Point p, Sit.ModifierType mods) {
             if (guide_handle != "") {
                 guide_handle = "";
                 return;
@@ -487,7 +487,7 @@ namespace Singularity.Apps.Atelier {
 
         private Cairo.Matrix image_orig;
 
-        private void select_press (Point p, Gdk.ModifierType mods) {
+        private void select_press (Point p, Sit.ModifierType mods) {
             drag_mode = "";
             if (layer != null && layer.kind == LayerKind.IMAGE && !layer.locked && layer.image () != null) {
                 var b = layer.bounds ();
@@ -508,7 +508,7 @@ namespace Singularity.Apps.Atelier {
                 var cs = corners (sel_box);
                 for (int i = 0; i < 4; i++) {
                     if (p.distance (cs[i]) < 9 / zoom) {
-                        drag_mode = (mods & Gdk.ModifierType.CONTROL_MASK) != 0 ? "distort" : "scale";
+                        drag_mode = (mods & Sit.ModifierType.CONTROL_MASK) != 0 ? "distort" : "scale";
                         corner_index = i;
                         quad = cs;
                     }
@@ -524,7 +524,7 @@ namespace Singularity.Apps.Atelier {
             }
             var hit = stroke_at (p);
             if (hit != null) {
-                if ((mods & Gdk.ModifierType.SHIFT_MASK) == 0) selection.clear ();
+                if ((mods & Sit.ModifierType.SHIFT_MASK) == 0) selection.clear ();
                 selection.add (hit);
                 drag_mode = "move";
                 history.checkpoint ();
@@ -534,7 +534,7 @@ namespace Singularity.Apps.Atelier {
                 queue_draw ();
                 return;
             }
-            if ((mods & Gdk.ModifierType.SHIFT_MASK) == 0) selection.clear ();
+            if ((mods & Sit.ModifierType.SHIFT_MASK) == 0) selection.clear ();
             lasso = { p };
             drag_mode = "lasso";
             selection_changed ();
@@ -556,7 +556,7 @@ namespace Singularity.Apps.Atelier {
 
         private delegate Point TransformPoint (Point p);
 
-        private void select_move (Point p, Gdk.ModifierType mods) {
+        private void select_move (Point p, Sit.ModifierType mods) {
             switch (drag_mode) {
                 case "image-move": {
                     var m = image_orig;
@@ -593,7 +593,7 @@ namespace Singularity.Apps.Atelier {
                     var orig = quad[corner_index];
                     double sx = (p.x - anchor.x) / double.max (1e-6, (orig.x - anchor.x).abs ()) * (orig.x >= anchor.x ? 1 : -1);
                     double sy = (p.y - anchor.y) / double.max (1e-6, (orig.y - anchor.y).abs ()) * (orig.y >= anchor.y ? 1 : -1);
-                    if ((mods & Gdk.ModifierType.SHIFT_MASK) != 0) {
+                    if ((mods & Sit.ModifierType.SHIFT_MASK) != 0) {
                         double k = double.max (sx.abs (), sy.abs ());
                         sx = sx < 0 ? -k : k;
                         sy = sy < 0 ? -k : k;
@@ -619,7 +619,7 @@ namespace Singularity.Apps.Atelier {
             queue_draw ();
         }
 
-        private void select_release (Point p, Gdk.ModifierType mods) {
+        private void select_release (Point p, Sit.ModifierType mods) {
             if (drag_mode == "lasso" && lasso.length > 2 && layer != null) {
                 var poly = new PathData ();
                 poly.add_polygon (lasso, true);
@@ -794,17 +794,17 @@ namespace Singularity.Apps.Atelier {
             color_picked (c);
         }
 
-        protected override bool key_pressed (uint keyval, Gdk.ModifierType state) {
-            if (keyval == Gdk.Key.Delete || keyval == Gdk.Key.BackSpace) {
+        protected override bool key_pressed (uint keyval, Sit.ModifierType state) {
+            if (keyval == Sit.Key.Delete || keyval == Sit.Key.BackSpace) {
                 delete_selection ();
                 return true;
             }
-            if (keyval == Gdk.Key.bracketleft) {
+            if (keyval == Sit.Key.bracketleft) {
                 brush.size = double.max (0.2, brush.size / 1.2);
                 queue_draw ();
                 return true;
             }
-            if (keyval == Gdk.Key.bracketright) {
+            if (keyval == Sit.Key.bracketright) {
                 brush.size = double.min (400, brush.size * 1.2);
                 queue_draw ();
                 return true;
@@ -818,12 +818,12 @@ namespace Singularity.Apps.Atelier {
             var pb = new Gdk.Pixbuf.from_file (path);
             var surf = new Cairo.ImageSurface (Cairo.Format.ARGB32, pb.width, pb.height);
             var cr = new Cairo.Context (surf);
-            Gdk.cairo_set_source_pixbuf (cr, pb, 0, 0);
+            Singularity.Imaging.cairo_set_source_pixbuf (cr, pb, 0, 0);
             cr.paint ();
             history.checkpoint ();
-            var l = new SketchLayer (project.sketch.new_id (), Path.get_basename (path), LayerKind.IMAGE);
+            var l = new SketchLayer (project.sketch.new_id (), GLib.Path.get_basename (path), LayerKind.IMAGE);
             l.image_data = new Bytes (OraFormat.png_bytes (surf));
-            l.image_name = Path.get_basename (path);
+            l.image_name = GLib.Path.get_basename (path);
             l.opacity = 0.5;
             l.locked = true;
             var v = visible_doc ();
