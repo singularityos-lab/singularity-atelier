@@ -1,0 +1,116 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.streams
+import sinty.values
+import std.format
+import std.text as strings
+
+fn techpackRun(argv cells.List<String>) String {
+    const process = streams.NewSubprocess(argv, streams.StdoutPipe()) else { return "" }
+    const written = process.Communicate(values.NoOctets(), streams.NoCancellable()) else { return "" }
+    written.Output.Text()
+}
+
+fn techpackPom() void {
+    const p = ProjectCreate("fashion")
+    const pom = p.Techpack().Poms().At(0)
+    var err Option<String> = .None
+    const v38 = pom.ValueFor(p.Pattern(), "38", &err)
+    const v42 = pom.ValueFor(p.Pattern(), "42", &err)
+    Check(!values.IsGap(v38) && Near(v38, 88.0 / 2.0 + 5.0, 1e-3), "POM follows measurements")
+    Check(!values.IsGap(v42) && Near(v42 - v38, 4.0, 1e-3), "POM graded with sizes")
+    pom.Values().Set("42", 51.0)
+    Check(Near(pom.ValueFor(p.Pattern(), "42", &err), 51.0, 1e-3), "manual POM value wins")
+    const bad = NewPom("X", "")
+    bad.SetLink("nope * 2")
+    Check(values.IsGap(bad.ValueFor(p.Pattern(), "38", &err)) && !err.IsNone(), "bad POM link reports an error")
+}
+
+fn techpackBom() void {
+    const p = ProjectCreate("fashion")
+    const tp = p.Techpack()
+    var expected = 0.0
+    for b in tp.Bom().Items() {
+        expected += b.Quantity() * (1.0 + b.Waste() / 100.0) * b.UnitCost()
+    }
+    Check(Near(tp.TotalCost(), expected, 1e-3), "BOM total")
+    const s = NewMarkerSettings()
+    s.SetResolution(10.0)
+    s.Ratio().Set("38", 1)
+    s.Ratio().Set("42", 1)
+    const m = MarkerFabricConsumptionM(p.Pattern(), s, 1)
+    Check(m > 0.4 && m < 2.5, "fabric consumption from the marker " + values.Fixed(m, 6) + " m")
+}
+
+fn techpackPdf() void {
+    const p = ProjectCreate("fashion")
+    p.Techpack().SetStyleName("Tee Basic")
+    p.Techpack().SetStyleNumber("AT-001")
+    p.Techpack().Revisions().Add(NewRevision(1, "Proto"))
+    const path = values.JoinPath([TmpDir(), "techpack.pdf"])
+    const lay = NewTechPackLayout(p)
+    lay.WritePdf(path, 841.89, 595.28, 32.0)
+    Check(values.FileExists(path), "pdf written")
+    const info = techpackRun(cells.TextsOf(["pdfinfo", strings.Copy(path)]))
+    if info != "" {
+        Check(strings.Contains(info, "Pages:"), "pdfinfo reads the file")
+        const text = techpackRun(cells.TextsOf(["pdftotext", "-layout", strings.Copy(path), "-"]))
+        for w in cells.TextsOf(["Tee Basic", "Points of Measure", "Chest width", "Bill of Materials", "Main fabric", "Construction", "Join shoulders", "Pattern Pieces", "Revisions"]).Items() {
+            Check(strings.Contains(text, w), "pdf contains " + w)
+        }
+        Check(strings.Contains(text, "48") && strings.Contains(text, "46"), "pom values for sizes")
+    }
+    Check(lay.Pages().Size() >= 6, "tech pack pages " + format.I32(lay.Pages().Size()))
+}
+
+fn techpackTiles() void {
+    const p = NewPattern()
+    TshirtPattern(p)
+    const r = p.Evaluate(.None)
+    const area = PatternPrintPrintArea(r, true)
+    const t = NewPatternTiler(area, 539.0, 785.0, 10.0)
+    Check(t.Count() == t.Cols() * t.Rows() && t.Count() > 1, "pattern needs several A4 pages")
+    const last = t.Tile(t.Count() - 1)
+    Check(last.X2() >= area.X2() - 0.01 && last.Y2() >= area.Y2() - 0.01, "tiles cover the whole pattern")
+    const a = t.Tile(0)
+    const b = t.Tile(1)
+    Check(Near(a.X2() - b.X, 10.0, 1e-3), "tiles overlap by 10 mm")
+    const path = values.JoinPath([TmpDir(), "large.pdf"])
+    PatternPrintWriteLargePdf(r, path, true, 10.0)
+    const info = techpackRun(cells.TextsOf(["pdfinfo", strings.Copy(path)]))
+    if info != "" {
+        for line in cells.Split(info, "\n", 0).Items() {
+            if !strings.StartsWith(line, "Page size:") continue
+            const parts = cells.Split(cells.Strip(cells.Substring(line, 10, -1)), " ", 0)
+            const w = values.ParseReal(parts.At(0))
+            Check(Near(w / 72.0 * 25.4, area.W + 20.0, 1.0), "large format page is true scale (" + values.Fixed(w / 72.0 * 25.4, 6) + " mm)")
+        }
+    }
+    const tiled = values.JoinPath([TmpDir(), "tiled.pdf"])
+    PatternPrintWriteTiledPdf(r, tiled, true, 595.28, 841.89, 28.0, 10.0)
+    const ti = techpackRun(cells.TextsOf(["pdfinfo", strings.Copy(tiled)]))
+    if ti != "" {
+        var pages = 0
+        for line in cells.Split(ti, "\n", 0).Items() {
+            if strings.StartsWith(line, "Pages:") {
+                pages = numeric.ParseInt(cells.Strip(cells.Substring(line, 6, -1)))
+            }
+        }
+        Check(pages == NewPatternTiler(area, 595.28 - 56.0, 841.89 - 56.0, 10.0).Count(), "tiled pdf page count " + format.I32(pages))
+    }
+}
+
+fn techpackMain() i32 {
+    techpackPom()
+    techpackBom()
+    techpackPdf()
+    techpackTiles()
+    return Finish("techpack")
+}
+
+test "techpack" {
+    SetFailures(0)
+    if techpackMain() != 0 { panic("techpack failed") }
+}

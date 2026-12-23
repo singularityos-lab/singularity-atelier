@@ -1,0 +1,47 @@
+package cutlist
+
+import sinty.cells
+import sinty.jsondoc
+import std.format
+import std.text as strings
+
+extern c fn give(value String) void as atelier_cut_list_give
+
+fn cell(value String) String {
+    if !strings.Contains(value, ",") && !strings.Contains(value, "\"") && !strings.Contains(value, "\n") return strings.Copy(value)
+    "\"" + cells.Replace(value, "\"", "\"\"") + "\""
+}
+
+fn yes(value bool) String { "yes" if value else "no" }
+
+fn row(piece jsondoc.Object) String {
+    cell(piece.GetStringMemberWithDefault("name", "")) + "," + cell(piece.GetStringMemberWithDefault("code", "")) + "," + cell(piece.GetStringMemberWithDefault("material", "")) + "," + format.I64(piece.GetIntMemberWithDefault("quantity", 1)) + "," + yes(piece.GetBooleanMemberWithDefault("pair", false)) + "," + yes(piece.GetBooleanMemberWithDefault("on_fold", false)) + "\n"
+}
+
+/// Lists the pieces of a project to cut; 0 with the problem when the project cannot be read.
+extern c fn listPieces(project String) i32 as atelier_cut_list_pieces {
+    const root = jsondoc.Parse(project) else problem {
+        give(problem)
+        return 0
+    }
+    const pieces = root.GetObject().GetObjectMember("pattern").GetArrayMember("pieces")
+    var rows = "piece,code,material,quantity,pair,on_fold\n"
+    for i in range(0, pieces.GetLength(), 1) { rows = rows + row(pieces.GetObjectElement(i)) }
+    give(rows)
+    1
+}
+
+/// Makes the example grade rules for the sizes of a pattern; 0 with the problem when the pattern cannot be read.
+extern c fn makeRules(pattern String) i32 as atelier_cut_list_rules {
+    const root = jsondoc.Parse(pattern) else problem {
+        give(problem)
+        return 0
+    }
+    const sizes = root.GetObject().GetArrayMember("sizes")
+    var rules = "ASTM/D6673/RUL\nUNITS: METRIC\nSIZE LIST:"
+    for i in range(0, sizes.GetLength(), 1) { rules = rules + " " + sizes.GetStringElement(i) }
+    rules = rules + "\nRULE: DELTA 900\n"
+    for i in range(0, sizes.GetLength(), 1) { rules = rules + ("0,0" if i == 0 else " 5,0") }
+    give(rules + "\nEND\n")
+    1
+}

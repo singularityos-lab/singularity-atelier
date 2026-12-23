@@ -1,8 +1,13 @@
 package main
 
+import sinty
 import sinty.cells
+import sinty.i18n
 import sinty.jsondoc
+import sinty.platform
+import sinty.values
 import sit
+import sit.gio as gio
 import std.text as strings
 
 struct atelierIntentsData {
@@ -80,7 +85,8 @@ fn AtelierIntentsList(valuesValue cells.List<String>) String {
         b.Append(valuesValue.At(i))
         b.Append("\"")
     }
-    return unported("29", "member GLib.StringBuilder.str of void")
+    b.Append("]")
+    return b.Text()
 }
 
 fn AtelierIntentsWindow(app AtelierApp, needProject bool) AtelierWindow {
@@ -222,14 +228,163 @@ fn AtelierIntentsSaved(w AtelierWindow) jsondoc.Node {
 }
 
 fn AtelierIntentsInstall(app AtelierApp) void {
-    const agent = unported("152", "member Singularity.Application.agent of Singularity.Application")
-    unported("153", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported("157", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported("171", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported("186", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported("204", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported("218", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported("229", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported("246", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported("259", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    atelierIntentsAdd(app, "atelier_outline", "Read the open project: trade, pattern pieces, measurement table and sizes, technical drawing sheets, colorways and tech pack fields.", "{\"type\":\"object\",\"properties\":{}}", .Read)
+    atelierIntentsAdd(app, "atelier_new", "Start a new project from a trade template.", "{\"type\":\"object\",\"properties\":{\"trade\":{\"type\":\"string\",\"enum\":" + AtelierIntentsList(AtelierIntentsTrades()) + "}}}", .Undoable)
+    atelierIntentsAdd(app, "atelier_open", "Open a project or pattern file: Atelier, DXF (AAMA/ASTM), Seamly2D or Valentina.", "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}", .Undoable)
+    atelierIntentsAdd(app, "atelier_save", "Save the project as an Atelier file, to its file, a given path, or the Documents folder.", "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}", .Irreversible)
+    atelierIntentsAdd(app, "atelier_export", "Export the project to a file: sketch, pattern (DXF, Seamly2D, HPGL, PDF, SVG), technical drawings, tech pack (PDF, ODT, spreadsheets) or bill of materials.", "{\"type\":\"object\",\"properties\":{\"format\":{\"type\":\"string\",\"enum\":" + AtelierIntentsList(AtelierIntentsExports()) + "},\"path\":{\"type\":\"string\"}},\"required\":[\"format\",\"path\"]}", .Irreversible)
+    atelierIntentsAdd(app, "atelier_techpack", "Change the tech pack header: style name, season, brand, designer, category, status and notes.", "{\"type\":\"object\",\"properties\":{\"style_name\":{\"type\":\"string\"},\"season\":{\"type\":\"string\"},\"brand\":{\"type\":\"string\"},\"designer\":{\"type\":\"string\"},\"category\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"notes\":{\"type\":\"string\"}}}", .Undoable)
+    atelierIntentsAdd(app, "atelier_colorway", "Switch the active colorway, or add a new one copied from the active colorway.", "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"create\":{\"type\":\"boolean\"}},\"required\":[\"name\"]}", .Undoable)
+    atelierIntentsAdd(app, "atelier_size", "Show the pattern in one of the sizes of its measurement table.", "{\"type\":\"object\",\"properties\":{\"size\":{\"type\":\"string\"}},\"required\":[\"size\"]}", .Undoable)
+    atelierIntentsAdd(app, "atelier_workspace", "Show one workspace of the project: sketch, pattern, technical drawings, tech pack or 3D.", "{\"type\":\"object\",\"properties\":{\"workspace\":{\"type\":\"string\",\"enum\":" + AtelierIntentsList(AtelierIntentsWorkspaces()) + "}},\"required\":[\"workspace\"]}", .Read)
+}
+
+fn atelierIntentsDocuments() String {
+    match gio.GetUserSpecialDir(.Documents) {
+        Some(found): found
+        None: gio.HomeDirectory()
+    }
+}
+
+fn atelierIntentsProblem(kind String, message String) values.Fault { values.NewFault("GLib.IOError." + kind, message) }
+
+fn atelierIntentsFreshWindow(app AtelierApp) AtelierWindow {
+    const w = AtelierIntentsWindow(app, false)
+    if w.IsEmpty() return w
+    const other = NewAtelierWindow(app)
+    other.base().Present()
+    other
+}
+
+fn atelierIntentsNew(app AtelierApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const asked = AtelierIntentsText(args, "trade")
+    const trade = asked if AtelierIntentsTrades().Contains(asked) else "fashion"
+    const w = atelierIntentsFreshWindow(app)
+    w.NewProject(trade)
+    .Ok(AtelierIntentsOutline(w))
+}
+
+fn atelierIntentsOpen(app AtelierApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const path = AtelierIntentsText(args, "path")
+    if !values.IsRegularFile(path) return .Err(atelierIntentsProblem("NOT_FOUND", path + " does not exist"))
+    const w = atelierIntentsFreshWindow(app)
+    w.OpenFile(platform.FileForPath(path))
+    if w.IsEmpty() return .Err(atelierIntentsProblem("FAILED", path + " could not be opened"))
+    .Ok(AtelierIntentsOutline(w))
+}
+
+fn atelierIntentsSave(app AtelierApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const w = AtelierIntentsWindow(app, true)
+    var target = AtelierIntentsText(args, "path")
+    if target == "" { target = cells.OrEmpty(w.Project().Path()) }
+    if target == "" {
+        const title = w.Project().Title()
+        target = values.JoinPath([atelierIntentsDocuments(), (title if title != "" else i18n.TrIn("singularity-atelier", "Untitled")) + ".atelier"])
+    }
+    if !strings.EndsWith(values.Down(target), ".atelier") { target = target + ".atelier" }
+    match w.WriteTo(target) {
+        Ok(_): .Ok(AtelierIntentsSaved(w))
+        Err(fault): .Err(fault)
+    }
+}
+
+fn atelierIntentsExport(app AtelierApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const kind = AtelierIntentsText(args, "format")
+    if !AtelierIntentsExports().Contains(kind) return .Err(atelierIntentsProblem("INVALID_ARGUMENT", "unknown export format " + kind))
+    const path = AtelierIntentsText(args, "path")
+    if path == "" return .Err(atelierIntentsProblem("INVALID_ARGUMENT", "a path is required"))
+    match AtelierIntentsWindow(app, true).ExportTo(kind, path) {
+        Ok(_): {}
+        Err(fault): { return .Err(fault) }
+    }
+    const o = jsondoc.NewObject()
+    o.SetStringMember("format", kind)
+    o.SetStringMember("path", path)
+    .Ok(AtelierIntentsObj(o))
+}
+
+fn atelierIntentsTechpack(app AtelierApp, args jsondoc.Object) jsondoc.Node {
+    const w = AtelierIntentsWindow(app, true)
+    w.History().Checkpoint()
+    for f in AtelierIntentsTechpackFields().Items() {
+        if args.HasMember(f) { AtelierIntentsSetTechpackField(w.Project().Techpack(), f, AtelierIntentsText(args, f)) }
+    }
+    w.Project().Touch("techpack")
+    w.RefreshAll()
+    AtelierIntentsOutline(w)
+}
+
+fn atelierIntentsColorway(app AtelierApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const w = AtelierIntentsWindow(app, true)
+    const p = w.Project()
+    const name = AtelierIntentsText(args, "name")
+    const create = args.HasMember("create") && args.GetBooleanMember("create")
+    const missing = p.FindColorway(name).IsNull()
+    if missing && !create return .Err(atelierIntentsProblem("NOT_FOUND", "there is no colorway named " + name))
+    w.History().Checkpoint()
+    if missing { p.Colorways().Add(p.Colorway().Copy(name)) }
+    p.SetActiveColorway(name)
+    p.Touch("colorway")
+    w.RefreshAll()
+    .Ok(AtelierIntentsOutline(w))
+}
+
+fn atelierIntentsSize(app AtelierApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const w = AtelierIntentsWindow(app, true)
+    const p = w.Project()
+    const size = AtelierIntentsText(args, "size")
+    if p.Pattern().Table().IsNull() || !p.Pattern().Table().Sizes().Contains(size) return .Err(atelierIntentsProblem("NOT_FOUND", "the measurement table has no size " + size))
+    p.Pattern().SetActiveSize(size)
+    p.Touch("measurements")
+    w.RefreshAll()
+    .Ok(AtelierIntentsOutline(w))
+}
+
+fn atelierIntentsWorkspace(app AtelierApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const name = AtelierIntentsText(args, "workspace")
+    if !AtelierIntentsWorkspaces().Contains(name) return .Err(atelierIntentsProblem("INVALID_ARGUMENT", "unknown workspace " + name))
+    AtelierIntentsWindow(app, true).ShowWorkspace(name)
+    const o = jsondoc.NewObject()
+    o.SetStringMember("workspace", name)
+    .Ok(AtelierIntentsObj(o))
+}
+
+fn atelierIntentsHandle(app AtelierApp, name String, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    if name == "atelier_outline" return .Ok(AtelierIntentsOutline(AtelierIntentsWindow(app, true)))
+    if name == "atelier_new" return atelierIntentsNew(app, args)
+    if name == "atelier_open" return atelierIntentsOpen(app, args)
+    if name == "atelier_save" return atelierIntentsSave(app, args)
+    if name == "atelier_export" return atelierIntentsExport(app, args)
+    if name == "atelier_techpack" return .Ok(atelierIntentsTechpack(app, args))
+    if name == "atelier_colorway" return atelierIntentsColorway(app, args)
+    if name == "atelier_size" return atelierIntentsSize(app, args)
+    atelierIntentsWorkspace(app, args)
+}
+
+fn atelierIntentsArguments(call sinty.AgentCall) jsondoc.Object {
+    const node = jsondoc.Parse(call.Arguments) else problem {
+        discard problem
+        return jsondoc.NewObject()
+    }
+    const found = node.GetObject()
+    if found.IsNull() return jsondoc.NewObject()
+    found
+}
+
+fn atelierIntentsFailure(fault values.Fault) sinty.IntentFailure {
+    if fault.Matches("GLib.IOError.NOT_FOUND") return .NotFound
+    if fault.Matches("GLib.IOError.INVALID_ARGUMENT") return .InvalidArgument
+    if fault.Matches("GLib.IOError.PERMISSION_DENIED") return .PermissionDenied
+    .Failed
+}
+
+fn atelierIntentsAdd(app AtelierApp, name String, description String, schema String, $risk sinty.IntentRisk) void {
+    const owner = app.Clone()
+    const wanted = strings.Copy(name)
+    app.Host().AddIntent(name, description, schema, risk, fn(call sinty.AgentCall) void capture($owner, $wanted) {
+        match atelierIntentsHandle(owner, wanted, atelierIntentsArguments(call)) {
+            Ok(result): sinty.ReplyIntent(call, jsondoc.ToString(result, false))
+            Err(fault): sinty.FailIntent(call, atelierIntentsFailure(fault), fault.Message)
+        }
+    })
 }

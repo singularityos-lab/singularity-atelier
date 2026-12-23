@@ -743,14 +743,14 @@ struct TechPackLayout implements cells.Handle<TechPackLayout> {
         const tp = self.Project().Techpack()
         const surf = drawing.NewPicture(4, 4)
         const mcr = surf.Canvas()
-        const cover = NewTpPage(i18n.Tr("Overview"))
+        const cover = NewTpPage(i18n.TrIn("singularity-atelier", "Overview"))
         cover.Blocks().Add(NewTpHeading(tp.StyleName() if tp.StyleName() != "" else self.Project().Title(), 20.0).base.Clone())
-        const info = NewSheet(i18n.Tr("Style"))
-        info.Add(cells.TextsOf([i18n.Tr("Style Number"), tp.StyleNumber(), i18n.Tr("Season"), tp.Season()]), false)
-        info.Add(cells.TextsOf([i18n.Tr("Brand"), tp.Brand(), i18n.Tr("Designer"), tp.Designer()]), false)
-        info.Add(cells.TextsOf([i18n.Tr("Category"), tp.Category(), i18n.Tr("Status"), tp.Status()]), false)
-        info.Add(cells.TextsOf([i18n.Tr("Base Size"), self.Project().Pattern().Table().BaseSize(), i18n.Tr("Size Range"), cells.Join(" ", self.Project().Pattern().AllSizes().Copy())]), false)
-        info.Add(cells.TextsOf([i18n.Tr("Colorway"), self.Cw().Name(), i18n.Tr("Date"), platform.DateTimeNowLocal().Format("%Y-%m-%d")]), false)
+        const info = NewSheet(i18n.TrIn("singularity-atelier", "Style"))
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Style Number"), tp.StyleNumber(), i18n.TrIn("singularity-atelier", "Season"), tp.Season()]), false)
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Brand"), tp.Brand(), i18n.TrIn("singularity-atelier", "Designer"), tp.Designer()]), false)
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Category"), tp.Category(), i18n.TrIn("singularity-atelier", "Status"), tp.Status()]), false)
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Base Size"), self.Project().Pattern().Table().BaseSize(), i18n.TrIn("singularity-atelier", "Size Range"), cells.Join(" ", self.Project().Pattern().AllSizes().Copy())]), false)
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Colorway"), self.Cw().Name(), i18n.TrIn("singularity-atelier", "Date"), platform.DateTimeNowLocal().Format("%Y-%m-%d")]), false)
         const infoTable = NewTpTable(info, -1)
         infoTable.SetHeaderCount(0)
         cover.Blocks().Add(infoTable.base.Clone())
@@ -776,7 +776,7 @@ struct TechPackLayout implements cells.Handle<TechPackLayout> {
         }
         if self.IncludeSketch() && !self.Project().Sketch().Bounds().IsEmpty() {
             const sk = self.Project().Sketch()
-            cover.Blocks().Add(NewTpHeading(i18n.Tr("Concept"), 11.0).base.Clone())
+            cover.Blocks().Add(NewTpHeading(i18n.TrIn("singularity-atelier", "Concept"), 11.0).base.Clone())
             const sk2 = sk.Clone()
             cover.Blocks().Add(NewTpPicture(150.0, NewTpPainter(fn(cr sit.Canvas, w f64, h f64) void capture($sk2) {
                 const b = sk2.Bounds()
@@ -789,8 +789,8 @@ struct TechPackLayout implements cells.Handle<TechPackLayout> {
         }
         self.Pages().Add(cover.Clone())
         for sheet in self.Project().Flats().Items() {
-            const pg = NewTpPage(i18n.Fill1(i18n.Tr("Technical Drawing: %s"), sheet.Name()))
-            pg.Blocks().Add(NewTpHeading(i18n.Fill1(i18n.Tr("Technical Drawing: %s"), sheet.Name()), 15.0).base.Clone())
+            const pg = NewTpPage(i18n.Fill1(i18n.TrIn("singularity-atelier", "Technical Drawing: %s"), sheet.Name()))
+            pg.Blocks().Add(NewTpHeading(i18n.Fill1(i18n.TrIn("singularity-atelier", "Technical Drawing: %s"), sheet.Name()), 15.0).base.Clone())
             const s = sheet.Clone()
             const colorwayObj = self.Cw()
             const s2 = s.Clone()
@@ -798,8 +798,8 @@ struct TechPackLayout implements cells.Handle<TechPackLayout> {
             pg.Blocks().Add(NewTpPicture(contentHeight * 0.62, NewTpPainter(fn(cr sit.Canvas, w f64, h f64) void capture($s2, $colorwayObj2) {
                 TechPackLayoutDrawSheetFit(cr, s2, colorwayObj2, 0.0, 0.0, w, h, false)
             })).base.Clone())
-            const legend = NewSheet(i18n.Tr("Callouts"))
-            legend.Add(cells.TextsOf(["#", i18n.Tr("Detail"), i18n.Tr("Link")]), true)
+            const legend = NewSheet(i18n.TrIn("singularity-atelier", "Callouts"))
+            legend.Add(cells.TextsOf(["#", i18n.TrIn("singularity-atelier", "Detail"), i18n.TrIn("singularity-atelier", "Link")]), true)
             for it in sheet.Items().Items() {
                 if it.Kind() != FlatItemKind.Callout continue
                 var link = ""
@@ -820,30 +820,30 @@ struct TechPackLayout implements cells.Handle<TechPackLayout> {
             self.Pages().Add(pg.Clone())
         }
         if tp.Poms().Size() > 0 {
-            const pg = NewTpPage(i18n.Tr("Points of Measure"))
-            pg.Blocks().Add(NewTpHeading(i18n.Tr("Points of Measure"), 15.0).base.Clone())
-            pg.Blocks().Add(NewTpText(i18n.Fill1(i18n.Tr("Values in %s. Tolerances apply to every size."), self.Project().Pattern().Unit()), 9.0).base.Clone())
+            const pg = NewTpPage(i18n.TrIn("singularity-atelier", "Points of Measure"))
+            pg.Blocks().Add(NewTpHeading(i18n.TrIn("singularity-atelier", "Points of Measure"), 15.0).base.Clone())
+            pg.Blocks().Add(NewTpText(i18n.Fill1(i18n.TrIn("singularity-atelier", "Values in %s. Tolerances apply to every size."), self.Project().Pattern().Unit()), 9.0).base.Clone())
             const baseCol = 5 + self.Project().Pattern().AllSizes().IndexOf(self.Project().Pattern().Table().BaseSize())
             pg.Blocks().Add(NewTpTable(TablesPomSheet(tp, self.Project().Pattern()), baseCol).base.Clone())
             self.Pages().Add(pg.Clone())
         }
         if tp.Bom().Size() > 0 {
-            const pg = NewTpPage(i18n.Tr("Bill of Materials"))
-            pg.Blocks().Add(NewTpHeading(i18n.Tr("Bill of Materials"), 15.0).base.Clone())
+            const pg = NewTpPage(i18n.TrIn("singularity-atelier", "Bill of Materials"))
+            pg.Blocks().Add(NewTpHeading(i18n.TrIn("singularity-atelier", "Bill of Materials"), 15.0).base.Clone())
             pg.Blocks().Add(NewTpTable(TablesBomSheet(tp, self.Project().Colorways()), -1).base.Clone())
-            pg.Blocks().Add(NewTpText(i18n.Fill2(i18n.Tr("Total cost per garment: %s %s"), shapes.PathDataFmt(tp.TotalCost(), 2), (tp.Bom().At(0).Currency() if tp.Bom().Size() > 0 else "")), 9.0).base.Clone())
+            pg.Blocks().Add(NewTpText(i18n.Fill2(i18n.TrIn("singularity-atelier", "Total cost per garment: %s %s"), shapes.PathDataFmt(tp.TotalCost(), 2), (tp.Bom().At(0).Currency() if tp.Bom().Size() > 0 else "")), 9.0).base.Clone())
             self.Pages().Add(pg.Clone())
         }
         if tp.Operations().Size() > 0 {
-            const pg = NewTpPage(i18n.Tr("Construction"))
-            pg.Blocks().Add(NewTpHeading(i18n.Tr("Construction"), 15.0).base.Clone())
+            const pg = NewTpPage(i18n.TrIn("singularity-atelier", "Construction"))
+            pg.Blocks().Add(NewTpHeading(i18n.TrIn("singularity-atelier", "Construction"), 15.0).base.Clone())
             pg.Blocks().Add(NewTpTable(TablesOperationsSheet(tp), -1).base.Clone())
-            pg.Blocks().Add(NewTpText(i18n.Fill1(i18n.Tr("Standard minutes: %s"), shapes.PathDataFmt(tp.TotalMinutes(), 2)), 9.0).base.Clone())
+            pg.Blocks().Add(NewTpText(i18n.Fill1(i18n.TrIn("singularity-atelier", "Standard minutes: %s"), shapes.PathDataFmt(tp.TotalMinutes(), 2)), 9.0).base.Clone())
             self.Pages().Add(pg.Clone())
         }
         if self.IncludePattern() && self.Project().Pattern().Pieces().Size() > 0 {
-            const pg = NewTpPage(i18n.Tr("Pattern Pieces"))
-            pg.Blocks().Add(NewTpHeading(i18n.Tr("Pattern Pieces"), 15.0).base.Clone())
+            const pg = NewTpPage(i18n.TrIn("singularity-atelier", "Pattern Pieces"))
+            pg.Blocks().Add(NewTpHeading(i18n.TrIn("singularity-atelier", "Pattern Pieces"), 15.0).base.Clone())
             const res = self.Project().Pattern().Evaluate(.Some(self.Project().Pattern().Table().BaseSize()))
             const res2 = res.Clone()
             pg.Blocks().Add(NewTpPicture(contentHeight * 0.45, NewTpPainter(fn(cr sit.Canvas, w f64, h f64) void capture($res2) {
@@ -861,17 +861,17 @@ struct TechPackLayout implements cells.Handle<TechPackLayout> {
                     PatternRendererDrawPiece(cr, g.Transformed(g.PlacementMatrix()), st, res2.Size(), false, .None)
                 }
             })).base.Clone())
-            const list = NewSheet(i18n.Tr("Pieces"))
-            list.Add(cells.TextsOf([i18n.Tr("Code"), i18n.Tr("Piece"), i18n.Tr("Material"), i18n.Tr("Cut"), i18n.Tr("On Fold"), i18n.Tr("Area (cm²)")]), true)
+            const list = NewSheet(i18n.TrIn("singularity-atelier", "Pieces"))
+            list.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Code"), i18n.TrIn("singularity-atelier", "Piece"), i18n.TrIn("singularity-atelier", "Material"), i18n.TrIn("singularity-atelier", "Cut"), i18n.TrIn("singularity-atelier", "On Fold"), i18n.TrIn("singularity-atelier", "Area (cm²)")]), true)
             for g in res.Pieces().Items() {
-                list.Add(cells.TextsOf([g.Piece().Code(), g.Piece().Name(), g.Piece().Material(), format.I32(g.Piece().Quantity()), i18n.Tr("Yes") if g.Piece().OnFold() else i18n.Tr("No"), shapes.PathDataFmt(g.Area() / 100.0, 1)]), false)
+                list.Add(cells.TextsOf([g.Piece().Code(), g.Piece().Name(), g.Piece().Material(), format.I32(g.Piece().Quantity()), i18n.TrIn("singularity-atelier", "Yes") if g.Piece().OnFold() else i18n.TrIn("singularity-atelier", "No"), shapes.PathDataFmt(g.Area() / 100.0, 1)]), false)
             }
             pg.Blocks().Add(NewTpTable(list, -1).base.Clone())
             self.Pages().Add(pg.Clone())
         }
         if self.IncludeColorways() && self.Project().Colorways().Size() > 1 && self.Project().Flats().Size() > 0 {
-            const pg = NewTpPage(i18n.Tr("Colorways"))
-            pg.Blocks().Add(NewTpHeading(i18n.Tr("Colorways"), 15.0).base.Clone())
+            const pg = NewTpPage(i18n.TrIn("singularity-atelier", "Colorways"))
+            pg.Blocks().Add(NewTpHeading(i18n.TrIn("singularity-atelier", "Colorways"), 15.0).base.Clone())
             const sheet2 = self.Project().Flats().At(0)
             const cws = self.Project().Colorways()
             const cws2 = cws.Clone()
@@ -899,20 +899,20 @@ struct TechPackLayout implements cells.Handle<TechPackLayout> {
             self.Pages().Add(pg.Clone())
         }
         if tp.Revisions().Size() > 0 || tp.Comments().Size() > 0 {
-            const pg = NewTpPage(i18n.Tr("Revisions"))
-            pg.Blocks().Add(NewTpHeading(i18n.Tr("Revisions and Comments"), 15.0).base.Clone())
-            const rev = NewSheet(i18n.Tr("Revisions"))
-            rev.Add(cells.TextsOf([i18n.Tr("Revision"), i18n.Tr("Date"), i18n.Tr("Author"), i18n.Tr("Change")]), true)
+            const pg = NewTpPage(i18n.TrIn("singularity-atelier", "Revisions"))
+            pg.Blocks().Add(NewTpHeading(i18n.TrIn("singularity-atelier", "Revisions and Comments"), 15.0).base.Clone())
+            const rev = NewSheet(i18n.TrIn("singularity-atelier", "Revisions"))
+            rev.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Revision"), i18n.TrIn("singularity-atelier", "Date"), i18n.TrIn("singularity-atelier", "Author"), i18n.TrIn("singularity-atelier", "Change")]), true)
             for r in tp.Revisions().Items() {
                 rev.Add(cells.TextsOf([format.I32(r.Number()), r.Date(), r.Author(), r.Note()]), false)
             }
             if rev.Rows().Size() > 1 {
                 pg.Blocks().Add(NewTpTable(rev, -1).base.Clone())
             }
-            const com = NewSheet(i18n.Tr("Comments"))
-            com.Add(cells.TextsOf([i18n.Tr("Date"), i18n.Tr("Author"), i18n.Tr("Comment"), i18n.Tr("Status")]), true)
+            const com = NewSheet(i18n.TrIn("singularity-atelier", "Comments"))
+            com.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Date"), i18n.TrIn("singularity-atelier", "Author"), i18n.TrIn("singularity-atelier", "Comment"), i18n.TrIn("singularity-atelier", "Status")]), true)
             for c in tp.Comments().Items() {
-                com.Add(cells.TextsOf([c.Date(), c.Author(), c.Text(), i18n.Tr("Resolved") if c.Resolved() else i18n.Tr("Open")]), false)
+                com.Add(cells.TextsOf([c.Date(), c.Author(), c.Text(), i18n.TrIn("singularity-atelier", "Resolved") if c.Resolved() else i18n.TrIn("singularity-atelier", "Open")]), false)
                 for r2 in c.Replies().Items() {
                     com.Add(cells.TextsOf([r2.Date(), r2.Author(), "  " + r2.Text(), ""]), false)
                 }
@@ -1040,14 +1040,14 @@ struct TechPackLayout implements cells.Handle<TechPackLayout> {
             b.Draw(cr, x0, y, self.Width())
             y += h + b.SpaceAfter()
         }
-        lay.SetText(i18n.Fill2(i18n.Tr("Page %d of %d"), format.I32(index + 1), format.I32(self.Pages().Size())))
+        lay.SetText(i18n.Fill2(i18n.TrIn("singularity-atelier", "Page %d of %d"), format.I32(index + 1), format.I32(self.Pages().Size())))
         const size2 = lay.PixelSize()
         lw = size2.Width
         lh = size2.Height
         cr.MoveTo(x0 + self.Width() - f64.From(lw), y0 + self.Height() - f64.From(lh))
         cr.SetSourceRgb(0.4, 0.4, 0.45)
         lay.Show(cr)
-        lay.SetText(i18n.Tr("Made with Atelier"))
+        lay.SetText(i18n.TrIn("singularity-atelier", "Made with Atelier"))
         cr.MoveTo(x0, y0 + self.Height() - f64.From(lh))
         lay.Show(cr)
         cr.Restore()

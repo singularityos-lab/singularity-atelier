@@ -35,7 +35,7 @@ struct ColorBook implements cells.Handle<ColorBook> {
 
     fn FindCode(self, code String) ColorRef {
         for c in self.Colors().Items() {
-            if c.Code() == code return c
+            if c.Code() == code return c.Clone()
         }
         return NoColorRef()
     }
@@ -96,7 +96,7 @@ fn ColorBookParseGpl(text String, fallbackName String) ColorBook {
 fn ColorBookParseAse(data values.Octets, fallbackName String) Result<ColorBook, values.Fault> {
     const book = NewColorBook(fallbackName)
     if data.Size() < 12 || i32.From(data.At(0)) != 65 || i32.From(data.At(1)) != 83 || i32.From(data.At(2)) != 69 || i32.From(data.At(3)) != 70 {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("Not an Adobe swatch exchange file")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-atelier", "Not an Adobe swatch exchange file")))
     }
     var pos = 8
     const blocks = ColorBookBe32(data, pos)

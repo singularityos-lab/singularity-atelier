@@ -266,7 +266,7 @@ struct ZipWriter implements cells.Handle<ZipWriter> {
             written = values.UlongOfI64(count)
             const got2 = stream.Close(streams.NoCancellable()) else fault { return .Err(fault) }
             payload = mem.StealData()
-            payload.Resize(values.IntOfU64(mem.DataSize()))
+            payload.Resize(mem.DataSize())
             method = 8
         }
         const offset = values.UintOfI32(self.OutData().Size())

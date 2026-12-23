@@ -90,11 +90,11 @@ fn ExportSaveRaster(surf drawing.Picture, path String) Result<bool, values.Fault
     if strings.EndsWith(lower, ".tif") || strings.EndsWith(lower, ".tiff") { kind = "tiff" }
     if strings.EndsWith(lower, ".webp") { kind = "webp" }
     if !ExportFormatAvailable(kind) {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Fill1(i18n.Tr("Saving %s images is not available on this system"), values.Up(kind))))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Fill1(i18n.TrIn("singularity-atelier", "Saving %s images is not available on this system"), values.Up(kind))))
     }
     const raster = ExportToPixbuf(surf, kind == "jpeg")
     const data = encodedRaster(raster, kind) else {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Fill1(i18n.Tr("Saving %s images is not available on this system"), values.Up(kind))))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Fill1(i18n.TrIn("singularity-atelier", "Saving %s images is not available on this system"), values.Up(kind))))
     }
     match gio.FileSetContents(path, data.ToBytes()) {
         Ok: .Ok(true)

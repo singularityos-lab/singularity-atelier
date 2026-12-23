@@ -93,7 +93,7 @@ struct GradeRuleTable implements cells.Handle<GradeRuleTable> {
 
     fn Find(self, number i32) GradeRule {
         for r in self.Rules().Items() {
-            if r.Number() == number return r
+            if r.Number() == number return r.Clone()
         }
         return NoGradeRule()
     }

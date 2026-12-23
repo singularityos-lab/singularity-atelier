@@ -206,7 +206,7 @@ fn SeamlyChild(root xmldoc.Node, name String) xmldoc.Node {
 fn SeamlyReadMeasurements(xmlText String) Result<MeasurementTable, values.Fault> {
     const doc = xmldoc.Parse(xmlText, xmldoc.NoNet() | xmldoc.NoBlanks())
     if doc.IsNull() {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The measurements file is not valid XML")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "The measurements file is not valid XML")))
     }
     const root = doc.Root()
     const t = NewMeasurementTable()
@@ -218,7 +218,7 @@ fn SeamlyReadMeasurements(xmlText String) Result<MeasurementTable, values.Fault>
     const unitToCm = 0.1 if t.Unit() == "mm" else (2.54 if t.Unit() == "inch" else 1.0)
     if rn == "vit" || rn == "smis" {
         t.SetKind(TableKind.Individual)
-        t.SetName(i18n.Tr("Individual"))
+        t.SetName(i18n.TrIn("singularity-atelier", "Individual"))
         const pers = SeamlyChild(root, "personal")
         if !pers.IsNull() {
             t.SetCustomer(cells.Strip(SeamlyTextOf(pers, "given-name") + " " + SeamlyTextOf(pers, "family-name")))
@@ -229,7 +229,7 @@ fn SeamlyReadMeasurements(xmlText String) Result<MeasurementTable, values.Fault>
     } else {
         if rn == "vst" || rn == "smms" {
             t.SetKind(TableKind.Multisize)
-            t.SetName(i18n.Tr("Multisize"))
+            t.SetName(i18n.TrIn("singularity-atelier", "Multisize"))
             const sz = SeamlyChild(root, "size")
             const baseSize = values.ParseReal(SeamlyA(sz, "base", "50")) * unitToCm if !sz.IsNull() else 50.0
             for i in range(-3, 3 + 1, 1) {
@@ -237,7 +237,7 @@ fn SeamlyReadMeasurements(xmlText String) Result<MeasurementTable, values.Fault>
             }
             t.SetBaseSize(shapes.PathDataFmt(baseSize, 1))
         } else {
-            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Tr("This is not a Seamly2D or Valentina measurements file")))
+            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.TrIn("singularity-atelier", "This is not a Seamly2D or Valentina measurements file")))
         }
     }
     const bm = SeamlyChild(root, "body-measurements")
@@ -494,7 +494,7 @@ fn SeamlyKeyOf(c Ctx, internalId String) String {
     const table = c.Ids()
     for key in table.Keys().Items() {
         const entry = table.At(key)
-        if entry == internalId return key
+        if entry == internalId return strings.Copy(key)
     }
     return strings.Copy(internalId)
 }
@@ -637,7 +637,7 @@ fn SeamlyReadOperation(c Ctx, n xmldoc.Node) void {
 }
 
 fn SeamlyReadDetail(c Ctx, n xmldoc.Node) void {
-    const piece = NewPiece(c.Pattern().NewId("d"), SeamlyA(n, "name", i18n.Tr("Piece")))
+    const piece = NewPiece(c.Pattern().NewId("d"), SeamlyA(n, "name", i18n.TrIn("singularity-atelier", "Piece")))
     const v2 = SeamlyA(n, "version", "") == "2"
     var width = values.ParseReal(SeamlyA(n, "width", "1"))
     const saOn = SeamlyA(n, "seamAllowance", "0") == "1" || SeamlyA(n, "seamAllowance", "") == "true" if v2 else SeamlyA(n, "supplement", "0") == "1"
@@ -718,11 +718,11 @@ fn SeamlyReadPattern(xmlText String, &report SeamlyReport, table MeasurementTabl
     report = NewSeamlyReport()
     const doc = xmldoc.Parse(xmlText, xmldoc.NoNet() | xmldoc.NoBlanks())
     if doc.IsNull() {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The pattern file is not valid XML")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "The pattern file is not valid XML")))
     }
     const root = doc.Root()
     if root.Name() != "pattern" {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Tr("This is not a Seamly2D or Valentina pattern")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.TrIn("singularity-atelier", "This is not a Seamly2D or Valentina pattern")))
     }
     const c = NewCtx()
     c.SetReport(report.Clone())

@@ -27,16 +27,16 @@ methods Continuity {
     fn Label(self) String {
         match self {
             G0: {
-                return i18n.Tr("Touching (G0)")
+                return i18n.TrIn("singularity-atelier", "Touching (G0)")
             }
             G1: {
-                return i18n.Tr("Tangent (G1)")
+                return i18n.TrIn("singularity-atelier", "Tangent (G1)")
             }
             G2: {
-                return i18n.Tr("Curvature Continuous (G2)")
+                return i18n.TrIn("singularity-atelier", "Curvature Continuous (G2)")
             }
             _: {
-                return i18n.Tr("Not Connected")
+                return i18n.TrIn("singularity-atelier", "Not Connected")
             }
         }
     }

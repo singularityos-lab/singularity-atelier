@@ -1,0 +1,65 @@
+package main
+
+import sinty.cells
+import sinty.values
+import std.text as strings
+
+fn pluginMain() i32 {
+    const host = PluginHostGetDefault()
+    Check(host.Loaded().Contains("atelier-cut-list"), "sample plugin loaded (" + cells.Join(",", host.Loaded().Copy()) + ")")
+    const p = ProjectCreate("fashion")
+    p.Pattern().Pieces().At(0).SetName("Front, \"left\"")
+    const ex = host.FindExporter("cut-list")
+    Check(!ex.IsNone(), "exporter found")
+    if !ex.IsNone() {
+        Check(values.Must(ex).Title() == "Cut List (CSV)" && values.Must(ex).Suffix() == "csv", "exporter metadata")
+        var failure Option<values.Fault> = .None
+        while true {
+            const made = values.Must(ex).Export(NativeFormatToJson(p)) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const csv = made.Text()
+            const lines = cells.Split(cells.Strip(csv), "\n", 0)
+            Check(lines.At(0) == "piece,code,material,quantity,pair,on_fold", "cut list header")
+            Check(lines.Size() == p.Pattern().Pieces().Size() + 1, "one row per piece")
+            Check(strings.StartsWith(lines.At(1), "\"Front, \"\"left\"\"\","), "names with commas and quotes are quoted: " + lines.At(1))
+            Check(strings.Contains(csv, "Sleeve,03,fabric,2,yes,no"), "pair and quantity columns: " + csv)
+            break
+        }
+        match failure {
+            Some(e): {
+                Check(false, e.Message)
+            }
+            None: {}
+        }
+    }
+    Check(host.RuleProviders().Size() == 1, "grade rule provider found")
+    if host.RuleProviders().Size() == 1 {
+        const provider = host.RuleProviders().At(0)
+        Check(provider.IdValue() == "company-rules" && provider.Title() == "Example Company Rules", "grade rule provider metadata")
+        var failure Option<values.Fault> = .None
+        while true {
+            const rules = provider.Rules(host.PatternJson(p.Pattern())) else fault {
+                failure = .Some(fault)
+                break
+            }
+            AamaImportRules(rules, p.Pattern())
+            const r = p.Pattern().Rules().Find(900)
+            Check(!r.IsNull() && Near(r.Step("40").X, 5.0, 1e-3), "company rule imported from the plugin")
+            break
+        }
+        match failure {
+            Some(e): {
+                Check(false, e.Message)
+            }
+            None: {}
+        }
+    }
+    return Finish("plugin")
+}
+
+test "plugin" {
+    SetFailures(0)
+    if pluginMain() != 0 { panic("plugin failed") }
+}

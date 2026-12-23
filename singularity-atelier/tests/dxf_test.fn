@@ -1,0 +1,222 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import std.format
+import std.text as strings
+
+fn dxfCompare(src Pattern, imported cells.List<Piece>, flavor DxfFlavor) void {
+    const label = "aama" if flavor == DxfFlavor.Aama else "astm"
+    Check(imported.Size() == src.Pieces().Size(), label + ": piece count " + format.I32(imported.Size()))
+    for size in src.Table().Sizes().Items() {
+        const r = src.Evaluate(.Some(strings.Copy(size)))
+        for g in r.Pieces().Items() {
+            var im = NoPiece()
+            for p in imported.Items() {
+                if p.Name() == g.Piece().Name() {
+                    im = p.Clone()
+                }
+            }
+            Check(!im.IsNull(), label + ": piece " + g.Piece().Name() + " imported")
+            if im.IsNull() continue
+            Check(im.FixedSizes().Has(size), label + ": " + g.Piece().Name() + " has size " + size)
+            if !im.FixedSizes().Has(size) continue
+            const fg = values.ValueOr<FixedGeometry>(im.FixedSizes().Get(size), NoFixedGeometry())
+            Check(fg.Cut().Size() == g.Cut().Size(), label + ": " + g.Piece().Name() + " " + size + " cut point count " + format.I32(fg.Cut().Size()) + " vs " + format.I32(g.Cut().Size()))
+            var worst = 0.0
+            var i = 0
+            while i < numeric.MinInt(fg.Cut().Size(), g.Cut().Size()) {
+                worst = numeric.Max(worst, fg.Cut().At(i).Distance(g.Cut().At(i)))
+                i += 1
+            }
+            Check(worst < 0.001, label + ": " + g.Piece().Name() + " " + size + " cut points within 1 micron (" + values.Fixed(worst, 6) + ")")
+            Check(fg.Seam().Size() == g.Seam().Size(), label + ": sew line kept")
+            Check(fg.Notches().Size() == g.Notches().Size(), label + ": notches " + format.I32(fg.Notches().Size()) + " vs " + format.I32(g.Notches().Size()))
+            var i2 = 0
+            while i2 < numeric.MinInt(fg.Notches().Size(), g.Notches().Size()) {
+                Check(fg.Notches().At(i2).At().Distance(g.Notches().At(i2).CutAt()) < 0.001, label + ": notch position")
+                const da = numeric.Abs(turnBetween(fg.Notches().At(i).Angle(), g.Notches().At(i).Angle()))
+                Check(da < 0.001, label + ": notch angle " + values.Fixed(da, 6))
+                i2 += 1
+            }
+            Check(fg.HasGrain() && fg.GrainA().Distance(g.GrainA()) < 0.001 && fg.GrainB().Distance(g.GrainB()) < 0.001, label + ": grain line")
+            Check(im.Quantity() == g.Piece().Quantity(), label + ": quantity")
+            Check(im.OnFold() == g.Piece().OnFold(), label + ": fold")
+        }
+    }
+}
+
+fn dxfRoundTrip(flavor DxfFlavor) void {
+    const p = NewPattern()
+    TshirtPattern(p)
+    const opts = NewAamaExportOptions()
+    opts.SetFlavor(flavor)
+    const text = AamaExport(p, opts)
+    Check(strings.StartsWith(text, "  0\nSECTION"), "dxf starts with a section")
+    Check(strings.Contains(text, "Piece Name: Front") && strings.Contains(text, "Size: 46"), "piece and size annotations")
+    Check(strings.EndsWith(cells.Strip(text), "EOF"), "dxf ends with EOF")
+    var units Option<String> = .None
+    var failure Option<values.Fault> = .None
+    while true {
+        var result String = ""
+        const got = AamaImport(text, &result) else fault {
+            failure = .Some(fault)
+            break
+        }
+        units = .Some(strings.Copy(result))
+        const imported = got.Clone()
+        Check(cells.IsText(units, "METRIC"), "units metric")
+        dxfCompare(p, imported, flavor)
+        const proj = NewProject()
+        const done = AamaImportInto(text, proj, true) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        const res = proj.Pattern().Evaluate(.Some("38"))
+        Check(res.Pieces().Size() == 3, "imported project evaluates three pieces")
+        for g in res.Pieces().Items() {
+            Check(g.Cut().Size() > 3, "imported piece has geometry")
+        }
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Atelier.FormatError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+}
+
+fn dxfEnglishUnits() void {
+    const p = NewPattern()
+    TshirtPattern(p)
+    const opts = NewAamaExportOptions()
+    opts.SetMetric(false)
+    opts.SetAllSizes(false)
+    const text = AamaExport(p, opts)
+    var units Option<String> = .None
+    var failure Option<values.Fault> = .None
+    while true {
+        var result String = ""
+        const got = AamaImport(text, &result) else fault {
+            failure = .Some(fault)
+            break
+        }
+        units = .Some(strings.Copy(result))
+        const imported = got.Clone()
+        Check(cells.IsText(units, "ENGLISH"), "english units detected")
+        const g = p.Evaluate(.None).Pieces().At(0)
+        const fg = values.ValueOr<FixedGeometry>(imported.At(0).FixedSizes().Get(p.ActiveSize()), NoFixedGeometry()) if imported.At(0).FixedSizes().Has(p.ActiveSize()) else imported.At(0).Fixed()
+        Check(fg.Cut().At(0).Distance(g.Cut().At(0)) < 0.01, "inch conversion round trip")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Atelier.FormatError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+}
+
+fn dxfForeignDxf() void {
+    const text = "0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n8\n0\n2\nCOLLAR\n70\n0\n10\n0\n20\n0\n0\nLWPOLYLINE\n8\n1\n90\n4\n70\n1\n10\n0\n20\n0\n10\n100\n20\n0\n10\n100\n20\n50\n10\n0\n20\n50\n0\nPOINT\n8\n4\n10\n50\n20\n0\n50\n270\n0\nPOINT\n8\n13\n10\n30\n20\n25\n0\nLINE\n8\n7\n10\n50\n20\n10\n11\n50\n21\n40\n0\nTEXT\n8\n1\n10\n10\n20\n10\n40\n2\n1\nPiece Name: Collar\n0\nTEXT\n8\n1\n10\n10\n20\n5\n40\n2\n1\nQuantity: 2\n0\nENDBLK\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nINSERT\n8\n0\n2\nCOLLAR\n10\n0\n20\n0\n0\nENDSEC\n0\nEOF\n"
+    var units Option<String> = .None
+    var failure Option<values.Fault> = .None
+    while true {
+        var result String = ""
+        const got = AamaImport(text, &result) else fault {
+            failure = .Some(fault)
+            break
+        }
+        units = .Some(strings.Copy(result))
+        const pieces = got.Clone()
+        Check(pieces.Size() == 1 && pieces.At(0).Name() == "Collar", "lwpolyline block read")
+        const fg = pieces.At(0).Fixed()
+        Check(fg.Cut().Size() == 4, "four boundary points")
+        Check(Near(fg.Cut().At(2).Y, -50.0, 1e-3), "y axis flipped into screen coordinates")
+        Check(fg.Notches().Size() == 1 && fg.Drills().Size() == 1 && fg.HasGrain(), "notch, drill and grain read")
+        Check(pieces.At(0).Quantity() == 2, "quantity read")
+        Check(pieces.At(0).BuiltIn(), "no sew line means allowance built in")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Atelier.FormatError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+}
+
+fn dxfRules() void {
+    const p = NewPattern()
+    TshirtPattern(p)
+    GradingDeriveRules(p, GradingNest(p, cells.NullList<String>()))
+    const rul = AamaExportRules(p, true)
+    Check(strings.StartsWith(rul, "ASTM/D6673/RUL"), "rule file header")
+    const q = NewPattern()
+    q.SetTable(p.Table().Copy())
+    AamaImportRules(rul, q)
+    Check(q.Rules().Rules().Size() == p.Rules().Rules().Size(), "rule count round trip")
+    for r in p.Rules().Rules().Items() {
+        const r2 = q.Rules().Find(r.Number())
+        Check(!r2.IsNull(), "rule " + format.I32(r.Number()) + " present")
+        if r2.IsNull() continue
+        for s in p.Table().Sizes().Items() {
+            Check(r.Step(s).Distance(r2.Step(s)) < 0.001, "rule step round trip")
+        }
+    }
+}
+
+fn dxfHpgl() void {
+    const p = NewPattern()
+    TshirtPattern(p)
+    const r = p.Evaluate(.None)
+    const o = NewOptions()
+    const plt = HpglExport(r, o)
+    Check(strings.StartsWith(plt, "IN;"), "hpgl init")
+    var labels = cells.NullList<String>()
+    const paths = HpglParsePaths(plt, &labels)
+    Check(labels.Size() == 3, "one label per piece")
+    var best = 0.0
+    for pl in paths.Items() {
+        best = numeric.Max(best, shapes.Length(pl.Pts(), false))
+    }
+    var cutLen = 0.0
+    for g in r.Pieces().Items() {
+        cutLen = numeric.Max(cutLen, shapes.Length(g.Cut(), true))
+    }
+    Check(numeric.Abs(best - cutLen) < 1.0, "longest plotted path equals the longest cut line (" + values.Fixed(best, 6) + " vs " + values.Fixed(cutLen, 6) + ")")
+}
+
+fn dxfMain() i32 {
+    dxfRoundTrip(DxfFlavor.Aama)
+    dxfRoundTrip(DxfFlavor.Astm)
+    dxfEnglishUnits()
+    dxfForeignDxf()
+    dxfRules()
+    dxfHpgl()
+    return Finish("dxf")
+}
+
+test "dxf" {
+    SetFailures(0)
+    if dxfMain() != 0 { panic("dxf failed") }
+}
+
+/// The smallest turn between two angles.
+fn turnBetween(left f64, right f64) f64 { left - right - 2.0 * numeric.Pi() * numeric.Round((left - right) / (2.0 * numeric.Pi())) }

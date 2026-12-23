@@ -228,7 +228,7 @@ struct ProductEditor implements cells.Handle<ProductEditor> {
     fn LastCurve(self) Result<PlaneCurve, values.Fault> {
         const curve = self.Model().Sketches().At(self.Model().Sketches().Size() - 1) if self.Model().Sketches().Size() > 0 else NoPlaneCurve()
         if curve.IsNull() || curve.Count() < 2 {
-            return .Err(values.NewFault("Singularity.Apps.Atelier.ProductError.NEEDS_CURVE", i18n.Tr("Draw a curve on a plane first")))
+            return .Err(values.NewFault("Singularity.Apps.Atelier.ProductError.NEEDS_CURVE", i18n.TrIn("singularity-atelier", "Draw a curve on a plane first")))
         }
         return .Ok(curve)
     }
@@ -315,7 +315,7 @@ struct ProductEditor implements cells.Handle<ProductEditor> {
             rows.Add(curve.ToNurbs(16, true))
         }
         if sections.Size() < 2 {
-            return .Err(values.NewFault("Singularity.Apps.Atelier.ProductError.NEEDS_CURVE", i18n.Tr("Draw at least two curves to loft between")))
+            return .Err(values.NewFault("Singularity.Apps.Atelier.ProductError.NEEDS_CURVE", i18n.TrIn("singularity-atelier", "Draw at least two curves to loft between")))
         }
         self.History().Checkpoint()
         self.AddSurface(SurfacesLoft(sections, false), NurbsSurfaceLoft(rows))

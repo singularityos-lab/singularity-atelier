@@ -320,7 +320,7 @@ fn NewBrush(id String, name String, kind BrushKind) Brush {
 
 fn BrushPresets() cells.List<Brush> {
     const l = cells.Handles<Brush>()
-    const pencil = NewBrush("pencil", i18n.Tr("Pencil"), BrushKind.Pencil)
+    const pencil = NewBrush("pencil", i18n.TrIn("singularity-atelier", "Pencil"), BrushKind.Pencil)
     pencil.SetSize(1.2)
     pencil.SetMinSize(0.3)
     pencil.SetOpacity(0.85)
@@ -328,50 +328,50 @@ fn BrushPresets() cells.List<Brush> {
     pencil.SetTiltSize(1.5)
     pencil.SetTexture(0.35)
     l.Add(pencil.Clone())
-    const ink = NewBrush("ink", i18n.Tr("Ink Pen"), BrushKind.Ink)
+    const ink = NewBrush("ink", i18n.TrIn("singularity-atelier", "Ink Pen"), BrushKind.Ink)
     ink.SetSize(1.6)
     ink.SetMinSize(0.25)
     ink.SetVelocityThin(0.4)
     ink.SetPressureCurve(shapes.NewResponseCurve(0.3, 0.1, 0.7, 0.9))
     l.Add(ink.Clone())
-    const tech = NewBrush("technical", i18n.Tr("Technical Pen"), BrushKind.Technical)
+    const tech = NewBrush("technical", i18n.TrIn("singularity-atelier", "Technical Pen"), BrushKind.Technical)
     tech.SetSize(0.5)
     tech.SetMinSize(0.5)
     tech.SetPressureSize(false)
     l.Add(tech.Clone())
-    const marker = NewBrush("marker", i18n.Tr("Design Marker"), BrushKind.Marker)
+    const marker = NewBrush("marker", i18n.TrIn("singularity-atelier", "Design Marker"), BrushKind.Marker)
     marker.SetSize(8.0)
     marker.SetMinSize(6.0)
     marker.SetOpacity(0.35)
     marker.SetHardness(0.95)
     marker.SetTiltSize(0.6)
     l.Add(marker.Clone())
-    const copic = NewBrush("marker-fine", i18n.Tr("Fine Marker"), BrushKind.Marker)
+    const copic = NewBrush("marker-fine", i18n.TrIn("singularity-atelier", "Fine Marker"), BrushKind.Marker)
     copic.SetSize(3.0)
     copic.SetMinSize(1.5)
     copic.SetOpacity(0.45)
     l.Add(copic.Clone())
-    const chisel = NewBrush("marker-chisel", i18n.Tr("Chisel Marker"), BrushKind.Marker)
+    const chisel = NewBrush("marker-chisel", i18n.TrIn("singularity-atelier", "Chisel Marker"), BrushKind.Marker)
     chisel.SetSize(14.0)
     chisel.SetMinSize(4.0)
     chisel.SetOpacity(0.3)
     chisel.SetTiltSize(1.4)
     chisel.SetPressureSize(false)
     l.Add(chisel.Clone())
-    const brushm = NewBrush("marker-brush", i18n.Tr("Brush Marker"), BrushKind.Marker)
+    const brushm = NewBrush("marker-brush", i18n.TrIn("singularity-atelier", "Brush Marker"), BrushKind.Marker)
     brushm.SetSize(9.0)
     brushm.SetMinSize(0.8)
     brushm.SetOpacity(0.4)
     brushm.SetPressureCurve(shapes.NewResponseCurve(0.4, 0.1, 0.8, 0.7))
     l.Add(brushm.Clone())
-    const air = NewBrush("airbrush", i18n.Tr("Airbrush"), BrushKind.Airbrush)
+    const air = NewBrush("airbrush", i18n.TrIn("singularity-atelier", "Airbrush"), BrushKind.Airbrush)
     air.SetSize(24.0)
     air.SetMinSize(8.0)
     air.SetOpacity(0.18)
     air.SetHardness(0.1)
     air.SetPressureOpacity(true)
     l.Add(air.Clone())
-    const eraser = NewBrush("eraser", i18n.Tr("Eraser"), BrushKind.Eraser)
+    const eraser = NewBrush("eraser", i18n.TrIn("singularity-atelier", "Eraser"), BrushKind.Eraser)
     eraser.SetSize(6.0)
     eraser.SetMinSize(2.0)
     l.Add(eraser.Clone())
@@ -1008,14 +1008,14 @@ struct Sketch implements cells.Handle<Sketch> {
             const before = self.NextId()
             self.SetNextId(self.NextId() + 1)
             const id = "l" + format.I32(before)
-            if self.FindLayer(id).IsNull() return id
+            if self.FindLayer(id).IsNull() return strings.Copy(id)
         }
         panic("not reached")
     }
 
     fn FindLayer(self, id String) SketchLayer {
         for l in self.AllLayers().Items() {
-            if l.IdValue() == id return l
+            if l.IdValue() == id return l.Clone()
         }
         return NoSketchLayer()
     }
@@ -1037,7 +1037,7 @@ struct Sketch implements cells.Handle<Sketch> {
 
     fn FindBrush(self, id String) Brush {
         for b in self.Brushes().Items() {
-            if b.IdValue() == id return b
+            if b.IdValue() == id return b.Clone()
         }
         return NoBrush()
     }
@@ -1075,7 +1075,7 @@ fn freshSketch() Sketch {
 
 fn NewSketch() Sketch {
     const made = freshSketch()
-    made.Layers().Add(NewSketchLayer(made.NewId(), i18n.Tr("Layer 1"), LayerKind.Strokes))
+    made.Layers().Add(NewSketchLayer(made.NewId(), i18n.TrIn("singularity-atelier", "Layer 1"), LayerKind.Strokes))
     made
 }
 

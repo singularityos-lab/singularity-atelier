@@ -1,0 +1,475 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.samples
+import sinty.scene
+import sinty.values
+import std.format
+
+fn simStandardBody(pose String) Body {
+    const table = MeasurementTableStandardWomen()
+    const dims = BodyDimsFromTable(table, "38")
+    return BodyBuild(BodyFitFit(dims, "female", 0.0, 0.45), BodyPoseNamed(pose), NoBodyLook())
+}
+
+fn simBody() void {
+    Check(BodyDataGetDefault().Valid(), "avatar data loads")
+    const table = MeasurementTableStandardWomen()
+    const dims = BodyDimsFromTable(table, "38")
+    const t0 = values.MonotonicMicros()
+    const shape = BodyFitFit(dims, "female", 0.0, 0.45)
+    const secs = values.RealOfI64(values.MonotonicMicros() - t0) / 1e6
+    const body = BodyBuild(shape, BodyPoseNamed("a-pose"), NoBodyLook())
+    const m = body.Measures()
+    Check(numeric.Abs(m.Height() - dims.Height()) < 3.0, "height " + values.Fixed(m.Height(), 0) + " wants " + values.Fixed(dims.Height(), 0))
+    Check(numeric.Abs(m.Bust() - dims.Bust()) < 15.0, "bust " + values.Fixed(m.Bust(), 0) + " wants " + values.Fixed(dims.Bust(), 0))
+    Check(numeric.Abs(m.Waist() - dims.Waist()) < 15.0, "waist " + values.Fixed(m.Waist(), 0) + " wants " + values.Fixed(dims.Waist(), 0))
+    Check(numeric.Abs(m.Hip() - dims.Hip()) < 15.0, "hip " + values.Fixed(m.Hip(), 0) + " wants " + values.Fixed(dims.Hip(), 0))
+    Check(numeric.Abs(m.Inseam() - dims.Inseam()) < 30.0, "inseam " + values.Fixed(m.Inseam(), 0) + " wants " + values.Fixed(dims.Inseam(), 0))
+    Check(numeric.Abs(m.Arm() - dims.Arm()) < 25.0, "arm " + values.Fixed(m.Arm(), 0) + " wants " + values.Fixed(dims.Arm(), 0))
+    Check(m.YBust() > m.YWaist() && m.YWaist() > m.YHip() && m.YHip() > m.YCrotch(), "landmarks are ordered")
+    Check(body.Mesh().VertexCount() > 10000 && body.SolidTriangles().Size() > 60000, "mesh has " + format.I32(body.Mesh().VertexCount()) + " vertices")
+    Check(secs < 6.0, "fit takes " + values.Fixed(secs, 2) + " s")
+    var lo = scene.ZeroVec3()
+    var hi = scene.ZeroVec3()
+    discard body.Mesh().Bounds(&lo, &hi)
+    Check(numeric.Abs(lo.Y) < 1.0, "feet on the floor " + values.Fixed(lo.Y, 2))
+    Check(numeric.Abs(lo.X + hi.X) < 6.0, "body is centred " + values.Fixed(lo.X + hi.X, 1))
+    const wl = body.Joint("wrist.L", false, true)
+    const wr = body.Joint("wrist.R", false, true)
+    Check(numeric.Abs(wl.X + wr.X) < 3.0 && numeric.Abs(wl.Y - wr.Y) < 3.0, "arms are symmetric")
+    var ring = cells.NullList<Vec3>()
+    const taped = body.Tape(NewVec3(0.0, m.YWaist(), 200.0), &ring)
+    Check(numeric.Abs(taped - m.Waist()) < 25.0 && ring.Size() == 72, "tape at the waist reads " + values.Fixed(taped, 0) + " for a " + values.Fixed(m.Waist(), 0) + " waist")
+    const styled = NewBodyLook()
+    styled.SetHair("long01")
+    styled.SetShoes(true)
+    styled.SetHat(true)
+    styled.SetGazeX(15.0)
+    const dressed = BodyBuild(shape, BodyPoseNamed("custom"), styled)
+    Check(dressed.Extras().Size() >= 9, "styled avatar has eyes, lips, underwear, hair, shoes and hat (" + format.I32(dressed.Extras().Size()) + " parts)")
+    Check(BodyHairStyles().Size() == 10, "ten hair styles, got " + format.I32(BodyHairStyles().Size()))
+    const tp = BodyBuild(shape, BodyPoseNamed("t-pose"), NoBodyLook())
+    Check(tp.Joint("wrist.L", false, true).Y > wl.Y + 150.0, "t-pose raises the wrists")
+    const relaxed = BodyBuild(shape, BodyPoseNamed("relaxed"), NoBodyLook())
+    Check(relaxed.Joint("wrist.L", false, true).X < wl.X - 80.0, "relaxed pose lowers the arms")
+    const men = MeasurementTableStandardMen()
+    const md = BodyDimsFromTable(men, men.BaseSize())
+    const man = BodyBuild(BodyFitFit(md, "male", 0.0, 0.45), BodyPoseNamed("a-pose"), NoBodyLook())
+    Check(numeric.Abs(man.Measures().Height() - md.Height()) < 3.0, "male height " + values.Fixed(man.Measures().Height(), 0) + " wants " + values.Fixed(md.Height(), 0))
+    Check(numeric.Abs(man.Measures().Bust() - md.Bust()) < 20.0, "male chest " + values.Fixed(man.Measures().Bust(), 0) + " wants " + values.Fixed(md.Bust(), 0))
+    Check(numeric.Abs(man.Measures().Waist() - md.Waist()) < 20.0, "male waist " + values.Fixed(man.Measures().Waist(), 0) + " wants " + values.Fixed(md.Waist(), 0))
+}
+
+fn simChildren() void {
+    for g in cells.TextsOf(["girl", "boy"]).Items() {
+        const table = MeasurementTableStandardFor(g)
+        Check(!table.IsNull() && table.IsStandard() && table.Gender() == g, g + " table exists")
+        for size in cells.TextsOf(["104", "128", "152"]).Items() {
+            const d = BodyDimsFromTable(table, size)
+            const body = BodyBuild(BodyFitFit(d, g, 0.0, 0.45), BodyPoseNamed("a-pose"), NewBodyLook())
+            const m = body.Measures()
+            Check(numeric.Abs(m.Height() - d.Height()) < 3.0, g + " " + size + " height " + values.Fixed(m.Height(), 0) + " wants " + values.Fixed(d.Height(), 0))
+            Check(numeric.Abs(m.Bust() - d.Bust()) < 35.0, g + " " + size + " chest " + values.Fixed(m.Bust(), 0) + " wants " + values.Fixed(d.Bust(), 0))
+            Check(numeric.Abs(m.Waist() - d.Waist()) < 45.0, g + " " + size + " waist " + values.Fixed(m.Waist(), 0) + " wants " + values.Fixed(d.Waist(), 0))
+            Check(numeric.Abs(m.Hip() - d.Hip()) < 35.0, g + " " + size + " hip " + values.Fixed(m.Hip(), 0) + " wants " + values.Fixed(d.Hip(), 0))
+            Check(numeric.Abs(m.Inseam() - d.Inseam()) < 40.0, g + " " + size + " inseam " + values.Fixed(m.Inseam(), 0) + " wants " + values.Fixed(d.Inseam(), 0))
+        }
+    }
+    const p = NewPattern()
+    p.SetTable(MeasurementTableStandardKids(true))
+    TshirtPattern(p)
+    const settings = NewGarmentSettings()
+    settings.SetResolution(16)
+    const kid = BodyBuild(BodyFitFit(BodyDimsFromTable(p.Table(), "128"), "girl", 0.0, 0.45), BodyPoseNamed("a-pose"), NoBodyLook())
+    const sim = NewGarmentSim(p.Evaluate(.Some("128")), settings, kid, true)
+    Check(sim.MinBodyDistance() > 0.0, "child T-shirt starts outside the body " + values.Fixed(sim.MinBodyDistance(), 2))
+    sim.Run(300)
+    Check(sim.MaxSewGap() < 20.0, "child T-shirt seams close to " + values.Fixed(sim.MaxSewGap(), 1) + " mm")
+    Check(sim.MaxStretch() < 0.2, "child T-shirt is not stretched " + values.Fixed(sim.MaxStretch(), 3))
+    Check(sim.MinBodyDistance() > 0.5, "child T-shirt stays outside the body " + values.Fixed(sim.MinBodyDistance(), 2))
+}
+
+fn simAdopt() void {
+    const table = MeasurementTableStandardWomen()
+    const ownValue = BodyBuild(BodyFitFit(BodyDimsFromTable(table, "40"), "female", 0.0, 0.45), BodyPoseNamed("a-pose"), NoBodyLook())
+    const src = MeshFromScene(ownValue.Mesh())
+    for i in range(0, src.Vertices().Size(), 1) {
+        const v Option<Vec3> = .Some(src.Vertices().At(i))
+        src.Vertices().Set(i, .Some(NewVec3(valueVec3(v).X / 1000.0 + 3.0, -valueVec3(v).Z / 1000.0 - 2.0, valueVec3(v).Y / 1000.0 + 0.5)))
+    }
+    const list = cells.Handles<Mesh>()
+    list.Add(src.Clone())
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = BodyAdopt(list, "female") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const body = got.Clone()
+        var lo = scene.ZeroVec3()
+        var hi = scene.ZeroVec3()
+        discard body.Mesh().Bounds(&lo, &hi)
+        Check(body.Imported() && numeric.Abs(hi.Y - ownValue.Measures().Height()) < 15.0, "imported body stands " + values.Fixed(hi.Y, 0) + " mm tall for " + values.Fixed(ownValue.Measures().Height(), 0))
+        Check(numeric.Abs(lo.Y) < 1.0 && numeric.Abs(lo.X + hi.X) < 6.0 && numeric.Abs(lo.Z + hi.Z) < 6.0, "imported body is upright and centred")
+        Check(numeric.Abs(body.Measures().Height() - ownValue.Measures().Height()) < 15.0, "measures follow the imported height")
+        Check(body.SolidTriangles().Size() == src.Triangles().Size() && body.SolidVertices() == src.Vertices().Size(), "the imported mesh is the collider")
+        const arm = BodyBuild(BodyFitFit(BodyDimsFromTable(table, "40"), "female", 0.0, 0.45), BodyPoseNamed("relaxed"), NoBodyLook())
+        const low = cells.Handles<Mesh>()
+        low.Add(MeshFromScene(arm.Mesh()))
+        const got2 = BodyAdopt(low, "female") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const followed = got2.Clone()
+        const want = arm.Joint("wrist.L", true, true)
+        const got3 = followed.Joint("wrist.L", true, true)
+        Check(numeric.Abs(want.X - got3.X) < 45.0 && numeric.Abs(want.Y - got3.Y) < 45.0, "skeleton follows the imported arms, wrist " + values.Fixed(got3.X, 0) + " " + values.Fixed(got3.Y, 0) + " for " + values.Fixed(want.X, 0) + " " + values.Fixed(want.Y, 0))
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, e.Message)
+        }
+        None: {}
+    }
+    const small = cells.Handles<Mesh>()
+    small.Add(NewMesh())
+    var refused = false
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const got = BodyAdopt(small, "female") else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        break
+    }
+    match failure2 {
+        Some(e): {
+            refused = true
+        }
+        None: {}
+    }
+    Check(refused, "an empty file is refused")
+}
+
+fn simFabrics() void {
+    Check(FabricPresetAll().Size() >= 6, "fabric presets")
+    const denim = FabricPresetFind(.Some("denim"))
+    const silk = FabricPresetFind(.Some("silk"))
+    Check(denim.BendWeft() > silk.BendWeft() * 10.0, "denim is much stiffer than silk")
+    Check(FabricPresetFind(.Some("nope")).IdValue() == "cotton", "unknown preset falls back")
+}
+
+fn simMesher() void {
+    var ring = samples.NewDoubles(0)
+    for i in range(0, 10, 1) {
+        ring.Add(f64.From(i * 20))
+        ring.Add(0.0)
+    }
+    for i in range(0, 15, 1) {
+        ring.Add(200.0)
+        ring.Add(f64.From(i * 20))
+    }
+    for i in range(0, 10, 1) {
+        ring.Add(f64.From(200 - i * 20))
+        ring.Add(300.0)
+    }
+    for i in range(0, 15, 1) {
+        ring.Add(0.0)
+        ring.Add(f64.From(300 - i * 20))
+    }
+        const cut = NewCutMesh(ring, ring.Size() / 2, 20.0)
+    const np = cut.Points()
+    const nt = cut.Triangles()
+    Check(nt > 200, "rectangle gives " + format.I32(nt) + " triangles")
+    var area = 0.0
+    var inside = true
+    const used = values.FlagsFilled(np, false)
+    for t in range(0, nt, 1) {
+        const a = cut.Corner(t * 3)
+        const b = cut.Corner(t * 3 + 1)
+        const c = cut.Corner(t * 3 + 2)
+        used.Set(c, true)
+        used.Set(b, used.At(c))
+        used.Set(a, used.At(b))
+        area += numeric.Abs((cut.Point(b * 2) - cut.Point(a * 2)) * (cut.Point(c * 2 + 1) - cut.Point(a * 2 + 1)) - (cut.Point(b * 2 + 1) - cut.Point(a * 2 + 1)) * (cut.Point(c * 2) - cut.Point(a * 2))) / 2.0
+    }
+    for i in range(0, np, 1) {
+        if cut.Point(i * 2) < -1e-6 || cut.Point(i * 2) > 200.0 + 1e-6 || cut.Point(i * 2 + 1) < -1e-6 || cut.Point(i * 2 + 1) > 300.0 + 1e-6 {
+            inside = false
+        }
+    }
+    var allUsed = true
+    for i in range(0, np, 1) {
+        if !used.At(i) {
+            allUsed = false
+        }
+    }
+    Check(Near(area, 60000.0, 1.0), "triangles cover the rectangle " + values.Fixed(area, 1))
+    Check(inside, "points stay inside")
+    Check(allUsed, "every point belongs to a triangle")
+    var kept = true
+    for i in range(0, ring.Size(), 1) {
+        if cut.Point(i) != ring.At(i) {
+            kept = false
+        }
+    }
+    Check(kept, "boundary points come first and unchanged")
+}
+
+fn simCollider() void {
+    const body = simStandardBody("a-pose")
+    const mesh = body.Mesh()
+    const t0 = values.MonotonicMicros()
+    const cloth = NewCloth(true)
+    cloth.Collide(mesh.Positions(), body.SolidVertices(), body.SolidTriangles(), 8.0, 70.0, 0.0)
+    const secs = values.RealOfI64(values.MonotonicMicros() - t0) / 1e6
+    Check(!cloth.IsNull(), "collider builds")
+    Check(secs < 5.0, "collider builds in " + values.Fixed(secs, 2) + " s")
+    const m = body.Measures()
+    const inside = cloth.Distance(NewVec3(0.0, m.YWaist(), 65.0))
+    Check(inside < -40.0, "torso centre is deep inside " + values.Fixed(inside, 1))
+    const front = cloth.Distance(NewVec3(0.0, m.YBust(), 260.0))
+    Check(front > 20.0, "in front of the chest is outside " + values.Fixed(front, 1))
+    var lo = 0.0
+    var hi = 400.0
+    for i in range(0, 40, 1) {
+        const mid = values.Single(values.Single(lo + hi) / 2.0)
+        if cloth.Distance(NewVec3(0.0, m.YWaist(), mid)) < 0.0 {
+            lo = mid
+        } else {
+            hi = mid
+        }
+    }
+    const outward = cloth.Slope(NewVec3(0.0, m.YWaist(), hi + 4.0)).Z
+    Check(outward > 0.7, "gradient points out of the belly " + values.Fixed(outward, 2))
+    Check(cloth.Distance(NewVec3(0.0, m.YWaist(), hi + 10.0)) > 6.0, "distance grows outside")
+    Check(cloth.Distance(NewVec3(700.0, 300.0, 0.0)) > 100.0, "far away is far")
+}
+
+fn simHangingPatch() void {
+    const cloth = NewCloth(true)
+    const fabric = cloth.AddFabric(GarmentSimPhysical(FabricPresetFind("cotton")))
+    const n = 16
+    for j in range(0, n, 1) {
+        for i in range(0, n, 1) {
+            cloth.AddParticle(NewVec3(f64.From(i * 20), 1500.0, f64.From(j * 20)), f64.From(i * 20), f64.From(j * 20), 0)
+        }
+    }
+    var j = 0
+    while j + 1 < n {
+        var i = 0
+        while i + 1 < n {
+            const a = j * n + i
+            cloth.AddTriangle(a, a + 1, a + n, fabric)
+            cloth.AddTriangle(a + 1, a + n + 1, a + n, fabric)
+            i += 1
+        }
+        j += 1
+    }
+    cloth.Finish(0.0)
+    for i in range(0, n, 1) {
+        cloth.Pin(i, true)
+    }
+    for f in range(0, 240, 1) {
+        cloth.Step()
+    }
+    Check(Near(cloth.At(1), 1500.0, 1e-3) && Near(cloth.At(0), 0.0, 1e-3), "pinned corner stays")
+    const low = cloth.At(((n - 1) * n + n / 2) * 3 + 1)
+    Check(low < f64.From(1500 - 280) && low > f64.From(1500 - 330), "free edge hangs " + values.Fixed(1500.0 - low, 0) + " below the pins")
+    const worst = cloth.MostStrain()
+    Check(worst < 0.06, "poplin barely stretches under its own weight " + values.Fixed(worst, 3))
+    Check(cloth.Motion() < 60.0, "patch comes to rest " + values.Fixed(cloth.Motion(), 1))
+}
+
+fn simBending() void {
+    var droop = samples.NewDoubles(0)
+    for id in cells.TextsOf(["silk", "denim"]).Items() {
+        const cloth = NewCloth(true)
+        const fabric = cloth.AddFabric(GarmentSimPhysical(FabricPresetFind(id)))
+        const n = 7
+        for j in range(0, n, 1) {
+            for i in range(0, n, 1) {
+                cloth.AddParticle(NewVec3(f64.From(i * 12), 1000.0, f64.From(j * 12)), f64.From(i * 12), f64.From(j * 12), 0)
+            }
+        }
+        var j = 0
+        while j + 1 < n {
+            var i = 0
+            while i + 1 < n {
+                const a = j * n + i
+                cloth.AddTriangle(a, a + 1, a + n, fabric)
+                cloth.AddTriangle(a + 1, a + n + 1, a + n, fabric)
+                i += 1
+            }
+            j += 1
+        }
+        cloth.Finish(0.0)
+        for j2 in range(0, n, 1) {
+            cloth.Pin(j2 * n, true)
+            cloth.Pin(j2 * n + 1, true)
+        }
+        for f in range(0, 180, 1) {
+            cloth.Step()
+        }
+        droop.Add(values.Single(1000.0 - cloth.At((n / 2 * n + n - 1) * 3 + 1)))
+    }
+    Check(droop.At(0) > droop.At(1) + 12.0, "silk droops more than denim (" + values.Fixed(droop.At(0), 0) + " vs " + values.Fixed(droop.At(1), 0) + " mm)")
+}
+
+fn simGarment() void {
+    const p = NewPattern()
+    TshirtPattern(p)
+    const r = p.Evaluate(.Some("38"))
+    const settings = NewGarmentSettings()
+    settings.SetResolution(20)
+    const body = simStandardBody("a-pose")
+    const sim = NewGarmentSim(r, settings, body, true)
+    Check(sim.Pieces().Size() == 4, "front, back and two sleeves, got " + format.I32(sim.Pieces().Size()))
+    Check(settings.Seams().Size() == 5, "shoulders, sides, underarm and two cap seams, got " + format.I32(settings.Seams().Size()))
+    Check(sim.StitchCount() > 100, "stitches " + format.I32(sim.StitchCount()))
+    Check(sim.MinBodyDistance() > 0.0, "starts outside the body " + values.Fixed(sim.MinBodyDistance(), 2))
+    const gap0 = sim.MaxSewGap()
+    const t0 = values.MonotonicMicros()
+    sim.Run(240)
+    const ms = values.RealOfI64(values.MonotonicMicros() - t0) / 1e3 / 240.0
+    const gap = sim.MaxSewGap()
+    Check(gap < 20.0, "seams closed " + values.Fixed(gap, 1) + " (from " + values.Fixed(gap0, 0) + ")")
+    Check(sim.MaxStretch() < 0.2, "no wild stretching " + values.Fixed(sim.MaxStretch(), 3))
+    Check(sim.MinBodyDistance() > 0.5, "cloth stays outside the body " + values.Fixed(sim.MinBodyDistance(), 2))
+    Check(sim.Motion() < 30.0, "garment settles " + values.Fixed(sim.Motion(), 1))
+    Check(ms < 80.0, values.Fixed(ms, 1) + " ms per frame for " + format.I32(sim.ParticleCount()) + " particles")
+    var hem = numeric.Infinity()
+    var top = 0.0
+    for piece in sim.Pieces().Items() {
+        var lo = scene.ZeroVec3()
+        var hi = scene.ZeroVec3()
+        discard piece.Mesh().Bounds(&lo, &hi)
+        hem = numeric.Min(hem, lo.Y)
+        top = numeric.Max(top, hi.Y)
+    }
+    const m = body.Measures()
+    Check(top > m.YShoulder() && top < m.YNeck() + 60.0, "collar sits at the neck " + values.Fixed(top, 0))
+    Check(hem > m.YCrotch() - 80.0 && hem < m.YWaist(), "hem hangs between waist and thigh " + values.Fixed(hem, 0))
+    const again = NewGarmentSim(r, settings, body, true)
+    again.Run(240)
+    Check(Near(again.MaxSewGap(), gap, 1e-6), "simulation is repeatable")
+    const meshes = sim.ExportMeshes()
+    Check(meshes.Size() == 5 + body.Extras().Size() && meshes.At(meshes.Size() - 1).Triangles().Size() > 0, "export has the body, its parts and four pieces")
+}
+
+fn simSceneMesh() void {
+    const pm = NewProductModel()
+    pm.MakeCube(100.0)
+    const mesh = pm.Subdivided().ToScene(true)
+    Check(mesh.VertexCount() > 0 && mesh.Normals().Size() == mesh.Positions().Size(), "scene mesh has normals")
+    Check(mesh.Scalars().Size() == mesh.VertexCount(), "curvature scalars are filled")
+    var made = scene.ZeroHit()
+    made.Mesh = scene.NoMesh()
+    made.Triangle = -1
+    made.Distance = numeric.Infinity()
+    var hit = made.Clone()
+    var made2 = scene.ZeroRay()
+    made2.Origin = scene.NewVec3(0.0, 0.0, 500.0)
+    made2.Direction = scene.NewVec3(0.0, 0.0, -1.0)
+    const ray = made2
+    Check(mesh.Intersect(ray, &hit) && hit.Point.Z > 0.0 && hit.Point.Z < 100.0, "ray hits the front of the model at " + values.Fixed(hit.Point.Z, 1))
+    var made3 = scene.ZeroHit()
+    made3.Mesh = scene.NoMesh()
+    made3.Triangle = -1
+    made3.Distance = numeric.Infinity()
+    var miss = made3.Clone()
+    var made4 = scene.ZeroRay()
+    made4.Origin = scene.NewVec3(500.0, 500.0, 500.0)
+    made4.Direction = scene.NewVec3(0.0, 0.0, -1.0)
+    const away = made4
+    Check(!mesh.Intersect(away, &miss), "ray beside the model misses")
+    const back = MeshFromScene(mesh)
+    Check(back.Vertices().Size() == mesh.VertexCount() && back.Triangles().Size() == mesh.Triangles().Size(), "round trip keeps the topology")
+}
+
+fn simSubdivision() void {
+    const pm = NewProductModel()
+    pm.MakeCube(100.0)
+    var v = cells.NullList<Vec3>()
+    var f = cells.NullList<cells.List<i32>>()
+    pm.Subdivide(1, &v, &f)
+    Check(v.Size() == 26 && f.Size() == 24, "level 1 counts " + format.I32(v.Size()) + " " + format.I32(f.Size()))
+    pm.Subdivide(2, &v, &f)
+    Check(v.Size() == 98 && f.Size() == 96, "level 2 counts " + format.I32(v.Size()) + " " + format.I32(f.Size()))
+    var maxr = 0.0
+    for p in v.Items() {
+        maxr = numeric.Max(maxr, numeric.Abs(p.X))
+    }
+    Check(maxr < 50.0, "smooth cube shrinks")
+    for face in pm.Faces().Items() {
+        for k in range(0, face.Size(), 1) {
+            pm.SetCrease(face.At(k), face.At((k + 1) % face.Size()), true)
+        }
+    }
+    pm.Subdivide(2, &v, &f)
+    for i in range(0, 8, 1) {
+        Check(v.At(i).Distance(pm.Cage().Vertices().At(i)) < 1e-9, "creased corner stays")
+    }
+    for p2 in v.Items() {
+        var onFace = 0
+        if Near(numeric.Abs(p2.X), 50.0, 1e-6) {
+            onFace += 1
+        }
+        if Near(numeric.Abs(p2.Y), 50.0, 1e-6) {
+            onFace += 1
+        }
+        if Near(numeric.Abs(p2.Z), 50.0, 1e-6) {
+            onFace += 1
+        }
+        Check(onFace >= 1, "fully creased cube keeps flat faces")
+    }
+    const pm2 = NewProductModel()
+    pm2.MakeCube(100.0)
+    const faces0 = pm2.Faces().Size()
+    discard pm2.ExtrudeFace(1, 50.0)
+    Check(pm2.Faces().Size() == faces0 + 4 && pm2.Cage().Vertices().Size() == 12, "extrude adds side faces")
+    Check(Near(pm2.FaceCenter(1).Z, 100.0, 1e-3), "extruded face moved")
+    discard pm2.InsetFace(1, 10.0)
+    Check(pm2.Faces().Size() == faces0 + 8, "inset adds a ring")
+    pm2.DeleteFace(0)
+    const mesh = pm2.Subdivided()
+    Check(mesh.TriangleCount() > 0, "subdivided mesh")
+    const prof = SurfacesBspline(samples.DoublesOf([0.0, 0.0, 40.0, 0.0, 50.0, 60.0, 20.0, 120.0, 0.0, 130.0]), 3, 20)
+    Check(prof.Size() == 42 && Near(prof.At(0), 0.0, 1e-3) && Near(prof.At(prof.Size() - 2), 0.0, 1e-3), "bspline interpolates end points")
+    const rev = SurfacesRevolve(prof, 24, 360.0)
+    Check(rev.Vertices().Size() == 24 * 21, "revolve grid")
+    const ex = SurfacesExtrude(samples.DoublesOf([0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0]), 5.0, true)
+    Check(Near(ex.SurfaceArea(), f64.From(4 * 50 + 200), 1e-6), "extrude area " + values.Fixed(ex.SurfaceArea(), 6))
+    const path = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    for i in range(0, 10 + 1, 1) {
+        path.Add(NewVec3(f64.From(i * 10), 0.0, 0.0))
+    }
+    const sw = SurfacesSweep(samples.DoublesOf([-5.0, -5.0, 5.0, -5.0, 5.0, 5.0, -5.0, 5.0]), path, true)
+    Check(Near(sw.SurfaceArea(), f64.From(40 * 100), 1e-3), "sweep of a square along a line " + values.Fixed(sw.SurfaceArea(), 6))
+    const curve = NewPlaneCurve("xz", 10.0)
+    curve.Add(1.0, 2.0)
+    Check(curve.Point3d(0).Y == 10.0 && curve.Point3d(0).Z == 2.0, "plane curve mapping")
+}
+
+fn simMain() i32 {
+    simFabrics()
+    simMesher()
+    simBody()
+    simChildren()
+    simAdopt()
+    simCollider()
+    simHangingPatch()
+    simBending()
+    simSubdivision()
+    simSceneMesh()
+    simGarment()
+    return Finish("sim")
+}
+
+test "sim" {
+    SetFailures(0)
+    if simMain() != 0 { panic("sim failed") }
+}

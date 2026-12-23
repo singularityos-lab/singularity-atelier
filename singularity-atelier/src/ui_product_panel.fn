@@ -37,7 +37,7 @@ fn NewEdit($run fn() bool) Edit { Edit { cell = cells.NewCell<editData>(editData
 fn runEdit(call fn() bool) bool { call() }
 
 struct buildData {
-    run fn() void
+    run fn() Result<bool, values.Fault>
 }
 
 struct Build implements cells.Handle<Build> {
@@ -51,14 +51,14 @@ struct Build implements cells.Handle<Build> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data buildData) void { runBuild(data.run) }) }
+    fn Call(self) Result<bool, values.Fault> { cells.Read(self.cell, fn(data buildData) Result<bool, values.Fault> { runBuild(data.run) }) }
 }
 
 fn NoBuild() Build { Build { cell = cells.NullCell<buildData>() } }
 
-fn NewBuild($run fn() void) Build { Build { cell = cells.NewCell<buildData>(buildData { run = run }) } }
+fn NewBuild($run fn() Result<bool, values.Fault>) Build { Build { cell = cells.NewCell<buildData>(buildData { run = run }) } }
 
-fn runBuild(call fn() void) void { call() }
+fn runBuild(call fn() Result<bool, values.Fault>) Result<bool, values.Fault> { call() }
 
 struct productPanelData {
     project Project
@@ -242,7 +242,11 @@ struct ProductPanel implements cells.Handle<ProductPanel> {
     fn Build(self, op Build) bool {
         var failure Option<values.Fault> = .None
         while true {
-            op.Call()
+            const done = op.Call() else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
             return true
         }
         match failure {
@@ -261,7 +265,7 @@ struct ProductPanel implements cells.Handle<ProductPanel> {
 
     fn CheckContinuity(self) void {
         if self.Model().Sketches().Size() < 2 {
-            self.EmitMessage(i18n.Tr("Draw at least two curves"))
+            self.EmitMessage(i18n.TrIn("singularity-atelier", "Draw at least two curves"))
             return
         }
         const a = self.Model().Sketches().At(self.Model().Sketches().Size() - 2).ToNurbs(24, false)
@@ -452,14 +456,14 @@ struct ProductPanel implements cells.Handle<ProductPanel> {
         if self.SelectedFace() >= self.Model().Faces().Size() {
             self.SetSelectedFace(-1)
         }
-        self.SelectionRow().SetTitle(i18n.Tr("No Face Selected") if self.SelectedFace() < 0 else i18n.Fill1(i18n.Tr("Face %d Selected"), format.I32(self.SelectedFace() + 1)))
+        self.SelectionRow().SetTitle(i18n.TrIn("singularity-atelier", "No Face Selected") if self.SelectedFace() < 0 else i18n.Fill1(i18n.TrIn("singularity-atelier", "Face %d Selected"), format.I32(self.SelectedFace() + 1)))
         self.View().SetMeshes(self.Scene(), false)
     }
 
     fn ExportAs(self, kind String) void {
         const d = sit.NewFileDialog()
-        d.SetTitle(i18n.Tr("Export"))
-        d.SetInitialName((self.Project().Title() if self.Project().Title() != "" else i18n.Tr("Product")) + "." + ("fbx" if kind == "fbxbin" else strings.Copy(kind)))
+        d.SetTitle(i18n.TrIn("singularity-atelier", "Export"))
+        d.SetInitialName((self.Project().Title() if self.Project().Title() != "" else i18n.TrIn("singularity-atelier", "Product")) + "." + ("fbx" if kind == "fbxbin" else strings.Copy(kind)))
         const owner = self.Clone()
         const kind2 = strings.Copy(kind)
         fibers.Start(fn() void capture(d, $owner, $kind2) {
@@ -476,10 +480,10 @@ struct ProductPanel implements cells.Handle<ProductPanel> {
                 }
                 if kind2 == "stp" {
                     if owner.Model().Nurbs().Size() == 0 && owner.Model().Sketches().Size() == 0 {
-                        owner.EmitMessage(i18n.Tr("Build a surface or draw a curve first"))
+                        owner.EmitMessage(i18n.TrIn("singularity-atelier", "Build a surface or draw a curve first"))
                         return
                     }
-                    const done = StepSave(cells.OrEmpty(file.GetPath()), owner.Project().Title() if owner.Project().Title() != "" else i18n.Tr("Product"), owner.Model().Nurbs(), owner.Model().Curves()) else fault {
+                    const done = StepSave(cells.OrEmpty(file.GetPath()), owner.Project().Title() if owner.Project().Title() != "" else i18n.TrIn("singularity-atelier", "Product"), owner.Model().Nurbs(), owner.Model().Curves()) else fault {
                         failure = .Some(fault)
                         break
                     }
@@ -507,7 +511,7 @@ struct ProductPanel implements cells.Handle<ProductPanel> {
                         }
                     }
                 }
-                owner.EmitMessage(i18n.Fill1(i18n.Tr("Exported %s"), cells.OrEmpty(file.GetBasename())))
+                owner.EmitMessage(i18n.Fill1(i18n.TrIn("singularity-atelier", "Exported %s"), cells.OrEmpty(file.GetBasename())))
                 break
             }
             match failure {
@@ -573,14 +577,14 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
     made.SetProject(project.Clone())
     made.SetEditor(NewProductEditor(project, history))
     made.SetView(viewValue.Clone())
-    const shape = sinty.NewDescribedPreferencesGroup(i18n.Tr("Start From"), i18n.Tr("A primitive replaces the current cage"))
+    const shape = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Start From"), i18n.TrIn("singularity-atelier", "A primitive replaces the current cage"))
     for id in cells.TextsOf(["cube", "cylinder", "sphere"]).Items() {
-        const label = i18n.Tr("Cube") if id == "cube" else (i18n.Tr("Cylinder") if id == "cylinder" else i18n.Tr("Sphere"))
+        const label = i18n.TrIn("singularity-atelier", "Cube") if id == "cube" else (i18n.TrIn("singularity-atelier", "Cylinder") if id == "cylinder" else i18n.TrIn("singularity-atelier", "Sphere"))
         const kind = strings.Copy(id)
         const owner = made.Clone()
         const kind2 = strings.Copy(kind)
         const viewValue2 = viewValue.Clone()
-        made.ActionRow(shape, label, .None, i18n.Tr("Create"), NewEdit(fn() bool capture($owner, $kind2, $viewValue2) {
+        made.ActionRow(shape, label, .None, i18n.TrIn("singularity-atelier", "Create"), NewEdit(fn() bool capture($owner, $kind2, $viewValue2) {
             owner.Editor().Primitive(kind2)
             owner.SetSelectedFace(-1)
             viewValue2.ResetCamera()
@@ -588,16 +592,16 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
         }))
     }
     made.base.base().Append(shape.AsWidget())
-    const car = sinty.NewDescribedPreferencesGroup(i18n.Tr("Vehicle Body"), i18n.Tr("A body with the proportions of a package, ready to reshape."))
+    const car = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Vehicle Body"), i18n.TrIn("singularity-atelier", "A body with the proportions of a package, ready to reshape."))
     var kinds = cells.Texts()
     for k in VehicleTemplateKinds().Items() {
         kinds.Add(VehicleTemplateLabel(k))
     }
-    const kindRow = sinty.NewSelectionRow(i18n.Tr("Package"), values.PlainTexts(kinds), kinds.At(0))
+    const kindRow = sinty.NewSelectionRow(i18n.TrIn("singularity-atelier", "Package"), values.PlainTexts(kinds), kinds.At(0))
     car.AddRow(kindRow.AsWidget())
     const owner = made.Clone()
     const viewValue2 = viewValue.Clone()
-    made.ActionRow(car, i18n.Tr("Body and Wheels"), .Some(i18n.Tr("Replaces the current cage and surfaces")), i18n.Tr("Create"), NewEdit(fn() bool capture(kindRow, $owner, $viewValue2) {
+    made.ActionRow(car, i18n.TrIn("singularity-atelier", "Body and Wheels"), .Some(i18n.TrIn("singularity-atelier", "Replaces the current cage and surfaces")), i18n.TrIn("singularity-atelier", "Create"), NewEdit(fn() bool capture(kindRow, $owner, $viewValue2) {
         var chosen = VehicleTemplateKinds().At(0)
         for k2 in VehicleTemplateKinds().Items() {
             if strings.Equal(VehicleTemplateLabel(k2), kindRow.CurrentValue()) {
@@ -610,10 +614,10 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
         return true
     }))
     made.base.base().Append(car.AsWidget())
-    const views = sinty.NewPreferencesGroup(i18n.Tr("View"))
+    const views = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "View"))
     const viewIds = cells.TextsOf(["perspective", "side", "front", "rear", "top"])
-    const viewLabels = cells.TextsOf([i18n.Tr("Perspective"), i18n.Tr("Side"), i18n.Tr("Front"), i18n.Tr("Rear"), i18n.Tr("Top")])
-    const viewRow = sinty.NewSelectionRow(i18n.Tr("Camera"), values.PlainTexts(viewLabels), viewLabels.At(0))
+    const viewLabels = cells.TextsOf([i18n.TrIn("singularity-atelier", "Perspective"), i18n.TrIn("singularity-atelier", "Side"), i18n.TrIn("singularity-atelier", "Front"), i18n.TrIn("singularity-atelier", "Rear"), i18n.TrIn("singularity-atelier", "Top")])
+    const viewRow = sinty.NewSelectionRow(i18n.TrIn("singularity-atelier", "Camera"), values.PlainTexts(viewLabels), viewLabels.At(0))
     const viewIds2 = viewIds.Clone()
     const viewLabels2 = viewLabels.Clone()
     const owner2 = made.Clone()
@@ -625,7 +629,7 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
         }
     })
     views.AddRow(viewRow.AsWidget())
-    const packageRow = sinty.NewSwitchRow(i18n.Tr("Package Outline"), i18n.Tr("Side profile, wheels and axle lines of the chosen package"), false)
+    const packageRow = sinty.NewSwitchRow(i18n.TrIn("singularity-atelier", "Package Outline"), i18n.TrIn("singularity-atelier", "Side profile, wheels and axle lines of the chosen package"), false)
     packageRow.SetActive(made.ShowPackage())
     const owner3 = made.Clone()
     const viewValue3 = viewValue.Clone()
@@ -635,10 +639,10 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
     })
     views.AddRow(packageRow.AsWidget())
     made.base.base().Append(views.AsWidget())
-    const ops = sinty.NewDescribedPreferencesGroup(i18n.Tr("Edit the Cage"), i18n.Tr("Pick a component, then drag it in the view. Faces move along their normal, Shift moves them freely."))
+    const ops = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Edit the Cage"), i18n.TrIn("singularity-atelier", "Pick a component, then drag it in the view. Faces move along their normal, Shift moves them freely."))
     const compIds = cells.TextsOf(["face", "edge", "vertex"])
-    const compLabels = cells.TextsOf([i18n.Tr("Faces"), i18n.Tr("Edges"), i18n.Tr("Points")])
-    const compRow = sinty.NewSelectionRow(i18n.Tr("Select"), values.PlainTexts(compLabels), compLabels.At(0))
+    const compLabels = cells.TextsOf([i18n.TrIn("singularity-atelier", "Faces"), i18n.TrIn("singularity-atelier", "Edges"), i18n.TrIn("singularity-atelier", "Points")])
+    const compRow = sinty.NewSelectionRow(i18n.TrIn("singularity-atelier", "Select"), values.PlainTexts(compLabels), compLabels.At(0))
     const compIds2 = compIds.Clone()
     const compLabels2 = compLabels.Clone()
     const owner4 = made.Clone()
@@ -652,7 +656,7 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
         viewValue4.base.Base().QueueDraw()
     })
     ops.AddRow(compRow.AsWidget())
-    const symRow = sinty.NewSwitchRow(i18n.Tr("Symmetry"), i18n.Tr("Mirrors every move across the centre plane"), false)
+    const symRow = sinty.NewSwitchRow(i18n.TrIn("singularity-atelier", "Symmetry"), i18n.TrIn("singularity-atelier", "Mirrors every move across the centre plane"), false)
     symRow.SetActive(made.Symmetry())
     const owner5 = made.Clone()
     discard symRow.OnActiveChanged(fn() void capture($owner5, symRow) {
@@ -660,45 +664,45 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
     })
     ops.AddRow(symRow.AsWidget())
     const owner6 = made.Clone()
-    made.ActionRow(ops, i18n.Tr("Insert an Edge Loop"), .Some(i18n.Tr("Cuts the ring of faces across the selected edge")), i18n.Tr("Insert"), NewEdit(fn() bool capture($owner6) {
+    made.ActionRow(ops, i18n.TrIn("singularity-atelier", "Insert an Edge Loop"), .Some(i18n.TrIn("singularity-atelier", "Cuts the ring of faces across the selected edge")), i18n.TrIn("singularity-atelier", "Insert"), NewEdit(fn() bool capture($owner6) {
         if owner6.EdgeA() < 0 || !owner6.Editor().InsertLoop(owner6.EdgeA(), owner6.EdgeB()) return false
         owner6.SetEdgeA(-1)
         owner6.SetEdgeB(-1)
         return true
     }))
-    made.SetSelectionRow(sinty.NewActionRow(i18n.Tr("No Face Selected"), ""))
+    made.SetSelectionRow(sinty.NewActionRow(i18n.TrIn("singularity-atelier", "No Face Selected"), ""))
     ops.AddRow(made.SelectionRow().AsWidget())
-    made.SetAmount(sinty.NewSpinRow(i18n.Tr("Amount"), i18n.Tr("In millimetres"), -500.0, 500.0, 1.0, 30.0))
+    made.SetAmount(sinty.NewSpinRow(i18n.TrIn("singularity-atelier", "Amount"), i18n.TrIn("singularity-atelier", "In millimetres"), -500.0, 500.0, 1.0, 30.0))
     ops.AddRow(made.Amount().AsWidget())
     const owner7 = made.Clone()
-    made.ActionRow(ops, i18n.Tr("Extrude the Face"), .Some(i18n.Tr("Pushes it out by the amount")), i18n.Tr("Extrude"), NewEdit(fn() bool capture($owner7) {
+    made.ActionRow(ops, i18n.TrIn("singularity-atelier", "Extrude the Face"), .Some(i18n.TrIn("singularity-atelier", "Pushes it out by the amount")), i18n.TrIn("singularity-atelier", "Extrude"), NewEdit(fn() bool capture($owner7) {
         owner7.Editor().ExtrudeFace(owner7.SelectedFace(), owner7.Amount().Spin.GetValue())
     }))
     const owner8 = made.Clone()
-    made.ActionRow(ops, i18n.Tr("Inset the Face"), .Some(i18n.Tr("Adds a smaller face inside it")), i18n.Tr("Inset"), NewEdit(fn() bool capture($owner8) {
+    made.ActionRow(ops, i18n.TrIn("singularity-atelier", "Inset the Face"), .Some(i18n.TrIn("singularity-atelier", "Adds a smaller face inside it")), i18n.TrIn("singularity-atelier", "Inset"), NewEdit(fn() bool capture($owner8) {
         owner8.Editor().InsetFace(owner8.SelectedFace(), owner8.Amount().Spin.GetValue())
     }))
     const owner9 = made.Clone()
-    made.ActionRow(ops, i18n.Tr("Sharp Edges"), .Some(i18n.Tr("Creases the edges of the face")), i18n.Tr("Sharpen"), NewEdit(fn() bool capture($owner9) {
+    made.ActionRow(ops, i18n.TrIn("singularity-atelier", "Sharp Edges"), .Some(i18n.TrIn("singularity-atelier", "Creases the edges of the face")), i18n.TrIn("singularity-atelier", "Sharpen"), NewEdit(fn() bool capture($owner9) {
         owner9.Editor().CreaseFace(owner9.SelectedFace(), true)
     }))
     const owner10 = made.Clone()
-    made.ActionRow(ops, i18n.Tr("Smooth Edges"), .Some(i18n.Tr("Removes the creases of the face")), i18n.Tr("Smooth"), NewEdit(fn() bool capture($owner10) {
+    made.ActionRow(ops, i18n.TrIn("singularity-atelier", "Smooth Edges"), .Some(i18n.TrIn("singularity-atelier", "Removes the creases of the face")), i18n.TrIn("singularity-atelier", "Smooth"), NewEdit(fn() bool capture($owner10) {
         owner10.Editor().CreaseFace(owner10.SelectedFace(), false)
     }))
-    made.SetMoveX(sinty.NewSpinRow(i18n.Tr("Move X"), "", -1000.0, 1000.0, 1.0, 0.0))
-    made.SetMoveY(sinty.NewSpinRow(i18n.Tr("Move Y"), "", -1000.0, 1000.0, 1.0, 0.0))
-    made.SetMoveZ(sinty.NewSpinRow(i18n.Tr("Move Z"), "", -1000.0, 1000.0, 1.0, 0.0))
+    made.SetMoveX(sinty.NewSpinRow(i18n.TrIn("singularity-atelier", "Move X"), "", -1000.0, 1000.0, 1.0, 0.0))
+    made.SetMoveY(sinty.NewSpinRow(i18n.TrIn("singularity-atelier", "Move Y"), "", -1000.0, 1000.0, 1.0, 0.0))
+    made.SetMoveZ(sinty.NewSpinRow(i18n.TrIn("singularity-atelier", "Move Z"), "", -1000.0, 1000.0, 1.0, 0.0))
     ops.AddRow(made.MoveX().AsWidget())
     ops.AddRow(made.MoveY().AsWidget())
     ops.AddRow(made.MoveZ().AsWidget())
     const owner11 = made.Clone()
-    made.ActionRow(ops, i18n.Tr("Move the Face"), .Some(i18n.Tr("By the X, Y and Z offsets")), i18n.Tr("Move"), NewEdit(fn() bool capture($owner11) {
+    made.ActionRow(ops, i18n.TrIn("singularity-atelier", "Move the Face"), .Some(i18n.TrIn("singularity-atelier", "By the X, Y and Z offsets")), i18n.TrIn("singularity-atelier", "Move"), NewEdit(fn() bool capture($owner11) {
         owner11.Editor().MoveFace(owner11.SelectedFace(), NewVec3(owner11.MoveX().Spin.GetValue(), owner11.MoveY().Spin.GetValue(), owner11.MoveZ().Spin.GetValue()))
     }))
-    const delRow = sinty.NewActionRow(i18n.Tr("Delete the Face"), i18n.Tr("Leaves an opening in the cage"))
+    const delRow = sinty.NewActionRow(i18n.TrIn("singularity-atelier", "Delete the Face"), i18n.TrIn("singularity-atelier", "Leaves an opening in the cage"))
     const owner12 = made.Clone()
-    const delBtn = made.ActionButton(i18n.Tr("Delete"), NewEdit(fn() bool capture($owner12) {
+    const delBtn = made.ActionButton(i18n.TrIn("singularity-atelier", "Delete"), NewEdit(fn() bool capture($owner12) {
         if !owner12.Editor().DeleteFace(owner12.SelectedFace()) return false
         owner12.SetSelectedFace(-1)
         return true
@@ -707,8 +711,8 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
     delRow.AddSuffix(delBtn)
     ops.AddRow(delRow.AsWidget())
     made.base.base().Append(ops.AsWidget())
-    const look = sinty.NewPreferencesGroup(i18n.Tr("Surface"))
-    made.SetLevelRow(sinty.NewSpinRow(i18n.Tr("Smoothness"), i18n.Tr("Subdivision levels"), 0.0, 4.0, 1.0, f64.From(made.Model().Levels())))
+    const look = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Surface"))
+    made.SetLevelRow(sinty.NewSpinRow(i18n.TrIn("singularity-atelier", "Smoothness"), i18n.TrIn("singularity-atelier", "Subdivision levels"), 0.0, 4.0, 1.0, f64.From(made.Model().Levels())))
     const owner13 = made.Clone()
     discard made.LevelRow().Spin.OnValueChanged(fn() void capture($owner13) {
         if !owner13.Syncing() && owner13.Editor().SetLevels(values.IntOfF64(owner13.LevelRow().Spin.GetValue())) {
@@ -720,7 +724,7 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
     for m in ProductModelMaterials().Items() {
         labels.Add(ProductModelMaterialLabel(m))
     }
-    made.SetMaterialRow(sinty.NewSelectionRow(i18n.Tr("Material"), values.PlainTexts(labels), ProductModelMaterialLabel(made.Model().Material())))
+    made.SetMaterialRow(sinty.NewSelectionRow(i18n.TrIn("singularity-atelier", "Material"), values.PlainTexts(labels), ProductModelMaterialLabel(made.Model().Material())))
     const owner14 = made.Clone()
     discard made.MaterialRow().OnSelected(fn(label String) void capture($owner14) {
         if owner14.Syncing() return
@@ -732,8 +736,8 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
     })
     look.AddRow(made.MaterialRow().AsWidget())
     const shadings = cells.TextsOf(["material", "zebra", "curvature", "wireframe"])
-    const shadingLabels = cells.TextsOf([i18n.Tr("Material"), i18n.Tr("Zebra"), i18n.Tr("Curvature"), i18n.Tr("Mesh")])
-    const analysisRow = sinty.NewSelectionRow(i18n.Tr("Analysis"), values.PlainTexts(shadingLabels), shadingLabels.At(0))
+    const shadingLabels = cells.TextsOf([i18n.TrIn("singularity-atelier", "Material"), i18n.TrIn("singularity-atelier", "Zebra"), i18n.TrIn("singularity-atelier", "Curvature"), i18n.TrIn("singularity-atelier", "Mesh")])
+    const analysisRow = sinty.NewSelectionRow(i18n.TrIn("singularity-atelier", "Analysis"), values.PlainTexts(shadingLabels), shadingLabels.At(0))
     const shadings2 = shadings.Clone()
     const shadingLabels2 = shadingLabels.Clone()
     const viewValue5 = viewValue.Clone()
@@ -746,86 +750,90 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
     })
     look.AddRow(analysisRow.AsWidget())
     made.base.base().Append(look.AsWidget())
-    const sketch = sinty.NewDescribedPreferencesGroup(i18n.Tr("Sketch on Planes"), i18n.Tr("Draw curves on a plane, then build surfaces from them"))
-    made.SetPlaneSwitch(DialogsChoiceRow(sketch, i18n.Tr("Plane"), cells.TextsOf([i18n.Tr("Front"), i18n.Tr("Side"), i18n.Tr("Top")]), 0))
+    const sketch = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Sketch on Planes"), i18n.TrIn("singularity-atelier", "Draw curves on a plane, then build surfaces from them"))
+    made.SetPlaneSwitch(DialogsChoiceRow(sketch, i18n.TrIn("singularity-atelier", "Plane"), cells.TextsOf([i18n.TrIn("singularity-atelier", "Front"), i18n.TrIn("singularity-atelier", "Side"), i18n.TrIn("singularity-atelier", "Top")]), 0))
     const owner15 = made.Clone()
     discard made.PlaneSwitch().OnNotify("selected", fn() void capture($owner15) {
         owner15.UpdatePlane()
     })
-    made.SetPlaneOffset(sinty.NewSpinRow(i18n.Tr("Plane Offset"), i18n.Tr("In millimetres"), -2000.0, 2000.0, 5.0, 0.0))
+    made.SetPlaneOffset(sinty.NewSpinRow(i18n.TrIn("singularity-atelier", "Plane Offset"), i18n.TrIn("singularity-atelier", "In millimetres"), -2000.0, 2000.0, 5.0, 0.0))
     const owner16 = made.Clone()
     discard made.PlaneOffset().Spin.OnValueChanged(fn() void capture($owner16) {
         owner16.UpdatePlane()
     })
     sketch.AddRow(made.PlaneOffset().AsWidget())
-    made.SetDrawRow(sinty.NewSwitchRow(i18n.Tr("Draw on the Plane"), i18n.Tr("Drag in the view to draw a curve"), false))
+    made.SetDrawRow(sinty.NewSwitchRow(i18n.TrIn("singularity-atelier", "Draw on the Plane"), i18n.TrIn("singularity-atelier", "Drag in the view to draw a curve"), false))
     const owner17 = made.Clone()
     discard made.DrawRow().Switch.OnNotify("active", fn() void capture($owner17) {
         owner17.UpdatePlane()
     })
     sketch.AddRow(made.DrawRow().AsWidget())
-    made.SetCircleRadius(sinty.NewSpinRow(i18n.Tr("Circle Radius"), i18n.Tr("In millimetres"), 1.0, 2000.0, 1.0, 60.0))
+    made.SetCircleRadius(sinty.NewSpinRow(i18n.TrIn("singularity-atelier", "Circle Radius"), i18n.TrIn("singularity-atelier", "In millimetres"), 1.0, 2000.0, 1.0, 60.0))
     sketch.AddRow(made.CircleRadius().AsWidget())
     const owner18 = made.Clone()
-    made.ActionRow(sketch, i18n.Tr("Exact Circle"), .Some(i18n.Tr("Rational, on the plane")), i18n.Tr("Add"), NewEdit(fn() bool capture($owner18) {
+    made.ActionRow(sketch, i18n.TrIn("singularity-atelier", "Exact Circle"), .Some(i18n.TrIn("singularity-atelier", "Rational, on the plane")), i18n.TrIn("singularity-atelier", "Add"), NewEdit(fn() bool capture($owner18) {
         owner18.Editor().AddCircle(ProductPanelPlanes().At(values.IntOfU32(owner18.PlaneSwitch().Selected())), owner18.PlaneOffset().Spin.GetValue(), owner18.CircleRadius().Spin.GetValue())
         return true
     }))
     const owner19 = made.Clone()
-    made.ActionRow(sketch, i18n.Tr("Last Curve"), .Some(i18n.Tr("Removes the curve drawn last")), i18n.Tr("Remove"), NewEdit(fn() bool capture($owner19) {
+    made.ActionRow(sketch, i18n.TrIn("singularity-atelier", "Last Curve"), .Some(i18n.TrIn("singularity-atelier", "Removes the curve drawn last")), i18n.TrIn("singularity-atelier", "Remove"), NewEdit(fn() bool capture($owner19) {
         owner19.Editor().RemoveLastCurve()
     }))
-    const contRow = sinty.NewActionRow(i18n.Tr("Continuity"), i18n.Tr("Between the last two curves"))
-    const check = sit.NewButtonWithLabel(i18n.Tr("Check"))
+    const contRow = sinty.NewActionRow(i18n.TrIn("singularity-atelier", "Continuity"), i18n.TrIn("singularity-atelier", "Between the last two curves"))
+    const check = sit.NewButtonWithLabel(i18n.TrIn("singularity-atelier", "Check"))
     check.SetValign(sit.Align.Center)
     const owner20 = made.Clone()
     discard check.OnClicked(fn() void capture($owner20) { discard owner20.CheckContinuity() })
     contRow.AddSuffix(check)
     sketch.AddRow(contRow.AsWidget())
-    made.SetCombRow(sinty.NewSwitchRow(i18n.Tr("Curvature Combs"), i18n.Tr("Curvature along each curve"), false))
+    made.SetCombRow(sinty.NewSwitchRow(i18n.TrIn("singularity-atelier", "Curvature Combs"), i18n.TrIn("singularity-atelier", "Curvature along each curve"), false))
     const owner21 = made.Clone()
     discard made.CombRow().Switch.OnNotify("active", fn() void capture($owner21) {
         owner21.Refresh()
     })
     sketch.AddRow(made.CombRow().AsWidget())
     made.base.base().Append(sketch.AsWidget())
-    const surf = sinty.NewDescribedPreferencesGroup(i18n.Tr("Build Surfaces"), i18n.Tr("Revolve, extrude and sweep use the last curve, loft joins all curves"))
-    made.SetRadiusRow(sinty.NewSpinRow(i18n.Tr("Depth or Diameter"), i18n.Tr("In millimetres"), 1.0, 2000.0, 1.0, 40.0))
+    const surf = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Build Surfaces"), i18n.TrIn("singularity-atelier", "Revolve, extrude and sweep use the last curve, loft joins all curves"))
+    made.SetRadiusRow(sinty.NewSpinRow(i18n.TrIn("singularity-atelier", "Depth or Diameter"), i18n.TrIn("singularity-atelier", "In millimetres"), 1.0, 2000.0, 1.0, 40.0))
     surf.AddRow(made.RadiusRow().AsWidget())
     const owner23 = made.Clone()
-    made.ActionRow(surf, i18n.Tr("Surface of Revolution"), .Some(i18n.Tr("Turns the last curve around the vertical axis")), i18n.Tr("Revolve"), NewEdit(fn() bool capture($owner23) {
+    made.ActionRow(surf, i18n.TrIn("singularity-atelier", "Surface of Revolution"), .Some(i18n.TrIn("singularity-atelier", "Turns the last curve around the vertical axis")), i18n.TrIn("singularity-atelier", "Revolve"), NewEdit(fn() bool capture($owner23) {
         const owner22 = owner23.Clone()
-        owner23.Build(NewBuild(fn() void capture($owner22) {
-            const done = owner22.Editor().Revolve() else fault { panic(fault.Message) }
+        owner23.Build(NewBuild(fn() Result<bool, values.Fault> capture($owner22) {
+            const done = owner22.Editor().Revolve() else fault { return .Err(fault) }
             discard done
+            .Ok(true)
         }))
     }))
     const owner25 = made.Clone()
-    made.ActionRow(surf, i18n.Tr("Extrusion"), .Some(i18n.Tr("Pulls the last curve by the depth")), i18n.Tr("Extrude"), NewEdit(fn() bool capture($owner25) {
+    made.ActionRow(surf, i18n.TrIn("singularity-atelier", "Extrusion"), .Some(i18n.TrIn("singularity-atelier", "Pulls the last curve by the depth")), i18n.TrIn("singularity-atelier", "Extrude"), NewEdit(fn() bool capture($owner25) {
         const owner24 = owner25.Clone()
-        owner25.Build(NewBuild(fn() void capture($owner24) {
-            const done = owner24.Editor().Extrude(owner24.RadiusRow().Spin.GetValue()) else fault { panic(fault.Message) }
+        owner25.Build(NewBuild(fn() Result<bool, values.Fault> capture($owner24) {
+            const done = owner24.Editor().Extrude(owner24.RadiusRow().Spin.GetValue()) else fault { return .Err(fault) }
             discard done
+            .Ok(true)
         }))
     }))
     const owner27 = made.Clone()
-    made.ActionRow(surf, i18n.Tr("Sweep"), .Some(i18n.Tr("Moves a circle of the diameter along the last curve")), i18n.Tr("Sweep"), NewEdit(fn() bool capture($owner27) {
+    made.ActionRow(surf, i18n.TrIn("singularity-atelier", "Sweep"), .Some(i18n.TrIn("singularity-atelier", "Moves a circle of the diameter along the last curve")), i18n.TrIn("singularity-atelier", "Sweep"), NewEdit(fn() bool capture($owner27) {
         const owner26 = owner27.Clone()
-        owner27.Build(NewBuild(fn() void capture($owner26) {
-            const done = owner26.Editor().Sweep(owner26.RadiusRow().Spin.GetValue()) else fault { panic(fault.Message) }
+        owner27.Build(NewBuild(fn() Result<bool, values.Fault> capture($owner26) {
+            const done = owner26.Editor().Sweep(owner26.RadiusRow().Spin.GetValue()) else fault { return .Err(fault) }
             discard done
+            .Ok(true)
         }))
     }))
     const owner29 = made.Clone()
-    made.ActionRow(surf, i18n.Tr("Loft"), .Some(i18n.Tr("Joins all curves with one surface")), i18n.Tr("Loft"), NewEdit(fn() bool capture($owner29) {
+    made.ActionRow(surf, i18n.TrIn("singularity-atelier", "Loft"), .Some(i18n.TrIn("singularity-atelier", "Joins all curves with one surface")), i18n.TrIn("singularity-atelier", "Loft"), NewEdit(fn() bool capture($owner29) {
         const owner28 = owner29.Clone()
-        owner29.Build(NewBuild(fn() void capture($owner28) {
-            const done = owner28.Editor().Loft() else fault { panic(fault.Message) }
+        owner29.Build(NewBuild(fn() Result<bool, values.Fault> capture($owner28) {
+            const done = owner28.Editor().Loft() else fault { return .Err(fault) }
             discard done
+            .Ok(true)
         }))
     }))
     const owner30 = made.Clone()
-    made.ActionRow(surf, i18n.Tr("Built Surfaces"), .Some(i18n.Tr("Removes every built surface")), i18n.Tr("Clear"), NewEdit(fn() bool capture($owner30) {
+    made.ActionRow(surf, i18n.TrIn("singularity-atelier", "Built Surfaces"), .Some(i18n.TrIn("singularity-atelier", "Removes every built surface")), i18n.TrIn("singularity-atelier", "Clear"), NewEdit(fn() bool capture($owner30) {
         owner30.Editor().ClearSurfaces()
     }))
     made.base.base().Append(surf.AsWidget())

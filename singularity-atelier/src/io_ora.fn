@@ -107,11 +107,11 @@ fn OraFormatImport(data values.Octets, target Sketch) Result<cells.List<SketchLa
     const got2 = zip.ReadText("stack.xml") else fault { return .Err(fault) }
     const xml = cells.CopyOption(got2)
     if xml.IsNone() {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The OpenRaster file has no layer list")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "The OpenRaster file has no layer list")))
     }
     const doc = xmldoc.Parse(cells.OrEmpty(xml), xmldoc.NoNet())
     if doc.IsNull() {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The OpenRaster layer list is damaged")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "The OpenRaster layer list is damaged")))
     }
     const result = cells.Handles<SketchLayer>()
     const done = OraFormatCollect(doc.Root(), zip, target, result) else fault { return .Err(fault) }
@@ -136,7 +136,7 @@ fn OraFormatCollect(n xmldoc.Node, zip ZipReader, target Sketch, outList cells.L
                     c = c.Next()
                     continue
                 }
-                const l = NewSketchLayer(target.NewId(), cells.Or(c.Prop("name"), i18n.Tr("Layer")), LayerKind.Image)
+                const l = NewSketchLayer(target.NewId(), cells.Or(c.Prop("name"), i18n.TrIn("singularity-atelier", "Layer")), LayerKind.Image)
                 const got = zip.Read(cells.OrEmpty(src)) else fault { return .Err(fault) }
                 l.SetImageData(got.Copy())
                 l.SetImageName(values.BaseName(cells.OrEmpty(src)))

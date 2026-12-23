@@ -99,14 +99,14 @@ struct DigitizeDialog implements cells.Handle<DigitizeDialog> {
 
     fn Update(self) void {
         const n = self.Dig().Markers().Size()
-        self.Hint().SetTitle(i18n.Tr("Mark the Reference") if n < 4 else (i18n.Tr("Trace the Piece") if self.Outline().IsNull() else i18n.Tr("Piece Traced")))
+        self.Hint().SetTitle(i18n.TrIn("singularity-atelier", "Mark the Reference") if n < 4 else (i18n.TrIn("singularity-atelier", "Trace the Piece") if self.Outline().IsNull() else i18n.TrIn("singularity-atelier", "Piece Traced")))
         if n < 4 {
-            self.Hint().SetSubtitle(i18n.Fill1(i18n.Tr("Click the %s corner of the reference rectangle."), (i18n.Tr("top left") if n == 0 else (i18n.Tr("top right") if n == 1 else (i18n.Tr("bottom right") if n == 2 else i18n.Tr("bottom left"))))))
+            self.Hint().SetSubtitle(i18n.Fill1(i18n.TrIn("singularity-atelier", "Click the %s corner of the reference rectangle."), (i18n.TrIn("singularity-atelier", "top left") if n == 0 else (i18n.TrIn("singularity-atelier", "top right") if n == 1 else (i18n.TrIn("singularity-atelier", "bottom right") if n == 2 else i18n.TrIn("singularity-atelier", "bottom left"))))))
         } else {
             if self.Outline().IsNull() {
-                self.Hint().SetSubtitle(i18n.Tr("Click inside the pattern piece to trace it."))
+                self.Hint().SetSubtitle(i18n.TrIn("singularity-atelier", "Click inside the pattern piece to trace it."))
             } else {
-                self.Hint().SetSubtitle(i18n.Fill2(i18n.Tr("%s by %s mm. Click another spot to trace again."), shapes.PathDataFmt(self.BoundsMm().W, 0), shapes.PathDataFmt(self.BoundsMm().H, 0)))
+                self.Hint().SetSubtitle(i18n.Fill2(i18n.TrIn("singularity-atelier", "%s by %s mm. Click another spot to trace again."), shapes.PathDataFmt(self.BoundsMm().W, 0), shapes.PathDataFmt(self.BoundsMm().H, 0)))
             }
         }
         self.Add().SetSensitive(!self.Outline().IsNull())
@@ -206,7 +206,7 @@ struct DigitizeDialog implements cells.Handle<DigitizeDialog> {
         for i in range(0, self.Outline().Size(), 1) {
             shifted.Set(i, shapes.NewPoint(self.Outline().At(i).X - b.X, self.Outline().At(i).Y - b.Y))
         }
-        const pc = SolidFixedPiece(pattern, cells.Strip(self.Name().GetText()) if cells.Strip(self.Name().GetText()) != "" else i18n.Tr("Traced Piece"), shifted, self.Sa().GetValue())
+        const pc = SolidFixedPiece(pattern, cells.Strip(self.Name().GetText()) if cells.Strip(self.Name().GetText()) != "" else i18n.TrIn("singularity-atelier", "Traced Piece"), shifted, self.Sa().GetValue())
         const r0 = PatternRendererPiecesBounds(pattern.Evaluate(.None), true)
         pc.SetPlaceX(0.0 if r0.IsEmpty() else r0.X2() + 50.0)
         self.Win().Project().Touch("pattern")
@@ -238,18 +238,16 @@ fn digitizeDialogFields() digitizeDialogData {
     }
 }
 
-fn freshDigitizeDialog() DigitizeDialog {
-    const base = unported("ui_digitize_dialog.vala", "base widget Singularity.Widgets.AppDialog")
+fn freshDigitizeDialog(win AtelierWindow) DigitizeDialog {
+    const base = sinty.NewApplicationDialog(.None, "", 460, true)
     DigitizeDialog { native = .Some(base) cell = cells.NewCell(digitizeDialogFields()) }
 }
 
 fn NewDigitizeDialog(win AtelierWindow, photo drawing.Picture) DigitizeDialog {
-    const made = freshDigitizeDialog()
-    unported("24", "base constructor")
+    const made = freshDigitizeDialog(win)
     made.SetWin(win.Clone())
     made.SetDig(NewDigitizer(photo))
-    made.base().Window.SetTitle(i18n.Tr("Pattern from Photo"))
-    made.base().Window.SetTransientFor(win.Clone())
+    made.base().Window.SetTitle(i18n.TrIn("singularity-atelier", "Pattern from Photo"))
     made.base().Window.SetDefaultSize(980, 720)
     const box = sit.NewBox(sit.Orientation.Horizontal, 12)
     box.SetMarginStart(18)
@@ -268,9 +266,9 @@ fn NewDigitizeDialog(win AtelierWindow, photo drawing.Picture) DigitizeDialog {
     box.Append(made.Area())
     const side = sit.NewBox(sit.Orientation.Vertical, 12)
     side.SetSizeRequest(300, -1)
-    const sg = sinty.NewPreferencesGroup(i18n.Tr("Tracing"))
-    made.SetHint(sinty.NewActionRow(i18n.Tr("Mark the Reference"), ""))
-    const reset = sit.NewButtonWithLabel(i18n.Tr("Mark Again"))
+    const sg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Tracing"))
+    made.SetHint(sinty.NewActionRow(i18n.TrIn("singularity-atelier", "Mark the Reference"), ""))
+    const reset = sit.NewButtonWithLabel(i18n.TrIn("singularity-atelier", "Mark Again"))
     reset.SetValign(sit.Align.Center)
     const owner3 = made.Clone()
     discard reset.OnClicked(fn() void capture($owner3) {
@@ -281,13 +279,13 @@ fn NewDigitizeDialog(win AtelierWindow, photo drawing.Picture) DigitizeDialog {
     made.Hint().AddSuffix(reset)
     sg.AddRow(made.Hint().AsWidget())
     side.Append(sg.AsWidget())
-    const g = sinty.NewDescribedPreferencesGroup(i18n.Tr("Reference"), i18n.Tr("A rectangle of known size in the photo, such as a sheet of paper or a cutting mat"))
-    made.SetRefW(DialogsSpinRow(g, i18n.Tr("Width"), 10.0, 3000.0, 1.0, 297.0, 0, .Some(i18n.Tr("Millimetres"))))
-    made.SetRefH(DialogsSpinRow(g, i18n.Tr("Height"), 10.0, 3000.0, 1.0, 210.0, 0, .Some(i18n.Tr("Millimetres"))))
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Reference"), i18n.TrIn("singularity-atelier", "A rectangle of known size in the photo, such as a sheet of paper or a cutting mat"))
+    made.SetRefW(DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Width"), 10.0, 3000.0, 1.0, 297.0, 0, .Some(i18n.TrIn("singularity-atelier", "Millimetres"))))
+    made.SetRefH(DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Height"), 10.0, 3000.0, 1.0, 210.0, 0, .Some(i18n.TrIn("singularity-atelier", "Millimetres"))))
     side.Append(g.AsWidget())
-    const pg = sinty.NewPreferencesGroup(i18n.Tr("Piece"))
-    made.SetName(DialogsEntryRow(pg, i18n.Tr("Name"), i18n.Tr("Traced Piece"), .None))
-    made.SetSa(DialogsSpinRow(pg, i18n.Tr("Seam Allowance"), 0.0, 50.0, 0.5, 0.0, 1, .Some(i18n.Tr("Millimetres, zero when the paper includes it"))))
+    const pg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Piece"))
+    made.SetName(DialogsEntryRow(pg, i18n.TrIn("singularity-atelier", "Name"), i18n.TrIn("singularity-atelier", "Traced Piece"), .None))
+    made.SetSa(DialogsSpinRow(pg, i18n.TrIn("singularity-atelier", "Seam Allowance"), 0.0, 50.0, 0.5, 0.0, 1, .Some(i18n.TrIn("singularity-atelier", "Millimetres, zero when the paper includes it"))))
     side.Append(pg.AsWidget())
     box.Append(side)
     made.base().Content.Append(box)
@@ -296,8 +294,8 @@ fn NewDigitizeDialog(win AtelierWindow, photo drawing.Picture) DigitizeDialog {
     bb.SetMarginEnd(18)
     bb.SetMarginBottom(18)
     bb.SetMarginTop(8)
-    bb.Append(made.base().AddCancelButton(i18n.Tr("Cancel")))
-    made.SetAdd(sit.NewButtonWithLabel(i18n.Tr("Add Piece")))
+    bb.Append(made.base().AddCancelButton(i18n.TrIn("singularity-atelier", "Cancel")))
+    made.SetAdd(sit.NewButtonWithLabel(i18n.TrIn("singularity-atelier", "Add Piece")))
     made.Add().AddCssClass("suggested-action")
     const owner4 = made.Clone()
     discard made.Add().OnClicked(fn() void capture($owner4) {

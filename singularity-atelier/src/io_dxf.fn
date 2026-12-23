@@ -237,7 +237,7 @@ struct DxfDocument implements cells.Handle<DxfDocument> {
 
     fn FindBlock(self, name String) DxfBlock {
         for b in self.Blocks().Items() {
-            if b.Name() == name return b
+            if b.Name() == name return b.Clone()
         }
         return NoDxfBlock()
     }
@@ -278,7 +278,7 @@ fn DxfDocumentParse(text String) Result<DxfDocument, values.Fault> {
         }
         var code = 0
         if !values.TryInt(c, &code) {
-            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Fill1(i18n.Tr("Line %d is not a DXF group code"), format.I32(i + 1))))
+            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Fill1(i18n.TrIn("singularity-atelier", "Line %d is not a DXF group code"), format.I32(i + 1))))
         }
         pairs.Add(NewPair(code, cells.Strip(lines.At(i + 1))))
         i += 2

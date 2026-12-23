@@ -1,0 +1,575 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+fn modelExpr() void {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = ExprEvaluate("2 + 3 * 4", NewVariableLookup(fn(n String, &v f64) bool {
+            v = 0.0
+            return false
+        })) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got, 14.0, 1e-3), "precedence")
+        const got2 = ExprEvaluate("-2^2", NewVariableLookup(fn(n String, &v f64) bool {
+            v = 0.0
+            return false
+        })) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got2, -4.0, 1e-3), "unary and power")
+        const got3 = ExprEvaluate("max(1, 5, 3) + min(4, 2)", NewVariableLookup(fn(n String, &v f64) bool {
+            v = 0.0
+            return false
+        })) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got3, 7.0, 1e-3), "functions")
+        const got4 = ExprEvaluate("#a > 2 ? 10 : 20", NewVariableLookup(fn(n String, &v f64) bool {
+            v = 3.0 if n == "#a" else 0.0
+            return n == "#a"
+        })) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got4, 10.0, 1e-3), "ternary with variable")
+        const got5 = ExprEvaluate("sinD(90) + cosD(0)", NewVariableLookup(fn(n String, &v f64) bool {
+            v = 0.0
+            return false
+        })) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got5, 2.0, 1e-3), "degree trig")
+        var failed = false
+        var failure2 Option<values.Fault> = .None
+        while true {
+            const got6 = ExprEvaluate("1 +", NewVariableLookup(fn(n String, &v f64) bool {
+                v = 0.0
+                return false
+            })) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            break
+        }
+        match failure2 {
+            Some(raised): {
+                if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                    const e = raised.Clone()
+                    failed = true
+                } else {
+                    failure = .Some(raised.Clone())
+                    break
+                }
+            }
+            None: {}
+        }
+        Check(failed, "syntax error detected")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                const e = raised.Clone()
+                Check(false, "expr: " + e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+}
+
+fn modelMeasurements() void {
+    const t = MeasurementTableStandardWomen()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = t.Value("bust_circ", .Some("38")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got, 88.0, 1e-3), "base size value")
+        const got2 = t.Value("bust_circ", .Some("42")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got2, 96.0, 1e-3), "graded value two sizes up")
+        const got3 = t.Value("bust_circ", .Some("34")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got3, 80.0, 1e-3), "graded value two sizes down")
+        t.Find("waist_circ").PerSize().Set("40", 75.5)
+        const got4 = t.Value("waist_circ", .Some("40")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got4, 75.5, 1e-3), "explicit size value wins")
+        const m = NewMeasurement("half_bust", 0.0)
+        m.SetFormula("bust_circ / 2")
+        t.Items().Add(m.Clone())
+        const got5 = t.Value("half_bust", .Some("38")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got5, 44.0, 1e-3), "derived measurement")
+        const got6 = t.ValueMm("half_bust", .Some("38")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got6, 440.0, 1e-3), "mm conversion")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                const e = raised.Clone()
+                Check(false, "measurements: " + e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+}
+
+fn modelPoints() void {
+    const p = NewPattern()
+    p.SetUnit("cm")
+    const a = p.AddPoint(PointKind.Base, .Some("A"))
+    a.SetFx("0")
+    a.SetFy("0")
+    const b = p.AddPoint(PointKind.EndLine, .Some("B"))
+    b.SetA(a.IdValue())
+    b.SetFlength("10")
+    b.SetFangle("0")
+    const c = p.AddPoint(PointKind.EndLine, .Some("C"))
+    c.SetA(a.IdValue())
+    c.SetFlength("10")
+    c.SetFangle("270")
+    const d = p.AddPoint(PointKind.AlongLine, .Some("D"))
+    d.SetA(a.IdValue())
+    d.SetB(b.IdValue())
+    d.SetFlength("Line_A_B / 4")
+    const e = p.AddPoint(PointKind.Normal, .Some("E"))
+    e.SetA(b.IdValue())
+    e.SetB(a.IdValue())
+    e.SetFlength("5")
+    const f = p.AddPoint(PointKind.Intersect, .Some("F"))
+    f.SetA(a.IdValue())
+    f.SetB(b.IdValue())
+    f.SetC(e.IdValue())
+    f.SetD(c.IdValue())
+    const g = p.AddPoint(PointKind.CircleLine, .Some("G"))
+    g.SetA(a.IdValue())
+    g.SetB(b.IdValue())
+    g.SetC(c.IdValue())
+    g.SetFlength("sqrt(200)")
+    const h = p.AddPoint(PointKind.Rotate, .Some("H"))
+    h.SetA(b.IdValue())
+    h.SetB(a.IdValue())
+    h.SetFangle("90")
+    const i = p.AddPoint(PointKind.Bisector, .Some("I"))
+    i.SetA(b.IdValue())
+    i.SetB(a.IdValue())
+    i.SetC(c.IdValue())
+    i.SetFlength("sqrt(2)")
+    const r = p.Evaluate(.None)
+    Check(r.Errors().Size() == 0, "no evaluation errors")
+    Check(Near(values.ValueOr<shapes.Point>(r.Points().Get(b.IdValue()), shapes.ZeroPoint()).X, 100.0, 1e-3) && Near(values.ValueOr<shapes.Point>(r.Points().Get(b.IdValue()), shapes.ZeroPoint()).Y, 0.0, 1e-3), "end line at 0 degrees")
+    Check(Near(values.ValueOr<shapes.Point>(r.Points().Get(c.IdValue()), shapes.ZeroPoint()).X, 0.0, 1e-3) && Near(values.ValueOr<shapes.Point>(r.Points().Get(c.IdValue()), shapes.ZeroPoint()).Y, 100.0, 1e-3), "270 degrees points down on screen")
+    Check(Near(values.ValueOr<shapes.Point>(r.Points().Get(d.IdValue()), shapes.ZeroPoint()).X, 25.0, 1e-3), "along line with Line_ formula")
+    Check(Near(values.ValueOr<shapes.Point>(r.Points().Get(e.IdValue()), shapes.ZeroPoint()).Distance(values.ValueOr<shapes.Point>(r.Points().Get(b.IdValue()), shapes.ZeroPoint())), 50.0, 1e-3), "normal length")
+    Check(Near(values.ValueOr<shapes.Point>(r.Points().Get(g.IdValue()), shapes.ZeroPoint()).X, 100.0, 1e-3) && Near(values.ValueOr<shapes.Point>(r.Points().Get(g.IdValue()), shapes.ZeroPoint()).Y, 0.0, 1e-3), "circle and line")
+    Check(Near(values.ValueOr<shapes.Point>(r.Points().Get(h.IdValue()), shapes.ZeroPoint()).X, 0.0, 1e-3) && Near(values.ValueOr<shapes.Point>(r.Points().Get(h.IdValue()), shapes.ZeroPoint()).Y, -100.0, 1e-3), "rotation counter clockwise is up")
+    Check(Near(values.ValueOr<shapes.Point>(r.Points().Get(i.IdValue()), shapes.ZeroPoint()).X, 10.0, 1e-3) && Near(values.ValueOr<shapes.Point>(r.Points().Get(i.IdValue()), shapes.ZeroPoint()).Y, 10.0, 1e-3), "bisector")
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = p.EvalFormula("AngleLine_A_C", "38") else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got, 270.0, 1e-3), "angle variable")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                const err = raised.Clone()
+                Check(false, err.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+    b.SetFlength("unknown_measure")
+    const r2 = p.Evaluate(.None)
+    Check(r2.Errors().Has(b.IdValue()), "error reported for bad formula")
+    Check(!r2.Points().Has(d.IdValue()) && r2.Errors().Has(d.IdValue()), "dependents are reported")
+}
+
+fn modelTshirtPiece() void {
+    const p = NewPattern()
+    TshirtPattern(p)
+    const r = p.Evaluate(.Some("38"))
+    const table = r.Errors()
+    for key in table.Keys().Items() {
+        const entry = table.At(key)
+        Check(false, "tshirt error " + key + ": " + entry)
+    }
+    Check(r.Pieces().Size() == 3, "three pieces")
+    for g in r.Pieces().Items() {
+        Check(g.Error() == "", "piece " + g.Piece().Name() + " built: " + g.Error())
+        Check(g.Seam().Size() > 4 && g.Cut().Size() > 4, "piece " + g.Piece().Name() + " has outlines")
+        const sa = numeric.Abs(shapes.SignedArea(g.Seam()))
+        const ca = numeric.Abs(shapes.SignedArea(g.Cut()))
+        Check(ca > sa, "cut line encloses seam line for " + g.Piece().Name())
+    }
+    const front = r.Pieces().At(0)
+    const b = front.Bounds()
+    const expectedW = (88.0 / 4.0 + 9.0 / 4.0) * 10.0
+    Check(b.W > expectedW && b.W < expectedW + 40.0, "front width follows bust " + values.Fixed(b.W, 6))
+    Check(front.Notches().Size() == 1, "front has a notch")
+    const big = p.Evaluate(.Some("46"))
+    Check(big.Pieces().At(0).Bounds().W > b.W + 30.0, "size 46 is wider")
+}
+
+fn modelSeamAllowance() void {
+    const p = NewPattern()
+    p.SetUnit("mm")
+    const names = cells.TextsOf(["A", "B", "C", "D"])
+    const xy = values.GridOf<f64>(cells.RealsOf([0.0, 0.0, 100.0, 0.0, 100.0, 50.0, 0.0, 50.0]), 2)
+    const piece = NewPiece("d1", "Square")
+    for k in range(0, 4, 1) {
+        const pt = p.AddPoint(PointKind.Base, .Some(names.At(k)))
+        pt.SetFx(values.RealText(xy.At(k, 0)))
+        pt.SetFy(values.RealText(xy.At(k, 1)))
+        piece.Nodes().Add(NewPieceNode(pt.IdValue(), false))
+    }
+    piece.SetSeamAllowance("10")
+    piece.Nodes().At(2).SetSaAfter("30")
+    p.Pieces().Add(piece.Clone())
+    const g = p.Evaluate(.None).Pieces().At(0)
+    var r = shapes.NewRectEmpty()
+    for q in g.Cut().Items() {
+        r = r.Include(q.X, q.Y)
+    }
+    Check(Near(r.X, -10.0, 1e-3) && Near(r.Y, -10.0, 1e-3) && Near(r.X2(), 110.0, 1e-3) && Near(r.Y2(), 80.0, 1e-3), "per edge allowance " + values.Fixed(r.X, 6) + " " + values.Fixed(r.Y, 6) + " " + values.Fixed(r.X2(), 6) + " " + values.Fixed(r.Y2(), 6))
+    piece.Nodes().At(0).SetCorner(shapes.CornerStyle.Bevel)
+    const g2 = p.Evaluate(.None).Pieces().At(0)
+    Check(g2.Cut().Size() == 5, "bevel corner adds a point")
+    Check(g.Edges().Size() == 4, "four edges")
+    Check(Near(g.EdgeLength(0), 100.0, 1e-3), "edge length")
+}
+
+fn modelDarts() void {
+    const p = NewPattern()
+    p.SetUnit("mm")
+    const a = p.AddPoint(PointKind.Base, .Some("A"))
+    const b = p.AddPoint(PointKind.Base, .Some("B"))
+    b.SetFx("100")
+    const l1 = p.AddPoint(PointKind.Base, .Some("L1"))
+    l1.SetFx("100")
+    l1.SetFy("40")
+    const ap = p.AddPoint(PointKind.Base, .Some("AP"))
+    ap.SetFx("60")
+    ap.SetFy("50")
+    const l2 = p.AddPoint(PointKind.Base, .Some("L2"))
+    l2.SetFx("100")
+    l2.SetFy("60")
+    const c = p.AddPoint(PointKind.Base, .Some("C"))
+    c.SetFx("100")
+    c.SetFy("100")
+    const d = p.AddPoint(PointKind.Base, .Some("D"))
+    d.SetFy("100")
+    const x = p.AddPoint(PointKind.Base, .Some("X"))
+    x.SetFx("50")
+    x.SetFy("100")
+    const piece = NewPiece("d1", "Bodice")
+    for id in cells.TextsOf([a.IdValue(), b.IdValue(), l1.IdValue(), ap.IdValue(), l2.IdValue(), c.IdValue(), x.IdValue(), d.IdValue()]).Items() {
+        piece.Nodes().Add(NewPieceNode(id, false))
+    }
+    piece.SetSeamAllowance("0")
+    p.Pieces().Add(piece.Clone())
+    const before = p.Evaluate(.None)
+    const ang = DartToolsDartAngle(before, p, ap.IdValue(), l1.IdValue(), l2.IdValue())
+    Check(numeric.Abs(ang) > 10.0, "dart has an angle")
+    var failure Option<values.Fault> = .None
+    while true {
+        const done = DartToolsTransfer(p, piece, ap.IdValue(), l1.IdValue(), l2.IdValue(), x.IdValue()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Atelier.PatternOpError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+    const after = p.Evaluate(.None)
+    const table = after.Errors()
+    for key in table.Keys().Items() {
+        const entry = table.At(key)
+        Check(false, "dart error " + entry)
+    }
+    const g = after.Pieces().At(0)
+    Check(g.Error() == "", "piece after transfer " + g.Error())
+    var apexCount = 0
+    for nd in piece.Nodes().Items() {
+        if nd.RefId() == ap.IdValue() {
+            apexCount += 1
+        }
+    }
+    Check(apexCount == 1, "apex appears once")
+    const first Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(after.Points().Get(piece.Nodes().At(0).RefId()), shapes.ZeroPoint()))
+    Check(Near(shapes.ValuePoint(first).Distance(values.ValueOr<shapes.Point>(after.Points().Get(l1.IdValue()), shapes.ZeroPoint())), 40.0, 1e-6), "old dart closed: the rotated side meets leg one")
+    var opened = false
+    for i in range(0, piece.Nodes().Size(), 1) {
+        if piece.Nodes().At(i).RefId() == ap.IdValue() {
+            opened = values.ValueOr<shapes.Point>(after.Points().Get(piece.Nodes().At((i + 1) % piece.Nodes().Size()).RefId()), shapes.ZeroPoint()).Distance(values.ValueOr<shapes.Point>(after.Points().Get(x.IdValue()), shapes.ZeroPoint())) < 1e-6
+        }
+    }
+    Check(opened, "new dart opens at the target")
+}
+
+fn modelSeamWalk() void {
+    const p = NewPattern()
+    TshirtPattern(p)
+    const r = p.Evaluate(.Some("38"))
+    const front = r.Pieces().At(0)
+    const back = r.Pieces().At(1)
+    const pair = NewSeamPair(front.Piece().IdValue(), 2, back.Piece().IdValue(), 2)
+    pair.SetReverseB(false)
+    const chk = SeamsWalk(r, pair)
+    Check(!chk.IsNull(), "seam walk result")
+    Check(Near(chk.LengthA(), front.EdgeLength(2), 1e-3), "walk length a")
+    Check(chk.Matches(1.0), "shoulders match " + values.Fixed(chk.LengthA(), 6) + " " + values.Fixed(chk.LengthB(), 6))
+    const guessed = SeamsGuessPairs(r, 3.0)
+    Check(guessed.Size() >= 2, "guessed seams " + format.I32(guessed.Size()))
+}
+
+fn modelGradingRules() void {
+    const p = NewPattern()
+    TshirtPattern(p)
+    const bySize = GradingNest(p, cells.NullList<String>())
+    GradingDeriveRules(p, bySize)
+    Check(p.Rules().Rules().Size() > 0, "rules derived")
+    p.SetGrading("rules")
+    for size in p.Table().Sizes().Items() {
+        const rr = p.Evaluate(.Some(strings.Copy(size)))
+        const mm = values.ValueOr<PatternResult>(bySize.Get(size), NoPatternResult())
+        for pt in p.Points().Items() {
+            if !rr.Points().Has(pt.IdValue()) || !mm.Points().Has(pt.IdValue()) continue
+            if pt.Kind() != PointKind.Base && pt.Kind() != PointKind.EndLine && pt.Kind() != PointKind.Offset continue
+        }
+        const ga = rr.Pieces().At(0).Bounds()
+        const gb = mm.Pieces().At(0).Bounds()
+        Check(Near(ga.W, gb.W, 15.0), "rule graded width close to measurement grading in " + size + ": " + values.Fixed(ga.W, 6) + " vs " + values.Fixed(gb.W, 6))
+    }
+    const rule = NewGradeRule(99)
+    rule.SetUniform(p.Table(), 5.0, -2.0)
+    p.Rules().Rules().Add(rule.Clone())
+    const dlt = p.Rules().Delta(99, "44", p.Table())
+    Check(Near(dlt.X, 15.0, 1e-3) && Near(dlt.Y, -6.0, 1e-3), "cumulative rule delta up")
+    const dn = p.Rules().Delta(99, "34", p.Table())
+    Check(Near(dn.X, -10.0, 1e-3) && Near(dn.Y, 4.0, 1e-3), "cumulative rule delta down")
+}
+
+fn modelMarker() void {
+    const p = NewPattern()
+    TshirtPattern(p)
+    const s = NewMarkerSettings()
+    s.SetFabricWidth(1500.0)
+    s.SetResolution(10.0)
+    const res = MarkerCompute(p, s)
+    Check(res.Unplaced() == 0, "all pieces placed")
+    Check(res.Placements().Size() == 4, "front, back and two sleeves placed, got " + format.I32(res.Placements().Size()))
+    Check(res.Efficiency() > 40.0 && res.Efficiency() <= 100.0, "efficiency " + values.Fixed(res.Efficiency(), 6))
+    for i in range(0, res.Placements().Size(), 1) {
+        for q in res.Placements().At(i).Outline().Items() {
+            Check(q.Y >= -1.0 && q.Y <= s.FabricWidth() + 1.0, "inside fabric width")
+        }
+    }
+    var i = 0
+    while i < res.Placements().Size() {
+        var j = i + 1
+        while j < res.Placements().Size() {
+            const a = shapes.NewPathData()
+            a.AddPolygon(res.Placements().At(i).Outline(), true)
+            const b = shapes.NewPathData()
+            b.AddPolygon(res.Placements().At(j).Outline(), true)
+            const overlap = shapes.PathBooleanArea(shapes.PathBooleanApply(a, b, shapes.BoolOp.Intersect))
+            Check(overlap < 50.0, "pieces do not overlap (" + values.Fixed(overlap, 6) + " mm2)")
+            j += 1
+        }
+        i += 1
+    }
+}
+
+fn modelSolids() void {
+    const p = NewPattern()
+    const cone = SolidTruncatedCone(p, 200.0, 300.0, 250.0, 0.0)
+    const body = cone.At(0).Fixed().Seam().Copy()
+    var top = 0.0
+    var bottom = 0.0
+    for i in range(0, body.Size() / 2 - 1, 1) {
+        bottom += body.At(i).Distance(body.At(i + 1))
+    }
+    for i in range(body.Size() / 2, body.Size() - 1, 1) {
+        top += body.At(i).Distance(body.At(i + 1))
+    }
+    Check(Near(bottom, numeric.Pi() * 300.0, 2.0), "cone outer arc equals the large circumference " + values.Fixed(bottom, 6))
+    Check(Near(top, numeric.Pi() * 200.0, 2.0), "cone inner arc equals the small circumference " + values.Fixed(top, 6))
+    const cyl = SolidCylinder(p, 100.0, 300.0, 10.0)
+    Check(Near(cyl.At(0).Fixed().Seam().At(1).X, numeric.Pi() * 100.0, 0.01), "cylinder wrap length")
+}
+
+fn modelFixedLength() void {
+    const p = NewPattern()
+    p.SetUnit("mm")
+    const a = p.AddPoint(PointKind.Base, .Some("A"))
+    const b = p.AddPoint(PointKind.Base, .Some("B"))
+    b.SetFx("100")
+    const m = p.AddPoint(PointKind.Base, .Some("M"))
+    m.SetFx("50")
+    m.SetFy("20")
+    const c = p.AddCurve(cells.TextsOf([a.IdValue(), m.IdValue(), b.IdValue()]), CurveKind.Auto)
+    c.SetTargetLength("130")
+    const r = p.Evaluate(.None)
+    Check(!r.Errors().Has(c.IdValue()), "fixed length curve evaluates")
+    var l = 0.0
+    for bz in values.ValueOr<cells.List<shapes.Bezier>>(r.Curves().Get(c.IdValue()), cells.NullList<shapes.Bezier>()).Items() {
+        l += bz.Length(0.01)
+    }
+    Check(Near(l, 130.0, 0.05), "curve reaches its length " + values.Fixed(l, 6))
+    c.SetTargetLength("50")
+    Check(p.Evaluate(.None).Errors().Has(c.IdValue()), "impossible length reported")
+}
+
+fn modelSquarePiece(p Pattern, id String, w f64, h f64) Piece {
+    const piece = NewPiece(id, "Panel")
+    const xy = values.GridOf<f64>(cells.RealsOf([0.0, 0.0, w, 0.0, w, h, 0.0, h]), 2)
+    for k in range(0, 4, 1) {
+        const pt = p.AddPoint(PointKind.Base, .Some(id + format.I32(k)))
+        pt.SetFx(values.RealText(xy.At(k, 0)))
+        pt.SetFy(values.RealText(xy.At(k, 1)))
+        piece.Nodes().Add(NewPieceNode(pt.IdValue(), false))
+    }
+    p.Pieces().Add(piece.Clone())
+    return piece
+}
+
+fn modelBoundsOf(pts cells.List<shapes.Point>) shapes.Rect {
+    var r = shapes.NewRectEmpty()
+    for q in pts.Items() {
+        r = r.Include(q.X, q.Y)
+    }
+    return r
+}
+
+fn modelLeather() void {
+    const p = NewPattern()
+    p.SetUnit("mm")
+    const piece = modelSquarePiece(p, "L", 100.0, 50.0)
+    piece.SetThickness(2.0)
+    LeatherApplyTurn(p, piece, "8")
+    const g = p.Evaluate(.None).Pieces().At(0)
+    const r = modelBoundsOf(g.Cut())
+    Check(Near(r.X, -11.0, 1e-3) && Near(r.X2(), 111.0, 1e-3) && Near(r.Y2(), 61.0, 1e-3), "turn allowance adds one and a half thicknesses: " + values.Fixed(r.X, 1) + " to " + values.Fixed(r.X2(), 1))
+    const re = LeatherReinforcement(p, g, 5.0, "reinforcement")
+    const rr = modelBoundsOf(re.Fixed().Seam())
+    Check(Near(rr.X, 5.0, 1e-3) && Near(rr.Y, 5.0, 1e-3) && Near(rr.X2(), 95.0, 1e-3) && Near(rr.Y2(), 45.0, 1e-3) && re.Material() == "reinforcement", "reinforcement inset by 5 mm inside the seam line")
+    const li = LeatherLining(p, g, 2.0)
+    const lr = modelBoundsOf(li.Fixed().Seam())
+    const lc = modelBoundsOf(li.Fixed().Cut())
+    Check(Near(lr.X, 2.0, 1e-3) && Near(lr.X2(), 98.0, 1e-3) && Near(lc.X, -8.0, 1e-3) && Near(lc.X2(), 108.0, 1e-3) && li.Material() == "lining", "lining eased by 2 mm with a 10 mm seam allowance")
+    const skive = LeatherSkiveLine(g, 15.0)
+    const sr = modelBoundsOf(skive)
+    Check(skive.Size() >= 4 && Near(sr.X, r.X + 15.0, 1e-3) && Near(sr.X2(), r.X2() - 15.0, 1e-3), "skive line 15 mm inside the cut edge")
+    var ink = samples.NewDoubles(0)
+    for width in cells.TextsOf(["", "15"]).Items() {
+        piece.SetLeatherSkive(strings.Copy(width))
+        const surface = drawing.NewPictureOf(sit.SurfaceFormat.Rgb24, 300, 200)
+        const cr = surface.Canvas()
+        cr.SetSourceRgb(1.0, 1.0, 1.0)
+        cr.Paint()
+        cr.Scale(2.0, 2.0)
+        cr.Translate(20.0, 20.0)
+        const st = NewPatternStyle()
+        st.SetZoom(2.0)
+        PatternRendererDrawPiece(cr, p.Evaluate(.None).Pieces().At(0), st, "M", false, .None)
+        const data = surface.Load().Octets()
+        var dark = 0.0
+        for y in range(70, 110, 1) {
+            const o = y * (surface.Width() * 4) + 48 * 4
+            dark += 255.0 - f64.From(i32.From(data.At(o)) + i32.From(data.At(o + 1)) + i32.From(data.At(o + 2))) / 3.0
+        }
+        ink.Add(dark)
+    }
+    piece.SetLeatherSkive("")
+    Check(ink.At(1) > ink.At(0) + 200.0, "skiving line drawn inside the piece (" + values.Fixed(ink.At(1), 0) + " against " + values.Fixed(ink.At(0), 0) + ")")
+    const bag = SolidBoxBag(p, 200.0, 100.0, 50.0, "two-piece", 10.0)
+    const wrap = modelBoundsOf(bag.At(0).Fixed().Seam())
+    const side = modelBoundsOf(bag.At(1).Fixed().Seam())
+    Check(bag.Size() == 2 && bag.At(1).Quantity() == 2 && Near(wrap.H, 2.0 * side.H + side.W, 1e-3), "box bag wrap panel matches the three sewn edges of the side panel (" + values.Fixed(wrap.H, 0) + " mm)")
+}
+
+fn modelProofing() void {
+    const profiles = ColorManagerSystemProfiles()
+    var cmyk Option<String> = .None
+    for path in profiles.Items() {
+        if strings.EndsWith(path, "default_cmyk.icc") {
+            cmyk = .Some(strings.Copy(path))
+        }
+    }
+    if cmyk.IsNone() || !ColorManagerAvailable() {
+        values.Print("skip proofing: no CMYK profile installed\n")
+        return
+    }
+    var oog = false
+    const green = ColorManagerSoftProof(NewRgba(0.0, 1.0, 0.0, 1.0), cmyk, &oog)
+    Check(oog && (green.G < 0.95 || green.R > 0.05), "pure screen green is out of the CMYK gamut (" + values.Fixed(green.R, 2) + " " + values.Fixed(green.G, 2) + " " + values.Fixed(green.B, 2) + ")")
+    var oog2 = false
+    const grey = ColorManagerSoftProof(NewRgba(0.5, 0.5, 0.5, 1.0), cmyk, &oog2)
+    Check(!oog2, "mid grey stays inside the gamut (" + values.Fixed(grey.R, 2) + " " + values.Fixed(grey.G, 2) + " " + values.Fixed(grey.B, 2) + ")")
+}
+
+fn modelMain() i32 {
+    modelFixedLength()
+    modelExpr()
+    modelMeasurements()
+    modelPoints()
+    modelTshirtPiece()
+    modelSeamAllowance()
+    modelLeather()
+    modelProofing()
+    modelDarts()
+    modelSeamWalk()
+    modelGradingRules()
+    modelMarker()
+    modelSolids()
+    return Finish("model")
+}
+
+test "model" {
+    SetFailures(0)
+    if modelMain() != 0 { panic("model failed") }
+}

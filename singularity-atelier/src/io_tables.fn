@@ -187,7 +187,7 @@ fn TablesParseCsv(text String) cells.List<cells.List<String>> {
 }
 
 fn TablesMeasurementsSheet(t MeasurementTable) Sheet {
-    const sh = NewSheet(i18n.Tr("Measurements"))
+    const sh = NewSheet(i18n.TrIn("singularity-atelier", "Measurements"))
     var header = cells.TextsOf(["name", "full_name"])
     for s in t.Sizes().Items() {
         header.Add(strings.Copy(s))
@@ -229,7 +229,7 @@ fn TablesMeasurementsCsv(t MeasurementTable) String {
 
 fn TablesMeasurementsFromRows(rows cells.List<cells.List<String>>, unit String) Result<MeasurementTable, values.Fault> {
     if rows.Size() < 2 {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The table has no measurements")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "The table has no measurements")))
     }
     const header = rows.At(0)
     const t = NewMeasurementTable()
@@ -293,8 +293,8 @@ fn TablesMeasurementsFromRows(rows cells.List<cells.List<String>>, unit String) 
 }
 
 fn TablesBomSheet(tp TechPack, colorways cells.List<Colorway>) Sheet {
-    const sh = NewSheet(i18n.Tr("Bill of Materials"))
-    var header = cells.TextsOf([i18n.Tr("Category"), i18n.Tr("Item"), i18n.Tr("Code"), i18n.Tr("Supplier"), i18n.Tr("Placement"), i18n.Tr("Composition"), i18n.Tr("Quantity"), i18n.Tr("Unit"), i18n.Tr("Waste %"), i18n.Tr("Unit Cost"), i18n.Tr("Cost"), i18n.Tr("Currency")])
+    const sh = NewSheet(i18n.TrIn("singularity-atelier", "Bill of Materials"))
+    var header = cells.TextsOf([i18n.TrIn("singularity-atelier", "Category"), i18n.TrIn("singularity-atelier", "Item"), i18n.TrIn("singularity-atelier", "Code"), i18n.TrIn("singularity-atelier", "Supplier"), i18n.TrIn("singularity-atelier", "Placement"), i18n.TrIn("singularity-atelier", "Composition"), i18n.TrIn("singularity-atelier", "Quantity"), i18n.TrIn("singularity-atelier", "Unit"), i18n.TrIn("singularity-atelier", "Waste %"), i18n.TrIn("singularity-atelier", "Unit Cost"), i18n.TrIn("singularity-atelier", "Cost"), i18n.TrIn("singularity-atelier", "Currency")])
     for cw in colorways.Items() {
         header.Add(cw.Name())
     }
@@ -306,7 +306,7 @@ fn TablesBomSheet(tp TechPack, colorways cells.List<Colorway>) Sheet {
         }
         sh.Add(r, false)
     }
-    const total = cells.TextsOf(["", i18n.Tr("Total"), "", "", "", "", "", "", "", "", shapes.PathDataFmt(tp.TotalCost(), 2), tp.Bom().At(0).Currency() if tp.Bom().Size() > 0 else ""])
+    const total = cells.TextsOf(["", i18n.TrIn("singularity-atelier", "Total"), "", "", "", "", "", "", "", "", shapes.PathDataFmt(tp.TotalCost(), 2), tp.Bom().At(0).Currency() if tp.Bom().Size() > 0 else ""])
     sh.Add(total, true)
     return sh
 }
@@ -316,8 +316,8 @@ fn TablesBomCsv(tp TechPack, colorways cells.List<Colorway>) String {
 }
 
 fn TablesPomSheet(tp TechPack, p Pattern) Sheet {
-    const sh = NewSheet(i18n.Tr("Points of Measure"))
-    var header = cells.TextsOf([i18n.Tr("Code"), i18n.Tr("Description"), i18n.Tr("How to Measure"), i18n.Tr("Tol -"), i18n.Tr("Tol +")])
+    const sh = NewSheet(i18n.TrIn("singularity-atelier", "Points of Measure"))
+    var header = cells.TextsOf([i18n.TrIn("singularity-atelier", "Code"), i18n.TrIn("singularity-atelier", "Description"), i18n.TrIn("singularity-atelier", "How to Measure"), i18n.TrIn("singularity-atelier", "Tol -"), i18n.TrIn("singularity-atelier", "Tol +")])
     for s in p.AllSizes().Items() {
         header.Add(strings.Copy(s))
     }
@@ -335,8 +335,8 @@ fn TablesPomSheet(tp TechPack, p Pattern) Sheet {
 }
 
 fn TablesOperationsSheet(tp TechPack) Sheet {
-    const sh = NewSheet(i18n.Tr("Construction"))
-    sh.Add(cells.TextsOf([i18n.Tr("Step"), i18n.Tr("Operation"), i18n.Tr("Stitch"), i18n.Tr("SPI"), i18n.Tr("Machine"), i18n.Tr("Seam"), i18n.Tr("Callout"), i18n.Tr("Minutes"), i18n.Tr("Notes")]), true)
+    const sh = NewSheet(i18n.TrIn("singularity-atelier", "Construction"))
+    sh.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Step"), i18n.TrIn("singularity-atelier", "Operation"), i18n.TrIn("singularity-atelier", "Stitch"), i18n.TrIn("singularity-atelier", "SPI"), i18n.TrIn("singularity-atelier", "Machine"), i18n.TrIn("singularity-atelier", "Seam"), i18n.TrIn("singularity-atelier", "Callout"), i18n.TrIn("singularity-atelier", "Minutes"), i18n.TrIn("singularity-atelier", "Notes")]), true)
     for o in tp.Operations().Items() {
         sh.Add(cells.TextsOf([format.I32(o.Seq()), o.Description(), o.Stitch(), shapes.PathDataFmt(o.Spi(), 1), o.Machine(), o.Seam(), format.I32(o.Callout()) if o.Callout() > 0 else "", shapes.PathDataFmt(o.Minutes(), 2), o.Notes()]), false)
     }
@@ -444,12 +444,12 @@ fn TablesReadXlsx(data values.Octets, sheetIndex i32) Result<cells.List<cells.Li
     const got3 = zip.ReadText("xl/worksheets/sheet" + format.I32(sheetIndex + 1) + ".xml") else fault { return .Err(fault) }
     const sx = cells.CopyOption(got3)
     if sx.IsNone() {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The workbook has no such sheet")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "The workbook has no such sheet")))
     }
     const rows = cells.Handles<cells.List<String>>()
     const doc = xmldoc.Parse(cells.OrEmpty(sx), xmldoc.NoNet())
     if doc.IsNull() {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The sheet is damaged")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "The sheet is damaged")))
     }
     var dataNode = xmldoc.NoNode()
     var c = doc.Root().Children()

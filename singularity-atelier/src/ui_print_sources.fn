@@ -3,20 +3,21 @@ package main
 import sinty.cells
 import sinty.i18n
 import sinty.numeric
+import sinty.printing
 import sinty.values
 import sit
 import std.text as strings
 
 struct sketchPrintSourceData {
     sketch Sketch
-    format Unported_Singularity_Print_PageFormat_
+    format printing.PageFormat
 }
 
 struct SketchPrintSource implements cells.Handle<SketchPrintSource> {
-    native Option<Unported_Singularity_Print_PageSource>
+    native printing.PageSource
     cell cells.Cell<sketchPrintSourceData>
 
-    fn Clone(self) SketchPrintSource { SketchPrintSource { native = self.native cell = self.cell.Clone() } }
+    fn Clone(self) SketchPrintSource { SketchPrintSource { native = self.native.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other SketchPrintSource) bool { self.cell.Same(other.cell) }
 
@@ -24,82 +25,87 @@ struct SketchPrintSource implements cells.Handle<SketchPrintSource> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn base(self) Unported_Singularity_Print_PageSource { values.Must(self.native) }
+    fn base(self) printing.PageSource { self.native.Clone() }
 
     fn Sketch(self) Sketch { cells.Read(self.cell, fn(data sketchPrintSourceData) Sketch { data.sketch.Clone() }) }
 
     fn SetSketch(self, value Sketch) void { self.cell.Edit(fn(&data sketchPrintSourceData) void capture(value) { data.sketch = value.Clone() }) }
 
-    fn Format(self) Unported_Singularity_Print_PageFormat_ { cells.Read(self.cell, fn(data sketchPrintSourceData) Unported_Singularity_Print_PageFormat_ { data.format }) }
+    fn Format(self) printing.PageFormat { cells.Read(self.cell, fn(data sketchPrintSourceData) printing.PageFormat { data.format.Clone() }) }
 
-    fn SetFormat(self, value Unported_Singularity_Print_PageFormat_) void { self.cell.Edit(fn(&data sketchPrintSourceData) void capture(value) { data.format = value }) }
+    fn SetFormat(self, value printing.PageFormat) void { self.cell.Edit(fn(&data sketchPrintSourceData) void capture(value) { data.format = value.Clone() }) }
 
-    fn Paginate(self, f Unported_Singularity_Print_PageFormat) Result<i32, values.Fault> {
-        self.SetFormat(.Some(f))
-        unported("20", "assignment to Singularity.Print.PageSource.page_width")
-        unported("21", "assignment to Singularity.Print.PageSource.page_height")
+    fn Paginate(self, f printing.PageFormat) Result<i32, values.Fault> {
+        self.SetFormat(f)
+        self.base().SetPageWidth(f.Width())
+        self.base().SetPageHeight(f.Height())
         return .Ok(1)
     }
 
     fn RenderPage(self, cr sit.Canvas, index i32) void {
-        if self.Format().IsNone() return
+        if self.Format().IsNull() return
         var b = self.Sketch().Bounds()
         if b.IsEmpty() return
         b = b.Inflate(10.0)
-        const sc = numeric.Min(unported("30", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") / b.W, unported("30", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") / b.H)
+        const sc = numeric.Min(self.Format().ContentWidth() / b.W, self.Format().ContentHeight() / b.H)
         cr.Save()
-        cr.Translate(unported("32", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?") + (unported("32", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") - b.W * sc) / 2.0, unported("32", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?") + (unported("32", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") - b.H * sc) / 2.0)
+        cr.Translate(self.Format().MarginLeft() + (self.Format().ContentWidth() - b.W * sc) / 2.0, self.Format().MarginTop() + (self.Format().ContentHeight() - b.H * sc) / 2.0)
         cr.Scale(sc, sc)
         cr.Translate(-b.X, -b.Y)
         cr.Rectangle(b.X, b.Y, b.W, b.H)
         cr.Clip()
-        SketchRendererDraw(cr, self.Sketch(), NoStroke(), NoSketchLayer(), unported("37", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
-        if unported("38", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?") {
+        SketchRendererDraw(cr, self.Sketch(), NoStroke(), NoSketchLayer(), self.base().ExtraOptions().GetBool("paper"))
+        if self.base().ExtraOptions().GetBool("guides") {
             SketchRendererDrawGuides(cr, self.Sketch().Guides(), sc, b)
         }
         cr.Restore()
     }
 }
 
-fn NoSketchPrintSource() SketchPrintSource { SketchPrintSource { native = .None cell = cells.NullCell<sketchPrintSourceData>() } }
+fn NoSketchPrintSource() SketchPrintSource { SketchPrintSource { native = printing.NoPageSource() cell = cells.NullCell<sketchPrintSourceData>() } }
 
 fn sketchPrintSourceFields() sketchPrintSourceData {
 
     sketchPrintSourceData {
         sketch = NoSketch()
-        format = .None
+        format = printing.NoPageFormat()
     }
 }
 
 fn freshSketchPrintSource() SketchPrintSource {
-    const base = unported("ui_print_sources.vala", "base widget Singularity.Print.PageSource")
-    SketchPrintSource { native = .Some(base) cell = cells.NewCell(sketchPrintSourceFields()) }
+    const cell = cells.NewCell(sketchPrintSourceFields())
+    const base = printing.FreshPageSource()
+    const paged = cell.Clone()
+    base.RoutePaginate(fn(node printing.PageSource, format printing.PageFormat) Result<i32, values.Fault> capture($paged) { SketchPrintSource { native = node.Clone() cell = paged.Clone() }.Paginate(format) })
+    const painted = cell.Clone()
+    base.RouteRenderPage(fn(node printing.PageSource, cr sit.Canvas, index i32) void capture($painted) { SketchPrintSource { native = node.Clone() cell = painted.Clone() }.RenderPage(cr, index) })
+    SketchPrintSource { native = base cell = cell }
 }
 
 fn NewSketchPrintSource(sketch Sketch, title String) SketchPrintSource {
     const made = freshSketchPrintSource()
     made.SetSketch(sketch.Clone())
-    unported("11", "assignment to Singularity.Print.PageSource.title")
-    const x = unported("12", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
-    unported("13", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported("14", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported("15", "assignment to Singularity.Print.PageSource.extra_options")
+    made.base().SetTitle(title)
+    const x = printing.NewExtraOptions(i18n.TrIn("singularity-atelier", "Sketch"), i18n.TrIn("singularity-atelier", "How the sketch is placed on the paper"))
+    discard x.AddSwitch("paper", i18n.TrIn("singularity-atelier", "Print the Paper Colour"), .None, false)
+    discard x.AddSwitch("guides", i18n.TrIn("singularity-atelier", "Print the Guides"), .None, false)
+    made.base().SetExtraOptions(x)
     made
 }
 
 struct patternPrintSourceData {
     pattern Pattern
-    format Unported_Singularity_Print_PageFormat_
+    format printing.PageFormat
     tiler PatternTiler
     result PatternResult
     nest cells.Map<String, PatternResult>
 }
 
 struct PatternPrintSource implements cells.Handle<PatternPrintSource> {
-    native Option<Unported_Singularity_Print_PageSource>
+    native printing.PageSource
     cell cells.Cell<patternPrintSourceData>
 
-    fn Clone(self) PatternPrintSource { PatternPrintSource { native = self.native cell = self.cell.Clone() } }
+    fn Clone(self) PatternPrintSource { PatternPrintSource { native = self.native.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other PatternPrintSource) bool { self.cell.Same(other.cell) }
 
@@ -107,15 +113,15 @@ struct PatternPrintSource implements cells.Handle<PatternPrintSource> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn base(self) Unported_Singularity_Print_PageSource { values.Must(self.native) }
+    fn base(self) printing.PageSource { self.native.Clone() }
 
     fn Pattern(self) Pattern { cells.Read(self.cell, fn(data patternPrintSourceData) Pattern { data.pattern.Clone() }) }
 
     fn SetPattern(self, value Pattern) void { self.cell.Edit(fn(&data patternPrintSourceData) void capture(value) { data.pattern = value.Clone() }) }
 
-    fn Format(self) Unported_Singularity_Print_PageFormat_ { cells.Read(self.cell, fn(data patternPrintSourceData) Unported_Singularity_Print_PageFormat_ { data.format }) }
+    fn Format(self) printing.PageFormat { cells.Read(self.cell, fn(data patternPrintSourceData) printing.PageFormat { data.format.Clone() }) }
 
-    fn SetFormat(self, value Unported_Singularity_Print_PageFormat_) void { self.cell.Edit(fn(&data patternPrintSourceData) void capture(value) { data.format = value }) }
+    fn SetFormat(self, value printing.PageFormat) void { self.cell.Edit(fn(&data patternPrintSourceData) void capture(value) { data.format = value.Clone() }) }
 
     fn Tiler(self) PatternTiler { cells.Read(self.cell, fn(data patternPrintSourceData) PatternTiler { data.tiler.Clone() }) }
 
@@ -129,11 +135,11 @@ struct PatternPrintSource implements cells.Handle<PatternPrintSource> {
 
     fn SetNest(self, value cells.Map<String, PatternResult>) void { self.cell.Edit(fn(&data patternPrintSourceData) void capture(value) { data.nest = value.Clone() }) }
 
-    fn Paginate(self, f Unported_Singularity_Print_PageFormat) Result<i32, values.Fault> {
-        self.SetFormat(.Some(f))
-        unported("71", "assignment to Singularity.Print.PageSource.page_width")
-        unported("72", "assignment to Singularity.Print.PageSource.page_height")
-        const size = unported("73", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?")
+    fn Paginate(self, f printing.PageFormat) Result<i32, values.Fault> {
+        self.SetFormat(f)
+        self.base().SetPageWidth(f.Width())
+        self.base().SetPageHeight(f.Height())
+        const size = self.base().ExtraOptions().GetChoice("size")
         self.SetNest(cells.NullMap<String, PatternResult>())
         if size == "all" {
             self.SetNest(GradingNest(self.Pattern(), cells.NullList<String>()))
@@ -142,7 +148,7 @@ struct PatternPrintSource implements cells.Handle<PatternPrintSource> {
         } else {
             self.SetResult(self.Pattern().Evaluate(.Some(strings.Copy(size))))
         }
-        if unported("81", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?") == "fit" {
+        if self.base().ExtraOptions().GetChoice("mode") == "fit" {
             self.SetTiler(NoPatternTiler())
             return .Ok(1)
         }
@@ -152,20 +158,20 @@ struct PatternPrintSource implements cells.Handle<PatternPrintSource> {
                 area = area.Union(PatternPrintPrintArea(r, true))
             }
         }
-        self.SetTiler(NewPatternTiler(area, unported("87", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat"), unported("87", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat"), unported("87", "call Singularity.Print.ExtraOptions.get_number on Singularity.Print.ExtraOptions?")))
+        self.SetTiler(NewPatternTiler(area, f.ContentWidth(), f.ContentHeight(), self.base().ExtraOptions().GetNumber("overlap")))
         return .Ok(self.Tiler().Count())
     }
 
     fn RenderPage(self, cr sit.Canvas, index i32) void {
-        if self.Format().IsNone() || self.Result().IsNull() return
+        if self.Format().IsNull() || self.Result().IsNull() return
         if !self.Tiler().IsNull() {
-            PatternPrintDrawTile(cr, self.Tiler(), index, unported("94", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?"), unported("94", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?"), unported("94", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"), unported("94", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"), self.Result(), true, self.Pattern() if !self.Nest().IsNull() else NoPattern(), self.Nest())
+            PatternPrintDrawTile(cr, self.Tiler(), index, self.Format().MarginLeft(), self.Format().MarginTop(), self.base().ExtraOptions().GetBool("marks"), self.base().ExtraOptions().GetBool("square"), self.Result(), true, self.Pattern() if !self.Nest().IsNull() else NoPattern(), self.Nest())
             return
         }
         const b = PatternPrintPrintArea(self.Result(), true)
-        const sc = numeric.Min(unported("98", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") / b.W, unported("98", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") / b.H)
+        const sc = numeric.Min(self.Format().ContentWidth() / b.W, self.Format().ContentHeight() / b.H)
         cr.Save()
-        cr.Translate(unported("100", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?") + (unported("100", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") - b.W * sc) / 2.0, unported("100", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?") + (unported("100", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") - b.H * sc) / 2.0)
+        cr.Translate(self.Format().MarginLeft() + (self.Format().ContentWidth() - b.W * sc) / 2.0, self.Format().MarginTop() + (self.Format().ContentHeight() - b.H * sc) / 2.0)
         cr.Scale(sc, sc)
         cr.Translate(-b.X, -b.Y)
         if !self.Nest().IsNull() {
@@ -177,13 +183,13 @@ struct PatternPrintSource implements cells.Handle<PatternPrintSource> {
     }
 }
 
-fn NoPatternPrintSource() PatternPrintSource { PatternPrintSource { native = .None cell = cells.NullCell<patternPrintSourceData>() } }
+fn NoPatternPrintSource() PatternPrintSource { PatternPrintSource { native = printing.NoPageSource() cell = cells.NullCell<patternPrintSourceData>() } }
 
 fn patternPrintSourceFields() patternPrintSourceData {
 
     patternPrintSourceData {
         pattern = NoPattern()
-        format = .None
+        format = printing.NoPageFormat()
         tiler = NoPatternTiler()
         result = NoPatternResult()
         nest = cells.NullMap<String, PatternResult>()
@@ -191,41 +197,46 @@ fn patternPrintSourceFields() patternPrintSourceData {
 }
 
 fn freshPatternPrintSource() PatternPrintSource {
-    const base = unported("ui_print_sources.vala", "base widget Singularity.Print.PageSource")
-    PatternPrintSource { native = .Some(base) cell = cells.NewCell(patternPrintSourceFields()) }
+    const cell = cells.NewCell(patternPrintSourceFields())
+    const base = printing.FreshPageSource()
+    const paged = cell.Clone()
+    base.RoutePaginate(fn(node printing.PageSource, format printing.PageFormat) Result<i32, values.Fault> capture($paged) { PatternPrintSource { native = node.Clone() cell = paged.Clone() }.Paginate(format) })
+    const painted = cell.Clone()
+    base.RouteRenderPage(fn(node printing.PageSource, cr sit.Canvas, index i32) void capture($painted) { PatternPrintSource { native = node.Clone() cell = painted.Clone() }.RenderPage(cr, index) })
+    PatternPrintSource { native = base cell = cell }
 }
 
 fn NewPatternPrintSource(pattern Pattern, title String, overlapMm i32) PatternPrintSource {
     const made = freshPatternPrintSource()
     made.SetPattern(pattern.Clone())
-    unported("52", "assignment to Singularity.Print.PageSource.title")
-    const x = unported("53", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
-    unported("54", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
+    made.base().SetTitle(title)
+    const x = printing.NewExtraOptions(i18n.TrIn("singularity-atelier", "Pattern"), i18n.TrIn("singularity-atelier", "Real scale pages for cutting, or the whole pattern on one page"))
+    discard x.AddChoice("mode", i18n.TrIn("singularity-atelier", "Layout"), cells.TextsOf(["tiled", "fit"]), cells.TextsOf([i18n.TrIn("singularity-atelier", "Real Scale on Several Pages"), i18n.TrIn("singularity-atelier", "Whole Pattern on One Page")]), "tiled")
     const sizes = pattern.AllSizes()
     var ids = cells.TextsOf(["all"])
-    var labels = cells.TextsOf([i18n.Tr("All Sizes Nested")])
+    var labels = cells.TextsOf([i18n.TrIn("singularity-atelier", "All Sizes Nested")])
     for s in sizes.Items() {
         ids.Add(strings.Copy(s))
         labels.Add(strings.Copy(s))
     }
-    unported("62", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
-    unported("63", "call Singularity.Print.ExtraOptions.add_number on Singularity.Print.ExtraOptions")
-    unported("64", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported("65", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported("66", "assignment to Singularity.Print.PageSource.extra_options")
+    discard x.AddChoice("size", i18n.TrIn("singularity-atelier", "Size"), ids, labels, pattern.ActiveSize() if pattern.ActiveSize() != "" else pattern.Table().BaseSize())
+    discard x.AddNumber("overlap", i18n.TrIn("singularity-atelier", "Overlap"), .Some(i18n.TrIn("singularity-atelier", "In millimetres, for taping pages together")), 0.0, 30.0, 1.0, f64.From(overlapMm), 0)
+    discard x.AddSwitch("marks", i18n.TrIn("singularity-atelier", "Page Labels and Alignment Marks"), .None, true)
+    discard x.AddSwitch("square", i18n.TrIn("singularity-atelier", "50 mm Test Square"), .Some(i18n.TrIn("singularity-atelier", "Check the printer scale with a ruler")), true)
+    made.base().SetExtraOptions(x)
     made
 }
 
 struct flatsPrintSourceData {
     project Project
-    format Unported_Singularity_Print_PageFormat_
+    format printing.PageFormat
 }
 
 struct FlatsPrintSource implements cells.Handle<FlatsPrintSource> {
-    native Option<Unported_Singularity_Print_PageSource>
+    native printing.PageSource
     cell cells.Cell<flatsPrintSourceData>
 
-    fn Clone(self) FlatsPrintSource { FlatsPrintSource { native = self.native cell = self.cell.Clone() } }
+    fn Clone(self) FlatsPrintSource { FlatsPrintSource { native = self.native.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other FlatsPrintSource) bool { self.cell.Same(other.cell) }
 
@@ -233,74 +244,79 @@ struct FlatsPrintSource implements cells.Handle<FlatsPrintSource> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn base(self) Unported_Singularity_Print_PageSource { values.Must(self.native) }
+    fn base(self) printing.PageSource { self.native.Clone() }
 
     fn Project(self) Project { cells.Read(self.cell, fn(data flatsPrintSourceData) Project { data.project.Clone() }) }
 
     fn SetProject(self, value Project) void { self.cell.Edit(fn(&data flatsPrintSourceData) void capture(value) { data.project = value.Clone() }) }
 
-    fn Format(self) Unported_Singularity_Print_PageFormat_ { cells.Read(self.cell, fn(data flatsPrintSourceData) Unported_Singularity_Print_PageFormat_ { data.format }) }
+    fn Format(self) printing.PageFormat { cells.Read(self.cell, fn(data flatsPrintSourceData) printing.PageFormat { data.format.Clone() }) }
 
-    fn SetFormat(self, value Unported_Singularity_Print_PageFormat_) void { self.cell.Edit(fn(&data flatsPrintSourceData) void capture(value) { data.format = value }) }
+    fn SetFormat(self, value printing.PageFormat) void { self.cell.Edit(fn(&data flatsPrintSourceData) void capture(value) { data.format = value.Clone() }) }
 
-    fn Paginate(self, f Unported_Singularity_Print_PageFormat) Result<i32, values.Fault> {
-        self.SetFormat(.Some(f))
-        unported("130", "assignment to Singularity.Print.PageSource.page_width")
-        unported("131", "assignment to Singularity.Print.PageSource.page_height")
+    fn Paginate(self, f printing.PageFormat) Result<i32, values.Fault> {
+        self.SetFormat(f)
+        self.base().SetPageWidth(f.Width())
+        self.base().SetPageHeight(f.Height())
         return .Ok(numeric.MaxInt(1, self.Project().Flats().Size()))
     }
 
     fn RenderPage(self, cr sit.Canvas, index i32) void {
-        if self.Format().IsNone() || index >= self.Project().Flats().Size() return
-        const found = self.Project().FindColorway(unported("137", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?"))
+        if self.Format().IsNull() || index >= self.Project().Flats().Size() return
+        const found = self.Project().FindColorway(self.base().ExtraOptions().GetChoice("colorway"))
         const cw = found.Clone() if !found.IsNull() else self.Project().Colorway()
-        TechPackLayoutDrawSheetFit(cr, self.Project().Flats().At(index), cw, unported("138", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?"), unported("138", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?"), unported("138", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?"), unported("138", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?"), unported("138", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
+        TechPackLayoutDrawSheetFit(cr, self.Project().Flats().At(index), cw, self.Format().MarginLeft(), self.Format().MarginTop(), self.Format().ContentWidth(), self.Format().ContentHeight(), self.base().ExtraOptions().GetBool("caption"))
     }
 }
 
-fn NoFlatsPrintSource() FlatsPrintSource { FlatsPrintSource { native = .None cell = cells.NullCell<flatsPrintSourceData>() } }
+fn NoFlatsPrintSource() FlatsPrintSource { FlatsPrintSource { native = printing.NoPageSource() cell = cells.NullCell<flatsPrintSourceData>() } }
 
 fn flatsPrintSourceFields() flatsPrintSourceData {
 
     flatsPrintSourceData {
         project = NoProject()
-        format = .None
+        format = printing.NoPageFormat()
     }
 }
 
 fn freshFlatsPrintSource() FlatsPrintSource {
-    const base = unported("ui_print_sources.vala", "base widget Singularity.Print.PageSource")
-    FlatsPrintSource { native = .Some(base) cell = cells.NewCell(flatsPrintSourceFields()) }
+    const cell = cells.NewCell(flatsPrintSourceFields())
+    const base = printing.FreshPageSource()
+    const paged = cell.Clone()
+    base.RoutePaginate(fn(node printing.PageSource, format printing.PageFormat) Result<i32, values.Fault> capture($paged) { FlatsPrintSource { native = node.Clone() cell = paged.Clone() }.Paginate(format) })
+    const painted = cell.Clone()
+    base.RouteRenderPage(fn(node printing.PageSource, cr sit.Canvas, index i32) void capture($painted) { FlatsPrintSource { native = node.Clone() cell = painted.Clone() }.RenderPage(cr, index) })
+    FlatsPrintSource { native = base cell = cell }
 }
 
 fn NewFlatsPrintSource(project Project, title String) FlatsPrintSource {
     const made = freshFlatsPrintSource()
     made.SetProject(project.Clone())
-    unported("115", "assignment to Singularity.Print.PageSource.title")
-    const x = unported("116", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
+    made.base().SetTitle(title)
+    const x = printing.NewExtraOptions(i18n.TrIn("singularity-atelier", "Technical Drawings"), "")
     var ids = cells.Texts()
     var labels = cells.Texts()
     for c in project.Colorways().Items() {
         ids.Add(c.Name())
         labels.Add(c.Name())
     }
-    unported("123", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
-    unported("124", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported("125", "assignment to Singularity.Print.PageSource.extra_options")
+    discard x.AddChoice("colorway", i18n.TrIn("singularity-atelier", "Colorway"), ids, labels, project.Colorway().Name())
+    discard x.AddSwitch("caption", i18n.TrIn("singularity-atelier", "Sheet Names"), .None, true)
+    made.base().SetExtraOptions(x)
     made
 }
 
 struct techPackPrintSourceData {
     project Project
     layout TechPackLayout
-    format Unported_Singularity_Print_PageFormat_
+    format printing.PageFormat
 }
 
 struct TechPackPrintSource implements cells.Handle<TechPackPrintSource> {
-    native Option<Unported_Singularity_Print_PageSource>
+    native printing.PageSource
     cell cells.Cell<techPackPrintSourceData>
 
-    fn Clone(self) TechPackPrintSource { TechPackPrintSource { native = self.native cell = self.cell.Clone() } }
+    fn Clone(self) TechPackPrintSource { TechPackPrintSource { native = self.native.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other TechPackPrintSource) bool { self.cell.Same(other.cell) }
 
@@ -308,7 +324,7 @@ struct TechPackPrintSource implements cells.Handle<TechPackPrintSource> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn base(self) Unported_Singularity_Print_PageSource { values.Must(self.native) }
+    fn base(self) printing.PageSource { self.native.Clone() }
 
     fn Project(self) Project { cells.Read(self.cell, fn(data techPackPrintSourceData) Project { data.project.Clone() }) }
 
@@ -318,60 +334,65 @@ struct TechPackPrintSource implements cells.Handle<TechPackPrintSource> {
 
     fn SetLayout(self, value TechPackLayout) void { self.cell.Edit(fn(&data techPackPrintSourceData) void capture(value) { data.layout = value.Clone() }) }
 
-    fn Format(self) Unported_Singularity_Print_PageFormat_ { cells.Read(self.cell, fn(data techPackPrintSourceData) Unported_Singularity_Print_PageFormat_ { data.format }) }
+    fn Format(self) printing.PageFormat { cells.Read(self.cell, fn(data techPackPrintSourceData) printing.PageFormat { data.format.Clone() }) }
 
-    fn SetFormat(self, value Unported_Singularity_Print_PageFormat_) void { self.cell.Edit(fn(&data techPackPrintSourceData) void capture(value) { data.format = value }) }
+    fn SetFormat(self, value printing.PageFormat) void { self.cell.Edit(fn(&data techPackPrintSourceData) void capture(value) { data.format = value.Clone() }) }
 
-    fn Paginate(self, f Unported_Singularity_Print_PageFormat) Result<i32, values.Fault> {
-        self.SetFormat(.Some(f))
-        unported("167", "assignment to Singularity.Print.PageSource.page_width")
-        unported("168", "assignment to Singularity.Print.PageSource.page_height")
-        self.Layout().SetColorway(unported("169", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?"))
-        self.Layout().SetIncludePattern(unported("170", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
-        self.Layout().SetIncludeColorways(unported("171", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
-        self.Layout().SetIncludeSketch(unported("172", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
-        self.Layout().Build(unported("173", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat"), unported("173", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat"))
+    fn Paginate(self, f printing.PageFormat) Result<i32, values.Fault> {
+        self.SetFormat(f)
+        self.base().SetPageWidth(f.Width())
+        self.base().SetPageHeight(f.Height())
+        self.Layout().SetColorway(self.base().ExtraOptions().GetChoice("colorway"))
+        self.Layout().SetIncludePattern(self.base().ExtraOptions().GetBool("pattern"))
+        self.Layout().SetIncludeColorways(self.base().ExtraOptions().GetBool("colorways"))
+        self.Layout().SetIncludeSketch(self.base().ExtraOptions().GetBool("sketch"))
+        self.Layout().Build(f.ContentWidth(), f.ContentHeight())
         return .Ok(self.Layout().Pages().Size())
     }
 
     fn RenderPage(self, cr sit.Canvas, index i32) void {
-        if self.Format().IsNone() return
-        self.Layout().DrawPage(cr, index, unported("179", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?"), unported("179", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?"))
+        if self.Format().IsNull() return
+        self.Layout().DrawPage(cr, index, self.Format().MarginLeft(), self.Format().MarginTop())
     }
 }
 
-fn NoTechPackPrintSource() TechPackPrintSource { TechPackPrintSource { native = .None cell = cells.NullCell<techPackPrintSourceData>() } }
+fn NoTechPackPrintSource() TechPackPrintSource { TechPackPrintSource { native = printing.NoPageSource() cell = cells.NullCell<techPackPrintSourceData>() } }
 
 fn techPackPrintSourceFields() techPackPrintSourceData {
 
     techPackPrintSourceData {
         project = NoProject()
         layout = NoTechPackLayout()
-        format = .None
+        format = printing.NoPageFormat()
     }
 }
 
 fn freshTechPackPrintSource() TechPackPrintSource {
-    const base = unported("ui_print_sources.vala", "base widget Singularity.Print.PageSource")
-    TechPackPrintSource { native = .Some(base) cell = cells.NewCell(techPackPrintSourceFields()) }
+    const cell = cells.NewCell(techPackPrintSourceFields())
+    const base = printing.FreshPageSource()
+    const paged = cell.Clone()
+    base.RoutePaginate(fn(node printing.PageSource, format printing.PageFormat) Result<i32, values.Fault> capture($paged) { TechPackPrintSource { native = node.Clone() cell = paged.Clone() }.Paginate(format) })
+    const painted = cell.Clone()
+    base.RouteRenderPage(fn(node printing.PageSource, cr sit.Canvas, index i32) void capture($painted) { TechPackPrintSource { native = node.Clone() cell = painted.Clone() }.RenderPage(cr, index) })
+    TechPackPrintSource { native = base cell = cell }
 }
 
 fn NewTechPackPrintSource(project Project) TechPackPrintSource {
     const made = freshTechPackPrintSource()
     made.SetProject(project.Clone())
-    unported("149", "assignment to Singularity.Print.PageSource.title")
+    made.base().SetTitle(project.Techpack().StyleName() if project.Techpack().StyleName() != "" else project.Title())
     made.SetLayout(NewTechPackLayout(project))
-    const x = unported("151", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
+    const x = printing.NewExtraOptions(i18n.TrIn("singularity-atelier", "Tech Pack"), i18n.TrIn("singularity-atelier", "Sections and colorway of the printed tech pack"))
     var ids = cells.Texts()
     var labels = cells.Texts()
     for c in project.Colorways().Items() {
         ids.Add(c.Name())
         labels.Add(c.Name())
     }
-    unported("158", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
-    unported("159", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported("160", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported("161", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported("162", "assignment to Singularity.Print.PageSource.extra_options")
+    discard x.AddChoice("colorway", i18n.TrIn("singularity-atelier", "Colorway"), ids, labels, project.Colorway().Name())
+    discard x.AddSwitch("pattern", i18n.TrIn("singularity-atelier", "Pattern Pieces"), .None, true)
+    discard x.AddSwitch("colorways", i18n.TrIn("singularity-atelier", "All Colorways"), .None, true)
+    discard x.AddSwitch("sketch", i18n.TrIn("singularity-atelier", "Concept Sketch"), .None, true)
+    made.base().SetExtraOptions(x)
     made
 }

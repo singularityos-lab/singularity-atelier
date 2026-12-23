@@ -758,12 +758,12 @@ var idsKept cells.List<String> = cells.TextsOf(["french-1", "french-2", "hip-cur
 fn Ids() cells.List<String> { idsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
 
 fn FrenchCurvesLabel(id String) String {
-    if id == "french-1" return i18n.Tr("French Curve")
-    if id == "french-2" return i18n.Tr("Small French Curve")
-    if id == "hip-curve" return i18n.Tr("Hip Curve")
-    if id == "armhole" return i18n.Tr("Armhole Curve")
-    if id == "sleeve-cap" return i18n.Tr("Sleeve Cap Curve")
-    if id == "custom" return i18n.Tr("Custom Curve")
+    if id == "french-1" return i18n.TrIn("singularity-atelier", "French Curve")
+    if id == "french-2" return i18n.TrIn("singularity-atelier", "Small French Curve")
+    if id == "hip-curve" return i18n.TrIn("singularity-atelier", "Hip Curve")
+    if id == "armhole" return i18n.TrIn("singularity-atelier", "Armhole Curve")
+    if id == "sleeve-cap" return i18n.TrIn("singularity-atelier", "Sleeve Cap Curve")
+    if id == "custom" return i18n.TrIn("singularity-atelier", "Custom Curve")
     return strings.Copy(id)
 }
 

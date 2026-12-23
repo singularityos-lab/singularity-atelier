@@ -115,7 +115,7 @@ struct Digitizer implements cells.Handle<Digitizer> {
     fn OutlineAt(self, seedMm shapes.Point, &error String) cells.List<shapes.Point> {
         error = ""
         if self.Markers().Size() != 4 {
-            error = i18n.Tr("Mark the four corners of the reference first")
+            error = i18n.TrIn("singularity-atelier", "Mark the four corners of the reference first")
             return cells.NullList<shapes.Point>()
         }
         var w = 0
@@ -126,7 +126,7 @@ struct Digitizer implements cells.Handle<Digitizer> {
         const sx = values.IntOfF64((seedMm.X - area.X) * self.Resolution())
         const sy = values.IntOfF64((seedMm.Y - area.Y) * self.Resolution())
         if sx < 0 || sy < 0 || sx >= w || sy >= h {
-            error = i18n.Tr("The point is outside the photo")
+            error = i18n.TrIn("singularity-atelier", "The point is outside the photo")
             return cells.NullList<shapes.Point>()
         }
         const seedLight = i32.From(luma.At(sy * w + sx)) > t
@@ -143,7 +143,7 @@ struct Digitizer implements cells.Handle<Digitizer> {
             const x = idx % w
             const y = idx / w
             if x == 0 || y == 0 || x == w - 1 || y == h - 1 {
-                error = i18n.Tr("The shape touches the edge of the photo")
+                error = i18n.TrIn("singularity-atelier", "The shape touches the edge of the photo")
                 return cells.NullList<shapes.Point>()
             }
             stack.Add(idx + 1)
@@ -152,7 +152,7 @@ struct Digitizer implements cells.Handle<Digitizer> {
             stack.Add(idx - w)
         }
         if count < 16 {
-            error = i18n.Tr("The shape is too small")
+            error = i18n.TrIn("singularity-atelier", "The shape is too small")
             return cells.NullList<shapes.Point>()
         }
         const rings = RegionFillTrace(mask, w, h)

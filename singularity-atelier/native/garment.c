@@ -115,6 +115,14 @@ void atelier_garment_collide(uint64_t handle, const float *positions, int32_t ve
     at_cloth_set_collider(g->cloth, g->sdf, offset);
 }
 
+/* Tells how far a place is from the surface under the cloth, or one part of the slope there. */
+double atelier_garment_distance(uint64_t handle, double x, double y, double z, int32_t part)
+{
+    float slope[3] = { 0, 0, 0 };
+    float far = at_sdf_sample(of(handle)->sdf, (float)x, (float)y, (float)z, slope);
+    return part < 0 ? far : slope[part];
+}
+
 static AtFabric singles(const double *v)
 {
     AtFabric result = { (float)v[0], (float)v[1], (float)v[2], (float)v[3], (float)v[4], (float)v[5],

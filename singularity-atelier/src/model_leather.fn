@@ -67,7 +67,7 @@ fn LeatherInset(g PieceGeometry, margin f64) FixedGeometry {
 }
 
 fn LeatherReinforcement(pattern Pattern, g PieceGeometry, margin f64, material String) Piece {
-    const p = NewPiece(pattern.NewId("d"), i18n.Fill1(i18n.Tr("%s Reinforcement"), g.Piece().Name()))
+    const p = NewPiece(pattern.NewId("d"), i18n.Fill1(i18n.TrIn("singularity-atelier", "%s Reinforcement"), g.Piece().Name()))
     p.SetMaterial(strings.Copy(material))
     p.SetQuantity(g.Piece().Quantity())
     p.SetFixed(LeatherInset(g, margin))
@@ -77,7 +77,7 @@ fn LeatherReinforcement(pattern Pattern, g PieceGeometry, margin f64, material S
 }
 
 fn LeatherLining(pattern Pattern, g PieceGeometry, ease f64) Piece {
-    const p = NewPiece(pattern.NewId("d"), i18n.Fill1(i18n.Tr("%s Lining"), g.Piece().Name()))
+    const p = NewPiece(pattern.NewId("d"), i18n.Fill1(i18n.TrIn("singularity-atelier", "%s Lining"), g.Piece().Name()))
     p.SetMaterial("lining")
     p.SetQuantity(g.Piece().Quantity())
     const fg = LeatherInset(g, ease)
@@ -160,7 +160,7 @@ fn SolidBoxBag(pattern Pattern, w f64, h f64, d f64, style String, sa f64) cells
         items.Add(shapes.NewPoint(cut, h + cut + cut))
         items.Add(shapes.NewPoint(cut, h + cut))
         items.Add(shapes.NewPoint(0.0, h + cut))
-        const body = SolidFixedPiece(pattern, i18n.Tr("Body"), items, sa)
+        const body = SolidFixedPiece(pattern, i18n.TrIn("singularity-atelier", "Body"), items, sa)
         body.SetQuantity(2)
         list.Add(body.Clone())
     } else {
@@ -170,13 +170,13 @@ fn SolidBoxBag(pattern Pattern, w f64, h f64, d f64, style String, sa f64) cells
             items.Add(shapes.NewPoint(w, 0.0))
             items.Add(shapes.NewPoint(w, 2.0 * h + d))
             items.Add(shapes.NewPoint(0.0, 2.0 * h + d))
-            list.Add(SolidFixedPiece(pattern, i18n.Tr("Wrap Panel"), items, sa))
+            list.Add(SolidFixedPiece(pattern, i18n.TrIn("singularity-atelier", "Wrap Panel"), items, sa))
             const items2 = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
             items2.Add(shapes.NewPoint(0.0, 0.0))
             items2.Add(shapes.NewPoint(d, 0.0))
             items2.Add(shapes.NewPoint(d, h))
             items2.Add(shapes.NewPoint(0.0, h))
-            const side = SolidFixedPiece(pattern, i18n.Tr("Side Panel"), items2, sa)
+            const side = SolidFixedPiece(pattern, i18n.TrIn("singularity-atelier", "Side Panel"), items2, sa)
             side.SetQuantity(2)
             list.Add(side.Clone())
         } else {
@@ -185,7 +185,7 @@ fn SolidBoxBag(pattern Pattern, w f64, h f64, d f64, style String, sa f64) cells
             items.Add(shapes.NewPoint(w, 0.0))
             items.Add(shapes.NewPoint(w, h))
             items.Add(shapes.NewPoint(0.0, h))
-            const front = SolidFixedPiece(pattern, i18n.Tr("Front and Back"), items, sa)
+            const front = SolidFixedPiece(pattern, i18n.TrIn("singularity-atelier", "Front and Back"), items, sa)
             front.SetQuantity(2)
             list.Add(front.Clone())
             const items2 = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
@@ -193,7 +193,7 @@ fn SolidBoxBag(pattern Pattern, w f64, h f64, d f64, style String, sa f64) cells
             items2.Add(shapes.NewPoint(d, 0.0))
             items2.Add(shapes.NewPoint(d, 2.0 * h + w))
             items2.Add(shapes.NewPoint(0.0, 2.0 * h + w))
-            list.Add(SolidFixedPiece(pattern, i18n.Tr("Gusset"), items2, sa))
+            list.Add(SolidFixedPiece(pattern, i18n.TrIn("singularity-atelier", "Gusset"), items2, sa))
         }
     }
     return list
@@ -207,13 +207,13 @@ fn SolidCylinder(pattern Pattern, diameter f64, length f64, sa f64) cells.List<P
     items.Add(shapes.NewPoint(circ, 0.0))
     items.Add(shapes.NewPoint(circ, length))
     items.Add(shapes.NewPoint(0.0, length))
-    list.Add(SolidFixedPiece(pattern, i18n.Tr("Body"), items, sa))
+    list.Add(SolidFixedPiece(pattern, i18n.TrIn("singularity-atelier", "Body"), items, sa))
     var circle = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
     for i in range(0, 96, 1) {
         const a = 2.0 * numeric.Pi() * f64.From(i) / 96.0
         circle.Add(shapes.NewPoint(diameter / 2.0 + diameter / 2.0 * numeric.Cos(a), diameter / 2.0 + diameter / 2.0 * numeric.Sin(a)))
     }
-    const end = SolidFixedPiece(pattern, i18n.Tr("End Panel"), circle, sa)
+    const end = SolidFixedPiece(pattern, i18n.TrIn("singularity-atelier", "End Panel"), circle, sa)
     end.SetQuantity(2)
     list.Add(end.Clone())
     return list
@@ -249,14 +249,14 @@ fn SolidTruncatedCone(pattern Pattern, topD f64, bottomD f64, height f64, sa f64
             ring.Add(shapes.NewPoint(inner * numeric.Cos(a), inner * numeric.Sin(a) + outer))
         }
     }
-    list.Add(SolidFixedPiece(pattern, i18n.Tr("Body"), ring, sa))
+    list.Add(SolidFixedPiece(pattern, i18n.TrIn("singularity-atelier", "Body"), ring, sa))
     var circle = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
     const rb = r2
     for i in range(0, 96, 1) {
         const a = 2.0 * numeric.Pi() * f64.From(i) / 96.0
         circle.Add(shapes.NewPoint(rb + rb * numeric.Cos(a), rb + rb * numeric.Sin(a)))
     }
-    list.Add(SolidFixedPiece(pattern, i18n.Tr("Base"), circle, sa))
+    list.Add(SolidFixedPiece(pattern, i18n.TrIn("singularity-atelier", "Base"), circle, sa))
     return list
 }
 

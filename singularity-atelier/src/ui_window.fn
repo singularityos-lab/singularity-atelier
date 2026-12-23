@@ -10,6 +10,7 @@ import sinty.fibers
 import sinty.i18n
 import sinty.numeric
 import sinty.platform
+import sinty.printing
 import sinty.shapes
 import sinty.values
 import sit
@@ -17,7 +18,7 @@ import std.format
 import std.text as strings
 
 struct saveFuncData {
-    run fn(String) void
+    run fn(String) Result<bool, values.Fault>
 }
 
 struct SaveFunc implements cells.Handle<SaveFunc> {
@@ -31,14 +32,14 @@ struct SaveFunc implements cells.Handle<SaveFunc> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, path String) void { self.cell.With(fn(data saveFuncData) void capture(path) { runSaveFunc(data.run, path) }) }
+    fn Call(self, path String) Result<bool, values.Fault> { cells.Read(self.cell, fn(data saveFuncData) Result<bool, values.Fault> capture(path) { runSaveFunc(data.run, path) }) }
 }
 
 fn NoSaveFunc() SaveFunc { SaveFunc { cell = cells.NullCell<saveFuncData>() } }
 
-fn NewSaveFunc($run fn(String) void) SaveFunc { SaveFunc { cell = cells.NewCell<saveFuncData>(saveFuncData { run = run }) } }
+fn NewSaveFunc($run fn(String) Result<bool, values.Fault>) SaveFunc { SaveFunc { cell = cells.NewCell<saveFuncData>(saveFuncData { run = run }) } }
 
-fn runSaveFunc(call fn(String) void, path String) void { call(path) }
+fn runSaveFunc(call fn(String) Result<bool, values.Fault>, path String) Result<bool, values.Fault> { call(path) }
 
 struct atelierWindowData {
     history History
@@ -47,9 +48,9 @@ struct atelierWindowData {
     workStack Option<sit.Stack>
     sideStack Option<sit.Stack>
     sidebar Option<sinty.AppSidebar>
-    wsSwitch sinty.Switcher
+    wsSwitch Option<sinty.Switcher>
     patternRibbon PatternRibbon
-    mode3dSwitch sinty.SidebarTabs
+    mode3dSwitch Option<sinty.SidebarTabs>
     docBubbles cells.List<sit.WidgetRef>
     recentGroup Option<sinty.PreferencesGroup>
     recentWrap Option<sit.Box>
@@ -114,17 +115,17 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
 
     fn SetSidebar(self, value sinty.AppSidebar) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.sidebar = .Some(value) }) }
 
-    fn WsSwitch(self) sinty.Switcher { cells.Read(self.cell, fn(data atelierWindowData) sinty.Switcher { data.wsSwitch.Clone() }) }
+    fn WsSwitch(self) sinty.Switcher { cells.Read(self.cell, fn(data atelierWindowData) sinty.Switcher { values.Must(data.wsSwitch) }) }
 
-    fn SetWsSwitch(self, value sinty.Switcher) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.wsSwitch = value.Clone() }) }
+    fn SetWsSwitch(self, value sinty.Switcher) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.wsSwitch = .Some(value) }) }
 
     fn PatternRibbon(self) PatternRibbon { cells.Read(self.cell, fn(data atelierWindowData) PatternRibbon { data.patternRibbon.Clone() }) }
 
     fn SetPatternRibbon(self, value PatternRibbon) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.patternRibbon = value.Clone() }) }
 
-    fn Mode3dSwitch(self) sinty.SidebarTabs { cells.Read(self.cell, fn(data atelierWindowData) sinty.SidebarTabs { data.mode3dSwitch.Clone() }) }
+    fn Mode3dSwitch(self) sinty.SidebarTabs { cells.Read(self.cell, fn(data atelierWindowData) sinty.SidebarTabs { values.Must(data.mode3dSwitch) }) }
 
-    fn SetMode3dSwitch(self, value sinty.SidebarTabs) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.mode3dSwitch = value.Clone() }) }
+    fn SetMode3dSwitch(self, value sinty.SidebarTabs) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.mode3dSwitch = .Some(value) }) }
 
     fn DocBubbles(self) cells.List<sit.WidgetRef> { cells.Read(self.cell, fn(data atelierWindowData) cells.List<sit.WidgetRef> { data.docBubbles.Clone() }) }
 
@@ -229,31 +230,31 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
     fn BuildWelcome(self) sit.WidgetRef {
         const wp = sinty.NewWelcomePage("", "", "")
         self.SetWelcomePage(wp)
-        unported("80", "assignment to Singularity.Widgets.WelcomePage.app_icon_name")
-        wp.SetTitle(i18n.Tr("Atelier"))
-        wp.SetSubtitle(i18n.Tr("Sketch, make patterns, grade sizes and prepare tech packs"))
+        wp.SetAppIconName("dev.sinty.atelier")
+        wp.SetTitle(i18n.TrIn("singularity-atelier", "Atelier"))
+        wp.SetSubtitle(i18n.TrIn("singularity-atelier", "Sketch, make patterns, grade sizes and prepare tech packs"))
         const owner = self.Clone()
-        wp.AddAction("atelier-new-garment", i18n.Tr("New Garment"), i18n.Tr("Sketch, pattern with sizes, flats, tech pack and 3D fitting"), fn() void capture($owner) {
+        wp.AddAction("atelier-new-garment", i18n.TrIn("singularity-atelier", "New Garment"), i18n.TrIn("singularity-atelier", "Sketch, pattern with sizes, flats, tech pack and 3D fitting"), fn() void capture($owner) {
             owner.NewProject("fashion")
         })
         const owner2 = self.Clone()
-        wp.AddAction("atelier-new-leather", i18n.Tr("New Leather Goods"), i18n.Tr("Bags and small leather goods with thickness, turn allowances and developed pieces"), fn() void capture($owner2) {
+        wp.AddAction("atelier-new-leather", i18n.TrIn("singularity-atelier", "New Leather Goods"), i18n.TrIn("singularity-atelier", "Bags and small leather goods with thickness, turn allowances and developed pieces"), fn() void capture($owner2) {
             owner2.NewProject("leather")
         })
         const owner3 = self.Clone()
-        wp.AddAction("atelier-new-product", i18n.Tr("New Product Concept"), i18n.Tr("Concept sketches, perspective grids and subdivision models"), fn() void capture($owner3) {
+        wp.AddAction("atelier-new-product", i18n.TrIn("singularity-atelier", "New Product Concept"), i18n.TrIn("singularity-atelier", "Concept sketches, perspective grids and subdivision models"), fn() void capture($owner3) {
             owner3.NewProject("product")
         })
         const owner4 = self.Clone()
-        wp.AddAction("atelier-new-automotive", i18n.Tr("New Automotive Concept"), i18n.Tr("Side view templates with proportions, tape drawing and sketching"), fn() void capture($owner4) {
+        wp.AddAction("atelier-new-automotive", i18n.TrIn("singularity-atelier", "New Automotive Concept"), i18n.TrIn("singularity-atelier", "Side view templates with proportions, tape drawing and sketching"), fn() void capture($owner4) {
             owner4.NewProject("automotive")
         })
         const owner5 = self.Clone()
-        wp.AddAction("folder-open", i18n.Tr("Open"), i18n.Tr("Atelier projects, DXF AAMA and ASTM, Seamly2D and Valentina"), fn() void capture($owner5) {
+        wp.AddAction("folder-open", i18n.TrIn("singularity-atelier", "Open"), i18n.TrIn("singularity-atelier", "Atelier projects, DXF AAMA and ASTM, Seamly2D and Valentina"), fn() void capture($owner5) {
             owner5.ChooseOpen()
         })
         self.SetRecentWrap(sit.NewBox(sit.Orientation.Vertical, 0))
-        self.SetRecentGroup(sinty.NewPreferencesGroup(i18n.Tr("Recent")))
+        self.SetRecentGroup(sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Recent")))
         self.RecentWrap().Append(self.RecentGroup().AsWidget())
         sinty.ApplyViewEdge(self.RecentWrap())
         wp.SetExtraWidget(self.RecentWrap())
@@ -312,9 +313,9 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             b.SetVisible(false)
         }
         self.PatternRibbon().base().Tabs().Root.SetVisible(false)
-        unported("126", "assignment to Sit.Widget.visible")
+        self.Mode3dSwitch().Switcher.Root.SetVisible(false)
         self.base().SetSidebarVisible(false)
-        self.base().SetTitle(i18n.Tr("Atelier"))
+        self.base().SetTitle(i18n.TrIn("singularity-atelier", "Atelier"))
     }
 
     fn Track(self, w sit.WidgetRef) sit.WidgetRef {
@@ -332,11 +333,11 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             None: {}
         }
         if !found.IsNone() {
-            const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
-            rect.X = values.IntOfF64(unported("140", "member Graphene.Rect.origin of Graphene.Rect").X)
-            rect.Y = values.IntOfF64(unported("141", "member Graphene.Rect.origin of Graphene.Rect").Y)
-            rect.Width = values.IntOfF64(unported("142", "member Graphene.Size.width of Graphene.Size"))
-            rect.Height = values.IntOfF64(unported("143", "member Graphene.Size.height of Graphene.Size"))
+            var rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+            rect.X = values.IntOfF64(bounds.X)
+            rect.Y = values.IntOfF64(bounds.Y)
+            rect.Width = values.IntOfF64(bounds.Width)
+            rect.Height = values.IntOfF64(bounds.Height)
             menu.Popover.SetPointingTo(.Some(rect))
         }
         menu.Popover.SetPosition(sit.PositionType.Bottom)
@@ -355,29 +356,29 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
 
     fn BuildBubbles(self) void {
         const owner = self.Clone()
-        discard self.Track(self.base().AddBubbleIcon("go-previous-symbolic", i18n.Tr("Close Project (Ctrl+W)"), fn() void capture($owner) {
+        discard self.Track(self.base().AddBubbleIcon("go-previous-symbolic", i18n.TrIn("singularity-atelier", "Close Project (Ctrl+W)"), fn() void capture($owner) {
             owner.Run("close-project", appcore.NoVariant())
         }).AsWidget())
         const owner2 = self.Clone()
-        discard self.Track(self.base().AddBubbleIcon("sidebar-show-symbolic", i18n.Tr("Side Panel (F9)"), fn() void capture($owner2) {
+        discard self.Track(self.base().AddBubbleIcon("sidebar-show-symbolic", i18n.TrIn("singularity-atelier", "Side Panel (F9)"), fn() void capture($owner2) {
             owner2.base().SetSidebarVisible(!owner2.base().SidebarVisible())
         }).AsWidget())
-        const save = self.base().AddBubbleIcon("document-save-symbolic", i18n.Tr("Save and Export"), fn() void {
+        const save = self.base().AddBubbleIcon("document-save-symbolic", i18n.TrIn("singularity-atelier", "Save and Export"), fn() void {
 
         })
         const owner7 = self.Clone()
         discard save.OnClicked(fn() void capture($owner7, save) {
             const m = sinty.NewContextMenu(owner7.ContentStack())
             const owner3 = owner7.Clone()
-            m.AddItem(i18n.Tr("Save"), "document-save-symbolic", fn() void capture($owner3) {
+            m.AddItem(i18n.TrIn("singularity-atelier", "Save"), "document-save-symbolic", fn() void capture($owner3) {
                 owner3.Run("save", appcore.NoVariant())
             })
             const owner4 = owner7.Clone()
-            m.AddItem(i18n.Tr("Save As"), "document-save-as-symbolic", fn() void capture($owner4) {
+            m.AddItem(i18n.TrIn("singularity-atelier", "Save As"), "document-save-as-symbolic", fn() void capture($owner4) {
                 owner4.Run("save-as", appcore.NoVariant())
             })
             const owner5 = owner7.Clone()
-            m.AddItem(i18n.Tr("Save to Online Account"), "folder-remote-symbolic", fn() void capture($owner5) {
+            m.AddItem(i18n.TrIn("singularity-atelier", "Save to Online Account"), "folder-remote-symbolic", fn() void capture($owner5) {
                 owner5.Run("save-online", appcore.NoVariant())
             })
             m.AddSeparator()
@@ -397,10 +398,10 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 i += 1
             }
             for ex in PluginHostGetDefault().Exporters().Items() {
-                const pid = "plugin:" + unported("175", "member AtelierPlugin.Exporter.id of AtelierPlugin.Exporter")
+                const pid = "plugin:" + ex.IdValue()
                 const owner6 = owner7.Clone()
                 const pid2 = strings.Copy(pid)
-                m.AddItem(unported("176", "member AtelierPlugin.Exporter.title of AtelierPlugin.Exporter"), "application-x-addon-symbolic", fn() void capture($owner6, $pid2) {
+                m.AddItem(ex.Title(), "application-x-addon-symbolic", fn() void capture($owner6, $pid2) {
                     owner6.Run("export", appcore.VariantString(pid2))
                 })
             }
@@ -408,25 +409,25 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         })
         discard self.Track(save.AsWidget())
         const owner8 = self.Clone()
-        discard self.Track(self.base().AddBubbleIcon("edit-undo-symbolic", i18n.Tr("Undo (Ctrl+Z)"), fn() void capture($owner8) {
+        discard self.Track(self.base().AddBubbleIcon("edit-undo-symbolic", i18n.TrIn("singularity-atelier", "Undo (Ctrl+Z)"), fn() void capture($owner8) {
             owner8.Run("undo", appcore.NoVariant())
         }).AsWidget())
         const owner9 = self.Clone()
-        discard self.Track(self.base().AddBubbleIcon("edit-redo-symbolic", i18n.Tr("Redo (Ctrl+Shift+Z)"), fn() void capture($owner9) {
+        discard self.Track(self.base().AddBubbleIcon("edit-redo-symbolic", i18n.TrIn("singularity-atelier", "Redo (Ctrl+Shift+Z)"), fn() void capture($owner9) {
             owner9.Run("redo", appcore.NoVariant())
         }).AsWidget())
         self.SetWsSwitch(sinty.NewBubbleSwitcher())
-        self.WsSwitch().AddOption("sketch", i18n.Tr("Sketch"))
-        self.WsSwitch().AddOption("pattern", i18n.Tr("Pattern"))
-        self.WsSwitch().AddOption("flats", i18n.Tr("Flats"))
-        self.WsSwitch().AddOption("techpack", i18n.Tr("Tech Pack"))
-        self.WsSwitch().AddOption("3d", i18n.Tr("3D"))
+        self.WsSwitch().AddOption("sketch", i18n.TrIn("singularity-atelier", "Sketch"))
+        self.WsSwitch().AddOption("pattern", i18n.TrIn("singularity-atelier", "Pattern"))
+        self.WsSwitch().AddOption("flats", i18n.TrIn("singularity-atelier", "Flats"))
+        self.WsSwitch().AddOption("techpack", i18n.TrIn("singularity-atelier", "Tech Pack"))
+        self.WsSwitch().AddOption("3d", i18n.TrIn("singularity-atelier", "3D"))
         const owner10 = self.Clone()
         discard self.WsSwitch().OnSelected(fn(name String) void capture($owner10) {
             owner10.ShowWorkspace(name)
         })
         self.base().AddBubbleWidget(self.WsSwitch().Root)
-        discard self.Track(self.WsSwitch())
+        discard self.Track(self.WsSwitch().Root)
         self.SetPatternRibbon(NewPatternRibbon(self))
         const owner11 = self.Clone()
         discard self.PatternRibbon().base().OnContextChanged(fn(n String) void capture($owner11) {
@@ -437,23 +438,23 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         self.PatternRibbon().base().Attach(self.Clone())
         self.PatternRibbon().base().Tabs().Root.SetVisible(false)
         self.SetMode3dSwitch(sinty.NewSidebarTabs(.None))
-        self.Mode3dSwitch().Switcher.AddOption("garment", i18n.Tr("Garment"))
-        self.Mode3dSwitch().Switcher.AddOption("product", i18n.Tr("Product"))
-        unported("201", "assignment to Sit.Widget.tooltip_text")
+        self.Mode3dSwitch().Switcher.AddOption("garment", i18n.TrIn("singularity-atelier", "Garment"))
+        self.Mode3dSwitch().Switcher.AddOption("product", i18n.TrIn("singularity-atelier", "Product"))
+        self.Mode3dSwitch().Switcher.Root.SetTooltipText(i18n.TrIn("singularity-atelier", "3D Mode"))
         const owner12 = self.Clone()
         discard self.Mode3dSwitch().Switcher.OnSelected(fn(n String) void capture($owner12) {
             owner12.Show3dMode(n)
         })
-        self.Sidebar().Root.Prepend(self.Mode3dSwitch())
-        unported("204", "assignment to Sit.Widget.visible")
+        self.Sidebar().Root.Prepend(self.Mode3dSwitch().Switcher.Root)
+        self.Mode3dSwitch().Switcher.Root.SetVisible(false)
         const owner13 = self.Clone()
-        discard self.Track(self.base().AddBubbleIcon("document-print-symbolic", i18n.Tr("Print (Ctrl+P)"), fn() void capture($owner13) {
+        discard self.Track(self.base().AddBubbleIcon("document-print-symbolic", i18n.TrIn("singularity-atelier", "Print (Ctrl+P)"), fn() void capture($owner13) {
             owner13.Run("print", appcore.NoVariant())
         }).AsWidget())
     }
 
     fn ExportTable(self) values.Grid<String> {
-        return values.GridOf<String>(cells.TextsOf(["sketch-image", i18n.Tr("Export Sketch as Image"), "image-x-generic-symbolic", "sketch", "sketch-svg", i18n.Tr("Export Sketch as SVG"), "image-x-generic-symbolic", "sketch", "sketch-pdf", i18n.Tr("Export Sketch as PDF"), "x-office-document-symbolic", "sketch", "ora", i18n.Tr("Export Sketch as OpenRaster"), "image-x-generic-symbolic", "sketch", "timelapse", i18n.Tr("Export Time-Lapse"), "video-x-generic-symbolic", "sketch", "aama", i18n.Tr("Export DXF AAMA"), "x-office-drawing-symbolic", "pattern", "astm", i18n.Tr("Export DXF ASTM and Grade Rules"), "x-office-drawing-symbolic", "pattern", "seamly", i18n.Tr("Export for Seamly2D"), "x-office-drawing-symbolic", "pattern", "measurements", i18n.Tr("Export Measurements"), "x-office-spreadsheet-symbolic", "pattern", "hpgl", i18n.Tr("Export for Plotter (HPGL)"), "printer-symbolic", "pattern", "pdf-large", i18n.Tr("Export Large Format PDF"), "x-office-document-symbolic", "pattern", "pdf-tiled", i18n.Tr("Export Tiled PDF"), "x-office-document-symbolic", "pattern", "pattern-svg", i18n.Tr("Export Pattern as SVG"), "image-x-generic-symbolic", "pattern", "flats-svg", i18n.Tr("Export Flats as SVG"), "image-x-generic-symbolic", "flats", "flats-pdf", i18n.Tr("Export Flats as PDF"), "x-office-document-symbolic", "flats", "flats-image", i18n.Tr("Export Flats as Image"), "image-x-generic-symbolic", "flats", "techpack-pdf", i18n.Tr("Export Tech Pack as PDF"), "x-office-document-symbolic", "techpack", "odt", i18n.Tr("Export Tech Pack for Write (ODT)"), "x-office-document-symbolic", "techpack", "xlsx", i18n.Tr("Export Tables as Spreadsheet (XLSX)"), "x-office-spreadsheet-symbolic", "techpack", "ods", i18n.Tr("Export Tables as OpenDocument Spreadsheet"), "x-office-spreadsheet-symbolic", "techpack", "bom-csv", i18n.Tr("Export Bill of Materials as CSV"), "x-office-spreadsheet-symbolic", "techpack", "garment-gltf", i18n.Tr("Export Garment as glTF Scene"), "x-office-drawing-symbolic", "3d-garment", "garment-glb", i18n.Tr("Export Garment as Binary glTF"), "x-office-drawing-symbolic", "3d-garment", "garment-obj", i18n.Tr("Export Garment as OBJ"), "x-office-drawing-symbolic", "3d-garment", "garment-fbx", i18n.Tr("Export Garment as FBX"), "x-office-drawing-symbolic", "3d-garment", "garment-fbxbin", i18n.Tr("Export Garment as Binary FBX"), "x-office-drawing-symbolic", "3d-garment", "garment-png", i18n.Tr("Export Render as Image"), "image-x-generic-symbolic", "3d-garment", "garment-turntable", i18n.Tr("Export Turntable Frames"), "image-x-generic-symbolic", "3d-garment", "product-glb", i18n.Tr("Export Product as Binary glTF"), "x-office-drawing-symbolic", "3d-product", "product-gltf", i18n.Tr("Export Product as glTF Scene"), "x-office-drawing-symbolic", "3d-product", "product-obj", i18n.Tr("Export Product as OBJ"), "x-office-drawing-symbolic", "3d-product", "product-fbx", i18n.Tr("Export Product as FBX"), "x-office-drawing-symbolic", "3d-product", "product-fbxbin", i18n.Tr("Export Product as Binary FBX"), "x-office-drawing-symbolic", "3d-product", "product-stp", i18n.Tr("Export Product as STEP"), "x-office-drawing-symbolic", "3d-product"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["sketch-image", i18n.TrIn("singularity-atelier", "Export Sketch as Image"), "image-x-generic-symbolic", "sketch", "sketch-svg", i18n.TrIn("singularity-atelier", "Export Sketch as SVG"), "image-x-generic-symbolic", "sketch", "sketch-pdf", i18n.TrIn("singularity-atelier", "Export Sketch as PDF"), "x-office-document-symbolic", "sketch", "ora", i18n.TrIn("singularity-atelier", "Export Sketch as OpenRaster"), "image-x-generic-symbolic", "sketch", "timelapse", i18n.TrIn("singularity-atelier", "Export Time-Lapse"), "video-x-generic-symbolic", "sketch", "aama", i18n.TrIn("singularity-atelier", "Export DXF AAMA"), "x-office-drawing-symbolic", "pattern", "astm", i18n.TrIn("singularity-atelier", "Export DXF ASTM and Grade Rules"), "x-office-drawing-symbolic", "pattern", "seamly", i18n.TrIn("singularity-atelier", "Export for Seamly2D"), "x-office-drawing-symbolic", "pattern", "measurements", i18n.TrIn("singularity-atelier", "Export Measurements"), "x-office-spreadsheet-symbolic", "pattern", "hpgl", i18n.TrIn("singularity-atelier", "Export for Plotter (HPGL)"), "printer-symbolic", "pattern", "pdf-large", i18n.TrIn("singularity-atelier", "Export Large Format PDF"), "x-office-document-symbolic", "pattern", "pdf-tiled", i18n.TrIn("singularity-atelier", "Export Tiled PDF"), "x-office-document-symbolic", "pattern", "pattern-svg", i18n.TrIn("singularity-atelier", "Export Pattern as SVG"), "image-x-generic-symbolic", "pattern", "flats-svg", i18n.TrIn("singularity-atelier", "Export Flats as SVG"), "image-x-generic-symbolic", "flats", "flats-pdf", i18n.TrIn("singularity-atelier", "Export Flats as PDF"), "x-office-document-symbolic", "flats", "flats-image", i18n.TrIn("singularity-atelier", "Export Flats as Image"), "image-x-generic-symbolic", "flats", "techpack-pdf", i18n.TrIn("singularity-atelier", "Export Tech Pack as PDF"), "x-office-document-symbolic", "techpack", "odt", i18n.TrIn("singularity-atelier", "Export Tech Pack for Write (ODT)"), "x-office-document-symbolic", "techpack", "xlsx", i18n.TrIn("singularity-atelier", "Export Tables as Spreadsheet (XLSX)"), "x-office-spreadsheet-symbolic", "techpack", "ods", i18n.TrIn("singularity-atelier", "Export Tables as OpenDocument Spreadsheet"), "x-office-spreadsheet-symbolic", "techpack", "bom-csv", i18n.TrIn("singularity-atelier", "Export Bill of Materials as CSV"), "x-office-spreadsheet-symbolic", "techpack", "garment-gltf", i18n.TrIn("singularity-atelier", "Export Garment as glTF Scene"), "x-office-drawing-symbolic", "3d-garment", "garment-glb", i18n.TrIn("singularity-atelier", "Export Garment as Binary glTF"), "x-office-drawing-symbolic", "3d-garment", "garment-obj", i18n.TrIn("singularity-atelier", "Export Garment as OBJ"), "x-office-drawing-symbolic", "3d-garment", "garment-fbx", i18n.TrIn("singularity-atelier", "Export Garment as FBX"), "x-office-drawing-symbolic", "3d-garment", "garment-fbxbin", i18n.TrIn("singularity-atelier", "Export Garment as Binary FBX"), "x-office-drawing-symbolic", "3d-garment", "garment-png", i18n.TrIn("singularity-atelier", "Export Render as Image"), "image-x-generic-symbolic", "3d-garment", "garment-turntable", i18n.TrIn("singularity-atelier", "Export Turntable Frames"), "image-x-generic-symbolic", "3d-garment", "product-glb", i18n.TrIn("singularity-atelier", "Export Product as Binary glTF"), "x-office-drawing-symbolic", "3d-product", "product-gltf", i18n.TrIn("singularity-atelier", "Export Product as glTF Scene"), "x-office-drawing-symbolic", "3d-product", "product-obj", i18n.TrIn("singularity-atelier", "Export Product as OBJ"), "x-office-drawing-symbolic", "3d-product", "product-fbx", i18n.TrIn("singularity-atelier", "Export Product as FBX"), "x-office-drawing-symbolic", "3d-product", "product-fbxbin", i18n.TrIn("singularity-atelier", "Export Product as Binary FBX"), "x-office-drawing-symbolic", "3d-product", "product-stp", i18n.TrIn("singularity-atelier", "Export Product as STEP"), "x-office-drawing-symbolic", "3d-product"]), 4)
     }
 
     fn IsEmpty(self) bool {
@@ -524,11 +525,11 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         self.Project().Sketch().SetRecordTimelapse(self.App().GetBool("record-timelapse", true))
         const owner = self.Clone()
         discard self.SketchCanvas().OnBucketFailed(fn() void capture($owner) {
-            owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("Click inside a closed area to fill it")))
+            owner.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-atelier", "Click inside a closed area to fill it")))
         })
         const owner2 = self.Clone()
         discard self.SketchCanvas().OnLayerNeeded(fn() void capture($owner2) {
-            owner2.base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("Choose an unlocked drawing layer first")))
+            owner2.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-atelier", "Choose an unlocked drawing layer first")))
         })
         self.SetSketchPanel(NewSketchPanel(self, self.SketchCanvas()))
         discard self.WorkStack().AddNamed(self.WithPalette(self.SketchCanvas().base, self.SketchPanel().Palette().base().AsWidget(), .None), "sketch")
@@ -588,7 +589,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         const owner7 = self.Clone()
         discard values.Must(self.Split3d()).OnNotify("max-position", fn() void capture($autoPosition2, $owner7) {
             if autoPosition2.Get() >= 0 && values.Must(owner7.Split3d()).GetPosition() != autoPosition2.Get() return
-            autoPosition2.Set(values.IntOfF64(f64.From(unported("339", "member Sit.Paned.max_position of Sit.Paned?")) * 0.54))
+            autoPosition2.Set(values.IntOfF64(f64.From(values.Must(owner7.Split3d()).GetMaxPosition()) * 0.54))
             values.Must(owner7.Split3d()).SetPosition(autoPosition2.Get())
         })
         discard self.WorkStack().AddNamed(values.Must(self.Split3d()), "3d")
@@ -646,19 +647,19 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         bar.AddCssClass("sx-control-strip-bar")
         bar.Append(strip.base())
         const status = strip.AddStatusLabel()
-        const outBtn = strip.AddIconButton("zoom-out-symbolic", i18n.Tr("Zoom Out (Ctrl+Minus)"))
+        const outBtn = strip.AddIconButton("zoom-out-symbolic", i18n.TrIn("singularity-atelier", "Zoom Out (Ctrl+Minus)"))
         const canvas2 = canvas.Clone()
         discard outBtn.OnClicked(fn() void capture($canvas2) {
             canvas2.ZoomOut()
         })
         const zoom = strip.AddNumericLabel()
         zoom.SetWidthChars(5)
-        const inBtn = strip.AddIconButton("zoom-in-symbolic", i18n.Tr("Zoom In (Ctrl+Plus)"))
+        const inBtn = strip.AddIconButton("zoom-in-symbolic", i18n.TrIn("singularity-atelier", "Zoom In (Ctrl+Plus)"))
         const canvas3 = canvas.Clone()
         discard inBtn.OnClicked(fn() void capture($canvas3) {
             canvas3.ZoomIn()
         })
-        const fit = strip.AddTextButton(i18n.Tr("Fit"), .Some(i18n.Tr("Fit to Window (Ctrl+0)")))
+        const fit = strip.AddTextButton(i18n.TrIn("singularity-atelier", "Fit"), .Some(i18n.TrIn("singularity-atelier", "Fit to Window (Ctrl+0)")))
         const owner = self.Clone()
         discard fit.OnClicked(fn() void capture($owner) {
             values.Must(owner.base().Window.AsApplicationWindow()).ActivateAction("zoom-fit", .None)
@@ -689,7 +690,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
 
     fn Show3dMode(self, n String) void {
         if self.Panel3dStack().IsNone() || self.Project().IsNull() return
-        if !cells.IsText(unported("413", "member Singularity.Widgets.BubbleSwitcher.active_option of Singularity.Widgets.SidebarTabs"), n) {
+        if !cells.IsText(.Some(self.Mode3dSwitch().Switcher.Active()), n) {
             self.Mode3dSwitch().Switcher.SetActive(n)
         }
         if values.Must(self.Panel3dStack()).GetVisibleChildName() == n return
@@ -723,11 +724,11 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         if self.Project().IsNull() return
         self.WorkStack().SetVisibleChildName(name)
         self.SideStack().SetVisibleChildName(name)
-        if !cells.IsText(unported("444", "member Singularity.Widgets.BubbleSwitcher.active_option of Singularity.Widgets.BubbleSwitcher"), name) {
+        if !cells.IsText(.Some(self.WsSwitch().Active()), name) {
             self.WsSwitch().SetActive(name)
         }
         self.PatternRibbon().base().Tabs().Root.SetVisible(name == "pattern")
-        unported("446", "assignment to Sit.Widget.visible")
+        self.Mode3dSwitch().Switcher.Root.SetVisible(name == "3d")
         if name == "techpack" {
             self.TechpackView().Refresh()
         }
@@ -758,19 +759,18 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
 
     fn UpdateTitle(self) void {
         if self.Project().IsNull() return
-        self.base().SetTitle(self.Project().Title() if self.Project().Title() != "" else i18n.Tr("Untitled"))
+        self.base().SetTitle(self.Project().Title() if self.Project().Title() != "" else i18n.TrIn("singularity-atelier", "Untitled"))
     }
 
     fn ShowError(self, title String, message String) void {
-        const dlg = unported("474", "new Singularity.Widgets.ConfirmDialog (Singularity.Widgets.ConfirmDialog.message)")
-        dlg.Dialog.Window.SetTransientFor(self.Clone())
+        const dlg = sinty.NewMessageDialog(self.base().Window, title, "dialog-warning", message, "")
         dlg.Present()
     }
 
     fn ChooseOpen(self) void {
         const owner = self.Clone()
         fibers.Start(fn() void capture($owner) {
-            const outcome = DialogsOpen(owner.base().Window, i18n.Tr("Open"), i18n.Tr("Atelier and pattern files"), cells.TextsOf(["atelier", "dxf", "sm2d", "val"]))
+            const outcome = DialogsOpen(owner.base().Window, i18n.TrIn("singularity-atelier", "Open"), i18n.TrIn("singularity-atelier", "Atelier and pattern files"), cells.TextsOf(["atelier", "dxf", "sm2d", "val"]))
             const f = outcome.Clone()
             if !f.IsNull() {
                 owner.OpenFile(f)
@@ -831,7 +831,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         }
         match failure {
             Some(e): {
-                self.ShowError(i18n.Tr("Can't Open"), i18n.Fill2(i18n.Tr("Can't open \"%s\": %s"), cells.OrEmpty(file.GetBasename()), e.Message))
+                self.ShowError(i18n.TrIn("singularity-atelier", "Can't Open"), i18n.Fill2(i18n.TrIn("singularity-atelier", "Can't open \"%s\": %s"), cells.OrEmpty(file.GetBasename()), e.Message))
             }
             None: {}
         }
@@ -860,7 +860,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         p.Flats().AddAll(Build("shirt"))
         p.SetTechpack(TechPackSample())
         if rep.Skipped().Size() > 0 {
-            self.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Some Seamly2D tools are not supported yet and were skipped: %s"), cells.Join(", ", rep.Skipped().Copy()))))
+            self.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-atelier", "Some Seamly2D tools are not supported yet and were skipped: %s"), cells.Join(", ", rep.Skipped().Copy()))))
         }
         .Ok(true)
     }
@@ -891,7 +891,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             }
             match failure {
                 Some(e): {
-                    self.ShowError(i18n.Tr("Can't Save"), e.Message)
+                    self.ShowError(i18n.TrIn("singularity-atelier", "Can't Save"), e.Message)
                 }
                 None: {}
             }
@@ -899,7 +899,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         }
         const owner = self.Clone()
         fibers.Start(fn() void capture($owner) {
-            const outcome = DialogsSave(owner.base().Window, i18n.Tr("Save Project"), (owner.Project().Title() if owner.Project().Title() != "" else i18n.Tr("Untitled")) + ".atelier", i18n.Tr("Atelier projects"), cells.TextsOf(["atelier"]))
+            const outcome = DialogsSave(owner.base().Window, i18n.TrIn("singularity-atelier", "Save Project"), (owner.Project().Title() if owner.Project().Title() != "" else i18n.TrIn("singularity-atelier", "Untitled")) + ".atelier", i18n.TrIn("singularity-atelier", "Atelier projects"), cells.TextsOf(["atelier"]))
             const f = outcome.Clone()
             if f.IsNull() return
             var failure Option<values.Fault> = .None
@@ -913,7 +913,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             }
             match failure {
                 Some(e): {
-                    owner.ShowError(i18n.Tr("Can't Save"), e.Message)
+                    owner.ShowError(i18n.TrIn("singularity-atelier", "Can't Save"), e.Message)
                 }
                 None: {}
             }
@@ -935,9 +935,16 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         })
         const images = appcore.NewVariantBuilder("a{say}")
         for l2 in layers.Items() {
-            images.AddEntry(appcore.VariantString(l2.IdValue()), unported("580", "new GLib.Variant (GLib.Variant.from_bytes)"))
+            images.AddEntry(appcore.VariantString(l2.IdValue()), appcore.VariantFromBytes("ay", l2.ImageData()))
         }
-        const path = sinty.MigrationPortablePath(platform.FileForPath(cells.OrEmpty(self.Project().Path()))) if !self.Project().Path().IsNone() else ""
+        var chosen String = ""
+        if !self.Project().Path().IsNone() {
+            const moved = platform.FileForPath(cells.OrEmpty(self.Project().Path()))
+            chosen = sinty.MigrationPortablePath(cells.Or(moved.GetPath(), moved.GetUri()))
+        } else {
+            chosen = ""
+        }
+        const path = strings.Copy(chosen)
         d.InsertValue("project", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(NativeFormatToJson(self.Project())), images.End(), appcore.VariantString(path), appcore.VariantString(self.Project().Title()), appcore.VariantBoolean(self.Project().Modified())])))
         d.InsertValue("history", self.History().SaveState())
         d.InsertValue("pattern-mode", appcore.VariantString(self.PatternCanvas().Mode()))
@@ -953,7 +960,8 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
 
     fn MigrationFiles(self) cells.List<String> {
         if self.Project().IsNull() || self.Project().Path().IsNone() return cells.Texts()
-        return cells.TextsOf([sinty.MigrationPortablePath(platform.FileForPath(cells.OrEmpty(self.Project().Path())))])
+        const moved = platform.FileForPath(cells.OrEmpty(self.Project().Path()))
+        return cells.TextsOf([sinty.MigrationPortablePath(cells.Or(moved.GetPath(), moved.GetUri()))])
     }
 
     fn RestoreMigration(self, data appcore.Variant) Result<bool, values.Fault> {
@@ -971,11 +979,18 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         for l in p.Sketch().AllLayers().Items() {
             const bytes = images.LookupValue(l.IdValue(), "ay")
             if l.Kind() == LayerKind.Image && !bytes.IsNull() {
-                l.SetImageData(unported("612", "call GLib.Variant.get_data_as_bytes on GLib.Variant?"))
+                l.SetImageData(bytes.GetDataAsBytes())
             }
         }
         const path = saved.GetChildValue(2).GetString()
-        p.SetPath(unported("615", "function Singularity.Migration.local_file").GetPath() if path != "" else .None)
+        var chosen Option<String> = .None
+        if path != "" {
+            const place = sinty.MigrationLocalPath(path)
+            chosen = (platform.FileForUri(place) if strings.Contains(place, "://") else platform.FileForPath(place)).GetPath()
+        } else {
+            chosen = .None
+        }
+        p.SetPath(cells.CopyOption(chosen))
         p.SetTitle(saved.GetChildValue(3).GetString())
         self.SetWorkspace(strings.Copy(ws))
         self.LoadProject(p)
@@ -1053,7 +1068,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
     fn OnCloseRequest(self) bool {
         if self.CloseConfirmed() || self.Project().IsNull() || !self.Project().Modified() return false
         const owner = self.Clone()
-        DialogsConfirm(self.base().Window, i18n.Tr("Save Changes?"), i18n.Tr("Unsaved changes will be lost."), i18n.Tr("Close Without Saving"), NewConfirmedFunc(fn() void capture($owner) {
+        DialogsConfirm(self.base().Window, i18n.TrIn("singularity-atelier", "Save Changes?"), i18n.TrIn("singularity-atelier", "Unsaved changes will be lost."), i18n.TrIn("singularity-atelier", "Close Without Saving"), NewConfirmedFunc(fn() void capture($owner) {
             owner.SetCloseConfirmed(true)
             owner.base().Window.Close()
         }), true)
@@ -1064,7 +1079,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         if self.Project().IsNull() return
         if self.Project().Modified() {
             const owner = self.Clone()
-            DialogsConfirm(self.base().Window, i18n.Tr("Close Without Saving?"), i18n.Tr("Unsaved changes will be lost."), i18n.Tr("Close"), NewConfirmedFunc(fn() void capture($owner) {
+            DialogsConfirm(self.base().Window, i18n.TrIn("singularity-atelier", "Close Without Saving?"), i18n.TrIn("singularity-atelier", "Unsaved changes will be lost."), i18n.TrIn("singularity-atelier", "Close"), NewConfirmedFunc(fn() void capture($owner) {
                 owner.SetProject(NoProject())
                 owner.ShowWelcome()
             }), true)
@@ -1212,7 +1227,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         a = sit.NewSimpleAction("fullscreen", .None)
         const owner16 = self.Clone()
         const chosen14 = fn(parameter appcore.Variant) void capture($owner16) {
-            if unported("755", "member Sit.Window.fullscreened of Singularity.Widgets.Window") {
+            if owner16.base().Window.IsFullscreen() {
                 owner16.base().Window.Unfullscreen()
             } else {
                 owner16.base().Window.Fullscreen()
@@ -1271,32 +1286,36 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
 
     fn PrintCurrent(self) void {
         if self.Project().IsNull() return
-        var src Unported_Singularity_Print_PageSource_ = .None
+        var src = printing.NoPageSource()
         const subject = self.Workspace()
         if subject == "sketch" {
-            src = unported("791", "conversion from Singularity.Apps.Atelier.SketchPrintSource to Singularity.Print.PageSource?")
+            src = NewSketchPrintSource(self.Project().Sketch(), self.Project().Title()).base()
         }
         if subject == "pattern" {
-            src = unported("794", "conversion from Singularity.Apps.Atelier.PatternPrintSource to Singularity.Print.PageSource?")
+            src = NewPatternPrintSource(self.Project().Pattern(), self.Project().Title(), self.App().GetInt("print-overlap", 10)).base()
         }
         if subject == "flats" {
-            src = unported("797", "conversion from Singularity.Apps.Atelier.FlatsPrintSource to Singularity.Print.PageSource?")
+            src = NewFlatsPrintSource(self.Project(), self.Project().Title()).base()
         }
         if subject != "sketch" && subject != "pattern" && subject != "flats" {
-            src = unported("800", "conversion from Singularity.Apps.Atelier.TechPackPrintSource to Singularity.Print.PageSource?")
+            src = NewTechPackPrintSource(self.Project()).base()
         }
-        unported("803", "function Singularity.Print.run_source")
+        discard printing.RunSource(.Some(self.base().Window), src, printing.NewJobOptions())
     }
 
     fn BaseName(self) String {
-        return self.Project().Title() if self.Project().Title() != "" else i18n.Tr("Untitled")
+        return self.Project().Title() if self.Project().Title() != "" else i18n.TrIn("singularity-atelier", "Untitled")
     }
 
     fn SaveAs(self, title String, ext String, filter String, writer SaveFunc) void {
         if !self.ExportPath().IsNone() {
             var failure Option<values.Fault> = .None
             while true {
-                writer.Call(DialogsEnsureSuffix(cells.OrEmpty(self.ExportPath()), ext))
+                const done = writer.Call(DialogsEnsureSuffix(cells.OrEmpty(self.ExportPath()), ext)) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
                 break
             }
             match failure {
@@ -1319,13 +1338,17 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             const path = DialogsEnsureSuffix(cells.OrEmpty(f.GetPath()), ext2)
             var failure Option<values.Fault> = .None
             while true {
-                writer2.Call(path)
-                owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Exported %s"), values.BaseName(path))))
+                const done = writer2.Call(path) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-atelier", "Exported %s"), values.BaseName(path))))
                 break
             }
             match failure {
                 Some(e): {
-                    owner.ShowError(i18n.Tr("Can't Export"), e.Message)
+                    owner.ShowError(i18n.TrIn("singularity-atelier", "Can't Export"), e.Message)
                 }
                 None: {}
             }
@@ -1355,11 +1378,14 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             return
         }
         if strings.StartsWith(what, "plugin:") {
-            const ex = PluginHostGetDefault().FindExporter(cells.Substring(what, 7, -1))
-            if ex.IsNone() return
-            self.SaveAs(unported("856", "member AtelierPlugin.Exporter.title of AtelierPlugin.Exporter?"), unported("856", "member AtelierPlugin.Exporter.suffix of AtelierPlugin.Exporter?"), unported("856", "member AtelierPlugin.Exporter.title of AtelierPlugin.Exporter?"), NewSaveFunc(fn(path String) void {
-                const done = values.WriteFile(path, unported("856", "interface call AtelierPlugin.Exporter.export")) else fault { panic(fault.Message) }
+            const offered = PluginHostGetDefault().FindExporter(cells.Substring(what, 7, -1)) else { return }
+            const exporter = offered.Clone()
+            const exported = p.Clone()
+            self.SaveAs(offered.Title(), offered.Suffix(), offered.Title(), NewSaveFunc(fn(path String) Result<bool, values.Fault> {
+                const document = exporter.Export(NativeFormatToJson(exported)) else fault { panic(fault.Message) }
+                const done = values.WriteFile(path, document) else fault { return .Err(fault) }
                 discard done
+                .Ok(true)
             }))
             return
         }
@@ -1367,7 +1393,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             const owner = self.Clone()
             const p2 = p.Clone()
             fibers.Start(fn() void capture($owner, $p2) {
-                const outcome = DialogsSave(owner.base().Window, i18n.Tr("Export Sketch as Image"), owner.BaseName() + ".png", i18n.Tr("Images"), cells.TextsOf(["png", "jpg", "jpeg", "tif", "tiff", "webp"]))
+                const outcome = DialogsSave(owner.base().Window, i18n.TrIn("singularity-atelier", "Export Sketch as Image"), owner.BaseName() + ".png", i18n.TrIn("singularity-atelier", "Images"), cells.TextsOf(["png", "jpg", "jpeg", "tif", "tiff", "webp"]))
                 const f = outcome.Clone()
                 if f.IsNull() return
                 var path = f.GetPath()
@@ -1382,12 +1408,12 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                         break
                     }
                     discard done
-                    owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Exported %s"), values.BaseName(cells.OrEmpty(path)))))
+                    owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-atelier", "Exported %s"), values.BaseName(cells.OrEmpty(path)))))
                     break
                 }
                 match failure {
                     Some(e): {
-                        owner.ShowError(i18n.Tr("Can't Export"), e.Message)
+                        owner.ShowError(i18n.TrIn("singularity-atelier", "Can't Export"), e.Message)
                     }
                     None: {}
                 }
@@ -1395,30 +1421,33 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         }
         if what == "sketch-svg" {
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Sketch as SVG"), "svg", i18n.Tr("SVG drawings"), NewSaveFunc(fn(path String) void capture($p2) {
-                const done = ExportWriteText(path, SvgExportSketch(p2.Sketch())) else fault { panic(fault.Message) }
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Sketch as SVG"), "svg", i18n.TrIn("singularity-atelier", "SVG drawings"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2) {
+                const done = ExportWriteText(path, SvgExportSketch(p2.Sketch())) else fault { return .Err(fault) }
                 discard done
+                .Ok(true)
             }))
         }
         if what == "sketch-pdf" {
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Sketch as PDF"), "pdf", i18n.Tr("PDF documents"), NewSaveFunc(fn(path String) void capture($p2) {
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Sketch as PDF"), "pdf", i18n.TrIn("singularity-atelier", "PDF documents"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2) {
                 ExportSketchPdf(p2.Sketch(), path)
+                .Ok(true)
             }))
         }
         if what == "ora" {
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Sketch as OpenRaster"), "ora", i18n.Tr("OpenRaster images"), NewSaveFunc(fn(path String) void capture($p2) {
-                const got = OraFormatExport(p2.Sketch(), 2.0) else fault { panic(fault.Message) }
-                const done = values.WriteFile(path, got) else fault { panic(fault.Message) }
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Sketch as OpenRaster"), "ora", i18n.TrIn("singularity-atelier", "OpenRaster images"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2) {
+                const got = OraFormatExport(p2.Sketch(), 2.0) else fault { return .Err(fault) }
+                const done = values.WriteFile(path, got) else fault { return .Err(fault) }
                 discard done
+                .Ok(true)
             }))
         }
         if what == "timelapse" {
             const owner2 = self.Clone()
             const p3 = p.Clone()
             fibers.Start(fn() void capture($owner2, $p3) {
-                const outcome = DialogsFolder(owner2.base().Window, i18n.Tr("Choose a Folder for the Time-Lapse"))
+                const outcome = DialogsFolder(owner2.base().Window, i18n.TrIn("singularity-atelier", "Choose a Folder for the Time-Lapse"))
                 const f = outcome.Clone()
                 if f.IsNull() return
                 const p2 = p3.Clone()
@@ -1433,12 +1462,12 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                             break
                         }
                         const result = strings.Copy(got)
-                        owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Time-lapse saved as %s"), values.BaseName(result))))
+                        owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-atelier", "Time-lapse saved as %s"), values.BaseName(result))))
                         break
                     }
                     match failure {
                         Some(e): {
-                            owner.ShowError(i18n.Tr("Can't Export"), e.Message)
+                            owner.ShowError(i18n.TrIn("singularity-atelier", "Can't Export"), e.Message)
                         }
                         None: {}
                     }
@@ -1449,119 +1478,131 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             const astm = what == "astm"
             const p2 = p.Clone()
             const owner = self.Clone()
-            self.SaveAs(i18n.Tr("Export DXF ASTM") if astm else i18n.Tr("Export DXF AAMA"), "dxf", i18n.Tr("DXF patterns"), NewSaveFunc(fn(path String) void capture(astm, $p2, $owner) {
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export DXF ASTM") if astm else i18n.TrIn("singularity-atelier", "Export DXF AAMA"), "dxf", i18n.TrIn("singularity-atelier", "DXF patterns"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture(astm, $p2, $owner) {
                 const o = NewAamaExportOptions()
                 o.SetFlavor(DxfFlavor.Astm if astm else DxfFlavor.Aama)
                 o.SetStyle(p2.Techpack().StyleNumber() if p2.Techpack().StyleNumber() != "" else owner.BaseName())
                 o.SetMetric(p2.Pattern().Unit() != "inch")
-                const done = ExportWriteText(path, AamaExport(p2.Pattern(), o)) else fault { panic(fault.Message) }
+                const done = ExportWriteText(path, AamaExport(p2.Pattern(), o)) else fault { return .Err(fault) }
                 discard done
                 if astm {
                     if p2.Pattern().Rules().Rules().Size() == 0 {
                         GradingDeriveRules(p2.Pattern(), GradingNestByMeasurements(p2.Pattern()))
                     }
-                    const done2 = ExportWriteText(cells.Substring(path, 0, cells.Length(path) - 4) + ".rul", AamaExportRules(p2.Pattern(), o.Metric())) else fault { panic(fault.Message) }
+                    const done2 = ExportWriteText(cells.Substring(path, 0, cells.Length(path) - 4) + ".rul", AamaExportRules(p2.Pattern(), o.Metric())) else fault { return .Err(fault) }
                     discard done2
                 }
+                .Ok(true)
             }))
         }
         if what == "seamly" {
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export for Seamly2D"), "sm2d", i18n.Tr("Seamly2D patterns"), NewSaveFunc(fn(path String) void capture($p2) {
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export for Seamly2D"), "sm2d", i18n.TrIn("singularity-atelier", "Seamly2D patterns"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2) {
                 const mname = values.Replaced(values.BaseName(path), ".sm2d", ".smis" if p2.Pattern().Table().Kind() == TableKind.Individual else ".smms")
-                const done = ExportWriteText(values.JoinPath([values.DirectoryName(path), strings.Copy(mname)]), SeamlyWriteMeasurements(p2.Pattern().Table())) else fault { panic(fault.Message) }
+                const done = ExportWriteText(values.JoinPath([values.DirectoryName(path), strings.Copy(mname)]), SeamlyWriteMeasurements(p2.Pattern().Table())) else fault { return .Err(fault) }
                 discard done
-                const done2 = ExportWriteText(path, SeamlyWritePattern(p2.Pattern(), mname)) else fault { panic(fault.Message) }
+                const done2 = ExportWriteText(path, SeamlyWritePattern(p2.Pattern(), mname)) else fault { return .Err(fault) }
                 discard done2
+                .Ok(true)
             }))
         }
         if what == "measurements" {
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Measurements"), "smis" if p.Pattern().Table().Kind() == TableKind.Individual else "smms", i18n.Tr("Seamly2D measurements"), NewSaveFunc(fn(path String) void capture($p2) {
-                const done = ExportWriteText(path, SeamlyWriteMeasurements(p2.Pattern().Table())) else fault { panic(fault.Message) }
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Measurements"), "smis" if p.Pattern().Table().Kind() == TableKind.Individual else "smms", i18n.TrIn("singularity-atelier", "Seamly2D measurements"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2) {
+                const done = ExportWriteText(path, SeamlyWriteMeasurements(p2.Pattern().Table())) else fault { return .Err(fault) }
                 discard done
+                .Ok(true)
             }))
         }
         if what == "hpgl" {
             const owner = self.Clone()
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export for Plotter"), "plt", i18n.Tr("HPGL plot files"), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export for Plotter"), "plt", i18n.TrIn("singularity-atelier", "HPGL plot files"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 const o = NewOptions()
                 o.SetPaperWidthMm(f64.From(owner.App().GetInt("plotter-width", 91) * 10))
-                const done = ExportWriteText(path, HpglExport(p2.Pattern().Evaluate(.None), o)) else fault { panic(fault.Message) }
+                const done = ExportWriteText(path, HpglExport(p2.Pattern().Evaluate(.None), o)) else fault { return .Err(fault) }
                 discard done
+                .Ok(true)
             }))
         }
         if what == "pdf-large" {
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Large Format PDF"), "pdf", i18n.Tr("PDF documents"), NewSaveFunc(fn(path String) void capture($p2) {
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Large Format PDF"), "pdf", i18n.TrIn("singularity-atelier", "PDF documents"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2) {
                 PatternPrintWriteLargePdf(p2.Pattern().Evaluate(.None), path, true, 10.0)
+                .Ok(true)
             }))
         }
         if what == "pdf-tiled" {
             const p2 = p.Clone()
             const owner = self.Clone()
-            self.SaveAs(i18n.Tr("Export Tiled PDF"), "pdf", i18n.Tr("PDF documents"), NewSaveFunc(fn(path String) void capture($p2, $owner) {
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Tiled PDF"), "pdf", i18n.TrIn("singularity-atelier", "PDF documents"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2, $owner) {
                 PatternPrintWriteTiledPdf(p2.Pattern().Evaluate(.None), path, true, 595.28, 841.89, 28.0, f64.From(owner.App().GetInt("print-overlap", 10)))
+                .Ok(true)
             }))
         }
         if what == "pattern-svg" {
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Pattern as SVG"), "svg", i18n.Tr("SVG drawings"), NewSaveFunc(fn(path String) void capture($p2) {
-                const done = ExportWriteText(path, SvgExportPattern(p2.Pattern(), p2.Pattern().Evaluate(.None))) else fault { panic(fault.Message) }
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Pattern as SVG"), "svg", i18n.TrIn("singularity-atelier", "SVG drawings"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2) {
+                const done = ExportWriteText(path, SvgExportPattern(p2.Pattern(), p2.Pattern().Evaluate(.None))) else fault { return .Err(fault) }
                 discard done
+                .Ok(true)
             }))
         }
         if what == "flats-svg" {
             const owner = self.Clone()
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Flats as SVG"), "svg", i18n.Tr("SVG drawings"), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Flats as SVG"), "svg", i18n.TrIn("singularity-atelier", "SVG drawings"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 const found = owner.FlatsCanvas().Sheet()
                 const sheet = found.Clone() if !found.IsNull() else p2.Flats().At(0) if p2.Flats().Size() > 0 else NoFlatSheet()
                 if sheet.IsNull() {
-                    return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("There is no technical drawing")))
+                    return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "There is no technical drawing")))
                 }
-                const done = ExportWriteText(path, SvgExportFlatSheet(sheet, p2.Colorway())) else fault { panic(fault.Message) }
+                const done = ExportWriteText(path, SvgExportFlatSheet(sheet, p2.Colorway())) else fault { return .Err(fault) }
                 discard done
+                .Ok(true)
             }))
         }
         if what == "flats-pdf" {
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Flats as PDF"), "pdf", i18n.Tr("PDF documents"), NewSaveFunc(fn(path String) void capture($p2) {
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Flats as PDF"), "pdf", i18n.TrIn("singularity-atelier", "PDF documents"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2) {
                 ExportFlatsPdf(p2, path)
+                .Ok(true)
             }))
         }
         if what == "flats-image" {
             const owner = self.Clone()
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Flats as Image"), "png", i18n.Tr("PNG images"), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Flats as Image"), "png", i18n.TrIn("singularity-atelier", "PNG images"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 const found = owner.FlatsCanvas().Sheet()
                 const sheet = found.Clone() if !found.IsNull() else p2.Flats().At(0) if p2.Flats().Size() > 0 else NoFlatSheet()
                 if sheet.IsNull() {
-                    return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("There is no technical drawing")))
+                    return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "There is no technical drawing")))
                 }
-                const done = ExportSaveRaster(FlatRendererRenderSheet(sheet, p2.Colorway(), 2400), path) else fault { panic(fault.Message) }
+                const done = ExportSaveRaster(FlatRendererRenderSheet(sheet, p2.Colorway(), 2400), path) else fault { return .Err(fault) }
                 discard done
+                .Ok(true)
             }))
         }
         if what == "techpack-pdf" {
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Tech Pack as PDF"), "pdf", i18n.Tr("PDF documents"), NewSaveFunc(fn(path String) void capture($p2) {
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Tech Pack as PDF"), "pdf", i18n.TrIn("singularity-atelier", "PDF documents"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2) {
                 NewTechPackLayout(p2).WritePdf(path, 841.89, 595.28, 32.0)
+                .Ok(true)
             }))
         }
         if what == "odt" {
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Tech Pack for Write"), "odt", i18n.Tr("OpenDocument text"), NewSaveFunc(fn(path String) void capture($p2) {
-                const got = TechPackOdtExport(p2, "") else fault { panic(fault.Message) }
-                const done = values.WriteFile(path, got) else fault { panic(fault.Message) }
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Tech Pack for Write"), "odt", i18n.TrIn("singularity-atelier", "OpenDocument text"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2) {
+                const got = TechPackOdtExport(p2, "") else fault { return .Err(fault) }
+                const done = values.WriteFile(path, got) else fault { return .Err(fault) }
                 discard done
+                .Ok(true)
             }))
         }
         if what == "xlsx" || what == "ods" {
             const x = what == "xlsx"
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Tables"), what, i18n.Tr("Excel workbooks") if x else i18n.Tr("OpenDocument spreadsheets"), NewSaveFunc(fn(path String) void capture($p2, x) {
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Tables"), what, i18n.TrIn("singularity-atelier", "Excel workbooks") if x else i18n.TrIn("singularity-atelier", "OpenDocument spreadsheets"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2, x) {
                 const sheets = cells.Handles<Sheet>()
                 sheets.Add(TablesBomSheet(p2.Techpack(), p2.Colorways()))
                 sheets.Add(TablesPomSheet(p2.Techpack(), p2.Pattern()))
@@ -1569,21 +1610,23 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 sheets.Add(TablesMeasurementsSheet(p2.Pattern().Table()))
                 var chosen values.Octets = values.NoOctets()
                 if x {
-                    const got = TablesXlsx(sheets) else fault { panic(fault.Message) }
+                    const got = TablesXlsx(sheets) else fault { return .Err(fault) }
                     chosen = got.Clone()
                 } else {
-                    const got2 = TablesOds(sheets) else fault { panic(fault.Message) }
+                    const got2 = TablesOds(sheets) else fault { return .Err(fault) }
                     chosen = got2.Clone()
                 }
-                const done = values.WriteFile(path, chosen) else fault { panic(fault.Message) }
+                const done = values.WriteFile(path, chosen) else fault { return .Err(fault) }
                 discard done
+                .Ok(true)
             }))
         }
         if what == "bom-csv" {
             const p2 = p.Clone()
-            self.SaveAs(i18n.Tr("Export Bill of Materials"), "csv", i18n.Tr("CSV tables"), NewSaveFunc(fn(path String) void capture($p2) {
-                const done = ExportWriteText(path, TablesBomCsv(p2.Techpack(), p2.Colorways())) else fault { panic(fault.Message) }
+            self.SaveAs(i18n.TrIn("singularity-atelier", "Export Bill of Materials"), "csv", i18n.TrIn("singularity-atelier", "CSV tables"), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2) {
+                const done = ExportWriteText(path, TablesBomCsv(p2.Techpack(), p2.Colorways())) else fault { return .Err(fault) }
                 discard done
+                .Ok(true)
             }))
         }
     }
@@ -1600,13 +1643,17 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             if f.IsNull() return
             var failure Option<values.Fault> = .None
             while true {
-                reader2.Call(cells.OrEmpty(f.GetPath()))
+                const done = reader2.Call(cells.OrEmpty(f.GetPath())) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
                 owner.RefreshAll()
                 break
             }
             match failure {
                 Some(e): {
-                    owner.ShowError(i18n.Tr("Can't Import"), e.Message)
+                    owner.ShowError(i18n.TrIn("singularity-atelier", "Can't Import"), e.Message)
                 }
                 None: {}
             }
@@ -1624,81 +1671,87 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         if what == "dxf" {
             const owner = self.Clone()
             const p2 = p.Clone()
-            self.OpenFor(i18n.Tr("Import DXF Pattern"), i18n.Tr("DXF patterns"), cells.TextsOf(["dxf"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+            self.OpenFor(i18n.TrIn("singularity-atelier", "Import DXF Pattern"), i18n.TrIn("singularity-atelier", "DXF patterns"), cells.TextsOf(["dxf"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 var text Option<String> = .None
-                const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                const got = values.ReadFile(path) else fault { return .Err(fault) }
                 text = .Some(got.Text())
                 owner.History().Checkpoint()
-                const done = AamaImportInto(cells.OrEmpty(text), p2, false) else fault { panic(fault.Message) }
+                const done = AamaImportInto(cells.OrEmpty(text), p2, false) else fault { return .Err(fault) }
                 discard done
                 p2.Touch("pattern")
                 owner.ShowWorkspace("pattern")
+                .Ok(true)
             }))
         }
         if what == "seamly" {
             const owner = self.Clone()
             const p2 = p.Clone()
-            self.OpenFor(i18n.Tr("Import Seamly2D Pattern"), i18n.Tr("Seamly2D and Valentina patterns"), cells.TextsOf(["sm2d", "val"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+            self.OpenFor(i18n.TrIn("singularity-atelier", "Import Seamly2D Pattern"), i18n.TrIn("singularity-atelier", "Seamly2D and Valentina patterns"), cells.TextsOf(["sm2d", "val"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 owner.History().Checkpoint()
                 const tmp = NewProject()
-                const done = owner.LoadSeamly(tmp, path) else fault { panic(fault.Message) }
+                const done = owner.LoadSeamly(tmp, path) else fault { return .Err(fault) }
                 discard done
                 p2.SetPattern(tmp.Pattern())
                 p2.Touch("pattern")
                 owner.ShowWorkspace("pattern")
+                .Ok(true)
             }))
         }
         if what == "measurements" {
             const owner = self.Clone()
             const p2 = p.Clone()
-            self.OpenFor(i18n.Tr("Import Measurements"), i18n.Tr("Measurement tables"), cells.TextsOf(["vit", "vst", "smis", "smms", "csv", "xlsx"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+            self.OpenFor(i18n.TrIn("singularity-atelier", "Import Measurements"), i18n.TrIn("singularity-atelier", "Measurement tables"), cells.TextsOf(["vit", "vst", "smis", "smms", "csv", "xlsx"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 owner.History().Checkpoint()
-                const got = MeasurementsViewReadTableFile(path) else fault { panic(fault.Message) }
+                const got = MeasurementsViewReadTableFile(path) else fault { return .Err(fault) }
                 p2.Pattern().SetTable(got.Clone())
                 p2.Pattern().SetActiveSize(p2.Pattern().Table().BaseSize())
                 p2.Touch("measurements")
+                .Ok(true)
             }))
         }
         if what == "rul" {
             const owner = self.Clone()
             const p2 = p.Clone()
-            self.OpenFor(i18n.Tr("Import Grade Rules"), i18n.Tr("ASTM grade rules"), cells.TextsOf(["rul"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+            self.OpenFor(i18n.TrIn("singularity-atelier", "Import Grade Rules"), i18n.TrIn("singularity-atelier", "ASTM grade rules"), cells.TextsOf(["rul"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 var text Option<String> = .None
-                const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                const got = values.ReadFile(path) else fault { return .Err(fault) }
                 text = .Some(got.Text())
                 owner.History().Checkpoint()
                 AamaImportRules(cells.OrEmpty(text), p2.Pattern())
                 p2.Touch("pattern")
+                .Ok(true)
             }))
         }
         if what == "image" {
             const owner = self.Clone()
-            self.OpenFor(i18n.Tr("Import Reference Image"), i18n.Tr("Images"), cells.TextsOf(["png", "jpg", "jpeg", "tif", "tiff", "webp", "bmp"]), NewSaveFunc(fn(path String) void capture($owner) {
-                const done = owner.SketchCanvas().AddReference(path) else fault { panic(fault.Message) }
+            self.OpenFor(i18n.TrIn("singularity-atelier", "Import Reference Image"), i18n.TrIn("singularity-atelier", "Images"), cells.TextsOf(["png", "jpg", "jpeg", "tif", "tiff", "webp", "bmp"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner) {
+                const done = owner.SketchCanvas().AddReference(path) else fault { return .Err(fault) }
                 discard done
                 owner.ShowWorkspace("sketch")
+                .Ok(true)
             }))
         }
         if what == "ora" {
             const owner = self.Clone()
             const p2 = p.Clone()
-            self.OpenFor(i18n.Tr("Import OpenRaster Layers"), i18n.Tr("OpenRaster images"), cells.TextsOf(["ora"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+            self.OpenFor(i18n.TrIn("singularity-atelier", "Import OpenRaster Layers"), i18n.TrIn("singularity-atelier", "OpenRaster images"), cells.TextsOf(["ora"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 var data = values.NoOctets()
-                const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                const got = values.ReadFile(path) else fault { return .Err(fault) }
                 data = got.Clone()
                 owner.History().Checkpoint()
-                const got2 = OraFormatImport(data, p2.Sketch()) else fault { panic(fault.Message) }
+                const got2 = OraFormatImport(data, p2.Sketch()) else fault { return .Err(fault) }
                 for l in got2.Items() {
                     p2.Sketch().Layers().Insert(0, l.Clone())
                 }
                 p2.Touch("layers")
                 owner.ShowWorkspace("sketch")
+                .Ok(true)
             }))
         }
         if what == "photo" {
             const owner = self.Clone()
-            self.OpenFor(i18n.Tr("Pattern from Photo"), i18n.Tr("Images"), cells.TextsOf(["png", "jpg", "jpeg", "tif", "tiff", "webp"]), NewSaveFunc(fn(path String) void capture($owner) {
-                const got = drawing.OpenPicture(path) else fault { panic(fault.Message) }
+            self.OpenFor(i18n.TrIn("singularity-atelier", "Pattern from Photo"), i18n.TrIn("singularity-atelier", "Images"), cells.TextsOf(["png", "jpg", "jpeg", "tif", "tiff", "webp"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner) {
+                const got = drawing.OpenPicture(path) else fault { return .Err(fault) }
                 const pb = got.Clone()
                 const k = numeric.Min(1.0, 2400.0 / f64.From(numeric.MaxInt(pb.Width(), pb.Height())))
                 const sc = pb.Scaled(values.IntOfF64(f64.From(pb.Width()) * k), values.IntOfF64(f64.From(pb.Height()) * k))
@@ -1707,16 +1760,17 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 cr.SetSourceSurface(sc.Surface(), 0.0, 0.0)
                 cr.Paint()
                 NewDigitizeDialog(owner, surf).base().OpenDialog()
+                .Ok(true)
             }))
         }
         if what == "psd" {
             const p2 = p.Clone()
             const owner = self.Clone()
-            self.OpenFor(i18n.Tr("Import Photoshop Layers"), i18n.Tr("Photoshop documents"), cells.TextsOf(["psd"]), NewSaveFunc(fn(path String) void capture($p2, $owner) {
+            self.OpenFor(i18n.TrIn("singularity-atelier", "Import Photoshop Layers"), i18n.TrIn("singularity-atelier", "Photoshop documents"), cells.TextsOf(["psd"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($p2, $owner) {
                 var data = values.NoOctets()
-                const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                const got = values.ReadFile(path) else fault { return .Err(fault) }
                 data = got.Clone()
-                const got2 = PsdRead(data, p2.Sketch()) else fault { panic(fault.Message) }
+                const got2 = PsdRead(data, p2.Sketch()) else fault { return .Err(fault) }
                 const layers = got2.Clone()
                 owner.History().Checkpoint()
                 for l in layers.Items() {
@@ -1724,24 +1778,25 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 }
                 p2.Touch("layers")
                 owner.ShowWorkspace("sketch")
+                .Ok(true)
             }))
         }
         if what == "svg" {
             const owner = self.Clone()
             const p2 = p.Clone()
-            self.OpenFor(i18n.Tr("Import SVG Drawing"), i18n.Tr("SVG drawings"), cells.TextsOf(["svg"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+            self.OpenFor(i18n.TrIn("singularity-atelier", "Import SVG Drawing"), i18n.TrIn("singularity-atelier", "SVG drawings"), cells.TextsOf(["svg"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 var text Option<String> = .None
-                const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                const got = values.ReadFile(path) else fault { return .Err(fault) }
                 text = .Some(got.Text())
                 var b = shapes.ZeroRect()
-                const got2 = SvgImportPaths(cells.OrEmpty(text), &b) else fault { panic(fault.Message) }
+                const got2 = SvgImportPaths(cells.OrEmpty(text), &b) else fault { return .Err(fault) }
                 const paths = got2.Clone()
                 owner.History().Checkpoint()
                 if owner.Workspace() == "flats" && !owner.FlatsCanvas().Sheet().IsNull() {
                     for pd in paths.Items() {
                         const it = NewFlatItem(owner.FlatsCanvas().Sheet().NewId(), FlatItemKind.Shape)
                         it.SetPath(pd.Clone())
-                        it.SetName(i18n.Tr("Imported"))
+                        it.SetName(i18n.TrIn("singularity-atelier", "Imported"))
                         owner.FlatsCanvas().Sheet().Items().Add(it.Clone())
                     }
                     p2.Touch("flats")
@@ -1750,21 +1805,22 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                     p2.Touch("layers")
                     owner.ShowWorkspace("sketch")
                 }
+                .Ok(true)
             }))
         }
         if what == "palette" {
             const owner = self.Clone()
-            self.OpenFor(i18n.Tr("Import Colour Palette"), i18n.Tr("Colour palettes"), cells.TextsOf(["gpl", "ase"]), NewSaveFunc(fn(path String) void capture($owner) {
+            self.OpenFor(i18n.TrIn("singularity-atelier", "Import Colour Palette"), i18n.TrIn("singularity-atelier", "Colour palettes"), cells.TextsOf(["gpl", "ase"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner) {
                 var book = NoColorBook()
                 if strings.EndsWith(values.Down(path), ".ase") {
                     var data = values.NoOctets()
-                    const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                    const got = values.ReadFile(path) else fault { return .Err(fault) }
                     data = got.Clone()
-                    const got2 = ColorBookParseAse(data, NativeFormatTitleFromPath(path)) else fault { panic(fault.Message) }
+                    const got2 = ColorBookParseAse(data, NativeFormatTitleFromPath(path)) else fault { return .Err(fault) }
                     book = got2.Clone()
                 } else {
                     var text Option<String> = .None
-                    const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                    const got = values.ReadFile(path) else fault { return .Err(fault) }
                     text = .Some(got.Text())
                     book = ColorBookParseGpl(cells.OrEmpty(text), NativeFormatTitleFromPath(path))
                 }
@@ -1777,25 +1833,27 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                     asset.SetField("color", c.Color().ToHex(false))
                     asset.SetField("code", c.Code())
                     asset.SetField("book", book.Name())
-                    const got = lib.Add(asset) else fault { panic(fault.Message) }
+                    const got = lib.Add(asset) else fault { return .Err(fault) }
                 }
-                owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Added %d colours to the library"), format.I32(book.Colors().Size()))))
+                owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-atelier", "Added %d colours to the library"), format.I32(book.Colors().Size()))))
+                .Ok(true)
             }))
         }
         if what == "mesh" {
             const owner = self.Clone()
-            self.OpenFor(i18n.Tr("Import 3D Model"), i18n.Tr("3D models"), cells.TextsOf(["gltf", "glb", "obj"]), NewSaveFunc(fn(path String) void capture($owner) {
+            self.OpenFor(i18n.TrIn("singularity-atelier", "Import 3D Model"), i18n.TrIn("singularity-atelier", "3D models"), cells.TextsOf(["gltf", "glb", "obj"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner) {
                 var chosen cells.List<Mesh> = cells.NullList<Mesh>()
                 if strings.EndsWith(values.Down(path), ".obj") {
-                    const got = ObjLoad(path) else fault { panic(fault.Message) }
+                    const got = ObjLoad(path) else fault { return .Err(fault) }
                     chosen = got.Clone()
                 } else {
-                    const got2 = GltfLoad(path) else fault { panic(fault.Message) }
+                    const got2 = GltfLoad(path) else fault { return .Err(fault) }
                     chosen = got2.Clone()
                 }
                 const meshes = chosen.Clone()
                 owner.View3d().SetMeshes(meshes, true)
                 owner.ShowWorkspace("3d")
+                .Ok(true)
             }))
         }
     }
@@ -1812,9 +1870,9 @@ fn atelierWindowFields() atelierWindowData {
         workStack = .None
         sideStack = .None
         sidebar = .None
-        wsSwitch = sinty.Switcher { Root = sit.NoWidget() }
+        wsSwitch = .None
         patternRibbon = NoPatternRibbon()
-        mode3dSwitch = unported("", "no empty value for Singularity.Widgets.SidebarTabs")
+        mode3dSwitch = .None
         docBubbles = cells.NewList<sit.WidgetRef>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { false })
         recentGroup = .None
         recentWrap = .None
@@ -1842,17 +1900,17 @@ fn atelierWindowFields() atelierWindowData {
     }
 }
 
-fn freshAtelierWindow() AtelierWindow {
-    const base = unported("ui_window.vala", "base widget Singularity.Widgets.Window")
+fn freshAtelierWindow(app AtelierApp) AtelierWindow {
+    const base = sinty.AppHost { Application = sinty.ApplicationHandle(app.base()) }.NewWindow(i18n.TrIn("singularity-atelier", "Atelier"), 1360, 860)
     AtelierWindow { native = .Some(base) cell = cells.NewCell(atelierWindowFields()) }
 }
 
 fn NewAtelierWindow(app AtelierApp) AtelierWindow {
-    const made = freshAtelierWindow()
-    made.base().Window.SetApplication(app.Clone())
+    const made = freshAtelierWindow(app)
+    rememberWindow(made)
     made.SetApp(app.Clone())
     made.base().Window.SetDefaultSize(1360, 860)
-    made.base().SetTitle(i18n.Tr("Atelier"))
+    made.base().SetTitle(i18n.TrIn("singularity-atelier", "Atelier"))
     made.SetContentStack(sit.NewStack())
     made.ContentStack().SetTransitionType(sit.StackTransitionType.Crossfade)
     discard made.ContentStack().AddNamed(made.BuildWelcome(), "welcome")
@@ -1874,16 +1932,53 @@ fn NewAtelierWindow(app AtelierApp) AtelierWindow {
     made.InstallActions()
     const owner = made.Clone()
     discard made.base().Window.OnCloseRequest(fn() bool capture($owner) { owner.OnCloseRequest() })
-    const drop = sit.NewDropTarget(unported("67", "typeof"), sit.DragActionCopy())
+    const drop = sit.NewDropTarget(sit.ContentTypeFileList(), sit.DragActionCopy())
     const owner2 = made.Clone()
     discard drop.OnDrop(fn(valueValue sit.ContentValue, x f64, y f64) bool capture($owner2) {
-        const list = valueValue
-        for f in unported("70", "call Sit.FileList.get_files on Sit.FileList").Items() {
+        for f in appcore.FilesOf(list).Items() {
             owner2.OpenFile(f)
         }
         return true
     })
-    unported("73", "cast from Singularity.Apps.Atelier.AtelierWindow to Sit.Widget").AddController(drop)
+    made.base().Window.AddController(drop)
     made.ShowWelcome()
     made
+}
+
+@threadlocal
+var openWindows cells.List<AtelierWindow> = cells.Handles<AtelierWindow>()
+
+fn rememberWindow(window AtelierWindow) void {
+    const listed = openWindows.With(fn(value cells.List<AtelierWindow>) cells.List<AtelierWindow> { value.Clone() })
+    listed.Add(window.Clone())
+    const gone = window.Clone()
+    discard window.base().Window.OnDestroy(fn() void capture($gone) {
+        const kept = openWindows.With(fn(value cells.List<AtelierWindow>) cells.List<AtelierWindow> { value.Clone() })
+        discard kept.Remove(gone)
+    })
+}
+
+/// Returns the project window that a native window belongs to, or a null handle.
+fn AtelierWindowOf(window Option<sit.Window>) AtelierWindow {
+    const wanted = window else { return NoAtelierWindow() }
+    const listed = openWindows.With(fn(value cells.List<AtelierWindow>) cells.List<AtelierWindow> { value.Clone() })
+    for each in listed.Items() {
+        if sameNative(each.base().Window, wanted) return each.Clone()
+    }
+    NoAtelierWindow()
+}
+
+/// Tells whether two handles name the same native window.
+fn sameNative(left sit.Window, right sit.Window) bool {
+    left.Id().Slot == right.Id().Slot && left.Id().Generation == right.Id().Generation
+}
+
+fn filesOfDrop(value sit.ContentValue) cells.List<platform.File> {
+    const found = cells.Handles<platform.File>()
+    var listed = value.GetFiles()
+    while true {
+        const each = listed.PopFront() else { break }
+        found.Add(platform.FileForUri(each) if strings.Contains(each, "://") else platform.FileForPath(each))
+    }
+    found
 }

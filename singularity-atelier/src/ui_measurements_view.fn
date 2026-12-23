@@ -85,10 +85,10 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
     fn AddSize(self) void {
         var body Option<sit.Box> = .None
         const e = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
-        var result sit.Box = unported("", "no empty value for Sit.Box")
+        var result sit.Box = sit.NewBox(sit.Orientation.Vertical, 0)
         const e2 = e.Clone()
         const owner = self.Clone()
-        const outcome = DialogsForm(self.Win().base().Window, i18n.Tr("Add Size"), i18n.Tr("Add"), &result, NewConfirmedFunc(fn() void capture($e2, $owner) {
+        const outcome = DialogsForm(self.Win().base().Window, i18n.TrIn("singularity-atelier", "Add Size"), i18n.TrIn("singularity-atelier", "Add"), &result, NewConfirmedFunc(fn() void capture($e2, $owner) {
             const s = cells.Strip(values.Must(e2.Get()).GetText())
             const t = owner.Table()
             if s == "" || t.Sizes().Contains(s) return
@@ -113,8 +113,8 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
         }))
         body = .Some(result)
         const dlg = outcome
-        const g = sinty.NewPreferencesGroup(i18n.Tr("Size"))
-        e.Set(.Some(DialogsEntryRow(g, i18n.Tr("Name"), "", .Some(i18n.Tr("For example 40 or M")))))
+        const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Size"))
+        e.Set(.Some(DialogsEntryRow(g, i18n.TrIn("singularity-atelier", "Name"), "", .Some(i18n.TrIn("singularity-atelier", "For example 40 or M")))))
         values.Must(body).Append(g.AsWidget())
         dlg.OpenDialog()
     }
@@ -136,18 +136,18 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
             self.Grid().Remove(values.Must(c))
         }
         const t = self.Table()
-        self.Grid().Attach(self.Head(i18n.Tr("Name")), 0, 0, 1, 1)
-        self.Grid().Attach(self.Head(i18n.Tr("Description")), 1, 0, 1, 1)
+        self.Grid().Attach(self.Head(i18n.TrIn("singularity-atelier", "Name")), 0, 0, 1, 1)
+        self.Grid().Attach(self.Head(i18n.TrIn("singularity-atelier", "Description")), 1, 0, 1, 1)
         var i = 0
         while i < t.Sizes().Size() {
             const s = t.Sizes().At(i)
             var hl Option<String> = .Some(strings.Copy(s))
             if s == t.BaseSize() {
-                hl = .Some(i18n.Fill1(i18n.Tr("%s base"), s))
+                hl = .Some(i18n.Fill1(i18n.TrIn("singularity-atelier", "%s base"), s))
             }
             const hb = sit.NewButtonWithLabel(cells.OrEmpty(hl))
             hb.AddCssClass("flat")
-            hb.SetTooltipText(i18n.Tr("Make this the base size"))
+            hb.SetTooltipText(i18n.TrIn("singularity-atelier", "Make this the base size"))
             const t2 = t.Clone()
             const s2 = strings.Copy(s)
             const owner = self.Clone()
@@ -161,8 +161,8 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
             i += 1
         }
         const fcol = 2 + t.Sizes().Size()
-        self.Grid().Attach(self.Head(i18n.Tr("Step")), fcol, 0, 1, 1)
-        self.Grid().Attach(self.Head(i18n.Tr("Formula")), fcol + 1, 0, 1, 1)
+        self.Grid().Attach(self.Head(i18n.TrIn("singularity-atelier", "Step")), fcol, 0, 1, 1)
+        self.Grid().Attach(self.Head(i18n.TrIn("singularity-atelier", "Formula")), fcol + 1, 0, 1, 1)
         var row = 1
         for m in t.Items().Items() {
             const mm = m.Clone()
@@ -240,7 +240,7 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
             step.SetWidthChars(5)
             step.EditableSetAlignment(1.0)
             step.SetText(shapes.PathDataFmt(m.SizeStep(), 2))
-            step.SetTooltipText(i18n.Tr("Change per size for sizes without their own value"))
+            step.SetTooltipText(i18n.TrIn("singularity-atelier", "Change per size for sizes without their own value"))
             const mm4 = mm.Clone()
             const owner2 = self.Clone()
             discard step.OnChanged(fn() void capture(step, $mm4, $owner2) {
@@ -263,7 +263,7 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
             self.Grid().Attach(f, fcol + 1, row, 1, 1)
             const del = sit.NewButtonFromIconName("user-trash-symbolic")
             del.AddCssClass("flat")
-            del.SetTooltipText(i18n.Tr("Remove"))
+            del.SetTooltipText(i18n.TrIn("singularity-atelier", "Remove"))
             const t3 = t.Clone()
             const mm6 = mm.Clone()
             const owner4 = self.Clone()
@@ -280,7 +280,7 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
     fn ExportTable(self) void {
         const owner = self.Clone()
         fibers.Start(fn() void capture($owner) {
-            const outcome = DialogsSave(owner.Win().base().Window, i18n.Tr("Export Measurements"), (owner.Table().Name() if owner.Table().Name() != "" else i18n.Tr("Measurements")) + ".csv", i18n.Tr("Tables"), cells.TextsOf(["csv", "xlsx", "smis", "smms"]))
+            const outcome = DialogsSave(owner.Win().base().Window, i18n.TrIn("singularity-atelier", "Export Measurements"), (owner.Table().Name() if owner.Table().Name() != "" else i18n.TrIn("singularity-atelier", "Measurements")) + ".csv", i18n.TrIn("singularity-atelier", "Tables"), cells.TextsOf(["csv", "xlsx", "smis", "smms"]))
             const f = outcome.Clone()
             if f.IsNull() return
             const path = f.GetPath()
@@ -318,7 +318,7 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
             }
             match failure {
                 Some(e): {
-                    owner.Win().ShowError(i18n.Tr("Can't Export"), e.Message)
+                    owner.Win().ShowError(i18n.TrIn("singularity-atelier", "Can't Export"), e.Message)
                 }
                 None: {}
             }
@@ -340,19 +340,17 @@ fn measurementsViewFields() measurementsViewData {
     }
 }
 
-fn freshMeasurementsView() MeasurementsView {
-    const base = unported("ui_measurements_view.vala", "base widget Singularity.Widgets.AppDialog")
+fn freshMeasurementsView(win AtelierWindow) MeasurementsView {
+    const base = sinty.NewApplicationDialog(.None, "", 460, true)
     MeasurementsView { native = .Some(base) cell = cells.NewCell(measurementsViewFields()) }
 }
 
 fn NewMeasurementsView(win AtelierWindow, project Project, history History) MeasurementsView {
-    const made = freshMeasurementsView()
-    unported("16", "base constructor")
+    const made = freshMeasurementsView(win)
     made.SetWin(win.Clone())
     made.SetProject(project.Clone())
     made.SetHistory(history.Clone())
-    made.base().Window.SetTitle(i18n.Tr("Measurements"))
-    made.base().Window.SetTransientFor(win.Clone())
+    made.base().Window.SetTitle(i18n.TrIn("singularity-atelier", "Measurements"))
     made.base().Window.SetDefaultSize(980, 640)
     history.Checkpoint()
     const t = made.Table()
@@ -360,13 +358,13 @@ fn NewMeasurementsView(win AtelierWindow, project Project, history History) Meas
     body.SetMarginStart(18)
     body.SetMarginEnd(18)
     body.SetVexpand(true)
-    const tg = sinty.NewPreferencesGroup(i18n.Tr("Table"))
-    const name = DialogsEntryRow(tg, i18n.Tr("Name"), t.Name(), .None)
+    const tg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Table"))
+    const name = DialogsEntryRow(tg, i18n.TrIn("singularity-atelier", "Name"), t.Name(), .None)
     const t2 = t.Clone()
     discard name.OnChanged(fn() void capture($t2, name) {
         t2.SetName(name.GetText())
     })
-    const unit = DialogsChoiceRow(tg, i18n.Tr("Units"), cells.TextsOf([i18n.Tr("Centimetres"), i18n.Tr("Millimetres"), i18n.Tr("Inches")]), 1 if t.Unit() == "mm" else (2 if t.Unit() == "inch" else 0))
+    const unit = DialogsChoiceRow(tg, i18n.TrIn("singularity-atelier", "Units"), cells.TextsOf([i18n.TrIn("singularity-atelier", "Centimetres"), i18n.TrIn("singularity-atelier", "Millimetres"), i18n.TrIn("singularity-atelier", "Inches")]), 1 if t.Unit() == "mm" else (2 if t.Unit() == "inch" else 0))
     const t3 = t.Clone()
     const unit2 = unit.Clone()
     const owner = made.Clone()
@@ -374,40 +372,40 @@ fn NewMeasurementsView(win AtelierWindow, project Project, history History) Meas
         t3.SetUnit("mm" if unit2.Selected() == 1 else ("inch" if unit2.Selected() == 2 else "cm"))
         owner.SetChangedAny(true)
     })
-    const std = DialogsHeaderButton(tg, i18n.Tr("Standard Table"), NewConfirmedFunc(fn() void {
+    const std = DialogsHeaderButton(tg, i18n.TrIn("singularity-atelier", "Standard Table"), NewConfirmedFunc(fn() void {
 
     }), false)
     const owner6 = made.Clone()
     discard std.OnClicked(fn() void capture(std, $owner6) {
         const m = sinty.NewContextMenu(std)
         const owner2 = owner6.Clone()
-        m.AddItem(i18n.Tr("Women EU 34 to 46"), "", fn() void capture($owner2) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Women EU 34 to 46"), "", fn() void capture($owner2) {
             owner2.Replace(MeasurementTableStandardWomen())
         })
         const owner3 = owner6.Clone()
-        m.AddItem(i18n.Tr("Men EU 44 to 56"), "", fn() void capture($owner3) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Men EU 44 to 56"), "", fn() void capture($owner3) {
             owner3.Replace(MeasurementTableStandardMen())
         })
         const owner4 = owner6.Clone()
-        m.AddItem(i18n.Tr("Girls EU 104 to 152"), "", fn() void capture($owner4) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Girls EU 104 to 152"), "", fn() void capture($owner4) {
             owner4.Replace(MeasurementTableStandardKids(true))
         })
         const owner5 = owner6.Clone()
-        m.AddItem(i18n.Tr("Boys EU 104 to 152"), "", fn() void capture($owner5) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Boys EU 104 to 152"), "", fn() void capture($owner5) {
             owner5.Replace(MeasurementTableStandardKids(false))
         })
         DialogsPopup(m)
     })
     body.Append(tg.AsWidget())
-    const mg = sinty.NewDescribedPreferencesGroup(i18n.Tr("Measurements"), i18n.Tr("Values in the table units. A formula overrides the values and can use other measurements. Click a size to make it the base size."))
+    const mg = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Measurements"), i18n.TrIn("singularity-atelier", "Values in the table units. A formula overrides the values and can use other measurements. Click a size to make it the base size."))
     mg.Root.SetVexpand(true)
     const owner7 = made.Clone()
-    discard DialogsHeaderButton(mg, i18n.Tr("Add Size"), NewConfirmedFunc(fn() void capture($owner7) {
+    discard DialogsHeaderButton(mg, i18n.TrIn("singularity-atelier", "Add Size"), NewConfirmedFunc(fn() void capture($owner7) {
         owner7.AddSize()
     }), false)
     const t4 = t.Clone()
     const owner8 = made.Clone()
-    discard DialogsHeaderButton(mg, i18n.Tr("Add Measurement"), NewConfirmedFunc(fn() void capture($t4, $owner8) {
+    discard DialogsHeaderButton(mg, i18n.TrIn("singularity-atelier", "Add Measurement"), NewConfirmedFunc(fn() void capture($t4, $owner8) {
         var n = t4.Items().Size() + 1
         while !t4.Find("m" + format.I32(n)).IsNull() {
             n += 1
@@ -440,13 +438,13 @@ fn NewMeasurementsView(win AtelierWindow, project Project, history History) Meas
     const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
     spacer.SetHexpand(true)
     bottom.Append(spacer)
-    const exportCsv = sit.NewButtonWithLabel(i18n.Tr("Export…"))
+    const exportCsv = sit.NewButtonWithLabel(i18n.TrIn("singularity-atelier", "Export…"))
     const owner9 = made.Clone()
     discard exportCsv.OnClicked(fn() void capture($owner9) {
         owner9.ExportTable()
     })
     bottom.Append(exportCsv)
-    const done = sit.NewButtonWithLabel(i18n.Tr("Done"))
+    const done = sit.NewButtonWithLabel(i18n.TrIn("singularity-atelier", "Done"))
     done.AddCssClass("suggested-action")
     const owner10 = made.Clone()
     discard done.OnClicked(fn() void capture($owner10) {

@@ -170,7 +170,7 @@ struct ClothPiece implements cells.Handle<ClothPiece> {
 
     fn Chain(self, edge i32, side i32) EdgeChain {
         for c in self.Chains().Items() {
-            if c.Edge() == edge && c.Side() == side return c
+            if c.Edge() == edge && c.Side() == side return c.Clone()
         }
         return NoEdgeChain()
     }
@@ -319,13 +319,8 @@ struct garmentSimData {
     cloth Option<Cloth>
 
     settings GarmentSettings
-    guard Option<Unported_GLib_Mutex>
-    shotGuard Option<Unported_GLib_Mutex>
-    shotPos samples.Singles
-    shotScalar samples.Singles
 
 
-    scratch samples.Singles
     dressed bool
     bagW f64
     bagH f64
@@ -898,7 +893,7 @@ struct GarmentSim implements cells.Handle<GarmentSim> {
         for p in self.Pieces().Items() {
             if p.PieceId() != pieceId continue
             const c = p.Chain(edge, side)
-            if !c.IsNull() return c
+            if !c.IsNull() return c.Clone()
         }
         return NoEdgeChain()
     }
@@ -1219,11 +1214,8 @@ fn garmentSimFields() garmentSimData {
         cloth = .Some(NewCloth(true))
 
         settings = NoGarmentSettings()
-        shotPos = samples.NewSingles(0)
-        shotScalar = samples.NewSingles(0)
 
 
-        scratch = samples.NewSingles(0)
         dressed = true
         bagW = 400.0
         bagH = 380.0

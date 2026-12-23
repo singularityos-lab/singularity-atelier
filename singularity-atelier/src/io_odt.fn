@@ -97,25 +97,25 @@ struct TechPackOdt implements cells.Handle<TechPackOdt> {
         }
         const cw = chosen.Clone()
         self.Heading(tp.StyleName() if tp.StyleName() != "" else p.Title(), 1)
-        const info = NewSheet(i18n.Tr("Style"))
-        info.Add(cells.TextsOf([i18n.Tr("Style Number"), tp.StyleNumber()]), false)
-        info.Add(cells.TextsOf([i18n.Tr("Season"), tp.Season()]), false)
-        info.Add(cells.TextsOf([i18n.Tr("Brand"), tp.Brand()]), false)
-        info.Add(cells.TextsOf([i18n.Tr("Designer"), tp.Designer()]), false)
-        info.Add(cells.TextsOf([i18n.Tr("Category"), tp.Category()]), false)
-        info.Add(cells.TextsOf([i18n.Tr("Status"), tp.Status()]), false)
-        info.Add(cells.TextsOf([i18n.Tr("Base Size"), p.Pattern().Table().BaseSize()]), false)
-        info.Add(cells.TextsOf([i18n.Tr("Colorway"), cw.Name()]), false)
+        const info = NewSheet(i18n.TrIn("singularity-atelier", "Style"))
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Style Number"), tp.StyleNumber()]), false)
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Season"), tp.Season()]), false)
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Brand"), tp.Brand()]), false)
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Designer"), tp.Designer()]), false)
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Category"), tp.Category()]), false)
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Status"), tp.Status()]), false)
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Base Size"), p.Pattern().Table().BaseSize()]), false)
+        info.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Colorway"), cw.Name()]), false)
         self.Table(info)
         if tp.Notes() != "" {
             self.Para(tp.Notes())
         }
         for sheet in p.Flats().Items() {
-            self.Heading(i18n.Fill1(i18n.Tr("Technical Drawing: %s"), sheet.Name()), 2)
+            self.Heading(i18n.Fill1(i18n.TrIn("singularity-atelier", "Technical Drawing: %s"), sheet.Name()), 2)
             const done = self.Image(FlatRendererRenderSheet(sheet, cw, 1400), 16.0) else fault { return .Err(fault) }
             discard done
-            const legend = NewSheet(i18n.Tr("Callouts"))
-            legend.Add(cells.TextsOf(["#", i18n.Tr("Detail")]), true)
+            const legend = NewSheet(i18n.TrIn("singularity-atelier", "Callouts"))
+            legend.Add(cells.TextsOf(["#", i18n.TrIn("singularity-atelier", "Detail")]), true)
             for it in sheet.Items().Items() {
                 if it.Kind() == FlatItemKind.Callout {
                     legend.Add(cells.TextsOf([format.I32(it.Number()), it.Text()]), false)
@@ -126,21 +126,21 @@ struct TechPackOdt implements cells.Handle<TechPackOdt> {
             }
         }
         if tp.Poms().Size() > 0 {
-            self.Heading(i18n.Tr("Points of Measure"), 2)
+            self.Heading(i18n.TrIn("singularity-atelier", "Points of Measure"), 2)
             self.Table(TablesPomSheet(tp, p.Pattern()))
         }
         if tp.Bom().Size() > 0 {
-            self.Heading(i18n.Tr("Bill of Materials"), 2)
+            self.Heading(i18n.TrIn("singularity-atelier", "Bill of Materials"), 2)
             self.Table(TablesBomSheet(tp, p.Colorways()))
         }
         if tp.Operations().Size() > 0 {
-            self.Heading(i18n.Tr("Construction"), 2)
+            self.Heading(i18n.TrIn("singularity-atelier", "Construction"), 2)
             self.Table(TablesOperationsSheet(tp))
         }
         if tp.Revisions().Size() > 0 {
-            self.Heading(i18n.Tr("Revisions"), 2)
-            const rev = NewSheet(i18n.Tr("Revisions"))
-            rev.Add(cells.TextsOf([i18n.Tr("Revision"), i18n.Tr("Date"), i18n.Tr("Author"), i18n.Tr("Change")]), true)
+            self.Heading(i18n.TrIn("singularity-atelier", "Revisions"), 2)
+            const rev = NewSheet(i18n.TrIn("singularity-atelier", "Revisions"))
+            rev.Add(cells.TextsOf([i18n.TrIn("singularity-atelier", "Revision"), i18n.TrIn("singularity-atelier", "Date"), i18n.TrIn("singularity-atelier", "Author"), i18n.TrIn("singularity-atelier", "Change")]), true)
             for r in tp.Revisions().Items() {
                 rev.Add(cells.TextsOf([format.I32(r.Number()), r.Date(), r.Author(), r.Note()]), false)
             }

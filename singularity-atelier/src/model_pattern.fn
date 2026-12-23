@@ -106,52 +106,52 @@ methods PointKind {
     fn Label(self) String {
         match self {
             EndLine: {
-                return i18n.Tr("Length and Angle")
+                return i18n.TrIn("singularity-atelier", "Length and Angle")
             }
             AlongLine: {
-                return i18n.Tr("Along a Line")
+                return i18n.TrIn("singularity-atelier", "Along a Line")
             }
             Normal: {
-                return i18n.Tr("Perpendicular")
+                return i18n.TrIn("singularity-atelier", "Perpendicular")
             }
             Midpoint: {
-                return i18n.Tr("Midpoint")
+                return i18n.TrIn("singularity-atelier", "Midpoint")
             }
             Intersect: {
-                return i18n.Tr("Intersection of Lines")
+                return i18n.TrIn("singularity-atelier", "Intersection of Lines")
             }
             AlongCurve: {
-                return i18n.Tr("Along a Curve")
+                return i18n.TrIn("singularity-atelier", "Along a Curve")
             }
             Foot: {
-                return i18n.Tr("Foot of Perpendicular")
+                return i18n.TrIn("singularity-atelier", "Foot of Perpendicular")
             }
             Rotate: {
-                return i18n.Tr("Rotated Point")
+                return i18n.TrIn("singularity-atelier", "Rotated Point")
             }
             Offset: {
-                return i18n.Tr("Moved Point")
+                return i18n.TrIn("singularity-atelier", "Moved Point")
             }
             Bisector: {
-                return i18n.Tr("Bisector")
+                return i18n.TrIn("singularity-atelier", "Bisector")
             }
             CircleLine: {
-                return i18n.Tr("Distance from a Point on a Line")
+                return i18n.TrIn("singularity-atelier", "Distance from a Point on a Line")
             }
             Xy: {
-                return i18n.Tr("X of One Point, Y of Another")
+                return i18n.TrIn("singularity-atelier", "X of One Point, Y of Another")
             }
             LineAxis: {
-                return i18n.Tr("Line and Axis")
+                return i18n.TrIn("singularity-atelier", "Line and Axis")
             }
             CurveAxis: {
-                return i18n.Tr("Curve and Axis")
+                return i18n.TrIn("singularity-atelier", "Curve and Axis")
             }
             CircleContact: {
-                return i18n.Tr("Circle and Line")
+                return i18n.TrIn("singularity-atelier", "Circle and Line")
             }
             _: {
-                return i18n.Tr("Base Point")
+                return i18n.TrIn("singularity-atelier", "Base Point")
             }
         }
     }
@@ -1612,7 +1612,7 @@ struct PatternResult implements cells.Handle<PatternResult> {
 
     fn Piece(self, id String) PieceGeometry {
         for p in self.Pieces().Items() {
-            if p.Piece().IdValue() == id return p
+            if p.Piece().IdValue() == id return p.Clone()
         }
         return NoPieceGeometry()
     }
@@ -1717,7 +1717,7 @@ struct Pattern implements cells.Handle<Pattern> {
             const before = self.NextId()
             self.SetNextId(self.NextId() + 1)
             const id = prefix + format.I32(before)
-            if self.FindPoint(id).IsNull() && self.FindCurve(id).IsNull() && self.FindPiece(id).IsNull() return id
+            if self.FindPoint(id).IsNull() && self.FindCurve(id).IsNull() && self.FindPiece(id).IsNull() return strings.Copy(id)
         }
         panic("not reached")
     }
@@ -1735,35 +1735,35 @@ struct Pattern implements cells.Handle<Pattern> {
 
     fn FindPoint(self, id String) PatternPoint {
         for p in self.Points().Items() {
-            if p.IdValue() == id return p
+            if p.IdValue() == id return p.Clone()
         }
         return NoPatternPoint()
     }
 
     fn PointByName(self, name String) PatternPoint {
         for p in self.Points().Items() {
-            if p.Name() == name return p
+            if p.Name() == name return p.Clone()
         }
         return NoPatternPoint()
     }
 
     fn FindCurve(self, id String) PatternCurve {
         for c in self.Curves().Items() {
-            if c.IdValue() == id return c
+            if c.IdValue() == id return c.Clone()
         }
         return NoPatternCurve()
     }
 
     fn CurveByName(self, name String) PatternCurve {
         for c in self.Curves().Items() {
-            if c.Name() == name return c
+            if c.Name() == name return c.Clone()
         }
         return NoPatternCurve()
     }
 
     fn FindPiece(self, id String) Piece {
         for p in self.Pieces().Items() {
-            if p.IdValue() == id return p
+            if p.IdValue() == id return p.Clone()
         }
         return NoPiece()
     }
@@ -1778,7 +1778,7 @@ struct Pattern implements cells.Handle<Pattern> {
                 k = k / 26 - 1
                 if !(k >= 0) break
             }
-            if self.PointByName(n).IsNull() return n
+            if self.PointByName(n).IsNull() return strings.Copy(n)
             i += 1
         }
         panic("not reached")
@@ -1846,7 +1846,7 @@ struct Pattern implements cells.Handle<Pattern> {
     }
 
     fn Evaluate(self, size Option<String>) PatternResult {
-        const ev = NewEvaluator(self, cells.OrEmpty(values.EitherText(size, .Some(self.ActiveSize()) if self.ActiveSize() != "" else .Some(self.Table().BaseSize()))))
+        const ev = NewEvaluator(self, cells.OrEmpty(values.EitherText(cells.CopyOption(size), .Some(self.ActiveSize()) if self.ActiveSize() != "" else .Some(self.Table().BaseSize()))))
         return ev.Run()
     }
 
@@ -2127,7 +2127,7 @@ struct Evaluator implements cells.Handle<Evaluator> {
             pendingCurves.RemoveAll(done)
         }
         for c in pendingCurves.Items() {
-            self.Result().Errors().Set(c.IdValue(), i18n.Tr("Curve points are missing"))
+            self.Result().Errors().Set(c.IdValue(), i18n.TrIn("singularity-atelier", "Curve points are missing"))
         }
         for piece in self.Pattern().Pieces().Items() {
             self.Result().Pieces().Add(self.BuildPiece(piece))
@@ -2528,7 +2528,7 @@ struct Evaluator implements cells.Handle<Evaluator> {
         }
         const n = piece.Nodes().Size()
         if n < 2 {
-            g.SetError(i18n.Tr("A piece needs at least two points or curves"))
+            g.SetError(i18n.TrIn("singularity-atelier", "A piece needs at least two points or curves"))
             return g
         }
         const nodePts = cells.Handles<PointList>()
@@ -2552,8 +2552,8 @@ struct Evaluator implements cells.Handle<Evaluator> {
                 }
             }
             if pts.Size() == 0 {
-                g.SetError(i18n.Tr("Some parts of the piece are not available"))
-                return g
+                g.SetError(i18n.TrIn("singularity-atelier", "Some parts of the piece are not available"))
+                return g.Clone()
             }
             nodePts.Add(NewPointList(pts))
             last = .Some(pts.At(pts.Size() - 1))

@@ -95,13 +95,13 @@ fn DartToolsTransfer(pattern Pattern, piece Piece, apex String, leg1 String, leg
     const i2 = DartToolsIndexOf(piece, leg2)
     const ix = DartToolsIndexOf(piece, target)
     if i1 < 0 || ia < 0 || i2 < 0 || ix < 0 {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.Tr("The dart and the new position must be points of the piece outline")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.TrIn("singularity-atelier", "The dart and the new position must be points of the piece outline")))
     }
     if (i1 + 1) % n != ia || (ia + 1) % n != i2 {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.Tr("The dart legs must be next to the apex in the outline")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.TrIn("singularity-atelier", "The dart legs must be next to the apex in the outline")))
     }
     if ix == i1 || ix == ia || ix == i2 {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.Tr("Choose a new position away from the dart")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.TrIn("singularity-atelier", "Choose a new position away from the dart")))
     }
     const angle = DartToolsAngleFormula(pattern, apex, leg1, leg2)
     const made = cells.TextTable()
@@ -141,7 +141,7 @@ fn DartToolsInsertPleat(pattern Pattern, piece Piece, a String, b String, depth 
     const ia = DartToolsIndexOf(piece, a)
     const ib = DartToolsIndexOf(piece, b)
     if ia < 0 || ib < 0 {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.Tr("The pleat line must join two points of the piece outline")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.TrIn("singularity-atelier", "The pleat line must join two points of the piece outline")))
     }
     const pa = pattern.FindPoint(a)
     const pb = pattern.FindPoint(b)

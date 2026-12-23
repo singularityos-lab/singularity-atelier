@@ -1,0 +1,253 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.samples
+import sinty.values
+
+fn productFresh(&history History, &editor ProductEditor) Project {
+    const p = ProjectCreate("product")
+    p.Product().MakeCube(200.0)
+    history = NewHistory(p)
+    editor = NewProductEditor(p, history)
+    return p
+}
+
+fn productDraw(editor ProductEditor, plane String, offset f64, pts samples.Doubles) void {
+    editor.BeginStroke(plane, offset)
+    var i = 0
+    while i + 1 < pts.Size() {
+        discard editor.StrokePoint(pts.At(i), pts.At(i + 1))
+        i += 2
+    }
+    discard editor.EndStroke()
+}
+
+fn productCheckUndoRedo(p Project, history History, before String, what String) void {
+    const after = NativeFormatToJson(p)
+    Check(after != before, what + " changes the project")
+    Check(p.Modified(), what + " marks the project modified")
+    history.Undo()
+    Check(NativeFormatToJson(p) == before, what + " undo restores the project")
+    history.Redo()
+    Check(NativeFormatToJson(p) == after, what + " redo restores the edit")
+}
+
+fn productCageEdits() void {
+    var history = NoHistory()
+    var editor = NoProductEditor()
+    const p = productFresh(&history, &editor)
+    var before = NativeFormatToJson(p)
+    editor.Primitive("cylinder")
+    Check(p.Product().Faces().Size() == 10, "cylinder cage has 10 faces")
+    productCheckUndoRedo(p, history, before, "primitive")
+    history.Clear()
+    p.SetModified(false)
+    Check(!editor.ExtrudeFace(-1, 30.0) && !editor.InsetFace(99, 10.0) && !editor.DeleteFace(99), "edits without a valid face are refused")
+    Check(!editor.MoveFace(0, NewVec3(0.0, 0.0, 0.0)), "a zero move is refused")
+    Check(!history.CanUndo() && !p.Modified(), "refused edits leave no undo step")
+    before = NativeFormatToJson(p)
+    const faces = p.Product().Faces().Size()
+    const sides = p.Product().Faces().At(0).Size()
+    Check(editor.ExtrudeFace(0, 30.0) && p.Product().Faces().Size() == faces + sides, "extrude adds the side faces")
+    productCheckUndoRedo(p, history, before, "extrude")
+    before = NativeFormatToJson(p)
+    Check(editor.CreaseFace(1, true), "crease a face")
+    productCheckUndoRedo(p, history, before, "crease")
+    before = NativeFormatToJson(p)
+    Check(editor.MoveFace(1, NewVec3(0.0, 15.0, 0.0)), "move a face")
+    productCheckUndoRedo(p, history, before, "move")
+    history.Clear()
+    Check(!editor.SetLevels(p.Product().Levels()), "same smoothness is not an edit")
+    Check(!editor.SetMaterial(p.Product().Material()) && !editor.SetMaterial("unobtainium"), "same or unknown material is not an edit")
+    Check(!history.CanUndo(), "no-op settings leave no undo step")
+    before = NativeFormatToJson(p)
+    Check(editor.SetLevels(p.Product().Levels() + 1), "smoothness changes")
+    productCheckUndoRedo(p, history, before, "smoothness")
+    before = NativeFormatToJson(p)
+    Check(editor.SetMaterial("leather") && p.Product().Material() == "leather", "material changes")
+    productCheckUndoRedo(p, history, before, "material")
+}
+
+fn productStrokes() void {
+    var history = NoHistory()
+    var editor = NoProductEditor()
+    const p = productFresh(&history, &editor)
+    const before = NativeFormatToJson(p)
+    productDraw(editor, "xy", 10.0, samples.DoublesOf([0.0, 0.0, 1.0, 1.0, 10.0, 10.0, 20.0, 0.0]))
+    Check(p.Product().Sketches().Size() == 1 && p.Product().Sketches().At(0).Count() == 3, "stroke keeps its points and drops jitter")
+    Check(Near(p.Product().Sketches().At(0).Offset(), 10.0, 1e-3) && p.Product().Sketches().At(0).Plane() == "xy", "stroke keeps its plane")
+    Check(history.CanUndo() && !editor.Drawing(), "a finished stroke is one undo step")
+    productCheckUndoRedo(p, history, before, "stroke")
+    history.Undo()
+    Check(history.CanRedo(), "redo available after undoing the stroke")
+    p.SetModified(false)
+    productDraw(editor, "xz", 0.0, samples.DoublesOf([5.0, 5.0]))
+    Check(p.Product().Sketches().Size() == 0, "a single click leaves no curve")
+    Check(history.CanRedo() && !p.Modified(), "a single click keeps redo and the saved state")
+    history.Redo()
+    editor.BeginStroke("yz", 0.0)
+    discard editor.StrokePoint(0.0, 0.0)
+    discard editor.StrokePoint(40.0, 0.0)
+    history.Undo()
+    Check(!editor.Drawing() && !editor.EndStroke(), "undo during a stroke abandons it")
+    Check(p.Product().Sketches().Size() == 0 && NativeFormatToJson(p) == before, "undo during a stroke restores the state before the first stroke")
+}
+
+fn productCurvesAndSurfaces() void {
+    var history = NoHistory()
+    var editor = NoProductEditor()
+    const p = productFresh(&history, &editor)
+    history.Clear()
+    p.SetModified(false)
+    for name in cells.TextsOf(["revolve", "extrude", "sweep", "loft"]).Items() {
+        var refused = false
+        var failure Option<values.Fault> = .None
+        while true {
+            if name == "revolve" {
+                const done = editor.Revolve() else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+            } else {
+                if name == "extrude" {
+                    const done = editor.Extrude(40.0) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                } else {
+                    if name == "sweep" {
+                        const done = editor.Sweep(40.0) else fault {
+                            failure = .Some(fault)
+                            break
+                        }
+                        discard done
+                    } else {
+                        const done = editor.Loft() else fault {
+                            failure = .Some(fault)
+                            break
+                        }
+                        discard done
+                    }
+                }
+            }
+            break
+        }
+        match failure {
+            Some(raised): {
+                if raised.Matches("Singularity.Apps.Atelier.ProductError") {
+                    const e = raised.Clone()
+                    refused = e.Message != ""
+                } else {
+                }
+            }
+            None: {}
+        }
+        Check(refused, name + " without curves explains what is missing")
+    }
+    Check(!history.CanUndo() && !p.Modified() && p.Product().Surfaces().Size() == 0, "refused surface operations change nothing")
+    Check(!editor.RemoveLastCurve() && !editor.ClearSurfaces(), "nothing to remove is not an edit")
+    var before = NativeFormatToJson(p)
+    editor.AddCircle("xz", -20.0, 60.0)
+    const circle = p.Product().Sketches().At(0)
+    Check(circle.Closed() && !circle.Exact().IsNull() && Near(circle.Exact().Weights().At(1), numeric.Sqrt(0.5), 1e-15), "circle is an exact rational curve")
+    Check(Near(circle.Exact().Eval(0.3).Length(), 60.0, 1e-9), "circle radius is exact")
+    productCheckUndoRedo(p, history, before, "circle")
+    var failure Option<values.Fault> = .None
+    while true {
+        before = NativeFormatToJson(p)
+        const done = editor.Revolve() else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        Check(p.Product().Surfaces().Size() == 1 && p.Product().Nurbs().Size() == 1, "revolve builds a mesh and a NURBS surface")
+        Check(p.Product().Surfaces().At(0).Material() == p.Product().Material(), "surface gets the product material")
+        productCheckUndoRedo(p, history, before, "revolve")
+        before = NativeFormatToJson(p)
+        Check(editor.SetMaterial("metal") && p.Product().Surfaces().At(0).Material() == "metal" && Near(p.Product().Surfaces().At(0).Metallic(), 1.0, 1e-3), "material change restyles the built surfaces")
+        productCheckUndoRedo(p, history, before, "surface material")
+        before = NativeFormatToJson(p)
+        const done2 = editor.Extrude(25.0) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done2
+        const ext = p.Product().Nurbs().At(1)
+        Check(Near(ext.Eval(0.2, 1.0).Sub(ext.Eval(0.2, 0.0)).Length(), 25.0, 1e-9), "extrude depth is exact")
+        productCheckUndoRedo(p, history, before, "extrude surface")
+        before = NativeFormatToJson(p)
+        const done3 = editor.Sweep(20.0) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done3
+        Check(p.Product().Nurbs().Size() == 3, "sweep adds a surface")
+        productCheckUndoRedo(p, history, before, "sweep")
+        productDraw(editor, "xz", 80.0, samples.DoublesOf([-40.0, -40.0, 0.0, -50.0, 40.0, -40.0, 50.0, 0.0, 40.0, 40.0]))
+        before = NativeFormatToJson(p)
+        const done4 = editor.Loft() else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done4
+        Check(p.Product().Nurbs().Size() == 4 && p.Product().Surfaces().Size() == 4, "loft joins the curves")
+        productCheckUndoRedo(p, history, before, "loft")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Atelier.ProductError") {
+                const e = raised.Clone()
+                Check(false, "surface: " + e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+    before = NativeFormatToJson(p)
+    Check(editor.RemoveLastCurve() && p.Product().Sketches().Size() == 1, "remove the last curve")
+    productCheckUndoRedo(p, history, before, "remove curve")
+    before = NativeFormatToJson(p)
+    Check(editor.ClearSurfaces() && p.Product().Surfaces().Size() == 0 && p.Product().Nurbs().Size() == 0, "clear the surfaces")
+    productCheckUndoRedo(p, history, before, "clear surfaces")
+    history.Undo()
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const path = values.JoinPath([TmpDir(), "edited.atelier"])
+        p.SetTitle("edited")
+        const done = NativeFormatSaveTo(p, path) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        discard done
+        const got = NativeFormatLoad(path) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const q = got.Clone()
+        Check(NativeFormatToJson(q) == NativeFormatToJson(p), "edited product reopens unchanged")
+        Check(q.Product().Nurbs().Size() == 4 && q.Product().Sketches().Size() == 1 && q.Product().Surfaces().Size() == 4, "reopened product keeps every curve and surface")
+        break
+    }
+    match failure2 {
+        Some(e): {
+            Check(false, "save edited product: " + e.Message)
+        }
+        None: {}
+    }
+}
+
+fn productMain() i32 {
+    productCageEdits()
+    productStrokes()
+    productCurvesAndSurfaces()
+    return Finish("product")
+}
+
+test "product" {
+    SetFailures(0)
+    if productMain() != 0 { panic("product failed") }
+}

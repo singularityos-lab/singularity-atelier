@@ -155,13 +155,13 @@ var vehicleTemplateKindsKept cells.List<String> = cells.TextsOf(["sedan", "hatch
 fn VehicleTemplateKinds() cells.List<String> { vehicleTemplateKindsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
 
 fn VehicleTemplateLabel(kind String) String {
-    if kind == "hatchback" return i18n.Tr("Hatchback")
-    if kind == "suv" return i18n.Tr("SUV")
-    if kind == "coupe" return i18n.Tr("Coupé")
-    if kind == "sports" return i18n.Tr("Sports Car")
-    if kind == "van" return i18n.Tr("Van")
-    if kind == "pickup" return i18n.Tr("Pickup")
-    return i18n.Tr("Sedan")
+    if kind == "hatchback" return i18n.TrIn("singularity-atelier", "Hatchback")
+    if kind == "suv" return i18n.TrIn("singularity-atelier", "SUV")
+    if kind == "coupe" return i18n.TrIn("singularity-atelier", "Coupé")
+    if kind == "sports" return i18n.TrIn("singularity-atelier", "Sports Car")
+    if kind == "van" return i18n.TrIn("singularity-atelier", "Van")
+    if kind == "pickup" return i18n.TrIn("singularity-atelier", "Pickup")
+    return i18n.TrIn("singularity-atelier", "Sedan")
 }
 
 fn VehicleTemplatePreset(kind String) VehicleTemplate {

@@ -166,14 +166,14 @@ struct Psd implements cells.Handle<Psd> {
 
     fn Need(self, n i64) Result<bool, values.Fault> {
         if n < 0 || self.Pos() < 0 || i64.From(self.Pos()) + n > i64.From(self.D().Size()) {
-            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The Photoshop file is truncated")))
+            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "The Photoshop file is truncated")))
         }
         .Ok(true)
     }
 
     fn Seek(self, target i64) Result<bool, values.Fault> {
         if target < 0 || target > i64.From(self.D().Size()) {
-            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The Photoshop file is truncated")))
+            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "The Photoshop file is truncated")))
         }
         self.SetPos(values.IntOfI64(target))
         .Ok(true)
@@ -264,7 +264,7 @@ struct Psd implements cells.Handle<Psd> {
                     self.SetPos(end)
                 }
             } else {
-                return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Tr("This Photoshop compression is not supported")))
+                return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.TrIn("singularity-atelier", "This Photoshop compression is not supported")))
             }
         }
         return .Ok(outData.Copy())
@@ -301,13 +301,13 @@ fn PsdRead(data values.Octets, target Sketch) Result<cells.List<SketchLayer>, va
     const p = NewPsd(data)
     const result = cells.Handles<SketchLayer>()
     if data.Size() < 26 || i32.From(data.At(0)) != 56 || i32.From(data.At(1)) != 66 || i32.From(data.At(2)) != 80 || i32.From(data.At(3)) != 83 {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("Not a Photoshop document")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "Not a Photoshop document")))
     }
     p.SetPos(4)
     const got = p.U16() else fault { return .Err(fault) }
     const version = got
     if i32.From(version) != 1 {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Tr("Large Photoshop documents are not supported")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.TrIn("singularity-atelier", "Large Photoshop documents are not supported")))
     }
     const done = p.Skip(6) else fault { return .Err(fault) }
     discard done
@@ -319,7 +319,7 @@ fn PsdRead(data values.Octets, target Sketch) Result<cells.List<SketchLayer>, va
     const got6 = p.U16() else fault { return .Err(fault) }
     const mode = got6
     if i32.From(depth) != 8 || i32.From(mode) != 3 && i32.From(mode) != 1 {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Tr("Only 8 bit RGB and greyscale Photoshop documents are supported")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.TrIn("singularity-atelier", "Only 8 bit RGB and greyscale Photoshop documents are supported")))
     }
     const got7 = p.U32() else fault { return .Err(fault) }
     const done2 = p.Skip(i64.From(got7)) else fault { return .Err(fault) }
@@ -396,7 +396,7 @@ fn PsdRead(data values.Octets, target Sketch) Result<cells.List<SketchLayer>, va
         for k in range(0, nlen, 1) {
             sb.Append(values.ByteText(data.At(p.Pos() + k)))
         }
-        l.SetName(sb.Text() if values.IsUtf8(sb.Text()) else i18n.Fill1(i18n.Tr("Layer %d"), format.I32(i + 1)))
+        l.SetName(sb.Text() if values.IsUtf8(sb.Text()) else i18n.Fill1(i18n.TrIn("singularity-atelier", "Layer %d"), format.I32(i + 1)))
         const done10 = p.Seek(extraEnd) else fault { return .Err(fault) }
         discard done10
         layers.Add(l.Clone())
@@ -447,10 +447,10 @@ fn PsdRead(data values.Octets, target Sketch) Result<cells.List<SketchLayer>, va
         for y in range(0, h, 1) {
             for x in range(0, w, 1) {
                 const i2 = y * w + x
-                const alpha = u32.From(a.At(i2)) if !a.IsNull() else 255
-                const rr = u32.From(r.At(i2)) if !r.IsNull() else 0
-                const gg = u32.From(g.At(i2)) if !g.IsNull() else 0
-                const bb = u32.From(b.At(i2)) if !b.IsNull() else 0
+                const alpha u32 = u32.From(a.At(i2)) if !a.IsNull() else 255
+                const rr u32 = u32.From(r.At(i2)) if !r.IsNull() else 0
+                const gg u32 = u32.From(g.At(i2)) if !g.IsNull() else 0
+                const bb u32 = u32.From(b.At(i2)) if !b.IsNull() else 0
                 const o = y * stride + x * 4
                 px.Set(o, values.ByteOfU32(values.MulU32(bb, alpha) / 255))
                 px.Set(o + 1, values.ByteOfU32(values.MulU32(gg, alpha) / 255))

@@ -18,8 +18,8 @@ struct patternCanvasRequestPoint {
 }
 
 struct piecePathsData {
-    cut Unported_void_
-    seam Unported_void_
+    cut cells.List<shapes.Point>
+    seam cells.List<shapes.Point>
     matrix samples.Doubles
     outline Option<sit.Path>
     seamPath Option<sit.Path>
@@ -37,13 +37,13 @@ struct PiecePaths implements cells.Handle<PiecePaths> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Cut(self) Unported_void_ { cells.Read(self.cell, fn(data piecePathsData) Unported_void_ { data.cut }) }
+    fn Cut(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data piecePathsData) cells.List<shapes.Point> { data.cut.Clone() }) }
 
-    fn SetCut(self, value Unported_void_) void { self.cell.Edit(fn(&data piecePathsData) void capture(value) { data.cut = value }) }
+    fn SetCut(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data piecePathsData) void capture(value) { data.cut = value.Clone() }) }
 
-    fn Seam(self) Unported_void_ { cells.Read(self.cell, fn(data piecePathsData) Unported_void_ { data.seam }) }
+    fn Seam(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data piecePathsData) cells.List<shapes.Point> { data.seam.Clone() }) }
 
-    fn SetSeam(self, value Unported_void_) void { self.cell.Edit(fn(&data piecePathsData) void capture(value) { data.seam = value }) }
+    fn SetSeam(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data piecePathsData) void capture(value) { data.seam = value.Clone() }) }
 
     fn Matrix(self) samples.Doubles { cells.Read(self.cell, fn(data piecePathsData) samples.Doubles { data.matrix.Clone() }) }
 
@@ -67,8 +67,8 @@ fn NoPiecePaths() PiecePaths { PiecePaths { cell = cells.NullCell<piecePathsData
 fn piecePathsFields() piecePathsData {
 
     piecePathsData {
-        cut = unported("", "no empty value for void*")
-        seam = unported("", "no empty value for void*")
+        cut = cells.NullList<shapes.Point>()
+        seam = cells.NullList<shapes.Point>()
         matrix = samples.NoDoubles()
         outline = .None
         seamPath = .None
@@ -105,7 +105,7 @@ struct patternCanvasData {
     measureB shapes.Point
     measuring bool
     animId u32
-    pathsResult Unported_void_
+    pathsResult PatternResult
     piecePaths cells.Map<PieceGeometry, PiecePaths>
     mode String
     tool String
@@ -200,9 +200,9 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
 
     fn SetAnimId(self, value u32) void { self.cell.Edit(fn(&data patternCanvasData) void capture(value) { data.animId = value }) }
 
-    fn PathsResult(self) Unported_void_ { cells.Read(self.cell, fn(data patternCanvasData) Unported_void_ { data.pathsResult }) }
+    fn PathsResult(self) PatternResult { cells.Read(self.cell, fn(data patternCanvasData) PatternResult { data.pathsResult.Clone() }) }
 
-    fn SetPathsResult(self, value Unported_void_) void { self.cell.Edit(fn(&data patternCanvasData) void capture(value) { data.pathsResult = value }) }
+    fn SetPathsResult(self, value PatternResult) void { self.cell.Edit(fn(&data patternCanvasData) void capture(value) { data.pathsResult = value.Clone() }) }
 
     fn PiecePaths(self) cells.Map<PieceGeometry, PiecePaths> { cells.Read(self.cell, fn(data patternCanvasData) cells.Map<PieceGeometry, PiecePaths> { data.piecePaths.Clone() }) }
 
@@ -342,7 +342,7 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
         const m = g.PlacementMatrix() if self.Mode() == "pieces" else sit.IdentityMatrix()
         const valuesValue = samples.DoublesOf([m.Xx, m.Yx, m.Xy, m.Yy, m.X0, m.Y0])
         var entry = values.ValueOr<PiecePaths>(self.PiecePaths().Get(g), NoPiecePaths())
-        if !entry.IsNull() && entry.Cut().Same(unported("115", "cast from Singularity.Vector.Point[] to void*")) && entry.Seam().Same(unported("115", "cast from Singularity.Vector.Point[] to void*")) {
+        if !entry.IsNull() && entry.Cut().Same(g.Cut()) && entry.Seam().Same(g.Seam()) {
             var same = true
             for i in range(0, 6, 1) {
                 if entry.Matrix().At(i) != valuesValue.At(i) {
@@ -353,8 +353,8 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
         }
         const shape = g.Transformed(m) if self.Mode() == "pieces" else g.Clone()
         entry = NewPiecePaths()
-        entry.SetCut(unported("122", "cast from Singularity.Vector.Point[] to void*"))
-        entry.SetSeam(unported("123", "cast from Singularity.Vector.Point[] to void*"))
+        entry.SetCut(g.Cut())
+        entry.SetSeam(g.Seam())
         entry.SetMatrix(valuesValue.Copy())
         entry.SetOutline(PatternRendererPolyPath(shape.Cut() if shape.Cut().Size() > 2 else shape.Seam(), true))
         entry.SetSeamPath(.Some(PatternRendererPolyPath(shape.Seam(), true)) if shape.Seam().Size() > 2 else .None)
@@ -365,9 +365,9 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
 
     fn SnapshotContent(self, snapshot sit.Snapshot) bool {
         if self.Result().IsNull() || self.Mode() != "draft" && self.Mode() != "pieces" return false
-        if !self.PathsResult().Same(unported("134", "cast from Singularity.Apps.Atelier.PatternResult? to void*")) {
+        if !self.PathsResult().Same(self.Result()) {
             self.PiecePaths().Clear()
-            self.SetPathsResult(unported("136", "cast from Singularity.Apps.Atelier.PatternResult? to void*"))
+            self.SetPathsResult(self.Result())
         }
         self.base.SnapshotGrid(snapshot, self.base.VisibleDoc(), 10.0, self.base.Zoom(), false)
         for g in self.Result().Pieces().Items() {
@@ -478,18 +478,18 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
     }
 
     fn StatusText(self) String {
-        var info = i18n.Fill1(i18n.Tr("Size %s"), (self.Result().Size() if !self.Result().IsNull() else ""))
+        var info = i18n.Fill1(i18n.TrIn("singularity-atelier", "Size %s"), (self.Result().Size() if !self.Result().IsNull() else ""))
         if self.Mode() == "marker" && !self.Marker().IsNull() {
-            info = i18n.Fill3(i18n.Tr("Marker length %s m, efficiency %s%%, %d pieces"), shapes.PathDataFmt(self.Marker().LengthM(), 3), shapes.PathDataFmt(self.Marker().Efficiency(), 1), format.I32(self.Marker().Placements().Size()))
+            info = i18n.Fill3(i18n.TrIn("singularity-atelier", "Marker length %s m, efficiency %s%%, %d pieces"), shapes.PathDataFmt(self.Marker().LengthM(), 3), shapes.PathDataFmt(self.Marker().Efficiency(), 1), format.I32(self.Marker().Placements().Size()))
         }
         if self.Mode() == "walk" && !self.WalkPair().IsNull() && !self.Result().IsNull() {
             const chk = SeamsWalk(self.Result(), self.WalkPair())
             if !chk.IsNull() {
-                info = i18n.Fill(i18n.Tr("Seam lengths %s and %s %s, difference %s"), values.TextList([shapes.PathDataFmt(chk.LengthA() / self.Pattern().UnitMm(), 2), shapes.PathDataFmt(chk.LengthB() / self.Pattern().UnitMm(), 2), self.Pattern().Unit(), shapes.PathDataFmt(chk.Difference() / self.Pattern().UnitMm(), 2)]))
+                info = i18n.Fill(i18n.TrIn("singularity-atelier", "Seam lengths %s and %s %s, difference %s"), values.TextList([shapes.PathDataFmt(chk.LengthA() / self.Pattern().UnitMm(), 2), shapes.PathDataFmt(chk.LengthB() / self.Pattern().UnitMm(), 2), self.Pattern().Unit(), shapes.PathDataFmt(chk.Difference() / self.Pattern().UnitMm(), 2)]))
             }
         }
         if !self.Result().IsNull() && self.Result().Errors().Size() > 0 {
-            info += ", " + i18n.Fill1(i18n.TrN("%d formula has an error", "%d formulas have errors", self.Result().Errors().Size()), format.I32(self.Result().Errors().Size()))
+            info += ", " + i18n.Fill1(i18n.TrNIn("singularity-atelier", "%d formula has an error", "%d formulas have errors", self.Result().Errors().Size()), format.I32(self.Result().Errors().Size()))
         }
         return info
     }
@@ -621,7 +621,7 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
             const pid = self.PointAt(p)
             const pcid = self.PieceAt(p, false)
             if pid.IsNone() || pcid.IsNone() {
-                self.EmitMessage(i18n.Tr("Click a point inside a piece to place a drill hole"))
+                self.EmitMessage(i18n.TrIn("singularity-atelier", "Click a point inside a piece to place a drill hole"))
                 return
             }
             self.History().Checkpoint()
@@ -643,7 +643,7 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
             }
             return
         }
-        const id = values.EitherText(hit, hitCurve)
+        const id = values.EitherText(cells.CopyOption(hit), cells.CopyOption(hitCurve))
         if !add {
             self.Selection().Clear()
         }
@@ -703,7 +703,7 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
     fn Release(self, p shapes.Point, mods u32) void {
         if self.Measuring() {
             self.SetMeasuring(false)
-            self.EmitMessage(i18n.Fill2(i18n.Tr("Distance %s %s"), shapes.PathDataFmt(self.MeasureA().Distance(self.MeasureB()) / self.Pattern().UnitMm(), 2), self.Pattern().Unit()))
+            self.EmitMessage(i18n.Fill2(i18n.TrIn("singularity-atelier", "Distance %s %s"), shapes.PathDataFmt(self.MeasureA().Distance(self.MeasureB()) / self.Pattern().UnitMm(), 2), self.Pattern().Unit()))
             self.base.base().QueueDraw()
             return
         }
@@ -723,21 +723,21 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
             const m = sinty.NewContextMenu(self.base.base())
             const owner = self.Clone()
             const pc2 = pc.Clone()
-            m.AddItem(i18n.Tr("Rotate 90°"), "object-rotate-right-symbolic", fn() void capture($owner, $pc2) {
+            m.AddItem(i18n.TrIn("singularity-atelier", "Rotate 90°"), "object-rotate-right-symbolic", fn() void capture($owner, $pc2) {
                 owner.History().Checkpoint()
                 pc2.SetRotation(numeric.Mod(pc2.Rotation() + 90.0, 360.0))
                 owner.Project().Touch("pattern")
             })
             const owner2 = self.Clone()
             const pc3 = pc.Clone()
-            m.AddItem(i18n.Tr("Rotate 180°"), "object-rotate-right-symbolic", fn() void capture($owner2, $pc3) {
+            m.AddItem(i18n.TrIn("singularity-atelier", "Rotate 180°"), "object-rotate-right-symbolic", fn() void capture($owner2, $pc3) {
                 owner2.History().Checkpoint()
                 pc3.SetRotation(numeric.Mod(pc3.Rotation() + 180.0, 360.0))
                 owner2.Project().Touch("pattern")
             })
             const owner3 = self.Clone()
             const pc4 = pc.Clone()
-            m.AddItem(i18n.Tr("Flip"), "object-flip-horizontal-symbolic", fn() void capture($owner3, $pc4) {
+            m.AddItem(i18n.TrIn("singularity-atelier", "Flip"), "object-flip-horizontal-symbolic", fn() void capture($owner3, $pc4) {
                 owner3.History().Checkpoint()
                 pc4.SetFlipped(!pc4.Flipped())
                 owner3.Project().Touch("pattern")
@@ -819,7 +819,7 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
             pc.Nodes().RemoveAll(nodes)
         }
         if doomed.Size() > self.Selection().Size() {
-            self.EmitMessage(i18n.Fill1(i18n.TrN("%d dependent object was removed too", "%d dependent objects were removed too", doomed.Size() - self.Selection().Size()), format.I32(doomed.Size() - self.Selection().Size())))
+            self.EmitMessage(i18n.Fill1(i18n.TrNIn("singularity-atelier", "%d dependent object was removed too", "%d dependent objects were removed too", doomed.Size() - self.Selection().Size()), format.I32(doomed.Size() - self.Selection().Size())))
         }
         self.Selection().Clear()
         self.Project().Touch("pattern")
@@ -880,7 +880,7 @@ fn patternCanvasFields() patternCanvasData {
         measureB = shapes.ZeroPoint()
         measuring = false
         animId = 0
-        pathsResult = unported("", "no empty value for void*?")
+        pathsResult = NoPatternResult()
         piecePaths = cells.NewMap<PieceGeometry, PiecePaths>(fn(value PieceGeometry) PieceGeometry { value.Clone() }, fn(left PieceGeometry, right PieceGeometry) bool { left.Same(right) }, fn(value PieceGeometry) u64 { value.Id() }, fn(value PiecePaths) PiecePaths { value.Clone() })
         mode = "draft"
         tool = "select"

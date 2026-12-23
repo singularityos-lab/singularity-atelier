@@ -5,6 +5,7 @@ import sinty.cells
 import sinty.fibers
 import sinty.i18n
 import sinty.platform
+import sinty.services
 import sinty.values
 import sit
 import std.text as strings
@@ -33,134 +34,84 @@ fn NewCloudFileFunc($run fn(platform.File) void) CloudFileFunc { CloudFileFunc {
 
 fn runCloudFileFunc(call fn(platform.File) void, file platform.File) void { call(file) }
 
-struct cloudActionsData {
-    made bool
-}
-
-struct CloudActions implements cells.Handle<CloudActions> {
-    cell cells.Cell<cloudActionsData>
-
-    fn Clone(self) CloudActions { CloudActions { cell = self.cell.Clone() } }
-
-    fn Same(self, other CloudActions) bool { self.cell.Same(other.cell) }
-
-    fn IsNull(self) bool { self.cell.IsNull() }
-
-    fn Id(self) u64 { self.cell.Id() }
-}
-
-fn NoCloudActions() CloudActions { CloudActions { cell = cells.NullCell<cloudActionsData>() } }
-
-fn cloudActionsFields() cloudActionsData {
-
-    cloudActionsData {
-        made = true
-    }
-}
-
-fn freshCloudActions() CloudActions {
-
-    CloudActions { cell = cells.NewCell(cloudActionsFields()) }
-}
-
-fn NewCloudActions() CloudActions {
-    const made = freshCloudActions()
-    made
-}
-
-fn CloudActionsMimeTypes() cells.List<String> {
-    return cells.TextsOf(["application/x-atelier", "application/zip", "image/vnd.dxf", "application/x-seamly2d"])
+fn CloudActionsMimeTypes() texts.List {
+    var kinds = texts.NewList()
+    for kind in ["application/x-atelier", "application/zip", "image/vnd.dxf", "application/x-seamly2d"] { kinds.Append(strings.Copy(kind)) }
+    kinds
 }
 
 fn CloudActionsOpen(window sit.Window, openFile CloudFileFunc) void {
-    const file = unported("16", "function Singularity.Accounts.CloudFileDialog.open")
-    if !file.IsNone() {
-        openFile.Call(unported("17", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?"))
-    }
-}
-
-fn CloudActionsSaveProject(window AtelierWindow) void {
-    if window.Project().IsNull() return
-    const name = (window.Project().Title() if window.Project().Title() != "" else i18n.Tr("Untitled")) + ".atelier"
-    const window2 = window.Clone()
-    const name2 = strings.Copy(name)
-    fibers.Start(fn() void capture($window2, $name2) {
-        CloudActionsSave(window2, name2)
-    })
-}
-
-fn CloudActionsSave(window AtelierWindow, name String) void {
-    var dir Option<String> = .None
-    var failure Option<values.Fault> = .None
-    while true {
-        dir = .Some(unported("29", "function GLib.DirUtils.make_tmp"))
-        break
-    }
-    match failure {
-        Some(e): {
-            window.base().AddLiveToast(sinty.NewLiveToast(e.Message))
-            return
-        }
-        None: {}
-    }
-    const source = platform.FileForPath(values.JoinPath([cells.OrEmpty(dir), strings.Copy(name)]))
-    var failure2 Option<values.Fault> = .None
-    while true {
-        const done = NativeFormatSaveTo(window.Project(), cells.OrEmpty(source.GetPath())) else fault {
-            failure2 = .Some(fault)
-            break
-        }
-        discard done
-        break
-    }
-    match failure2 {
-        Some(e): {
-            window.ShowError(i18n.Tr("Can't Save"), e.Message)
-        }
-        None: {}
-    }
-    var cloud Unported_Singularity_Accounts_CloudFile_ = .None
-    if source.QueryExists() {
-        cloud = unported("41", "function Singularity.Accounts.CloudFileDialog.save")
-    }
-    discard values.RemoveFile(cells.OrEmpty(source.GetPath()))
-    discard values.RemoveFile(cells.OrEmpty(dir))
-    if cloud.IsNone() return
-    var failure3 Option<values.Fault> = .None
-    while true {
-        const done = window.WriteTo(cells.OrEmpty(unported("46", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?").GetPath())) else fault {
-            failure3 = .Some(fault)
-            break
-        }
-        discard done
-        break
-    }
-    window.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Saved to %s"), CloudActionsAccountName(unported("49", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?")))))
-}
-
-fn CloudActionsSyncBack(window sinty.AppWindow, file platform.File) void {
-    if unported("53", "function Singularity.Accounts.CloudFile.for_local").IsNone() return
-    const file2 = file.Clone()
-    fibers.Start(fn() void capture(window, $file2) {
-        unported("54", "function Singularity.Accounts.CloudFile.sync_back")
-        var failure Option<values.Fault> = .None
-        while true {
-            if  {
-                window.AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Saved to %s"), CloudActionsAccountName(file2))))
-            }
-            break
-        }
-        match failure {
-            Some(e): {
-                window.AddLiveToast(sinty.NewLiveToast(i18n.Fill2(i18n.Tr("Not saved to %s: %s"), CloudActionsAccountName(file2), e.Message)))
-            }
+    const wanted = openFile.Clone()
+    services.OpenCloudFile(window, CloudActionsMimeTypes(), fn(file Option<services.CloudFile>) void capture($wanted) {
+        match file {
+            Some(found): { wanted.Call(platform.FileForPath(found.Local)) }
             None: {}
         }
     })
 }
 
+fn CloudActionsSaveProject(window AtelierWindow) void {
+    if window.Project().IsNull() return
+    const title = window.Project().Title()
+    const name = (title if title != "" else i18n.TrIn("singularity-atelier", "Untitled")) + ".atelier"
+    const shown = window.Clone()
+    fibers.Start(fn() void capture($shown, $name) { CloudActionsSave(shown, name) })
+}
+
+fn CloudActionsSave(window AtelierWindow, name String) void {
+    const dir = platform.MakeTemporaryFolder("singularity-atelier-XXXXXX") else fault {
+        window.base().AddLiveToast(sinty.NewLiveToast(fault.Message))
+        return
+    }
+    const source = values.JoinPath([strings.Copy(dir), strings.Copy(name)])
+    match NativeFormatSaveTo(window.Project(), source) {
+        Ok(_): {}
+        Err(fault): window.ShowError(i18n.TrIn("singularity-atelier", "Can't Save"), fault.Message)
+    }
+    var cloud Option<String> = .None
+    if values.FileExists(source) {
+        const parent = window.base().Window
+        const sent = strings.Copy(source)
+        const wanted = strings.Copy(name)
+        cloud = fibers.Await<Option<String>>(fn(answer fibers.Answer<Option<String>>) void capture(parent, sent, wanted) {
+            const reply = answer.Clone()
+            services.SaveCloudFile(parent, sent, wanted, fn(file Option<services.CloudFile>) void capture($reply) {
+                match file {
+                    Some(found): { reply.Give(.Some(strings.Copy(found.Local))) }
+                    None: { reply.Give(.None) }
+                }
+            })
+        })
+    }
+    discard values.RemoveFile(source)
+    discard values.RemoveFile(dir)
+    const local = cloud else { return }
+    discard window.WriteTo(local)
+    window.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-atelier", "Saved to %s"), CloudActionsAccountName(platform.FileForPath(local)))))
+}
+
+fn CloudActionsSyncBack(window sinty.AppWindow, file platform.File) void {
+    if services.CloudFileFor(cells.OrEmpty(file.GetPath())).IsNone() return
+    const synced = file.Clone()
+    services.SyncCloudFileBack(cells.OrEmpty(file.GetPath()), fn(done bool, problem Option<services.CloudError>) void capture(window, $synced) {
+        match problem {
+            Some(fault): { window.AddLiveToast(sinty.NewLiveToast(i18n.Fill2(i18n.TrIn("singularity-atelier", "Not saved to %s: %s"), CloudActionsAccountName(synced), fault.Message))) }
+            None: {
+                if done { window.AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-atelier", "Saved to %s"), CloudActionsAccountName(synced)))) }
+            }
+        }
+    })
+}
+
 fn CloudActionsAccountName(file platform.File) String {
-    const cloud = unported("64", "function Singularity.Accounts.CloudFile.for_local")
-    const account = unported("65", "function Singularity.Accounts.Manager.get_default").GetAccount(unported("65", "member Singularity.Accounts.CloudFile.account_id of Singularity.Accounts.CloudFile?")) if !cloud.IsNone() else .None
-    return values.Must(account).DisplayName() if !account.IsNone() else i18n.Tr("Online Account")
+    match services.CloudFileFor(cells.OrEmpty(file.GetPath())) {
+        Some(cloud): {
+            match services.DefaultAccountsManager().GetAccount(cloud.AccountId) {
+                Some(account): { return account.DisplayName() }
+                None: {}
+            }
+        }
+        None: {}
+    }
+    i18n.TrIn("singularity-atelier", "Online Account")
 }

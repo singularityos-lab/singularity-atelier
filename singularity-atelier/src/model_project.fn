@@ -125,7 +125,7 @@ struct GarmentSettings implements cells.Handle<GarmentSettings> {
 
     fn FindFabric(self, id String) FabricPreset {
         for f in self.Fabrics().Items() {
-            if f.IdValue() == id return f
+            if f.IdValue() == id return f.Clone()
         }
         return NoFabricPreset()
     }
@@ -377,7 +377,7 @@ struct Project implements cells.Handle<Project> {
 
     fn Colorway(self) Colorway {
         for c in self.Colorways().Items() {
-            if c.Name() == self.ActiveColorway() return c
+            if c.Name() == self.ActiveColorway() return c.Clone()
         }
         if self.Colorways().Size() == 0 {
             self.Colorways().Add(ColorwayDefaultColorway())
@@ -387,14 +387,14 @@ struct Project implements cells.Handle<Project> {
 
     fn FindColorway(self, name String) Colorway {
         for c in self.Colorways().Items() {
-            if c.Name() == name return c
+            if c.Name() == name return c.Clone()
         }
         return NoColorway()
     }
 
     fn FindSheet(self, id String) FlatSheet {
         for s in self.Flats().Items() {
-            if s.IdValue() == id return s
+            if s.IdValue() == id return s.Clone()
         }
         return NoFlatSheet()
     }
@@ -472,7 +472,7 @@ fn NewProject() Project {
 fn ProjectCreate(trade String) Project {
     const p = NewProject()
     p.SetTrade(strings.Copy(trade))
-    p.SetTitle(i18n.Tr("Untitled"))
+    p.SetTitle(i18n.TrIn("singularity-atelier", "Untitled"))
     if trade == "leather" {
         p.Flats().AddAll(Build("tote"))
         TotePattern(p.Pattern())
@@ -481,7 +481,7 @@ fn ProjectCreate(trade String) Project {
         p.Garment().SetAutoSew(false)
         p.SetTechpack(TechPackSample())
         p.Techpack().Poms().Clear()
-        p.Techpack().SetStyleName(i18n.Tr("Tote Bag"))
+        p.Techpack().SetStyleName(i18n.TrIn("singularity-atelier", "Tote Bag"))
     }
     if trade == "product" || trade == "automotive" {
         p.Flats().AddAll(Build("sneaker" if trade == "automotive" else "backpack"))
@@ -647,7 +647,7 @@ struct History implements cells.Handle<History> {
         keys.Sort(strings.Compare)
         const kept = appcore.NewVariantBuilder("a{say}")
         for k in keys.Items() {
-            kept.AddEntry(appcore.VariantString(k), variantOfOctets(values.ValueOr<values.Octets>(self.Images().Get(k), values.NewOctets(0))))
+            kept.AddEntry(appcore.VariantString(k), appcore.VariantFromBytes("ay", values.ValueOr<values.Octets>(self.Images().Get(k), values.NoOctets())))
         }
         return appcore.VariantTuple(appcore.VariantsOf([appcore.VariantStrv(self.UndoStack().Copy()), appcore.VariantStrv(self.RedoStack().Copy()), kept.End()]))
     }
@@ -671,7 +671,7 @@ struct History implements cells.Handle<History> {
                 data = entry.GetChildValue(1).Clone()
             }
             if !(!entry.IsNull()) break
-            self.Images().Set(cells.OrEmpty(id), octetsOfVariant(data))
+            self.Images().Set(cells.OrEmpty(id), data.GetDataAsBytes())
         }
         self.EmitChanged()
     }

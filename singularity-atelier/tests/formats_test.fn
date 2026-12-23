@@ -1,0 +1,908 @@
+package main
+
+import sinty.assets
+import sinty.cells
+import sinty.drawing
+import sinty.jsondoc
+import sinty.numeric
+import sinty.platform
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sinty.xmldoc
+import sit
+import std.format
+import std.text as strings
+
+fn formatsSample() Project {
+    const p = ProjectCreate("fashion")
+    p.SetTitle("Test Tee")
+    const layer = p.Sketch().Layers().At(0)
+    const st = NewStrokeFromBrush(p.Sketch().Brushes().At(0), NewRgba(0.2, 0.1, 0.05, 1.0))
+    for i in range(0, 20, 1) {
+        st.Samples().Add(shapes.NewStrokeSample(f64.From(10 + i * 5), 20.0 + numeric.Sin(f64.From(i) * 0.3) * 10.0, 0.2 + f64.From(i) * 0.03, 0.1, 0.2, f64.From(i) * 0.01))
+    }
+    layer.Strokes().Add(st.Clone())
+    const fill = NewFillRegion()
+    fill.SetPath(shapes.NewPathDataRect(0.0, 0.0, 50.0, 50.0))
+    fill.SetMode("linear")
+    layer.Fills().Add(fill.Clone())
+    const cw = p.Colorway().Copy("Night")
+    cw.Colors().Set("Body", NewColorRef(NewRgba(0.1, 0.1, 0.3, 1.0), "Navy"))
+    p.Colorways().Add(cw.Clone())
+    const call = NewFlatItem(p.Flats().At(0).NewId(), FlatItemKind.Callout)
+    call.SetAt(shapes.NewPoint(300.0, 300.0))
+    call.SetAt2(shapes.NewPoint(500.0, 250.0))
+    call.SetNumber(1)
+    call.SetText("Coverstitch hem")
+    p.Flats().At(0).Items().Add(call.Clone())
+    p.Techpack().Revisions().Add(NewRevision(1, "First sample"))
+    const cm = NewComment("k1", "Check the neck width")
+    cm.Replies().Add(NewComment("k2", "Done"))
+    p.Techpack().Comments().Add(cm.Clone())
+    p.Garment().Seams().Add(NewSeamPair("d1", 2, "d2", 2))
+    p.Marker().Ratio().Set("38", 2)
+    p.Product().MakeCube(100.0)
+    const sketch3d = NewPlaneCurve("xz", 12.0)
+    sketch3d.SetClosed(true)
+    sketch3d.Add(2.0, 4.0)
+    sketch3d.Add(6.0, 8.0)
+    p.Product().Sketches().Add(sketch3d.Clone())
+    const mesh = NewMesh()
+    mesh.SetName("Surface mesh")
+    discard mesh.AddVertex(NewVec3(0.0, 0.0, 0.0))
+    discard mesh.AddVertex(NewVec3(10.0, 0.0, 0.0))
+    discard mesh.AddVertex(NewVec3(0.0, 10.0, 0.0))
+    mesh.AddTriangle(0, 1, 2)
+    p.Product().Surfaces().Add(mesh.Clone())
+    const surface = NewNurbsSurface(1, 1, 2, 2)
+    surface.SetName("NURBS panel")
+    surface.SetPoint(0, 0, NewVec3(0.0, 0.0, 0.0), 1.0)
+    surface.SetPoint(0, 1, NewVec3(0.0, 10.0, 0.0), 0.8)
+    surface.SetPoint(1, 0, NewVec3(10.0, 0.0, 2.0), 1.2)
+    surface.SetPoint(1, 1, NewVec3(10.0, 10.0, 3.0), 1.0)
+    surface.SetKnotsU(samples.DoublesOf([0.0, 0.0, 1.0, 1.0]))
+    surface.SetKnotsV(samples.DoublesOf([0.0, 0.0, 1.0, 1.0]))
+    p.Product().Nurbs().Add(surface.Clone())
+    return p
+}
+
+fn formatsNative() void {
+    const p = formatsSample()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = NativeFormatSave(p) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const data = got.Clone()
+        const got2 = NewZipReader(data) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const zip = got2.Clone()
+        const got3 = zip.ReadText("mimetype") else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(cells.IsText(got3, NativeFormatMime()), "mimetype entry")
+        for n in cells.TextsOf(["project.json", "flats/front.svg", "pattern/pattern.svg", "pattern/measurements.csv", "techpack/bom.csv", "sketch/sketch.svg"]).Items() {
+            Check(zip.Has(n), "zip has " + n)
+        }
+        const got4 = NativeFormatLoadData(data) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const q = got4.Clone()
+        Check(NativeFormatToJson(q) == NativeFormatToJson(p), "native round trip is lossless")
+        const r1 = p.Pattern().Evaluate(.Some("40"))
+        const r2 = q.Pattern().Evaluate(.Some("40"))
+        Check(r1.Pieces().Size() == r2.Pieces().Size(), "pattern pieces survive")
+        for i in range(0, r1.Pieces().Size(), 1) {
+            Check(r1.Pieces().At(i).Cut().Size() == r2.Pieces().At(i).Cut().Size() && r1.Pieces().At(i).Cut().At(3).Distance(r2.Pieces().At(i).Cut().At(3)) < 1e-6, "cut lines identical")
+        }
+        Check(q.Sketch().Layers().At(0).Strokes().At(0).Samples().Size() == 20, "stroke samples kept")
+        Check(Near(q.Sketch().Layers().At(0).Strokes().At(0).Samples().At(5).Pressure, 0.35, 1e-3), "pressure kept")
+        Check(q.Techpack().Comments().At(0).Replies().Size() == 1, "comment replies kept")
+        Check(q.Product().Faces().Size() == 6, "product cage kept")
+        Check(q.Product().Sketches().Size() == 1 && q.Product().Sketches().At(0).Plane() == "xz" && q.Product().Sketches().At(0).Closed(), "3D sketch kept")
+        Check(q.Product().Sketches().At(0).Count() == 2 && Near(q.Product().Sketches().At(0).Offset(), 12.0, 1e-3), "3D sketch points kept")
+        Check(q.Product().Surfaces().Size() == 1 && q.Product().Surfaces().At(0).Name() == "Surface mesh", "surface mesh kept")
+        Check(q.Product().Surfaces().At(0).Vertices().Size() == 3 && q.Product().Surfaces().At(0).Triangles().Size() == 3, "surface mesh geometry kept")
+        Check(q.Product().Nurbs().Size() == 1 && q.Product().Nurbs().At(0).Name() == "NURBS panel", "NURBS surface kept")
+        Check(q.Product().Nurbs().At(0).Ctrl().Size() == 4 && Near(q.Product().Nurbs().At(0).Ctrl().At(3).Z, 3.0, 1e-3) && Near(q.Product().Nurbs().At(0).Weights().At(1), 0.8, 1e-3), "NURBS controls and weights kept")
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, "native: " + e.Message)
+        }
+        None: {}
+    }
+}
+
+fn formatsProductSample() Project {
+    const p = ProjectCreate("product")
+    p.SetTitle("NURBS Flask")
+    p.Product().Clear()
+    p.Product().SetMaterial("metal")
+    const profile = NewPlaneCurve("xy", 0.0)
+    const items = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    items.Add(NewVec3(60.0, -140.0, 0.0))
+    items.Add(NewVec3(95.0, -130.0, 0.0))
+    items.Add(NewVec3(110.0, -30.0, 0.0))
+    items.Add(NewVec3(35.0, 55.0, 0.0))
+    items.Add(NewVec3(35.0, 125.0, 0.0))
+    for point in items.Items() {
+        profile.Add(point.X, point.Y)
+    }
+    profile.SetExact(NewNurbsCurve(2))
+    var i = 0
+    while i < profile.Count() {
+        profile.Exact().Ctrl().Add(profile.Point3d(i))
+        profile.Exact().Weights().Add(1.0 + f64.From(i) * 0.15)
+        i += 1
+    }
+    profile.Exact().SetKnots(samples.DoublesOf([0.0, 0.0, 0.0, 0.2, 0.65, 1.0, 1.0, 1.0]))
+    p.Product().Sketches().Add(profile.Clone())
+    const circle = NewPlaneCurve("xz", -140.0)
+    circle.SetExact(NurbsCurveCircle(NewVec3(0.0, 0.0, 0.0), 60.0, NewVec3(1.0, 0.0, 0.0), NewVec3(0.0, 1.0, 0.0)))
+    for point2 in circle.Exact().Sample(48).Items() {
+        circle.Add(point2.X, point2.Y)
+    }
+    circle.SetClosed(true)
+    p.Product().Sketches().Add(circle.Clone())
+    const surface = NurbsSurfaceRevolve(profile.Exact())
+    surface.SetName("Rational flask")
+    p.Product().Nurbs().Add(surface.Clone())
+    const mesh = surface.ToMesh(32, 24)
+    ProductModelApplyMaterial(mesh, "metal")
+    mesh.AddLine(0, 1)
+    for i2 in range(0, mesh.Vertices().Size(), 1) {
+        mesh.Scalars().Add(f64.From(i2) / f64.From(mesh.Vertices().Size()))
+    }
+    p.Product().Surfaces().Add(mesh.Clone())
+    return p
+}
+
+fn formatsCompareProduct(a ProductModel, b ProductModel) void {
+    Check(a.Levels() == b.Levels() && a.Material() == b.Material() && a.Cage().Vertices().Size() == b.Cage().Vertices().Size() && a.Faces().Size() == b.Faces().Size() && a.Creases().Size() == b.Creases().Size(), "cage properties kept")
+    var i = 0
+    while i < numeric.MinInt(a.Cage().Vertices().Size(), b.Cage().Vertices().Size()) {
+        Check(a.Cage().Vertices().At(i).Distance(b.Cage().Vertices().At(i)) < 1e-10, "cage precision kept")
+        i += 1
+    }
+    var i2 = 0
+    while i2 < numeric.MinInt(a.Faces().Size(), b.Faces().Size()) {
+        Check(a.Faces().At(i2).Size() == b.Faces().At(i2).Size(), "cage face size kept")
+        var j = 0
+        while j < numeric.MinInt(a.Faces().At(i2).Size(), b.Faces().At(i2).Size()) {
+            Check(a.Faces().At(i2).At(j) == b.Faces().At(i2).At(j), "cage face indices kept")
+            j += 1
+        }
+        i2 += 1
+    }
+    for crease in a.Creases().Keys().Items() {
+        Check(b.Creases().Has(crease), "cage crease kept")
+    }
+    Check(a.Nurbs().Size() == b.Nurbs().Size() && a.Sketches().Size() == b.Sketches().Size() && a.Surfaces().Size() == b.Surfaces().Size(), "product collections kept")
+    var k = 0
+    while k < numeric.MinInt(a.Nurbs().Size(), b.Nurbs().Size()) {
+        const x = a.Nurbs().At(k)
+        const y = b.Nurbs().At(k)
+        Check(x.DegreeU() == y.DegreeU() && x.DegreeV() == y.DegreeV() && x.CountU() == y.CountU() && x.CountV() == y.CountV(), "surface degrees and counts kept")
+        Check(x.KnotsU().Size() == y.KnotsU().Size() && x.KnotsV().Size() == y.KnotsV().Size(), "surface knot counts kept")
+        if x.KnotsU().Size() != y.KnotsU().Size() || x.KnotsV().Size() != y.KnotsV().Size() {
+            k += 1
+            continue
+        }
+        for i3 in range(0, x.KnotsU().Size(), 1) {
+            Check(Near(x.KnotsU().At(i3), y.KnotsU().At(i3), 1e-14), "U knots kept")
+        }
+        for i3 in range(0, x.KnotsV().Size(), 1) {
+            Check(Near(x.KnotsV().At(i3), y.KnotsV().At(i3), 1e-14), "V knots kept")
+        }
+        for i3 in range(0, x.Ctrl().Size(), 1) {
+            Check(x.Ctrl().At(i3).Distance(y.Ctrl().At(i3)) < 1e-10, "surface controls kept")
+            Check(Near(x.Weights().At(i3), y.Weights().At(i3), 1e-14), "surface weights kept")
+        }
+        for i3 in range(0, 12 + 1, 1) {
+            for j in range(0, 12 + 1, 1) {
+                Check(x.Eval(f64.From(i3) / 12.0, f64.From(j) / 12.0).Distance(y.Eval(f64.From(i3) / 12.0, f64.From(j) / 12.0)) < 1e-9, "evaluated surface unchanged")
+            }
+        }
+        k += 1
+    }
+    var k2 = 0
+    while k2 < numeric.MinInt(a.Sketches().Size(), b.Sketches().Size()) {
+        const x = a.Sketches().At(k2)
+        const y = b.Sketches().At(k2)
+        Check(x.Plane() == y.Plane() && x.Closed() == y.Closed() && Near(x.Offset(), y.Offset(), 1e-14) && x.Points().Size() == y.Points().Size(), "plane sketch kept")
+        var i3 = 0
+        while i3 < numeric.MinInt(x.Points().Size(), y.Points().Size()) {
+            Check(Near(x.Points().At(i3), y.Points().At(i3), 1e-14), "plane sketch coordinates kept")
+            i3 += 1
+        }
+        Check(x.Exact().IsNull() == y.Exact().IsNull(), "exact sketch preserved")
+        if !x.Exact().IsNull() && !y.Exact().IsNull() {
+            Check(x.Exact().Degree() == y.Exact().Degree() && x.Exact().Ctrl().Size() == y.Exact().Ctrl().Size(), "exact curve degree and controls kept")
+            Check(x.Exact().Weights().Size() == y.Exact().Weights().Size() && x.Exact().Knots().Size() == y.Exact().Knots().Size(), "exact curve weights and knot counts kept")
+            var i4 = 0
+            while i4 < numeric.MinInt(x.Exact().Ctrl().Size(), y.Exact().Ctrl().Size()) {
+                Check(x.Exact().Ctrl().At(i4).Distance(y.Exact().Ctrl().At(i4)) < 1e-10 && Near(x.Exact().Weights().At(i4), y.Exact().Weights().At(i4), 1e-14), "exact curve controls and weights kept")
+                i4 += 1
+            }
+            var i5 = 0
+            while i5 < numeric.MinInt(x.Exact().Knots().Size(), y.Exact().Knots().Size()) {
+                Check(Near(x.Exact().Knots().At(i5), y.Exact().Knots().At(i5), 1e-14), "exact curve knots kept")
+                i5 += 1
+            }
+            for i6 in range(0, 64 + 1, 1) {
+                Check(x.ToNurbs(60, false).Eval(f64.From(i6) / 64.0).Distance(y.ToNurbs(60, false).Eval(f64.From(i6) / 64.0)) < 1e-9, "evaluated exact sketch unchanged")
+            }
+        }
+        k2 += 1
+    }
+    var k3 = 0
+    while k3 < numeric.MinInt(a.Surfaces().Size(), b.Surfaces().Size()) {
+        const x = a.Surfaces().At(k3)
+        const y = b.Surfaces().At(k3)
+        Check(x.Name() == y.Name() && x.Vertices().Size() == y.Vertices().Size() && x.Triangles().Size() == y.Triangles().Size(), "mesh geometry counts kept")
+        Check(x.Normals().Size() == y.Normals().Size() && x.Uvs().Size() == y.Uvs().Size() && x.Scalars().Size() == y.Scalars().Size() && x.Lines().Size() == y.Lines().Size(), "mesh attribute counts kept")
+        Check(x.Material() == y.Material() && Near(x.Roughness(), y.Roughness(), 1e-14) && Near(x.Metallic(), y.Metallic(), 1e-14), "mesh material kept")
+        Check(x.Visible() == y.Visible() && x.DoubleSided() == y.DoubleSided(), "mesh visibility kept")
+        var i3 = 0
+        while i3 < numeric.MinInt(x.Vertices().Size(), y.Vertices().Size()) {
+            Check(x.Vertices().At(i3).Distance(y.Vertices().At(i3)) < 1e-10, "mesh position kept")
+            i3 += 1
+        }
+        var i4 = 0
+        while i4 < numeric.MinInt(x.Normals().Size(), y.Normals().Size()) {
+            Check(x.Normals().At(i4).Distance(y.Normals().At(i4)) < 1e-10, "mesh normal kept")
+            i4 += 1
+        }
+        var i5 = 0
+        while i5 < numeric.MinInt(x.Uvs().Size(), y.Uvs().Size()) {
+            Check(Near(x.Uvs().At(i5), y.Uvs().At(i5), 1e-14), "mesh UV kept")
+            i5 += 1
+        }
+        var i6 = 0
+        while i6 < numeric.MinInt(x.Scalars().Size(), y.Scalars().Size()) {
+            Check(Near(x.Scalars().At(i6), y.Scalars().At(i6), 1e-14), "mesh scalar kept")
+            i6 += 1
+        }
+        var i7 = 0
+        while i7 < numeric.MinInt(x.Triangles().Size(), y.Triangles().Size()) {
+            Check(x.Triangles().At(i7) == y.Triangles().At(i7), "mesh triangle index kept")
+            i7 += 1
+        }
+        var i8 = 0
+        while i8 < numeric.MinInt(x.Lines().Size(), y.Lines().Size()) {
+            Check(x.Lines().At(i8) == y.Lines().At(i8), "mesh line index kept")
+            i8 += 1
+        }
+        Check(Near(x.Color().R, y.Color().R, 1e-14) && Near(x.Color().G, y.Color().G, 1e-14) && Near(x.Color().B, y.Color().B, 1e-14) && Near(x.Color().A, y.Color().A, 1e-14), "mesh colour kept")
+        k3 += 1
+    }
+}
+
+fn formatsProductNative() void {
+    var p = formatsProductSample()
+    p.Product().MakeCube(123.456789)
+    discard p.Product().Creases().Add(ProductModelEdgeKey(0, 1))
+    const original = p.Product()
+    const rows = cells.Handles<NurbsCurve>()
+    rows.Add(p.Product().Sketches().At(0).ToNurbs(60, false))
+    const second = p.Product().Sketches().At(0).ToNurbs(60, false)
+    for i in range(0, second.Ctrl().Size(), 1) {
+        second.Ctrl().Set(i, .Some(second.Ctrl().At(i).Add(NewVec3(0.0, 0.0, 80.0))))
+    }
+    rows.Add(second.Clone())
+    p.Product().Nurbs().Add(NurbsSurfaceLoft(rows))
+    p.Product().Nurbs().Add(NurbsSurfaceExtrude(rows.At(0), NewVec3(0.0, 0.0, 50.0)))
+    p.Product().Nurbs().Add(NurbsSurfaceSweepCircle(rows.At(0), 10.0))
+    var failure Option<values.Fault> = .None
+    while true {
+        const path = values.JoinPath([TmpDir(), "product.atelier"])
+        for pass in range(0, 3, 1) {
+            const done = NativeFormatSaveTo(p, path) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            const got = NativeFormatLoad(path) else fault {
+                failure = .Some(fault)
+                break
+            }
+            p = got.Clone()
+            formatsCompareProduct(original, p.Product())
+            Check(!p.Modified() && cells.IsText(p.Path(), path), "reopened project is saved")
+        }
+        if !failure.IsNone() break
+        const stepPath = path + ".stp"
+        const done = StepSave(stepPath, "Reopened", p.Product().Nurbs(), p.Product().Curves()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        const surfaces = cells.Handles<NurbsSurface>()
+        const curves = cells.Handles<NurbsCurve>()
+        var stepText Option<String> = .None
+        const got = values.ReadFile(stepPath) else fault {
+            failure = .Some(fault)
+            break
+        }
+        stepText = .Some(got.Text())
+        var schema Option<String> = .None
+        var result String = ""
+        const done2 = StepRead(cells.OrEmpty(stepText), surfaces, curves, &result) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done2
+        schema = .Some(strings.Copy(result))
+        const exported = NewProductModel()
+        exported.SetNurbs(surfaces.Clone())
+        const expected = NewProductModel()
+        expected.SetNurbs(original.Nurbs())
+        formatsCompareProduct(expected, exported)
+        Check(curves.Size() == original.Sketches().Size(), "STEP keeps every sketch curve")
+        if curves.Size() == original.Sketches().Size() {
+            Check(curves.At(1).Eval(0.137).Distance(original.Sketches().At(1).ToNurbs(60, false).Eval(0.137)) < 1e-9, "exact circle STEP after native reopen")
+        }
+        const history = NewHistory(p)
+        history.Checkpoint()
+        p.Product().Nurbs().At(0).Weights().Set(1, 2.75)
+        discard p.Product().Sketches().RemoveAt(1)
+        history.Undo()
+        formatsCompareProduct(original, p.Product())
+        history.Redo()
+        Check(Near(p.Product().Nurbs().At(0).Weights().At(1), 2.75, 1e-3) && p.Product().Sketches().Size() == 1, "product redo restores edit")
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, "product native: " + e.Message)
+        }
+        None: {}
+    }
+}
+
+fn formatsDamage(jsonValue String, kind String) Result<String, values.Fault> {
+    const parser = jsondoc.NewParser()
+    const got = parser.LoadFromData(jsonValue) else fault { return .Err(fault) }
+    const product = parser.GetRoot().GetObject().GetObjectMember("product")
+    const surface = product.GetArrayMember("nurbs").GetObjectElement(0)
+    const mesh = product.GetArrayMember("surfaces").GetObjectElement(0)
+    const exact = product.GetArrayMember("sketches").GetObjectElement(0).GetObjectMember("exact")
+    if kind == "knot count" {
+        surface.GetArrayMember("knots_u").RemoveElement(0)
+    }
+    if kind == "knot order" {
+        surface.GetArrayMember("knots_v").RemoveElement(0)
+        surface.GetArrayMember("knots_v").AddDoubleElement(0.0)
+    }
+    if kind == "weight count" {
+        surface.GetArrayMember("weights").RemoveElement(0)
+    }
+    if kind == "zero weight" {
+        exact.GetArrayMember("weights").RemoveElement(0)
+        exact.GetArrayMember("weights").AddDoubleElement(0.0)
+    }
+    if kind == "control count" {
+        surface.GetArrayMember("ctrl").RemoveElement(0)
+    }
+    if kind == "text coordinate" {
+        surface.GetArrayMember("ctrl").RemoveElement(0)
+        surface.GetArrayMember("ctrl").AddStringElement("x")
+    }
+    if kind == "triangle index" {
+        mesh.GetArrayMember("triangles").RemoveElement(0)
+        mesh.GetArrayMember("triangles").AddIntElement(99999)
+    }
+    if kind == "normal count" {
+        mesh.GetArrayMember("normals").RemoveElement(0)
+        mesh.GetArrayMember("normals").RemoveElement(0)
+        mesh.GetArrayMember("normals").RemoveElement(0)
+    }
+    if kind == "cage index" {
+        const face = product.GetArrayMember("faces").GetArrayElement(0)
+        face.RemoveElement(0)
+        face.AddIntElement(8)
+    }
+    if kind == "curve degree" {
+        exact.SetIntMember("degree", 0)
+    }
+    const generator = jsondoc.NewGenerator()
+    generator.SetRoot(parser.GetRoot())
+    return .Ok(generator.ToData())
+}
+
+fn formatsProductInvalid() void {
+    const p = formatsProductSample()
+    p.Product().MakeCube(50.0)
+    const jsonValue = NativeFormatToJson(p)
+    for kind in cells.TextsOf(["knot count", "knot order", "weight count", "zero weight", "control count", "text coordinate", "triangle index", "normal count", "cage index", "curve degree"]).Items() {
+        var rejected = false
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = formatsDamage(jsonValue, kind) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const got2 = NativeFormatFromJson(got) else fault {
+                failure = .Some(fault)
+                break
+            }
+            break
+        }
+        match failure {
+            Some(raised): {
+                if raised.Matches("Singularity.Apps.Atelier.FormatError") {
+                    const e = raised.Clone()
+                    rejected = true
+                } else {
+                    const e = raised.Clone()
+                    Check(false, "damaged product " + kind + ": " + e.Message)
+                }
+            }
+            None: {}
+        }
+        Check(rejected, "damaged product rejected: " + kind)
+    }
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = formatsDamage(jsonValue, "none") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const got2 = NativeFormatFromJson(got) else fault {
+            failure = .Some(fault)
+            break
+        }
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, "undamaged product: " + e.Message)
+        }
+        None: {}
+    }
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const got = NativeFormatFromJson("{\"format\":\"atelier\",\"version\":1,\"product\":{\"material\":\"metal\",\"vertices\":[0,0,0,1,0,0,0,1,0],\"faces\":[[0,1,2]],\"creases\":[],\"nurbs\":[{\"degree_u\":1,\"degree_v\":1,\"count_u\":2,\"count_v\":2,\"ctrl\":[0,0,0,1,0,0,0,1,0,1,1,0],\"weights\":[1,1,1,1]}]}}") else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const legacy = got.Clone()
+        Check(legacy.Product().Material() == "metal" && legacy.Product().Faces().Size() == 1 && legacy.Product().Sketches().Size() == 0, "older product without sketches opens")
+        Check(legacy.Product().Nurbs().Size() == 1 && legacy.Product().Nurbs().At(0).KnotsU().Size() == 4 && Near(legacy.Product().Nurbs().At(0).Eval(0.5, 0.5).X, 0.5, 1e-3), "older NURBS surface without knots gets clamped knots")
+        break
+    }
+    match failure2 {
+        Some(e): {
+            Check(false, "older product: " + e.Message)
+        }
+        None: {}
+    }
+}
+
+fn formatsSvg() void {
+    const p = formatsSample()
+    const svg = SvgExportFlatSheet(p.Flats().At(0), p.Colorway())
+    var b = shapes.ZeroRect()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = SvgImportPaths(svg, &b) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const paths = got.Clone()
+        Check(paths.Size() > 5, "flat svg paths parse back (" + format.I32(paths.Size()) + ")")
+        const pat = SvgExportPattern(p.Pattern(), p.Pattern().Evaluate(.None))
+        Check(strings.Contains(pat, "width=\"") && strings.Contains(pat, "mm\""), "pattern svg in millimetres")
+        const done = values.WriteFile("pattern.svg", values.OctetsOfText(pat)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        const got2 = SvgImportPaths(pat, &b) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const pp = got2.Clone()
+        Check(pp.Size() >= 10, "pattern svg parses")
+        const sk = SvgExportSketch(p.Sketch())
+        const got3 = SvgImportPaths(sk, &b) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const sp = got3.Clone()
+        Check(sp.Size() >= 3, "sketch svg has stroke outlines")
+        const layer = SvgImportToLayer(pp, "l9", "Imported")
+        Check(layer.Strokes().Size() >= 10, "svg import to editable strokes")
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, "svg: " + e.Message)
+        }
+        None: {}
+    }
+}
+
+fn formatsOra() void {
+    const p = formatsSample()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = OraFormatExport(p.Sketch(), 1.0) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const data = got.Clone()
+        const got2 = NewZipReader(data) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const zip = got2.Clone()
+        const got3 = zip.ReadText("mimetype") else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(cells.IsText(got3, "image/openraster"), "ora mimetype")
+        Check(zip.Has("stack.xml") && zip.Has("mergedimage.png") && zip.Has("data/layer0.png"), "ora entries")
+        const got4 = OraFormatImport(data, p.Sketch()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const layers = got4.Clone()
+        Check(layers.Size() == 1 && !layers.At(0).Image().IsNull(), "ora layer decoded")
+        Check(layers.At(0).Image().Width() > 10, "ora layer has pixels")
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, "ora: " + e.Message)
+        }
+        None: {}
+    }
+}
+
+fn formatsTables() void {
+    const p = formatsSample()
+    const sheets = cells.Handles<Sheet>()
+    sheets.Add(TablesBomSheet(p.Techpack(), p.Colorways()))
+    sheets.Add(TablesMeasurementsSheet(p.Pattern().Table()))
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = TablesXlsx(sheets) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const x = got.Clone()
+        const got2 = TablesReadXlsx(x, 1) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const rows = got2.Clone()
+        Check(rows.Size() == p.Pattern().Table().Items().Size() + 1, "xlsx measurement rows " + format.I32(rows.Size()))
+        const got3 = TablesMeasurementsFromRows(rows, "cm") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const t = got3.Clone()
+        const got4 = t.Value("bust_circ", .Some("42")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got4, 96.0, 1e-3), "xlsx measurements round trip")
+        const got5 = TablesReadXlsx(x, 0) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const bom = got5.Clone()
+        Check(bom.At(1).At(1) == p.Techpack().Bom().At(0).Name(), "bom item name in xlsx")
+        const csv = TablesMeasurementsCsv(p.Pattern().Table())
+        const got6 = TablesMeasurementsFromRows(TablesParseCsv(csv), "cm") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const t2 = got6.Clone()
+        const got7 = t2.Value("hip_circ", .Some("36")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got7, 92.0, 1e-3), "csv measurements round trip")
+        const got8 = TablesOds(sheets) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const got9 = NewZipReader(got8) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const odsz = got9.Clone()
+        const got10 = odsz.ReadText("mimetype") else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(cells.IsText(got10, "application/vnd.oasis.opendocument.spreadsheet"), "ods mimetype")
+        const tricky = TablesParseCsv("a,\"b,c\",\"say \"\"hi\"\"\"\n1,2,3\n")
+        Check(tricky.At(0).At(1) == "b,c" && tricky.At(0).At(2) == "say \"hi\"", "csv quoting")
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, "tables: " + e.Message)
+        }
+        None: {}
+    }
+}
+
+fn formatsOdt() void {
+    const p = formatsSample()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = TechPackOdtExport(p, "") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const data = got.Clone()
+        const got2 = NewZipReader(data) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const z = got2.Clone()
+        const got3 = z.ReadText("mimetype") else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(cells.IsText(got3, "application/vnd.oasis.opendocument.text"), "odt mimetype")
+        const got4 = z.ReadText("content.xml") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const content = cells.CopyOption(got4)
+        const doc = xmldoc.Parse(cells.OrEmpty(content), 0)
+        Check(!doc.IsNull(), "odt content is well formed")
+        Check(strings.Contains(cells.OrEmpty(content), "Points of Measure") && strings.Contains(cells.OrEmpty(content), "Bill of Materials"), "odt sections")
+        Check(z.Has("Pictures/image1.png"), "odt embeds flats")
+        const got5 = z.ReadText("styles.xml") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const styles = cells.CopyOption(got5)
+        const sd = xmldoc.Parse(cells.OrEmpty(styles), 0)
+        Check(!sd.IsNull(), "odt styles well formed")
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, "odt: " + e.Message)
+        }
+        None: {}
+    }
+}
+
+fn formatsPalettes() void {
+    const book = ColorBookTextile()
+    const gpl = ColorBookParseGpl(book.ToGpl(), "x")
+    Check(gpl.Colors().Size() == book.Colors().Size() && gpl.Name() == book.Name(), "gpl round trip")
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = ColorBookParseAse(ColorBookWriteAse(book), "ase") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const ase = got.Clone()
+        Check(ase.Colors().Size() == book.Colors().Size(), "ase round trip count")
+        Check(ase.Colors().At(3).Color().R - book.Colors().At(3).Color().R < 0.01, "ase colour kept")
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, e.Message)
+        }
+        None: {}
+    }
+    const red = ColorManagerLabToRgb(53.24, 80.09, 67.2)
+    Check(red.R > 0.95 && red.G < 0.1 && red.B < 0.1, "lab to srgb red (" + values.Fixed(red.R, 6) + " " + values.Fixed(red.G, 6) + " " + values.Fixed(red.B, 6) + ")")
+}
+
+fn formatsPsdFixture(w i32, h i32, rr u8, gg u8, bb u8) values.Octets {
+    const o = values.NewOctets(0)
+    formatsPut(o, values.OctetsOfText("8BPS"))
+    formatsP16(o, 1)
+    formatsPut(o, values.OctetsOfInts([0, 0, 0, 0, 0, 0]))
+    formatsP16(o, 3)
+    formatsP32(o, values.UintOfI32(h))
+    formatsP32(o, values.UintOfI32(w))
+    formatsP16(o, 8)
+    formatsP16(o, 3)
+    formatsP32(o, 0)
+    formatsP32(o, 0)
+    const layer = values.NewOctets(0)
+    formatsP16(layer, 1)
+    formatsP32(layer, 2)
+    formatsP32(layer, 3)
+    formatsP32(layer, values.UintOfI32(2 + h))
+    formatsP32(layer, values.UintOfI32(3 + w))
+    formatsP16(layer, 4)
+    const items = cells.NewList<i16>(fn(value i16) i16 { value }, fn(left i16, right i16) bool { left == right })
+    items.Add(-1)
+    items.Add(0)
+    items.Add(1)
+    items.Add(2)
+    const ids = items.Clone()
+    for id in ids.Items() {
+        formatsP16(layer, values.UshortOfI16(id))
+        formatsP32(layer, values.UintOfI32(2 + w * h))
+    }
+    formatsPut(layer, values.OctetsOfText("8BIMnorm"))
+    formatsPut(layer, values.OctetsOfInts([200, 0, 0, 0]))
+    const extra = values.NewOctets(0)
+    formatsP32(extra, 0)
+    formatsP32(extra, 0)
+    formatsPut(extra, values.OctetsOfInts([3, 84, 111, 112]))
+    formatsP32(layer, values.UintOfI32(extra.Size()))
+    formatsPut(layer, extra)
+    for id2 in ids.Items() {
+        formatsP16(layer, 0)
+        const v u8 = 255 if i32.From(id2) == -1 else (rr if i32.From(id2) == 0 else (gg if i32.From(id2) == 1 else bb))
+        for i in range(0, w * h, 1) {
+            formatsPut(layer, values.OctetsOfInts([i32.From(v)]))
+        }
+    }
+    const li = values.NewOctets(0)
+    formatsP32(li, values.UintOfI32(layer.Size()))
+    formatsPut(li, layer)
+    formatsP32(o, values.UintOfI32(li.Size()))
+    formatsPut(o, li)
+    formatsP16(o, 0)
+    return o.Copy()
+}
+
+fn formatsPut(b values.Octets, v values.Octets) void {
+    b.AddAll(v)
+}
+
+fn formatsP16(b values.Octets, v u16) void {
+    b.AddAll(values.OctetsOfInts([i32.From(values.ByteOfU16(v >> 8)), i32.From(values.ByteOfU16(v))]))
+}
+
+fn formatsP32(b values.Octets, v u32) void {
+    b.AddAll(values.OctetsOfInts([i32.From(values.ByteOfU32(v >> 24)), i32.From(values.ByteOfU32(v >> 16)), i32.From(values.ByteOfU32(v >> 8)), i32.From(values.ByteOfU32(v))]))
+}
+
+fn formatsPsd() void {
+    const sk = NewSketch()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = PsdRead(formatsPsdFixture(5, 4, 200, 100, 50), sk) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const layers = got.Clone()
+        Check(layers.Size() == 1 && layers.At(0).Name() == "Top", "psd layer read")
+        const img = layers.At(0).Image()
+        Check(!img.IsNull() && img.Width() == 5 && img.Height() == 4, "psd layer size")
+        const px = img.Load().Octets()
+        Check(i32.From(px.At(2)) == 200 && i32.From(px.At(1)) == 100 && i32.From(px.At(0)) == 50, "psd pixel colour")
+        Check(Near(layers.At(0).Opacity(), 200.0 / 255.0, 0.01), "psd opacity")
+        Check(Near(layers.At(0).ImageMatrix().X0, 3.0, 1e-3) && Near(layers.At(0).ImageMatrix().Y0, 2.0, 1e-3), "psd layer position")
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, "psd: " + e.Message)
+        }
+        None: {}
+    }
+}
+
+fn formatsPsdDamaged() void {
+    const good = formatsPsdFixture(5, 4, 200, 100, 50)
+    const rand = platform.NewRandWithSeed(9)
+    for round in range(0, 400, 1) {
+        const d = good.Copy()
+        const flips = 1 + rand.IntRange(0, 6)
+        for i in range(0, flips, 1) {
+            d.Set(rand.IntRange(4, d.Size()), values.ByteOfI32(rand.IntRange(0, 256)))
+        }
+        if round % 4 == 0 {
+            d.Resize(rand.IntRange(26, d.Size()))
+        }
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = PsdRead(d, NewSketch()) else fault {
+                failure = .Some(fault)
+                break
+            }
+            break
+        }
+    }
+    Check(true, "psd damaged files do not crash")
+}
+
+fn formatsFabricFill() void {
+    const dir = TmpDir()
+    const swatch = values.JoinPath([strings.Copy(dir), "check.png"])
+    const tile = drawing.NewPictureOf(sit.SurfaceFormat.Rgb24, 16, 16)
+    const tc = tile.Canvas()
+    tc.SetSourceRgb(0.8, 0.1, 0.1)
+    tc.Paint()
+    tc.SetSourceRgb(1.0, 1.0, 1.0)
+    tc.Rectangle(0.0, 0.0, 8.0, 8.0)
+    tc.Fill()
+    discard drawing.StatusOf(tile.WritePng(swatch))
+    const lib = assets.NewAssetLibrary(values.JoinPath([strings.Copy(dir), "assets.json"]))
+    const fabric = assets.NewAsset()
+    fabric.SetKind("fabric")
+    fabric.SetName("Check")
+    fabric.SetField("image", swatch)
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = lib.Add(fabric) else fault {
+            failure = .Some(fault)
+            break
+        }
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, "fabric added: " + e.Message)
+            return
+        }
+        None: {}
+    }
+    discard platform.SetEnvironment("SINGULARITY_ASSET_LIBRARY", lib.Path(), true)
+    const p = ProjectCreate("fashion")
+    const sheet = p.Flats().At(0)
+    var body = NoFlatItem()
+    for it in sheet.Items().Items() {
+        if it.Name() == "Body" {
+            body = it.Clone()
+        }
+    }
+    body.SetFabricId(fabric.IdValue())
+    const surf = drawing.NewPictureOf(sit.SurfaceFormat.Rgb24, 600, 600)
+    const cr = surf.Canvas()
+    cr.SetSourceRgb(0.0, 0.0, 0.0)
+    cr.Paint()
+    FlatRendererDrawShape(cr, sheet, body, p.Colorway(), 1.0, false)
+    const d = surf.Load().Octets()
+    var red = 0
+    var white = 0
+    for y in range(300, 340, 1) {
+        for x in range(380, 420, 1) {
+            const o = y * (surf.Width() * 4) + x * 4
+            if i32.From(d.At(o + 2)) > 180 && i32.From(d.At(o + 1)) < 60 {
+                red += 1
+            }
+            if i32.From(d.At(o + 2)) > 240 && i32.From(d.At(o + 1)) > 240 && i32.From(d.At(o)) > 240 {
+                white += 1
+            }
+        }
+    }
+    Check(red > 600 && white > 200, "fabric swatch tiles the shape (" + format.I32(red) + " red, " + format.I32(white) + " white pixels)")
+}
+
+fn formatsMain() i32 {
+    formatsPsd()
+    formatsPsdDamaged()
+    formatsNative()
+    formatsProductNative()
+    formatsProductInvalid()
+    formatsSvg()
+    formatsOra()
+    formatsTables()
+    formatsOdt()
+    formatsPalettes()
+    formatsFabricFill()
+    return Finish("formats")
+}
+
+test "formats" {
+    SetFailures(0)
+    if formatsMain() != 0 { panic("formats failed") }
+}

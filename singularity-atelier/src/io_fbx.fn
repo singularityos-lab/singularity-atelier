@@ -197,7 +197,7 @@ struct FbxNode implements cells.Handle<FbxNode> {
 
     fn Find(self, name String) FbxNode {
         for c in self.Children().Items() {
-            if c.Name() == name return c
+            if c.Name() == name return c.Clone()
         }
         return NoFbxNode()
     }
@@ -876,10 +876,10 @@ fn FbxParseAsciiNode(lx Lexer, name String, depth i32) Result<FbxNode, values.Fa
     }
     while true {
         lx.SkipInline()
-        if lx.Pos() >= cells.Length(lx.Src()) return .Ok(n)
+        if lx.Pos() >= cells.Length(lx.Src()) return .Ok(n.Clone())
         const c = cells.ByteAt(lx.Src(), lx.Pos())
         if c == 123 break
-        if c == 10 || c == 13 || c == 59 || c == 125 return .Ok(n)
+        if c == 10 || c == 13 || c == 59 || c == 125 return .Ok(n.Clone())
         if c == 34 {
             const got = lx.Str() else fault { return .Err(fault) }
             discard n.Add(FbxPropS(got))
@@ -896,7 +896,7 @@ fn FbxParseAsciiNode(lx Lexer, name String, depth i32) Result<FbxNode, values.Fa
             continue
         }
         if lx.Pos() < cells.Length(lx.Src()) && cells.ByteAt(lx.Src(), lx.Pos()) == 123 break
-        return .Ok(n)
+        return .Ok(n.Clone())
     }
     if lx.Peek() == 123 {
         lx.SetPos(lx.Pos() + 1)
@@ -969,7 +969,7 @@ fn FbxBytesStr(d values.Octets, start i32, len i32) String {
 }
 
 fn FbxReadBinNode(d values.Octets, &p i32, depth i32) Result<FbxNode, values.Fault> {
-    const done = FbxNeed(d, i64.From(p), 13) else fault { return .Err(fault) }
+    const done = FbxNeed(d, i64.From((p + 0)), 13) else fault { return .Err(fault) }
     discard done
     if depth > 64 {
         return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: nodes are nested too deeply"))
@@ -990,41 +990,41 @@ fn FbxReadBinNode(d values.Octets, &p i32, depth i32) Result<FbxNode, values.Fau
     p += 13 + i32.From(nlen)
     var i u32 = 0
     while i < nprops {
-        const done3 = FbxNeed(d, i64.From(p), 1) else fault { return .Err(fault) }
+        const done3 = FbxNeed(d, i64.From((p + 0)), 1) else fault { return .Err(fault) }
         discard done3
-        const before = p
+        const before = (p + 0)
         p += 1
         const k = d.At(before)
         if k == 73 {
-            const done4 = FbxNeed(d, i64.From(p), 4) else fault { return .Err(fault) }
+            const done4 = FbxNeed(d, i64.From((p + 0)), 4) else fault { return .Err(fault) }
             discard done4
             discard n.Add(FbxPropI(values.IntOfU32(FbxGet32(d, p))))
             p += 4
         }
         if k == 76 {
-            const done4 = FbxNeed(d, i64.From(p), 8) else fault { return .Err(fault) }
+            const done4 = FbxNeed(d, i64.From((p + 0)), 8) else fault { return .Err(fault) }
             discard done4
             discard n.Add(FbxPropL(values.LongOfU64(FbxGet64(d, p))))
             p += 8
         }
         if k == 68 {
-            const done4 = FbxNeed(d, i64.From(p), 8) else fault { return .Err(fault) }
+            const done4 = FbxNeed(d, i64.From((p + 0)), 8) else fault { return .Err(fault) }
             discard done4
             discard n.Add(FbxPropD(FbxGetd(d, p)))
             p += 8
         }
         if k == 67 {
-            const done4 = FbxNeed(d, i64.From(p), 1) else fault { return .Err(fault) }
+            const done4 = FbxNeed(d, i64.From((p + 0)), 1) else fault { return .Err(fault) }
             discard done4
             discard n.Add(FbxPropC(i32.From(d.At(p)) != 0))
             p += 1
         }
         if k == 83 {
-            const done4 = FbxNeed(d, i64.From(p), 4) else fault { return .Err(fault) }
+            const done4 = FbxNeed(d, i64.From((p + 0)), 4) else fault { return .Err(fault) }
             discard done4
             const len = FbxGet32(d, p)
             p += 4
-            const done5 = FbxNeed(d, i64.From(p), i64.From(len)) else fault { return .Err(fault) }
+            const done5 = FbxNeed(d, i64.From((p + 0)), i64.From(len)) else fault { return .Err(fault) }
             discard done5
             var raw Option<String> = .None
             var zero = -1
@@ -1044,7 +1044,7 @@ fn FbxReadBinNode(d values.Octets, &p i32, depth i32) Result<FbxNode, values.Fau
             p += values.IntOfU32(len)
         }
         if k == 100 || k == 105 {
-            const done4 = FbxNeed(d, i64.From(p), 12) else fault { return .Err(fault) }
+            const done4 = FbxNeed(d, i64.From((p + 0)), 12) else fault { return .Err(fault) }
             discard done4
             const count = FbxGet32(d, p)
             const enc = FbxGet32(d, p + 4)
@@ -1053,9 +1053,9 @@ fn FbxReadBinNode(d values.Octets, &p i32, depth i32) Result<FbxNode, values.Fau
             if enc != 0 {
                 return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.UNSUPPORTED", "FBX: compressed arrays are not supported"))
             }
-            const done5 = FbxNeed(d, i64.From(p), i64.From(clen)) else fault { return .Err(fault) }
+            const done5 = FbxNeed(d, i64.From((p + 0)), i64.From(clen)) else fault { return .Err(fault) }
             discard done5
-            const done6 = FbxNeed(d, i64.From(p), i64.From(count) * i64.From(8 if k == 100 else 4)) else fault { return .Err(fault) }
+            const done6 = FbxNeed(d, i64.From((p + 0)), i64.From(count) * i64.From(8 if k == 100 else 4)) else fault { return .Err(fault) }
             discard done6
             if k == 100 {
                 const a = samples.NewDoubles(values.IntOfU32(count))
@@ -1115,7 +1115,7 @@ fn FbxParseBinary(d values.Octets) Result<cells.List<FbxNode>, values.Fault> {
 
 fn FbxTop(root cells.List<FbxNode>, name String) FbxNode {
     for n in root.Items() {
-        if n.Name() == name return n
+        if n.Name() == name return n.Clone()
     }
     return NoFbxNode()
 }
@@ -1182,9 +1182,9 @@ fn FbxToMeshes(root cells.List<FbxNode>) Result<cells.List<Mesh>, values.Fault> 
         var poly = cells.Ints()
         var i2 = 0
         while i2 < pa.Length() {
-            const v = values.LongOfF64(pa.Darr().At(i2)) if pa.Kind() == 100 else i64.From(pa.Iarr().At(i2))
+            const v i64 = values.LongOfF64(pa.Darr().At(i2)) if pa.Kind() == 100 else i64.From(pa.Iarr().At(i2))
             const last = v < 0
-            const index = -v - 1 if last else v
+            const index i64 = -v - 1 if last else v
             const valid = index < i64.From(m.Vertices().Size())
             poly.Add(values.IntOfI64(index) if valid else -1)
             if last {

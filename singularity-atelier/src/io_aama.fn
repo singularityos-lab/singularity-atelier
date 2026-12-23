@@ -336,10 +336,10 @@ fn AamaImport(text String, &units String) Result<cells.List<Piece>, values.Fault
             }
         }
     }
-    if doc.Header().Has("$INSUNITS") && cells.IsText(doc.Header().Get("$INSUNITS"), "1") && units == "METRIC" {
+    if doc.Header().Has("$INSUNITS") && cells.IsText(doc.Header().Get("$INSUNITS"), "1") && strings.Copy(units) == "METRIC" {
         units = "ENGLISH"
     }
-    const k = 25.4 if units == "ENGLISH" else 1.0
+    const k = 25.4 if strings.Copy(units) == "ENGLISH" else 1.0
     const byName = cells.TextMap<Piece>(fn(value Piece) Piece { value.Clone() })
     const order = cells.Handles<Piece>()
     const usedBlocks = cells.TextSet()

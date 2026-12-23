@@ -1,5 +1,6 @@
 package main
 
+import sinty
 import sinty.cells
 import sinty.i18n
 import sinty.numeric
@@ -325,24 +326,24 @@ fn BodyDimsChild() BodyDims {
 }
 
 fn BodyDimsFieldLabel(name String) String {
-    if name == "height" return i18n.Tr("Height")
-    if name == "bust" return i18n.Tr("Bust")
-    if name == "waist" return i18n.Tr("Waist")
-    if name == "hip" return i18n.Tr("Hips")
-    if name == "neck" return i18n.Tr("Neck")
-    if name == "across_back" return i18n.Tr("Across Back")
-    if name == "arm" return i18n.Tr("Arm Length")
-    if name == "upper_arm" return i18n.Tr("Upper Arm")
-    if name == "wrist" return i18n.Tr("Wrist")
-    if name == "inseam" return i18n.Tr("Inseam")
-    if name == "thigh" return i18n.Tr("Thigh")
-    if name == "knee" return i18n.Tr("Knee")
-    if name == "ankle" return i18n.Tr("Ankle")
-    return i18n.Tr("Back Length")
+    if name == "height" return i18n.TrIn("singularity-atelier", "Height")
+    if name == "bust" return i18n.TrIn("singularity-atelier", "Bust")
+    if name == "waist" return i18n.TrIn("singularity-atelier", "Waist")
+    if name == "hip" return i18n.TrIn("singularity-atelier", "Hips")
+    if name == "neck" return i18n.TrIn("singularity-atelier", "Neck")
+    if name == "across_back" return i18n.TrIn("singularity-atelier", "Across Back")
+    if name == "arm" return i18n.TrIn("singularity-atelier", "Arm Length")
+    if name == "upper_arm" return i18n.TrIn("singularity-atelier", "Upper Arm")
+    if name == "wrist" return i18n.TrIn("singularity-atelier", "Wrist")
+    if name == "inseam" return i18n.TrIn("singularity-atelier", "Inseam")
+    if name == "thigh" return i18n.TrIn("singularity-atelier", "Thigh")
+    if name == "knee" return i18n.TrIn("singularity-atelier", "Knee")
+    if name == "ankle" return i18n.TrIn("singularity-atelier", "Ankle")
+    return i18n.TrIn("singularity-atelier", "Back Length")
 }
 
 fn BodyDimsGet(t MeasurementTable, size String, name String, fallback f64) f64 {
-    var v = 0.0
+    const v = numeric.SingleOfBits(u32.From(d.At(o)) | (u32.From(d.At(o + 1)) << 8) | (u32.From(d.At(o + 2)) << 16) | (u32.From(d.At(o + 3)) << 24))
     if t.Lookup(name, .Some(strings.Copy(size)), &v) && v > 0.0 return v
     return fallback
 }
@@ -596,7 +597,7 @@ struct BodyData implements cells.Handle<BodyData> {
             const scale = BodyDataF32(d, &o)
             const at = i * self.Nv() * 3
             if absolute {
-                unported("308", "function GLib.Memory.copy")
+                self.Dense().Write(at, bodyDataSingles(d, o, self.Nv() * 3), 0, self.Nv() * 3)
                 o += self.Nv() * 12
             } else {
                 var k = 0
@@ -772,7 +773,7 @@ struct BodyData implements cells.Handle<BodyData> {
         const bonePart = values.NewOctets(nb)
         for i in range(0, nb, 1) {
             const n = self.BoneNames().At(i)
-            var p = bonePart.At(self.BoneParent().At(i)) if self.BoneParent().At(i) >= 0 else BodyDataPartTorso()
+            var p u8 = bonePart.At(self.BoneParent().At(i)) if self.BoneParent().At(i) >= 0 else BodyDataPartTorso()
             if strings.StartsWith(n, "upperarm01") {
                 p = BodyDataPartArm()
             } else {
@@ -913,7 +914,10 @@ fn BodyDataGetDefault() BodyData {
         SetBodyDataInstance(NewBodyData())
         var failure Option<values.Fault> = .None
         while true {
-            const bytes = unported("207", "function GLib.resources_lookup_data")
+            const bytes = values.ReadFile(sinty.FindData("singularity-atelier/avatar/body.bin")) else fault {
+                failure = .Some(fault)
+                break
+            }
             BodyDataInstance().Parse(bytes)
             break
         }
@@ -954,14 +958,13 @@ fn BodyDataI16(d values.Octets, &o i32) i32 {
 }
 
 fn BodyDataF32(d values.Octets, &o i32) f64 {
-    var v = 0.0
-    unported("243", "function GLib.Memory.copy")
+    const v = numeric.SingleOfBits(u32.From(d.At(o)) | (u32.From(d.At(o + 1)) << 8) | (u32.From(d.At(o + 2)) << 16) | (u32.From(d.At(o + 3)) << 24))
     o += 4
     return v
 }
 
 fn BodyDataStr(d values.Octets, &o i32) String {
-    const before = o
+    const before = (o + 0)
     o += 1
     const n = i32.From(d.At(before))
     const sb = cells.NewWriter()
@@ -1033,7 +1036,7 @@ struct BodyShape implements cells.Handle<BodyShape> {
         s.SetStature(self.Stature())
         s.SetCup(self.Cup())
         s.SetScale(self.Scale())
-        unported("502", "call GLib.HashTable.foreach on GLib.HashTable<string,double?>")
+        for name in self.Measure().Keys().Items() { s.Measure().Set(strings.Copy(name), values.ValueOr<f64>(self.Measure().Get(name), values.Gap())) }
         return s
     }
 
@@ -1176,12 +1179,12 @@ fn BodyPoseIds() cells.List<String> {
 }
 
 fn BodyPoseLabel(id String) String {
-    if id == "t-pose" return i18n.Tr("T-Pose")
-    if id == "relaxed" return i18n.Tr("Relaxed")
-    if id == "arms-down" return i18n.Tr("Arms Down")
-    if id == "custom" return i18n.Tr("Custom")
-    if id == "walk" return i18n.Tr("Walking")
-    return i18n.Tr("A-Pose")
+    if id == "t-pose" return i18n.TrIn("singularity-atelier", "T-Pose")
+    if id == "relaxed" return i18n.TrIn("singularity-atelier", "Relaxed")
+    if id == "arms-down" return i18n.TrIn("singularity-atelier", "Arms Down")
+    if id == "custom" return i18n.TrIn("singularity-atelier", "Custom")
+    if id == "walk" return i18n.TrIn("singularity-atelier", "Walking")
+    return i18n.TrIn("singularity-atelier", "A-Pose")
 }
 
 struct bodyLookData {
@@ -1701,8 +1704,8 @@ struct Body implements cells.Handle<Body> {
         const sum = samples.NewSingles(n * 3)
         const count = values.IntsFilled(n, 0)
         for pass in range(0, 5, 1) {
-            unported("854", "function GLib.Memory.set")
-            unported("855", "function GLib.Memory.set")
+            sum.Fill(0.0)
+            for i in range(0, n, 1) { count.Set(i, 0) }
             var t = 0
             while t + 2 < tri.Size() {
                 if weight.At(values.IntOfU32(tri.At(t))) == 0.0 && weight.At(values.IntOfU32(tri.At(t + 1))) == 0.0 && weight.At(values.IntOfU32(tri.At(t + 2))) == 0.0 {
@@ -1883,8 +1886,8 @@ struct Body implements cells.Handle<Body> {
         const count = values.IntsFilled(n, 0)
         const factors = samples.DoublesOf([0.5, -0.52, 0.5, -0.52])
         for k in factors.Items() {
-            unported("1050", "function GLib.Memory.set")
-            unported("1051", "function GLib.Memory.set")
+            sum.Fill(0.0)
+            for i in range(0, n, 1) { count.Set(i, 0) }
             var t = 0
             while t + 2 < tri.Size() {
                 for e in range(0, 3, 1) {
@@ -2677,14 +2680,14 @@ fn BodyAdopt(source cells.List<Mesh>, gender String) Result<Body, values.Fault> 
         }
     }
     if total < 100 {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The file has no body mesh")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-atelier", "The file has no body mesh")))
     }
     const zUp = hi.Z - lo.Z > (hi.Y - lo.Y) * 1.3
     const tall = hi.Z - lo.Z if zUp else hi.Y - lo.Y
     const unit = 1000.0 if tall < 3.0 else f64.From(10 if tall < 300.0 else 1)
     const height = tall * unit
     if height < 500.0 || height > 2600.0 {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Fill1(i18n.Tr("The body would be %.0f cm tall"), values.Fixed(height / 10.0, 0))))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Fill1(i18n.TrIn("singularity-atelier", "The body would be %.0f cm tall"), values.Fixed(height / 10.0, 0))))
     }
     const kid = height < 1500.0
     const dims = BodyDimsChild() if kid else NewBodyDims()
@@ -2969,7 +2972,7 @@ struct Grow implements cells.Handle<Grow> {
     }
 
     fn Cut(self, a u32, b u32, fa f64, fb f64) u32 {
-        const key = values.ShlI64(i64.From(a), 32) | i64.From(b) if a < b else values.ShlI64(i64.From(b), 32) | i64.From(a)
+        const key i64 = values.ShlI64(i64.From(a), 32) | i64.From(b) if a < b else values.ShlI64(i64.From(b), 32) | i64.From(a)
         if self.Made().Has(key) return values.ValueOr<u32>(self.Made().Get(key), 0)
         const t = values.Single(fa / values.Single(fa - fb))
         if self.Used() + 3 > self.Pos().Size() {
@@ -3238,4 +3241,12 @@ fn BodyFitFit(d BodyDims, gender String, muscle f64, cup f64) BodyShape {
 
 fn BodyFitLow2(m BodyMeasures) f64 {
     return m.Waist() + m.Hip()
+}
+
+/// Reads little endian single precision numbers out of the avatar data.
+fn bodyDataSingles(d values.Octets, from i32, count i32) samples.Singles {
+    const read = samples.NewSingles(count)
+    var o = from
+    for i in range(0, count, 1) { read.Set(i, BodyDataF32(d, &o)) }
+    read
 }

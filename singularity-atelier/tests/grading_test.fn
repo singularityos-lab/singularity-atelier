@@ -1,0 +1,46 @@
+package main
+
+import sinty.cells
+import sinty.shapes
+import sinty.values
+import std.text as strings
+
+fn gradingMain() i32 {
+    const p = NewPattern()
+    TshirtPattern(p)
+    const nest = GradingNest(p, cells.NullList<String>())
+    Check(nest.Size() == p.Table().Sizes().Size(), "one result per size")
+    var prev = 0.0
+    for s in p.Table().Sizes().Items() {
+        const g = values.ValueOr<PatternResult>(nest.Get(s), NoPatternResult()).Pieces().At(0)
+        const w = g.Bounds().W
+        Check(w > prev, "front grows with size " + s)
+        prev = w
+    }
+    const f38 = values.ValueOr<PatternResult>(nest.Get("38"), NoPatternResult()).Pieces().At(0).Bounds().W
+    const f40 = values.ValueOr<PatternResult>(nest.Get("40"), NoPatternResult()).Pieces().At(0).Bounds().W
+    Check(Near(f40 - f38, 10.0, 0.5), "one size step adds a quarter of 4 cm bust ease (" + values.Fixed(f40 - f38, 6) + " mm)")
+    const baseGeom = values.ValueOr<PatternResult>(nest.Get("38"), NoPatternResult()).Pieces().At(0)
+    const big = values.ValueOr<PatternResult>(nest.Get("46"), NoPatternResult()).Pieces().At(0)
+    const off = GradingAnchorOffset(baseGeom, big, "grain")
+    Check(Near(big.GrainA().X + off.X, baseGeom.GrainA().X, 1e-3) && Near(big.GrainA().Y + off.Y, baseGeom.GrainA().Y, 1e-3), "nest aligned on the grain line")
+    GradingDeriveRules(p, nest)
+    p.SetGrading("rules")
+    for s2 in p.Table().Sizes().Items() {
+        const rr = p.Evaluate(.Some(strings.Copy(s2)))
+        for pt in p.Points().Items() {
+            if !rr.Points().Has(pt.IdValue()) || !values.ValueOr<PatternResult>(nest.Get(s2), NoPatternResult()).Points().Has(pt.IdValue()) continue
+            Check(values.ValueOr<shapes.Point>(rr.Points().Get(pt.IdValue()), shapes.ZeroPoint()).Distance(values.ValueOr<shapes.Point>(values.ValueOr<PatternResult>(nest.Get(s2), NoPatternResult()).Points().Get(pt.IdValue()), shapes.ZeroPoint())) < 0.01, "rule grading reproduces point " + pt.Name() + " in " + s2)
+        }
+    }
+    p.SetGrading("measurements")
+    p.Table().Find("hip_circ").PerSize().Set("44", 130.0)
+    const r44 = p.Evaluate(.Some("44"))
+    Check(r44.Pieces().At(0).Bounds().W > values.ValueOr<PatternResult>(nest.Get("44"), NoPatternResult()).Pieces().At(0).Bounds().W + 20.0, "graduazione per misure uses the individual size value")
+    return Finish("grading")
+}
+
+test "grading" {
+    SetFailures(0)
+    if gradingMain() != 0 { panic("grading failed") }
+}

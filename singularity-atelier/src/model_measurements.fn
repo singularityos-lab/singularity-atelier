@@ -186,7 +186,7 @@ struct MeasurementTable implements cells.Handle<MeasurementTable> {
     fn Find(self, name String) Measurement {
         const n = cells.Substring(name, 1, -1) if strings.StartsWith(name, "@") else strings.Copy(name)
         for m in self.Items().Items() {
-            if m.Name() == n return m
+            if m.Name() == n return m.Clone()
         }
         return NoMeasurement()
     }

@@ -1,0 +1,447 @@
+package main
+
+import sinty.cells
+import sinty.jsondoc
+import sinty.numeric
+import sinty.platform
+import sinty.samples
+import sinty.values
+import std.format
+import std.text as strings
+
+fn meshIoSample() cells.List<Mesh> {
+    const list = cells.Handles<Mesh>()
+    const pm = NewProductModel()
+    pm.MakeCube(120.0)
+    pm.SetMaterial("metal")
+    const cube = pm.Subdivided()
+    cube.SetName("cube")
+    list.Add(cube.Clone())
+    const table = MeasurementTableStandardWomen()
+    const avatar = MeshFromScene(BodyBuild(BodyFitFit(BodyDimsFromTable(table, "38"), "female", 0.0, 0.45), BodyPoseNamed("a-pose"), NoBodyLook()).Mesh())
+    avatar.SetName("avatar")
+    list.Add(avatar.Clone())
+    const rev = SurfacesRevolve(samples.DoublesOf([0.0, 0.0, 40.0, 0.0, 45.0, 50.0, 0.0, 90.0]), 16, 360.0)
+    rev.SetColor(NewRgba(0.2, 0.4, 0.6, 1.0))
+    list.Add(rev.Clone())
+    return list
+}
+
+fn meshIoCompare(a cells.List<Mesh>, b cells.List<Mesh>, tol f64, what String) void {
+    Check(a.Size() == b.Size(), what + ": mesh count " + format.I32(a.Size()) + " vs " + format.I32(b.Size()))
+    var i = 0
+    while i < numeric.MinInt(a.Size(), b.Size()) {
+        Check(a.At(i).Vertices().Size() == b.At(i).Vertices().Size(), what + ": vertex count of " + a.At(i).Name())
+        Check(a.At(i).Triangles().Size() == b.At(i).Triangles().Size(), what + ": triangle count of " + a.At(i).Name())
+        var worst = 0.0
+        var k = 0
+        while k < numeric.MinInt(a.At(i).Vertices().Size(), b.At(i).Vertices().Size()) {
+            worst = numeric.Max(worst, a.At(i).Vertices().At(k).Distance(b.At(i).Vertices().At(k)))
+            k += 1
+        }
+        Check(worst < tol, what + ": positions of " + a.At(i).Name() + " differ by " + values.Fixed(worst, 6))
+        var sameIdx = true
+        var k2 = 0
+        while k2 < numeric.MinInt(a.At(i).Triangles().Size(), b.At(i).Triangles().Size()) {
+            if a.At(i).Triangles().At(k2) != b.At(i).Triangles().At(k2) {
+                sameIdx = false
+            }
+            k2 += 1
+        }
+        Check(sameIdx, what + ": indices of " + a.At(i).Name())
+        Check(Near(a.At(i).Color().R, b.At(i).Color().R, 1e-3) && Near(a.At(i).Roughness(), b.At(i).Roughness(), 0.02), what + ": material of " + a.At(i).Name())
+        i += 1
+    }
+}
+
+fn meshIoLe32(d values.Octets, p i32) u32 {
+    return ((u32.From(d.At(p)) | (u32.From(d.At(p + 1)) << 8)) | (u32.From(d.At(p + 2)) << 16)) | (u32.From(d.At(p + 3)) << 24)
+}
+
+fn meshIoGlb() Result<bool, values.Fault> {
+    const meshes = meshIoSample()
+    const data = GltfWrite(meshes, true, 0.001)
+    Check(meshIoLe32(data, 0) == 0x46546C67, "glb magic")
+    Check(meshIoLe32(data, 4) == 2, "glb version")
+    Check(meshIoLe32(data, 8) == values.UintOfI32(data.Size()), "glb total length")
+    const jlen = meshIoLe32(data, 12)
+    Check(meshIoLe32(data, 16) == 0x4E4F534A, "first chunk is JSON")
+    Check(jlen % 4 == 0, "json chunk padded")
+    const binAt = 20 + values.IntOfU32(jlen)
+    Check(meshIoLe32(data, binAt + 4) == 0x004E4942, "second chunk is BIN")
+    Check(values.AddU32(values.UintOfI32(binAt + 8), meshIoLe32(data, binAt)) == values.UintOfI32(data.Size()), "bin chunk fills the file")
+    const parser = jsondoc.NewParser()
+    const got = parser.LoadFromData(data.Slice(20, values.IntOfU32(values.AddU32(u32.From(20), jlen))).Text()) else fault { return .Err(fault) }
+    const root = parser.GetRoot().GetObject()
+    Check(root.GetObjectMember("asset").GetStringMember("version") == "2.0", "asset version")
+    const acc = root.GetArrayMember("accessors").GetObjectElement(0)
+    Check(acc.HasMember("min") && acc.HasMember("max"), "position accessor has bounds")
+    const dir = TmpDir()
+    const path = values.JoinPath([strings.Copy(dir), "garment.glb"])
+    const done = GltfSave(path, meshes) else fault { return .Err(fault) }
+    discard done
+    const got2 = GltfLoad(path) else fault { return .Err(fault) }
+    meshIoCompare(meshes, got2, 0.01, "glb")
+    discard values.RemoveFile(path)
+    const gpath = values.JoinPath([strings.Copy(dir), "garment.gltf"])
+    const done2 = GltfSave(gpath, meshes) else fault { return .Err(fault) }
+    discard done2
+    var text Option<String> = .None
+    const got3 = values.ReadFile(gpath) else fault { return .Err(fault) }
+    text = .Some(got3.Text())
+    Check(strings.Contains(cells.OrEmpty(text), "data:application/octet-stream;base64,"), "gltf embeds its buffer")
+    const got4 = GltfLoad(gpath) else fault { return .Err(fault) }
+    meshIoCompare(meshes, got4, 0.01, "gltf")
+    discard values.RemoveFile(gpath)
+    discard values.RemoveFile(dir)
+    .Ok(true)
+}
+
+fn meshIoObj() Result<bool, values.Fault> {
+    const meshes = meshIoSample()
+    const dir = TmpDir()
+    const path = values.JoinPath([strings.Copy(dir), "model.obj"])
+    const done = ObjSave(path, meshes) else fault { return .Err(fault) }
+    discard done
+    Check(values.FileExists(values.JoinPath([strings.Copy(dir), "model.mtl"])), "mtl written")
+    const got = ObjLoad(path) else fault { return .Err(fault) }
+    const back = got.Clone()
+    meshIoCompare(meshes, back, 0.01, "obj")
+    Check(back.At(0).Uvs().Size() == 0 || back.At(0).Uvs().Size() == back.At(0).Vertices().Size() * 2, "uvs consistent")
+    Check(back.At(2).Uvs().Size() == back.At(2).Vertices().Size() * 2, "revolve keeps uvs")
+    const got2 = ObjParse("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\nf -4 -2 -1\n", .None) else fault { return .Err(fault) }
+    const quad = got2.Clone()
+    Check(quad.Size() == 1 && quad.At(0).TriangleCount() == 3, "polygon faces are triangulated and negative indices work")
+    discard values.RemoveFile(path)
+    discard values.RemoveFile(values.JoinPath([strings.Copy(dir), "model.mtl"]))
+    discard values.RemoveFile(dir)
+    .Ok(true)
+}
+
+fn meshIoStepSample(surfaces cells.List<NurbsSurface>, curves cells.List<NurbsCurve>) void {
+    const line = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    line.Add(NewVec3(50.0, 0.0, 0.0))
+    line.Add(NewVec3(50.0, 40.0, 0.0))
+    line.Add(NewVec3(50.0, 80.0, 0.0))
+    line.Add(NewVec3(50.0, 120.0, 0.0))
+    const cyl = NurbsSurfaceRevolve(NurbsCurveThrough(line, 3))
+    cyl.SetName("cylinder")
+    surfaces.Add(cyl.Clone())
+    const prof = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    prof.Add(NewVec3(0.0, 0.0, 0.0))
+    prof.Add(NewVec3(40.0, 10.0, 0.0))
+    prof.Add(NewVec3(70.0, 60.0, 0.0))
+    prof.Add(NewVec3(90.0, 20.0, 0.0))
+    prof.Add(NewVec3(120.0, 0.0, 0.0))
+    const bottle = NurbsSurfaceRevolve(NurbsCurveThrough(prof, 3))
+    bottle.SetName("bottle's body")
+    surfaces.Add(bottle.Clone())
+    surfaces.Add(NurbsSurfaceExtrude(NurbsCurveThrough(prof, 3), NewVec3(0.0, 0.0, 35.0)))
+    const rows = cells.Handles<NurbsCurve>()
+    for k in range(0, 4, 1) {
+        const r = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        for i in range(0, 6, 1) {
+            r.Add(NewVec3(f64.From(i * 20), numeric.Sin(f64.From(i + k)) * 10.0, f64.From(k * 30)))
+        }
+        rows.Add(NurbsCurveThrough(r, 3))
+    }
+    surfaces.Add(NurbsSurfaceLoft(rows))
+    curves.Add(NurbsCurveCircle(NewVec3(10.0, 20.0, 30.0), 25.0, NewVec3(1.0, 0.0, 0.0), NewVec3(0.0, 1.0, 0.0)))
+    curves.Add(NurbsCurveThrough(prof, 3))
+}
+
+fn meshIoStep() Result<bool, values.Fault> {
+    const surfaces = cells.Handles<NurbsSurface>()
+    const curves = cells.Handles<NurbsCurve>()
+    meshIoStepSample(surfaces, curves)
+    const text = StepWrite("Bottle è", surfaces, curves)
+    Check(strings.StartsWith(text, "ISO-10303-21;\nHEADER;") && strings.EndsWith(text, "END-ISO-10303-21;\n"), "part 21 envelope")
+    Check(strings.Contains(text, "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'))"), "AP214 schema")
+    Check(strings.Contains(text, "(BOUNDED_SURFACE() B_SPLINE_SURFACE(") && strings.Contains(text, "RATIONAL_B_SPLINE_SURFACE(("), "rational surface as a complex entity")
+    Check(strings.Contains(text, "B_SPLINE_SURFACE_WITH_KNOTS('extrude',3,1,"), "extrusion is a plain b-spline surface")
+    Check(strings.Contains(text, "RATIONAL_B_SPLINE_CURVE((1.,0.707106781186548,"), "exact circle weights")
+    Check(strings.Contains(text, "\\X2\\00E8\\X0\\") && strings.Contains(text, "'bottle''s body'"), "strings are encoded")
+    Check(strings.Contains(text, "SI_UNIT(.MILLI.,.METRE.)") && strings.Contains(text, "GEOMETRICALLY_BOUNDED_SURFACE_SHAPE_REPRESENTATION"), "units and representation")
+    var last = 0
+    var ordered = true
+    const ids = cells.IntSet()
+    for l in cells.Split(text, "\n", 0).Items() {
+        if !strings.StartsWith(l, "#") continue
+        const id = numeric.ParseInt(cells.Substring(l, 1, cells.IndexOf(l, "=", 0) - 1))
+        if id <= last || !strings.EndsWith(l, ";") {
+            ordered = false
+        }
+        last = id
+        discard ids.Add(id)
+    }
+    Check(ordered, "entity ids increase and every record ends with a semicolon")
+    var refsOk = true
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = platform.NewRegex("#([0-9]+)", 0) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const re = got.Clone()
+        var mi = platform.NoMatchInfo()
+        const data = cells.Substring(text, cells.IndexOf(text, "DATA;", 0), -1)
+        const found = re.Match(data)
+        mi = found.Clone()
+        discard found.Matches()
+        while mi.Matches() {
+            if !ids.Has(numeric.ParseInt(cells.OrEmpty(mi.Fetch(1)))) {
+                refsOk = false
+            }
+            discard mi.Next()
+        }
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("GLib.RegexError") {
+                const e = raised.Clone()
+                refsOk = false
+            } else {
+                return .Err(raised.Clone())
+            }
+        }
+        None: {}
+    }
+    Check(refsOk, "every reference points at a written entity")
+    const s2 = cells.Handles<NurbsSurface>()
+    const c2 = cells.Handles<NurbsCurve>()
+    var schema Option<String> = .None
+    const dir = TmpDir()
+    const path = values.JoinPath([strings.Copy(dir), "bottle.stp"])
+    const done = StepSave(path, "Bottle", surfaces, curves) else fault { return .Err(fault) }
+    discard done
+    var backText Option<String> = .None
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    backText = .Some(got.Text())
+    var result String = ""
+    const done2 = StepRead(cells.OrEmpty(backText), s2, c2, &result) else fault { return .Err(fault) }
+    discard done2
+    schema = .Some(strings.Copy(result))
+    Check(strings.StartsWith(cells.OrEmpty(schema), "AUTOMOTIVE_DESIGN"), "schema read back")
+    Check(s2.Size() == surfaces.Size() && c2.Size() == curves.Size(), "surface and curve count " + format.I32(s2.Size()) + " " + format.I32(c2.Size()))
+    var worst = 0.0
+    var k = 0
+    while k < numeric.MinInt(s2.Size(), surfaces.Size()) {
+        const a = surfaces.At(k)
+        const b = s2.At(k)
+        Check(a.DegreeU() == b.DegreeU() && a.DegreeV() == b.DegreeV() && a.CountU() == b.CountU() && a.CountV() == b.CountV(), "surface " + format.I32(k) + " layout")
+        Check(a.KnotsU().Size() == b.KnotsU().Size() && a.KnotsV().Size() == b.KnotsV().Size(), "surface " + format.I32(k) + " knots")
+        for i in range(0, 10 + 1, 1) {
+            for j in range(0, 10 + 1, 1) {
+                worst = numeric.Max(worst, a.Eval(f64.From(i) / 10.0, f64.From(j) / 10.0).Distance(b.Eval(f64.From(i) / 10.0, f64.From(j) / 10.0)))
+            }
+        }
+        k += 1
+    }
+    Check(worst < 1e-9, "surfaces evaluate the same after reading (" + values.General(worst, 6) + ")")
+    Check(s2.At(1).Name() == "bottle's body", "surface name kept")
+    var cw = 0.0
+    var k2 = 0
+    while k2 < numeric.MinInt(c2.Size(), curves.Size()) {
+        for i in range(0, 50 + 1, 1) {
+            cw = numeric.Max(cw, curves.At(k2).Eval(f64.From(i) / 50.0).Distance(c2.At(k2).Eval(f64.From(i) / 50.0)))
+        }
+        k2 += 1
+    }
+    Check(cw < 1e-9, "curves evaluate the same after reading (" + values.General(cw, 6) + ")")
+    var rmax = 0.0
+    for i in range(0, 64 + 1, 1) {
+        for j in range(0, 8 + 1, 1) {
+            const p = s2.At(0).Eval(f64.From(i) / 64.0, f64.From(j) / 8.0)
+            rmax = numeric.Max(rmax, numeric.Abs(numeric.Sqrt(p.X * p.X + p.Z * p.Z) - 50.0))
+        }
+    }
+    Check(rmax < 1e-9, "revolved cylinder is exactly round (" + values.General(rmax, 6) + ")")
+    const mesh = s2.At(1).ToMesh(24, 12)
+    Check(mesh.Vertices().Size() == 25 * 13 && mesh.TriangleCount() == 24 * 12 * 2, "surface tessellates")
+    const keep = values.EnvironmentText("ATELIER_EXPORT_DIR")
+    if !keep.IsNone() {
+        const done3 = StepSave(values.JoinPath([cells.OrEmpty(keep), "atelier.stp"]), "Atelier sample", surfaces, curves) else fault { return .Err(fault) }
+        discard done3
+        const js = cells.NewWriterWith("{\"surfaces\":[")
+        for k3 in range(0, surfaces.Size(), 1) {
+            if k3 > 0 {
+                js.Append(",")
+            }
+            js.Append("[")
+            for i in range(0, 10 + 1, 1) {
+                for j in range(0, 10 + 1, 1) {
+                    const p = surfaces.At(k3).Eval(f64.From(i) / 10.0, f64.From(j) / 10.0)
+                    if i + j > 0 {
+                        js.Append(",")
+                    }
+                    js.Append("[" + StepReal(f64.From(i) / 10.0) + "," + StepReal(f64.From(j) / 10.0) + "," + StepReal(p.X) + "," + StepReal(p.Y) + "," + StepReal(p.Z) + "]")
+                }
+            }
+            js.Append("]")
+        }
+        js.Append("],\"curves\":[")
+        for k3 in range(0, curves.Size(), 1) {
+            if k3 > 0 {
+                js.Append(",")
+            }
+            js.Append("[")
+            for i in range(0, 50 + 1, 1) {
+                const p = curves.At(k3).Eval(f64.From(i) / 50.0)
+                if i > 0 {
+                    js.Append(",")
+                }
+                js.Append("[" + StepReal(f64.From(i) / 50.0) + "," + StepReal(p.X) + "," + StepReal(p.Y) + "," + StepReal(p.Z) + "]")
+            }
+            js.Append("]")
+        }
+        js.Append("]}")
+        const done4 = values.WriteFile(values.JoinPath([cells.OrEmpty(keep), "atelier-stp-samples.json"]), values.OctetsOfText(values.Replaced(values.Replaced(values.Replaced(values.Replaced(js.Text(), "E", "e"), ".,", ".0,"), ".]", ".0]"), ".e", ".0e"))) else fault { return .Err(fault) }
+        discard done4
+    }
+    discard values.RemoveFile(path)
+    discard values.RemoveFile(dir)
+    .Ok(true)
+}
+
+fn meshIoFbx() Result<bool, values.Fault> {
+    const meshes = meshIoSample()
+    meshes.At(0).SetMetallic(0.8)
+    const ascii = FbxWriteAscii(meshes)
+    Check(strings.StartsWith(ascii, "; FBX 7.4.0 project file"), "ascii header")
+    Check(strings.Contains(ascii, "FBXVersion: 7400") && strings.Contains(ascii, "Vertices: *") && strings.Contains(ascii, "PolygonVertexIndex: *"), "ascii geometry")
+    Check(strings.Contains(ascii, "P: \"DiffuseColor\", \"Color\", \"\", \"A\",") && strings.Contains(ascii, "C: \"OO\","), "ascii materials and connections")
+    const got = FbxParseAscii(ascii) else fault { return .Err(fault) }
+    const tree = got.Clone()
+    const direct = FbxBuild(meshes)
+    Check(tree.Size() == direct.Size(), "ascii parses into the same top level nodes")
+    const dir = TmpDir()
+    const apath = values.JoinPath([strings.Copy(dir), "scene.fbx"])
+    const done = FbxSave(apath, meshes, false) else fault { return .Err(fault) }
+    discard done
+    const got2 = FbxLoad(apath) else fault { return .Err(fault) }
+    meshIoCompare(meshes, got2, 0.001, "fbx ascii")
+    const bin = FbxWriteBinary(meshes)
+    Check(values.CompareBytes(bin, 0, values.OctetsOfText("Kaydara FBX Binary  "), 0, 20) == 0 && i32.From(bin.At(20)) == 0 && i32.From(bin.At(21)) == 0x1a, "binary magic")
+    Check(meshIoLe32(bin, 23) == 7400, "binary version")
+    const bpath = values.JoinPath([strings.Copy(dir), "scene-bin.fbx"])
+    const done2 = FbxSave(bpath, meshes, true) else fault { return .Err(fault) }
+    discard done2
+    const got3 = FbxLoad(bpath) else fault { return .Err(fault) }
+    const back = got3.Clone()
+    meshIoCompare(meshes, back, 1e-9, "fbx binary")
+    Check(Near(back.At(0).Metallic(), 0.8, 1e-9) && back.At(0).Material() == "metal", "material settings kept")
+    Check(back.At(1).Name() == meshes.At(1).Name(), "avatar name kept")
+    Check(back.At(2).Uvs().Size() == meshes.At(2).Uvs().Size(), "uvs kept")
+    const keep = values.EnvironmentText("ATELIER_EXPORT_DIR")
+    if !keep.IsNone() {
+        const done3 = FbxSave(values.JoinPath([cells.OrEmpty(keep), "atelier-ascii.fbx"]), meshes, false) else fault { return .Err(fault) }
+        discard done3
+        const done4 = FbxSave(values.JoinPath([cells.OrEmpty(keep), "atelier-binary.fbx"]), meshes, true) else fault { return .Err(fault) }
+        discard done4
+        const js = cells.NewWriterWith("[")
+        for k in range(0, meshes.Size(), 1) {
+            const m = meshes.At(k)
+            var lo = ZeroVec3()
+            var hi = ZeroVec3()
+            m.Bounds(&lo, &hi)
+            if k > 0 {
+                js.Append(",")
+            }
+            js.Append("{\"name\":\"" + m.Name() + "\",\"vertices\":" + format.I32(m.Vertices().Size()) + ",\"triangles\":" + format.I32(m.TriangleCount()) + ",\"color\":[" + values.Fixed(m.Color().R, 6) + "," + values.Fixed(m.Color().G, 6) + "," + values.Fixed(m.Color().B, 6) + "],\"min\":[" + values.Fixed(lo.X, 6) + "," + values.Fixed(lo.Y, 6) + "," + values.Fixed(lo.Z, 6) + "],\"max\":[" + values.Fixed(hi.X, 6) + "," + values.Fixed(hi.Y, 6) + "," + values.Fixed(hi.Z, 6) + "],\"uvs\":" + ("true" if m.Uvs().Size() > 0 else "false") + "}")
+        }
+        js.Append("]")
+        const done5 = values.WriteFile(values.JoinPath([cells.OrEmpty(keep), "atelier-fbx-ref.json"]), values.OctetsOfText(js.Text())) else fault { return .Err(fault) }
+        discard done5
+    }
+    discard values.RemoveFile(apath)
+    discard values.RemoveFile(bpath)
+    discard values.RemoveFile(dir)
+    .Ok(true)
+}
+
+fn meshIoDamaged() Result<bool, values.Fault> {
+    const meshes = meshIoSample()
+    const glb = GltfWrite(meshes, true, 0.001)
+    const fbx = FbxWriteBinary(meshes)
+    const rand = platform.NewRandWithSeed(17)
+    for round in range(0, 300, 1) {
+        const g = glb.Copy()
+        const f = fbx.Copy()
+        const flips = 1 + rand.IntRange(0, 6)
+        for i in range(0, flips, 1) {
+            g.Set(rand.IntRange(0, g.Size()), values.ByteOfI32(rand.IntRange(0, 256)))
+            f.Set(rand.IntRange(0, numeric.MinInt(f.Size(), 2000)), values.ByteOfI32(rand.IntRange(0, 256)))
+        }
+        if round % 4 == 0 {
+            g.Resize(rand.IntRange(12, g.Size()))
+            f.Resize(rand.IntRange(27, f.Size()))
+        }
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = GltfParse(g, .None, 1000.0) else fault {
+                failure = .Some(fault)
+                break
+            }
+            break
+        }
+        var failure2 Option<values.Fault> = .None
+        while true {
+            const got = FbxParseBinary(f) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            const got2 = FbxToMeshes(got) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            break
+        }
+    }
+    Check(true, "damaged glb and fbx do not crash")
+    .Ok(true)
+}
+
+fn meshIoMain() i32 {
+    var failure Option<values.Fault> = .None
+    while true {
+        const done = meshIoGlb() else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        const done2 = meshIoObj() else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done2
+        const done3 = meshIoStep() else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done3
+        const done4 = meshIoFbx() else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done4
+        const done5 = meshIoDamaged() else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done5
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, e.Message)
+        }
+        None: {}
+    }
+    return Finish("mesh-io")
+}
+
+test "mesh io" {
+    SetFailures(0)
+    if meshIoMain() != 0 { panic("mesh io failed") }
+}

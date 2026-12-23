@@ -736,14 +736,14 @@ var productModelMaterialsKept cells.List<String> = cells.TextsOf(["paint", "meta
 fn ProductModelMaterials() cells.List<String> { productModelMaterialsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
 
 fn ProductModelMaterialLabel(id String) String {
-    if id == "leather" return i18n.Tr("Leather")
-    if id == "metal" return i18n.Tr("Brushed Metal")
-    if id == "paint" return i18n.Tr("Car Paint")
-    if id == "chrome" return i18n.Tr("Chrome")
-    if id == "rubber" return i18n.Tr("Rubber")
-    if id == "glass" return i18n.Tr("Glass")
-    if id == "fabric" return i18n.Tr("Fabric")
-    return i18n.Tr("Plastic")
+    if id == "leather" return i18n.TrIn("singularity-atelier", "Leather")
+    if id == "metal" return i18n.TrIn("singularity-atelier", "Brushed Metal")
+    if id == "paint" return i18n.TrIn("singularity-atelier", "Car Paint")
+    if id == "chrome" return i18n.TrIn("singularity-atelier", "Chrome")
+    if id == "rubber" return i18n.TrIn("singularity-atelier", "Rubber")
+    if id == "glass" return i18n.TrIn("singularity-atelier", "Glass")
+    if id == "fabric" return i18n.TrIn("singularity-atelier", "Fabric")
+    return i18n.TrIn("singularity-atelier", "Plastic")
 }
 
 fn ProductModelApplyMaterial(m Mesh, id String) void {

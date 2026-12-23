@@ -406,7 +406,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
 
     fn EraserBrush(self) Brush {
         const found = self.Project().Sketch().FindBrush("eraser")
-        return found.Clone() if !found.IsNull() else NewBrush("eraser", i18n.Tr("Eraser"), BrushKind.Eraser)
+        return found.Clone() if !found.IsNull() else NewBrush("eraser", i18n.TrIn("singularity-atelier", "Eraser"), BrushKind.Eraser)
     }
 
     fn LayerEditable(self) bool {
@@ -1109,7 +1109,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
         const cr = img.Canvas()
         cr.Translate(-p.X, -p.Y)
         SketchRendererDraw(cr, self.Project().Sketch(), NoStroke(), NoSketchLayer(), true)
-        const d = unported("791", "call Cairo.ImageSurface.get_data on Cairo.ImageSurface")
+        const d = img.Load().Octets()
         const c = NewRgba(f64.From(d.At(2)) / 255.0, f64.From(d.At(1)) / 255.0, f64.From(d.At(0)) / 255.0, 1.0)
         self.SetColor(c)
         self.EmitColorPicked(c)

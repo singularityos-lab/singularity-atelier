@@ -392,7 +392,7 @@ fn FlatRendererDrawShape(cr sit.Canvas, sheet FlatSheet, it FlatItem, cw Colorwa
 }
 
 fn FlatRendererFormatLength(mm f64) String {
-    return i18n.Fill1(i18n.Tr("%s cm"), shapes.PathDataFmt(mm / 10.0, 1))
+    return i18n.Fill1(i18n.TrIn("singularity-atelier", "%s cm"), shapes.PathDataFmt(mm / 10.0, 1))
 }
 
 fn FlatRendererDrawDimension(cr sit.Canvas, it FlatItem, sheet FlatSheet, zoom f64, sel bool) void {

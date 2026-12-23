@@ -1,0 +1,190 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import std.format
+import std.text as strings
+
+fn seamlyLoad(name String) String {
+    var text Option<String> = .Some("")
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = values.ReadFile(values.JoinPath([Fixtures(), "seamly", strings.Copy(name)])) else fault {
+            failure = .Some(fault)
+            break
+        }
+        text = .Some(got.Text())
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, "fixture " + name + ": " + e.Message)
+        }
+        None: {}
+    }
+    return cells.OrEmpty(text)
+}
+
+fn seamlyOpenPattern(patternFile String, measureFile String, &report SeamlyReport) Pattern {
+    report = NoSeamlyReport()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = SeamlyReadMeasurements(seamlyLoad(measureFile)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const table = got.Clone()
+        const got2 = SeamlyReadPattern(seamlyLoad(patternFile), &report, table) else fault {
+            failure = .Some(fault)
+            break
+        }
+        return got2.Clone()
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Atelier.FormatError") {
+                const e = raised.Clone()
+                Check(false, patternFile + ": " + e.Message)
+                return NoPattern()
+            } else {
+            }
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn seamlyMeasurements() void {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = SeamlyReadMeasurements(seamlyLoad("keiko.smis")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const t = got.Clone()
+        Check(t.Kind() == TableKind.Individual, "individual table")
+        Check(t.Items().Size() > 10, "measurements read")
+        const got2 = SeamlyReadMeasurements(seamlyLoad("gost_man_ru.smms")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const gost = got2.Clone()
+        Check(gost.Kind() == TableKind.Multisize && gost.Unit() == "mm", "multisize table in mm")
+        Check(gost.Sizes().Size() == 7 && gost.BaseSize() == "50", "size run around base size 50: " + gost.BaseSize())
+        const got3 = gost.Value("bust_circ", .Some("50")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got3, 1044.0, 1e-3), "base value")
+        const got4 = gost.Value("bust_circ", .Some("52")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got4, 1082.0, 1e-3), "size increase applied")
+        const written = SeamlyWriteMeasurements(gost)
+        const got5 = SeamlyReadMeasurements(written) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const back = got5.Clone()
+        Check(back.Items().Size() == gost.Items().Size(), "multisize write and read keep the count")
+        const got6 = back.Value("bust_circ", .Some("52")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(Near(got6, 1082.0, 1e-3), "multisize round trip value")
+        const iw = SeamlyWriteMeasurements(t)
+        const got7 = SeamlyReadMeasurements(iw) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const ib = got7.Clone()
+        var holds = ib.Items().Size() == t.Items().Size()
+        if holds {
+            const got8 = ib.Value("bust_circ", .None) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const got9 = t.Value("bust_circ", .None) else fault {
+                failure = .Some(fault)
+                break
+            }
+            holds = Near(got8, got9, 1e-3)
+        }
+        Check(holds, "individual round trip")
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, e.Message)
+        }
+        None: {}
+    }
+}
+
+fn seamlyPattern(file String, measures String, minPoints i32, pieces i32) void {
+    var rep = NoSeamlyReport()
+    const p = seamlyOpenPattern(file, measures, &rep)
+    if p.IsNull() return
+    Check(rep.Points() >= minPoints, file + ": " + format.I32(rep.Points()) + " points read")
+    Check(rep.Pieces() == pieces, file + ": " + format.I32(rep.Pieces()) + " pieces (expected " + format.I32(pieces) + ")")
+    const r = p.Evaluate(.None)
+    const errs = r.Errors().Size()
+    const table = r.Errors()
+    for key in table.Keys().Items() {
+        const entry = table.At(key)
+        values.PrintError("  " + file + " eval: " + key + " " + entry + "\n")
+    }
+    Check(errs == 0, file + ": evaluates without errors (" + format.I32(errs) + ")")
+    for g in r.Pieces().Items() {
+        Check(g.Error() == "" && g.Seam().Size() > 3, file + ": piece " + g.Piece().Name() + " has an outline " + g.Error())
+        Check(numeric.Abs(shapes.SignedArea(g.Seam())) > 100.0, file + ": piece " + g.Piece().Name() + " has a real area")
+    }
+    const back = SeamlyWritePattern(p, measures)
+    var rep2 = NoSeamlyReport()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = SeamlyReadPattern(back, &rep2, p.Table()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const p2 = got.Clone()
+        const r2 = p2.Evaluate(.None)
+        Check(r2.Errors().Size() == 0, file + ": written pattern evaluates")
+        Check(r2.Pieces().Size() == r.Pieces().Size(), file + ": pieces survive writing")
+        var moved = 0
+        for pt in p.Points().Items() {
+            const q = p2.PointByName(pt.Name())
+            if q.IsNull() || !r.Points().Has(pt.IdValue()) || !r2.Points().Has(q.IdValue()) continue
+            if values.ValueOr<shapes.Point>(r.Points().Get(pt.IdValue()), shapes.ZeroPoint()).Distance(values.ValueOr<shapes.Point>(r2.Points().Get(q.IdValue()), shapes.ZeroPoint())) > 0.01 {
+                moved += 1
+            }
+        }
+        Check(moved == 0, file + ": " + format.I32(moved) + " points moved after writing")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Atelier.FormatError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+}
+
+fn seamlyMain() i32 {
+    seamlyMeasurements()
+    seamlyPattern("keiko_skirt.sm2d", "keiko.smis", 35, 2)
+    seamlyPattern("male_shirt.sm2d", "male_shirt.smis", 120, 17)
+    return Finish("seamly")
+}
+
+test "seamly" {
+    SetFailures(0)
+    if seamlyMain() != 0 { panic("seamly failed") }
+}

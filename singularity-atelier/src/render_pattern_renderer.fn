@@ -522,16 +522,16 @@ fn PatternRendererDrawGrain(cr sit.Canvas, a shapes.Point, b shapes.Point, arrow
 fn PatternRendererLabelText(p Piece, size String) String {
     var cut Option<String> = .None
     if p.Pair() {
-        cut = .Some(i18n.Fill2(i18n.Tr("Cut %d, %d pairs"), format.I32(p.Quantity()), format.I32(numeric.MaxInt(1, p.Quantity() / 2))))
+        cut = .Some(i18n.Fill2(i18n.TrIn("singularity-atelier", "Cut %d, %d pairs"), format.I32(p.Quantity()), format.I32(numeric.MaxInt(1, p.Quantity() / 2))))
     } else {
-        cut = .Some(i18n.Fill1(i18n.Tr("Cut %d"), format.I32(p.Quantity())))
+        cut = .Some(i18n.Fill1(i18n.TrIn("singularity-atelier", "Cut %d"), format.I32(p.Quantity())))
     }
     if p.OnFold() {
-        cut = .Some(cells.OrEmpty(cut) + " " + i18n.Tr("on fold"))
+        cut = .Some(cells.OrEmpty(cut) + " " + i18n.TrIn("singularity-atelier", "on fold"))
     }
     var sizeText = ""
     if size != "base" {
-        sizeText = i18n.Fill1(i18n.Tr("Size %s"), size)
+        sizeText = i18n.Fill1(i18n.TrIn("singularity-atelier", "Size %s"), size)
     }
     var t = p.Label()
     t = values.Replaced(t, "{name}", p.Name())

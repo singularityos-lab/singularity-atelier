@@ -83,7 +83,7 @@ fn GltfAddView(jb jsondoc.Builder, bin values.Octets, start i32, length i32, tar
         jb.AddIntValue(i64.From(target))
     }
     jb.EndObject()
-    const before = views
+    const before = (views + 0)
     views += 1
     return before
 }
@@ -351,7 +351,7 @@ fn GltfParse(data values.Octets, baseDir Option<String>, scale f64) Result<cells
     if data.Size() >= 12 && GltfU32(data, 0) == GltfGlbMagic() {
         const total = GltfU32(data, 8)
         if total > values.UintOfI32(data.Size()) {
-            return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("The GLB file is truncated")))
+            return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.TrIn("singularity-atelier", "The GLB file is truncated")))
         }
         var pos = 12
         jsonText = .Some("")
@@ -360,7 +360,7 @@ fn GltfParse(data values.Octets, baseDir Option<String>, scale f64) Result<cells
             const typeValue = GltfU32(data, pos + 4)
             const start = pos + 8
             if i64.From(start) + i64.From(len) > i64.From(total) {
-                return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad GLB chunk")))
+                return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.TrIn("singularity-atelier", "Bad GLB chunk")))
             }
             if typeValue == GltfChunkJson() {
                 const sb = cells.NewWriter()
@@ -383,7 +383,7 @@ fn GltfParse(data values.Octets, baseDir Option<String>, scale f64) Result<cells
     const parser = jsondoc.NewParser()
     const got = parser.LoadFromData(cells.OrEmpty(jsonText)) else fault { return .Err(fault) }
     const root = parser.GetRoot().GetObject()
-    const buffers = cells.Handles<values.Octets>()
+    const buffers = cells.NewList<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() }, fn(left values.Octets, right values.Octets) bool { false })
     if root.HasMember("buffers") {
         for bn in root.GetArrayMember("buffers").GetElements().Items() {
             const bo = bn.GetObject()
@@ -402,7 +402,7 @@ fn GltfParse(data values.Octets, baseDir Option<String>, scale f64) Result<cells
                 if !glbBin.IsNull() {
                     buffers.Add(glbBin.Copy())
                 } else {
-                    return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("A buffer has no data")))
+                    return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.TrIn("singularity-atelier", "A buffer has no data")))
                 }
             }
         }
@@ -557,19 +557,19 @@ fn GltfRotate(v Vec3, x f64, y f64, z f64, w f64) Vec3 {
 fn GltfViewData(views jsondoc.Array, buffers cells.List<values.Octets>, viewValue i32, &stride i32) Result<values.Octets, values.Fault> {
     stride = 0
     if viewValue < 0 || values.UintOfI32(viewValue) >= views.GetLength() {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF buffer view")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.TrIn("singularity-atelier", "Bad glTF buffer view")))
     }
     const vo = views.GetObjectElement(values.UintOfI32(viewValue))
     const buffer = vo.GetIntMember("buffer")
-    const off = vo.GetIntMember("byteOffset") if vo.HasMember("byteOffset") else 0
+    const off i64 = vo.GetIntMember("byteOffset") if vo.HasMember("byteOffset") else 0
     const len = vo.GetIntMember("byteLength")
-    const st = vo.GetIntMember("byteStride") if vo.HasMember("byteStride") else 0
+    const st i64 = vo.GetIntMember("byteStride") if vo.HasMember("byteStride") else 0
     if buffer < 0 || buffer >= i64.From(buffers.Size()) {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF buffer view")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.TrIn("singularity-atelier", "Bad glTF buffer view")))
     }
     const all = buffers.At(values.IntOfI64(buffer))
     if off < 0 || len < 0 || off + len > i64.From(all.Size()) || st < 0 || st > 252 {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF buffer view")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.TrIn("singularity-atelier", "Bad glTF buffer view")))
     }
     stride = values.IntOfI64(st)
     return .Ok(all.Slice(values.IntOfI64(off), values.IntOfI64(off + len)))
@@ -577,12 +577,12 @@ fn GltfViewData(views jsondoc.Array, buffers cells.List<values.Octets>, viewValu
 
 fn GltfAccessor(accs jsondoc.Array, acc i32, &count i32) Result<jsondoc.Object, values.Fault> {
     if acc < 0 || values.UintOfI32(acc) >= accs.GetLength() {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF accessor")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.TrIn("singularity-atelier", "Bad glTF accessor")))
     }
     const ao = accs.GetObjectElement(values.UintOfI32(acc))
     const c = ao.GetIntMember("count")
     if c < 0 || c > i64.From(1 << 26) {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF accessor")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.TrIn("singularity-atelier", "Bad glTF accessor")))
     }
     count = values.IntOfI64(c)
     return .Ok(ao)
@@ -593,7 +593,7 @@ fn GltfReadFloats(accs jsondoc.Array, views jsondoc.Array, buffers cells.List<va
     const got = GltfAccessor(accs, acc, &count) else fault { return .Err(fault) }
     const ao = got.Clone()
     if ao.GetIntMember("componentType") != 5126 {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.UNSUPPORTED", i18n.Tr("Only float vertex data is supported")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.UNSUPPORTED", i18n.TrIn("singularity-atelier", "Only float vertex data is supported")))
     }
     var stride = 0
     const got2 = GltfViewData(views, buffers, values.IntOfI64(ao.GetIntMember("bufferView")), &stride) else fault { return .Err(fault) }
@@ -603,7 +603,7 @@ fn GltfReadFloats(accs jsondoc.Array, views jsondoc.Array, buffers cells.List<va
         stride = comps * 4
     }
     if off < 0 || count > 0 && i64.From(off) + i64.From(count - 1) * i64.From(stride) + i64.From(comps * 4) > i64.From(d.Size()) {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF accessor")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.TrIn("singularity-atelier", "Bad glTF accessor")))
     }
     const r = samples.NewDoubles(count * comps)
     for i in range(0, count, 1) {
@@ -632,7 +632,7 @@ fn GltfReadInts(accs jsondoc.Array, views jsondoc.Array, buffers cells.List<valu
         stride = size
     }
     if off < 0 || count > 0 && i64.From(off) + i64.From(count - 1) * i64.From(stride) + i64.From(size) > i64.From(d.Size()) {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF accessor")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.TrIn("singularity-atelier", "Bad glTF accessor")))
     }
     const r = values.IntsFilled(count, 0)
     for i in range(0, count, 1) {

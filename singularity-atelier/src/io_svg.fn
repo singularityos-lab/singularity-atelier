@@ -252,7 +252,7 @@ fn SvgImportPaths(text String, &bounds shapes.Rect) Result<cells.List<shapes.Pat
     bounds = shapes.NewRectEmpty()
     const doc = xmldoc.Parse(text, xmldoc.NoNet() | xmldoc.NoBlanks())
     if doc.IsNull() {
-        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The SVG file is not valid")))
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.TrIn("singularity-atelier", "The SVG file is not valid")))
     }
     SvgImportWalk(doc.Root(), sit.IdentityMatrix(), list)
     for p in list.Items() {

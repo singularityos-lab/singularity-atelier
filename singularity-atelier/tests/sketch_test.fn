@@ -1,0 +1,351 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+fn sketchBrush() void {
+    const b = NewBrush("t", "t", BrushKind.Ink)
+    b.SetSize(4.0)
+    b.SetMinSize(1.0)
+    Check(b.WidthFor(shapes.NewStrokeSample(0.0, 0.0, 1.0, 0.0, 0.0, 0.0), 0.0) > b.WidthFor(shapes.NewStrokeSample(0.0, 0.0, 0.2, 0.0, 0.0, 0.0), 0.0), "pressure widens the line")
+    b.SetTiltSize(1.0)
+    Check(b.WidthFor(shapes.NewStrokeSample(0.0, 0.0, 0.5, 0.8, 0.0, 0.0), 0.0) > b.WidthFor(shapes.NewStrokeSample(0.0, 0.0, 0.5, 0.0, 0.0, 0.0), 0.0), "tilt widens the line")
+    b.SetVelocityThin(0.5)
+    Check(b.WidthFor(shapes.NewStrokeSample(0.0, 0.0, 0.5, 0.0, 0.0, 0.0), 2000.0) < b.WidthFor(shapes.NewStrokeSample(0.0, 0.0, 0.5, 0.0, 0.0, 0.0), 0.0), "speed thins the line")
+    const pencil = BrushPresets().At(0)
+    Check(pencil.AlphaFor(shapes.NewStrokeSample(0.0, 0.0, 0.1, 0.0, 0.0, 0.0)) < pencil.AlphaFor(shapes.NewStrokeSample(0.0, 0.0, 1.0, 0.0, 0.0, 0.0)), "pencil opacity follows pressure")
+}
+
+fn sketchGuides() void {
+    const g = NewGuides()
+    g.SetRulerOn(true)
+    g.SetRulerA(shapes.NewPoint(0.0, 100.0))
+    g.SetRulerB(shapes.NewPoint(100.0, 100.0))
+    const sn = NewGuideSnapper(g, shapes.NewPoint(10.0, 105.0), 1.0)
+    Check(sn.Active(), "stroke near the ruler snaps")
+    const q = sn.Apply(shapes.NewPoint(50.0, 130.0))
+    Check(Near(q.Y, 100.0, 1e-3) && Near(q.X, 50.0, 1e-3), "points are projected on the ruler")
+    const far = NewGuideSnapper(g, shapes.NewPoint(10.0, 300.0), 1.0)
+    Check(!far.Active(), "stroke far from guides is free")
+    g.SetRulerOn(false)
+    g.SetEllipseOn(true)
+    g.SetEllipseCenter(shapes.NewPoint(0.0, 0.0))
+    g.SetEllipseRx(100.0)
+    g.SetEllipseRy(50.0)
+    const e = g.ProjectEllipse(shapes.NewPoint(0.0, 80.0))
+    Check(Near(e.Y, 50.0, 0.01) && Near(e.X, 0.0, 0.01), "ellipse projection")
+    const e2 = g.ProjectEllipse(shapes.NewPoint(150.0, 0.0))
+    Check(Near(e2.X, 100.0, 0.01), "ellipse projection on major axis")
+    g.SetEllipseOn(false)
+    g.SetPerspective(2)
+    g.SetVp1(shapes.NewPoint(-1000.0, 0.0))
+    g.SetVp2(shapes.NewPoint(1000.0, 0.0))
+    const ps = NewGuideSnapper(g, shapes.NewPoint(0.0, 200.0), 1.0)
+    discard ps.Apply(shapes.NewPoint(0.0, 200.0))
+    const pa = ps.Apply(shapes.NewPoint(0.0, 260.0))
+    Check(Near(pa.X, 0.0, 0.5), "vertical axis in two point perspective")
+    const ps2 = NewGuideSnapper(g, shapes.NewPoint(0.0, 200.0), 1.0)
+    discard ps2.Apply(shapes.NewPoint(0.0, 200.0))
+    const pb = ps2.Apply(shapes.NewPoint(80.0, 186.0))
+    const pc = ps2.Apply(shapes.NewPoint(200.0, 160.0))
+    const t1 = (pb.Y - 200.0) / pb.X
+    const t2 = (pc.Y - 200.0) / pc.X
+    Check(Near(t1, t2, 1e-6) && Near(t1, -0.2, 1e-6), "stroke converges to the vanishing point")
+    g.SetPerspective(0)
+    g.SetCurveOn(true)
+    const cp = g.CurvePath()
+    const nearPt = g.ProjectPath(cp, shapes.NewPoint(g.CurvePos().X + 5.0, g.CurvePos().Y + 5.0))
+    Check(cp.DistanceTo(nearPt.X, nearPt.Y) < 0.5, "french curve projection lands on the template")
+}
+
+fn sketchSymmetry() void {
+    const g = NewGuides()
+    g.SetSymmetry(SymmetryMode.Vertical)
+    g.SetSymmetryCenter(shapes.NewPoint(100.0, 0.0))
+    const m = g.SymmetryTransforms()
+    Check(m.Size() == 1, "one mirror")
+    var x = 30.0
+    var y = 5.0
+    const moved = m.At(0).TransformPoint(x, y)
+    x = moved[0]
+    y = moved[1]
+    Check(Near(x, 170.0, 1e-3) && Near(y, 5.0, 1e-3), "mirrored across the axis")
+    g.SetSymmetry(SymmetryMode.Radial)
+    g.SetRadialCount(6)
+    Check(g.SymmetryTransforms().Size() == 5, "radial copies")
+}
+
+fn sketchRecognizer() void {
+    var line = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    for i in range(0, 40 + 1, 1) {
+        line.Add(shapes.NewPoint(f64.From(i * 5), f64.From(i * 2) + numeric.Sin(f64.From(i)) * 0.8))
+    }
+    var res = cells.NullList<shapes.Point>()
+    Check(StrokeRecognizerGuess(line, &res) == ShapeGuess.Line && res.Size() == 2, "wobbly line becomes a straight line")
+    var arc = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    for i in range(0, 40 + 1, 1) {
+        const a = numeric.Pi() * f64.From(i) / 60.0
+        arc.Add(shapes.NewPoint(100.0 * numeric.Cos(a), 100.0 * numeric.Sin(a)))
+    }
+    Check(StrokeRecognizerGuess(arc, &res) == ShapeGuess.Arc, "arc recognised")
+    for p in res.Items() {
+        Check(Near(numeric.Hypot(p.X, p.Y), 100.0, 0.5), "arc radius")
+    }
+    var ell = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    for i in range(0, 60 + 1, 1) {
+        const a = 2.0 * numeric.Pi() * f64.From(i) / 60.0
+        ell.Add(shapes.NewPoint(80.0 * numeric.Cos(a) + 3.0, 40.0 * numeric.Sin(a)))
+    }
+    Check(StrokeRecognizerGuess(ell, &res) == ShapeGuess.Ellipse, "ellipse recognised")
+    var scrib = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    for i in range(0, 60 + 1, 1) {
+        scrib.Add(shapes.NewPoint(f64.From(i * 3), f64.From(i % 7 * 12)))
+    }
+    Check(StrokeRecognizerGuess(scrib, &res) == ShapeGuess.None, "scribble left alone")
+    const smooth = StrokeRecognizerPredictive(line, 1.5)
+    Check(smooth.Size() >= 2, "predictive stroke produces a curve")
+}
+
+fn sketchStabilizer() void {
+    const sm = shapes.NewSmoother(0.8)
+    var maxdev = 0.0
+    for i in range(0, 100, 1) {
+        const o = sm.Push(shapes.NewStrokeSample(f64.From(i), 5.0 if i % 2 == 0 else -5.0, 1.0, 0.0, 0.0, 0.0))
+        if i > 10 {
+            maxdev = numeric.Max(maxdev, numeric.Abs(o.Y))
+        }
+    }
+    Check(maxdev < 2.0, "stabilizer removes jitter (" + values.Fixed(maxdev, 6) + ")")
+}
+
+fn sketchRender() void {
+    const sk = NewSketch()
+    const layer = sk.Layers().At(0)
+    for b in sk.Brushes().Items() {
+        const st = NewStrokeFromBrush(b, NewRgba(0.0, 0.0, 0.0, 1.0))
+        for i in range(0, 30, 1) {
+            st.Samples().Add(shapes.NewStrokeSample(f64.From(20 + i * 4), f64.From(50 + sk.Brushes().IndexOf(b) * 20), 0.8, 0.0, 0.0, f64.From(i) * 0.01))
+        }
+        layer.Strokes().Add(st.Clone())
+    }
+    const eraser = layer.Strokes().At(layer.Strokes().Size() - 1)
+    var area = shapes.ZeroRect()
+    const img = SketchRendererRenderImage(sk, 1.0, &area, 8192)
+    const d = img.Load().Octets()
+    var dark = 0
+    const total = (img.Width() * 4) * img.Height()
+    for i in range(0, total, 4) {
+        if i32.From(d.At(i)) < 128 {
+            dark += 1
+        }
+    }
+    Check(dark > 150, "strokes painted pixels (" + format.I32(dark) + ")")
+    Check(eraser.Kind() == BrushKind.Eraser, "eraser stroke present")
+    const st = layer.Strokes().At(0)
+    const copy = st.Copy()
+    copy.Transform(sit.NewMatrix(2.0, 0.0, 0.0, 2.0, 0.0, 0.0))
+    Check(Near(copy.Samples().At(3).X, st.Samples().At(3).X * 2.0, 1e-3) && Near(copy.Size(), st.Size() * 2.0, 1e-3), "strokes stay editable vectors")
+}
+
+fn sketchDigitize() void {
+    const photo = drawing.NewPicture(800, 600)
+    const cr = photo.Canvas()
+    cr.SetSourceRgb(0.25, 0.3, 0.28)
+    cr.Paint()
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Add(shapes.NewPoint(120.0, 80.0))
+    items.Add(shapes.NewPoint(690.0, 110.0))
+    items.Add(shapes.NewPoint(650.0, 520.0))
+    items.Add(shapes.NewPoint(150.0, 500.0))
+    const quad = items.Clone()
+    const items2 = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items2.Add(shapes.NewPoint(0.0, 0.0))
+    items2.Add(shapes.NewPoint(297.0, 0.0))
+    items2.Add(shapes.NewPoint(297.0, 210.0))
+    items2.Add(shapes.NewPoint(0.0, 210.0))
+    const h = DigitizerHomography(items2, quad)
+    const items3 = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items3.Add(shapes.NewPoint(60.0, 40.0))
+    items3.Add(shapes.NewPoint(220.0, 40.0))
+    items3.Add(shapes.NewPoint(220.0, 150.0))
+    items3.Add(shapes.NewPoint(60.0, 150.0))
+    const piece = items3.Clone()
+    cr.SetSourceRgb(0.95, 0.93, 0.88)
+    for i in range(0, 4, 1) {
+        const q = DigitizerApply(h, piece.At(i))
+        if i == 0 {
+            cr.MoveTo(q.X, q.Y)
+        } else {
+            cr.LineTo(q.X, q.Y)
+        }
+    }
+    cr.ClosePath()
+    cr.Fill()
+    const d = NewDigitizer(photo)
+    d.SetMarkers(quad.Copy())
+    var err Option<String> = .None
+    var result String = ""
+    const outcome = d.OutlineAt(shapes.NewPoint(140.0, 95.0), &result)
+    err = .Some(strings.Copy(result))
+    const outline = outcome.Clone()
+    Check(!outline.IsNull(), "digitized outline: " + cells.OrEmpty(err))
+    if !outline.IsNull() {
+        const area = numeric.Abs(shapes.SignedArea(outline))
+        Check(numeric.Abs(area - f64.From(160 * 110)) / f64.From(160 * 110) < 0.03, "digitized area within 3% (" + values.Fixed(area, 6) + ")")
+        var r = shapes.NewRectEmpty()
+        for p in outline.Items() {
+            r = r.Include(p.X, p.Y)
+        }
+        Check(Near(r.X, 60.0, 1.5) && Near(r.X2(), 220.0, 1.5) && Near(r.Y, 40.0, 1.5), "digitized position in millimetres")
+    }
+}
+
+fn sketchFill() void {
+    const sk = NewSketch()
+    const st = NewStrokeFromBrush(sk.Brushes().At(1), NewRgba(0.0, 0.0, 0.0, 1.0))
+    st.SetSize(2.0)
+    st.SetPressureSize(false)
+    st.SetSmoothCurve(false)
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Add(shapes.NewPoint(10.0, 10.0))
+    items.Add(shapes.NewPoint(110.0, 10.0))
+    items.Add(shapes.NewPoint(110.0, 80.0))
+    items.Add(shapes.NewPoint(10.0, 80.0))
+    items.Add(shapes.NewPoint(10.0, 10.0))
+    for p in items.Items() {
+        st.Samples().Add(shapes.NewStrokeSample(p.X, p.Y, 1.0, 0.0, 0.0, 0.0))
+    }
+    sk.Layers().At(0).Strokes().Add(st.Clone())
+    const path = RegionFillRegion(sk, sk.Layers().At(0), shapes.NewPoint(50.0, 40.0), 0.3, 0.5)
+    Check(!path.IsNull(), "closed area filled")
+    if !path.IsNull() {
+        Check(numeric.Abs(shapes.PathBooleanArea(path) - f64.From(100 * 70)) < 700.0, "fill area close to the inside (" + values.Fixed(shapes.PathBooleanArea(path), 6) + ")")
+    }
+    Check(RegionFillRegion(sk, sk.Layers().At(0), shapes.NewPoint(200.0, 200.0), 0.3, 0.5).IsNull(), "outside fill refused")
+}
+
+fn sketchNurbs() void {
+    const c = NurbsCurveCircle(NewVec3(0.0, 0.0, 0.0), 50.0, NewVec3(1.0, 0.0, 0.0), NewVec3(0.0, 1.0, 0.0))
+    var worst = 0.0
+    for i in range(0, 200 + 1, 1) {
+        worst = numeric.Max(worst, numeric.Abs(c.Eval(f64.From(i) / 200.0).Length() - 50.0))
+    }
+    Check(worst < 1e-9, "rational circle is exact (" + values.General(worst, 6) + ")")
+    Check(Near(c.Length(2000), 2.0 * numeric.Pi() * 50.0, 0.01), "circle length")
+    Check(Near(c.Curvature(0.3, 1e-3), 1.0 / 50.0, 1e-4), "circle curvature")
+    const pts = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    for x in samples.DoublesOf([0.0, 10.0, 20.0, 30.0, 40.0]).Items() {
+        pts.Add(NewVec3(x, 0.0, 0.0))
+    }
+    const line = NurbsCurveThrough(pts, 3)
+    Check(Near(line.Eval(0.5).X, 20.0, 1e-9) && Near(line.Curvature(0.5, 1e-3), 0.0, 1e-9), "clamped spline through collinear points")
+    const q1 = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    q1.Add(NewVec3(0.0, 0.0, 0.0))
+    q1.Add(NewVec3(10.0, 0.0, 0.0))
+    q1.Add(NewVec3(20.0, 0.0, 0.0))
+    const q2 = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    q2.Add(NewVec3(20.0, 0.0, 0.0))
+    q2.Add(NewVec3(30.0, 0.0, 0.0))
+    q2.Add(NewVec3(40.0, 0.0, 0.0))
+    Check(ContinuityCheckBetween(NurbsCurveThrough(q1, 2), NurbsCurveThrough(q2, 2), 0.05, 0.5, 0.05) == Continuity.G2, "straight join is G2")
+    const q3 = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    q3.Add(NewVec3(20.0, 0.0, 0.0))
+    q3.Add(NewVec3(20.0, 10.0, 0.0))
+    q3.Add(NewVec3(20.0, 20.0, 0.0))
+    Check(ContinuityCheckBetween(NurbsCurveThrough(q1, 2), NurbsCurveThrough(q3, 2), 0.05, 0.5, 0.05) == Continuity.G0, "corner join is G0")
+    const arc = NurbsCurveCircle(NewVec3(20.0, 50.0, 0.0), 50.0, NewVec3(0.0, -1.0, 0.0), NewVec3(1.0, 0.0, 0.0))
+    Check(ContinuityCheckBetween(NurbsCurveThrough(q1, 2), arc, 0.05, 0.5, 0.05) == Continuity.G1, "line into arc is only G1")
+}
+
+fn sketchTimelapse() void {
+    const sk = NewSketch()
+    for k in range(0, 6, 1) {
+        const st = NewStrokeFromBrush(sk.Brushes().At(1), NewRgba(0.0, 0.0, 0.0, 1.0))
+        for i in range(0, 10, 1) {
+            st.Samples().Add(shapes.NewStrokeSample(f64.From(10 + i * 10), f64.From(20 + k * 15), 0.8, 0.0, 0.0, 0.0))
+        }
+        sk.Layers().At(0).Strokes().Add(st.Clone())
+        sk.Timelapse().Add(NewTimelapseEvent(sk.Layers().At(0).IdValue(), k, f64.From(k)))
+    }
+    Check(TimelapseOrdered(sk).Size() == 6, "time-lapse order covers every stroke")
+    const dir = TmpDir()
+    const result = values.NewVar<Option<String>>(.None, fn(value Option<String>) Option<String> { cells.CopyOption(value) })
+    const error = values.NewVar<Option<String>>(.None, fn(value Option<String>) Option<String> { cells.CopyOption(value) })
+    const sk2 = sk.Clone()
+    const dir2 = strings.Copy(dir)
+    const result2 = result.Clone()
+    const error2 = error.Clone()
+    const done = values.NewVar<bool>(false, fn(value bool) bool { value })
+    const done2 = done.Clone()
+    fibers.Start(fn() void capture($sk2, $dir2, $result2, $error2, $done2) {
+        const outcome = TimelapseExport(sk2, dir2, .None)
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = outcome else fault {
+                failure = .Some(fault)
+                break
+            }
+            result2.Set(.Some(strings.Copy(got)))
+            break
+        }
+        match failure {
+            Some(e): {
+                error2.Set(.Some(strings.Copy(e.Message)))
+            }
+            None: {}
+        }
+        done2.Set(true)
+    })
+    while !done.Get() { discard sit.Iterate(true) }
+    if !error.Get().IsNone() && strings.Contains(cells.OrEmpty(error.Get()), "not available") {
+        values.PrintError("time-lapse video skipped: " + cells.OrEmpty(error.Get()) + "\n")
+        return
+    }
+    Check(!result.Get().IsNone() && values.FileExists(cells.OrEmpty(result.Get())), "time-lapse video written: " + cells.Or(error.Get(), ""))
+    if !result.Get().IsNone() {
+        var data = values.NoOctets()
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = values.ReadFile(cells.OrEmpty(result.Get())) else fault {
+                failure = .Some(fault)
+                break
+            }
+            data = got.Clone()
+            Check(data.Size() > 200 && i32.From(data.At(0)) == 0x1a && i32.From(data.At(1)) == 0x45 && i32.From(data.At(2)) == 0xdf && i32.From(data.At(3)) == 0xa3, "webm header")
+            break
+        }
+        match failure {
+            Some(e): {
+                Check(false, e.Message)
+            }
+            None: {}
+        }
+    }
+}
+
+fn sketchMain() i32 {
+    sketchTimelapse()
+    sketchNurbs()
+    sketchDigitize()
+    sketchFill()
+    sketchBrush()
+    sketchGuides()
+    sketchSymmetry()
+    sketchRecognizer()
+    sketchStabilizer()
+    sketchRender()
+    return Finish("sketch")
+}
+
+test "sketch" {
+    SetFailures(0)
+    if sketchMain() != 0 { panic("sketch failed") }
+}

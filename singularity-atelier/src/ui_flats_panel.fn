@@ -83,18 +83,18 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
     }
 
     fn Build(self) void {
-        self.SetSheetsGroup(sinty.NewPreferencesGroup(i18n.Tr("Drawings")))
-        const add = DialogsHeaderButton(self.SheetsGroup(), i18n.Tr("Add"), NewConfirmedFunc(fn() void {
+        self.SetSheetsGroup(sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Drawings")))
+        const add = DialogsHeaderButton(self.SheetsGroup(), i18n.TrIn("singularity-atelier", "Add"), NewConfirmedFunc(fn() void {
 
         }), false)
-        add.SetTooltipText(i18n.Tr("Add a Drawing"))
+        add.SetTooltipText(i18n.TrIn("singularity-atelier", "Add a Drawing"))
         const owner = self.Clone()
         discard add.OnClicked(fn() void capture($owner, add) {
             owner.TemplateMenu(add.AsWidget())
         })
         self.base.base().Append(self.SheetsGroup().AsWidget())
         self.SetPalette(NewToolPalette())
-        const list = values.GridOf<String>(cells.TextsOf(["select", "atelier-pointer-symbolic", i18n.Tr("Select, Move and Edit Nodes"), "pen", "atelier-pen-symbolic", i18n.Tr("Pen: click for corners, drag for curves, close on the first point or press Enter"), "line", "atelier-line-symbolic", i18n.Tr("Line"), "stitch", "atelier-stitch-symbolic", i18n.Tr("Stitch Line: draw like the pen, Enter to finish"), "trim", "atelier-trim-symbolic", i18n.Tr("Trims and Components"), "dimension", "atelier-dimension-symbolic", i18n.Tr("Dimension: two clicks"), "curve-dimension", "atelier-seam-walk-symbolic", i18n.Tr("Measure Along a Line"), "callout", "atelier-callout-symbolic", i18n.Tr("Numbered Callout: anchor, then label"), "text", "atelier-text-symbolic", i18n.Tr("Text"), "comment", "atelier-techpack-symbolic", i18n.Tr("Review Comment")]), 3)
+        const list = values.GridOf<String>(cells.TextsOf(["select", "atelier-pointer-symbolic", i18n.TrIn("singularity-atelier", "Select, Move and Edit Nodes"), "pen", "atelier-pen-symbolic", i18n.TrIn("singularity-atelier", "Pen: click for corners, drag for curves, close on the first point or press Enter"), "line", "atelier-line-symbolic", i18n.TrIn("singularity-atelier", "Line"), "stitch", "atelier-stitch-symbolic", i18n.TrIn("singularity-atelier", "Stitch Line: draw like the pen, Enter to finish"), "trim", "atelier-trim-symbolic", i18n.TrIn("singularity-atelier", "Trims and Components"), "dimension", "atelier-dimension-symbolic", i18n.TrIn("singularity-atelier", "Dimension: two clicks"), "curve-dimension", "atelier-seam-walk-symbolic", i18n.TrIn("singularity-atelier", "Measure Along a Line"), "callout", "atelier-callout-symbolic", i18n.TrIn("singularity-atelier", "Numbered Callout: anchor, then label"), "text", "atelier-text-symbolic", i18n.TrIn("singularity-atelier", "Text"), "comment", "atelier-techpack-symbolic", i18n.TrIn("singularity-atelier", "Review Comment")]), 3)
         var i = 0
         while i < list.Rows() {
             discard self.Palette().AddTool(list.At(i, 0), list.At(i, 1), list.At(i, 2))
@@ -124,9 +124,9 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
     fn TemplateMenu(self, anchor sit.WidgetRef) void {
         const m = sinty.NewContextMenu(anchor)
         const owner = self.Clone()
-        m.AddItem(i18n.Tr("Blank Sheet"), "list-add-symbolic", fn() void capture($owner) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Blank Sheet"), "list-add-symbolic", fn() void capture($owner) {
             owner.History().Checkpoint()
-            const sh = NewFlatSheet("s" + format.I32(owner.Project().Flats().Size() + 1), i18n.Fill1(i18n.Tr("View %d"), format.I32(owner.Project().Flats().Size() + 1)))
+            const sh = NewFlatSheet("s" + format.I32(owner.Project().Flats().Size() + 1), i18n.Fill1(i18n.TrIn("singularity-atelier", "View %d"), format.I32(owner.Project().Flats().Size() + 1)))
             while !owner.Project().FindSheet(sh.IdValue()).IsNull() {
                 sh.SetIdValue(sh.IdValue() + "x")
             }
@@ -164,7 +164,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
     fn FillSheets(self) void {
         self.SheetsGroup().Clear()
         if self.Project().Flats().Size() == 0 {
-            self.SheetsGroup().AddRow(sinty.NewActionRow(i18n.Tr("No Drawings"), i18n.Tr("Add a blank sheet or start from a template")).AsWidget())
+            self.SheetsGroup().AddRow(sinty.NewActionRow(i18n.TrIn("singularity-atelier", "No Drawings"), i18n.TrIn("singularity-atelier", "Add a blank sheet or start from a template")).AsWidget())
             return
         }
         for sh in self.Project().Flats().Items() {
@@ -186,7 +186,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
             const more = sit.NewButtonFromIconName("view-more-symbolic")
             more.AddCssClass("flat")
             more.SetValign(sit.Align.Center)
-            more.SetTooltipText(i18n.Tr("Drawing Options"))
+            more.SetTooltipText(i18n.TrIn("singularity-atelier", "Drawing Options"))
             const owner2 = self.Clone()
             const s3 = s.Clone()
             discard more.OnClicked(fn() void capture($owner2, more, $s3) {
@@ -214,16 +214,16 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
         const m = sinty.NewContextMenu(anchor)
         const owner2 = self.Clone()
         const sh3 = sh.Clone()
-        m.AddItem(i18n.Tr("Rename"), "document-edit-symbolic", fn() void capture($owner2, $sh3) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Rename"), "document-edit-symbolic", fn() void capture($owner2, $sh3) {
             var body Option<sit.Box> = .None
             const e = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
             const sc = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
-            var result sit.Box = unported("", "no empty value for Sit.Box")
+            var result sit.Box = sit.NewBox(sit.Orientation.Vertical, 0)
             const owner = owner2.Clone()
             const e2 = e.Clone()
             const sh2 = sh3.Clone()
             const sc2 = sc.Clone()
-            const outcome = DialogsForm(values.Must(values.Must(owner2.base.base().GetRoot()).AsWindow()), i18n.Tr("Drawing"), i18n.Tr("Apply"), &result, NewConfirmedFunc(fn() void capture($owner, $e2, $sh2, $sc2) {
+            const outcome = DialogsForm(values.Must(values.Must(owner2.base.base().GetRoot()).AsWindow()), i18n.TrIn("singularity-atelier", "Drawing"), i18n.TrIn("singularity-atelier", "Apply"), &result, NewConfirmedFunc(fn() void capture($owner, $e2, $sh2, $sc2) {
                 owner.History().Checkpoint()
                 if cells.Strip(values.Must(e2.Get()).GetText()) != "" {
                     sh2.SetName(cells.Strip(values.Must(e2.Get()).GetText()))
@@ -234,17 +234,17 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
             }))
             body = .Some(result)
             const dlg = outcome
-            const g = sinty.NewPreferencesGroup(i18n.Tr("Drawing"))
-            e.Set(.Some(DialogsEntryRow(g, i18n.Tr("Name"), sh3.Name(), .None)))
-            sc.Set(.Some(DialogsSpinRow(g, i18n.Tr("Scale"), 0.1, 20.0, 0.05, sh3.ScaleMm(), 2, .Some(i18n.Tr("Millimetres of garment per drawing unit, used by dimensions")))))
+            const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Drawing"))
+            e.Set(.Some(DialogsEntryRow(g, i18n.TrIn("singularity-atelier", "Name"), sh3.Name(), .None)))
+            sc.Set(.Some(DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Scale"), 0.1, 20.0, 0.05, sh3.ScaleMm(), 2, .Some(i18n.TrIn("singularity-atelier", "Millimetres of garment per drawing unit, used by dimensions")))))
             values.Must(body).Append(g.AsWidget())
             dlg.OpenDialog()
         })
         const owner3 = self.Clone()
         const sh4 = sh.Clone()
-        m.AddItem(i18n.Tr("Duplicate"), "edit-copy-symbolic", fn() void capture($owner3, $sh4) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Duplicate"), "edit-copy-symbolic", fn() void capture($owner3, $sh4) {
             owner3.History().Checkpoint()
-            const c = NewFlatSheet(sh4.IdValue() + "-copy", sh4.Name() + " " + i18n.Tr("Copy"))
+            const c = NewFlatSheet(sh4.IdValue() + "-copy", sh4.Name() + " " + i18n.TrIn("singularity-atelier", "Copy"))
             while !owner3.Project().FindSheet(c.IdValue()).IsNull() {
                 c.SetIdValue(c.IdValue() + "x")
             }
@@ -260,7 +260,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
         m.AddSeparator()
         const owner4 = self.Clone()
         const sh5 = sh.Clone()
-        m.AddStyledItem(i18n.Tr("Delete"), "user-trash-symbolic", "destructive-action", fn() void capture($owner4, $sh5) {
+        m.AddStyledItem(i18n.TrIn("singularity-atelier", "Delete"), "user-trash-symbolic", "destructive-action", fn() void capture($owner4, $sh5) {
             owner4.History().Checkpoint()
             discard owner4.Project().Flats().Remove(sh5)
             if owner4.Canvas().Sheet().Same(sh5) {
@@ -276,12 +276,12 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
     fn FillToolOptions(self) void {
         DialogsClear(self.ToolOptions())
         if self.Canvas().Tool() == "stitch" {
-            const g = sinty.NewDescribedPreferencesGroup(i18n.Tr("Stitch Line"), i18n.Tr("Draw like the pen, press Enter to finish."))
+            const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Stitch Line"), i18n.TrIn("singularity-atelier", "Draw like the pen, press Enter to finish."))
             self.StitchRows(g, self.Canvas().Stitch(), NoFlatItem())
             self.ToolOptions().Append(g.AsWidget())
         } else {
             if self.Canvas().Tool() == "trim" {
-                const g = sinty.NewDescribedPreferencesGroup(i18n.Tr("Trims and Components"), i18n.Tr("Click on the drawing to place one."))
+                const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Trims and Components"), i18n.TrIn("singularity-atelier", "Click on the drawing to place one."))
                 var labels = cells.Texts()
                 var sel = 0
                 for i in range(0, Kinds().Size(), 1) {
@@ -290,7 +290,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                         sel = i
                     }
                 }
-                const d = DialogsChoiceRow(g, i18n.Tr("Component"), labels, sel)
+                const d = DialogsChoiceRow(g, i18n.TrIn("singularity-atelier", "Component"), labels, sel)
                 const owner = self.Clone()
                 const d2 = d.Clone()
                 discard d.OnNotify("selected", fn() void capture($owner, $d2) {
@@ -299,11 +299,11 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 })
                 const assetsValue = assets.AssetLibraryGetDefault().List(.Some("trim"), .None)
                 if assetsValue.Size() > 0 {
-                    var al = cells.TextsOf([i18n.Tr("None")])
+                    var al = cells.TextsOf([i18n.TrIn("singularity-atelier", "None")])
                     for a in assetsValue.Items() {
                         al.Add(a.Name())
                     }
-                    const ad = DialogsChoiceRow(g, i18n.Tr("From Library"), al, 0)
+                    const ad = DialogsChoiceRow(g, i18n.TrIn("singularity-atelier", "From Library"), al, 0)
                     const owner2 = self.Clone()
                     const ad2 = ad.Clone()
                     const assetsValue2 = assetsValue.Clone()
@@ -326,7 +326,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 sel = i
             }
         }
-        const kd = DialogsChoiceRow(g, i18n.Tr("Stitch"), labels, sel)
+        const kd = DialogsChoiceRow(g, i18n.TrIn("singularity-atelier", "Stitch"), labels, sel)
         const item2 = item.Clone()
         const owner = self.Clone()
         const st2 = st.Clone()
@@ -339,35 +339,35 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
             st2.SetKind(kinds2.At(values.IntOfU32(kd2.Selected())))
             owner.Touch()
         })
-        const pitch = DialogsSpinRow(g, i18n.Tr("Stitch Length"), 0.5, 20.0, 0.5, st.Pitch(), 1, .None)
+        const pitch = DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Stitch Length"), 0.5, 20.0, 0.5, st.Pitch(), 1, .None)
         const st3 = st.Clone()
         const owner2 = self.Clone()
         discard pitch.OnValueChanged(fn() void capture($st3, pitch, $owner2) {
             st3.SetPitch(pitch.GetValue())
             owner2.Touch()
         })
-        const gap = DialogsSpinRow(g, i18n.Tr("Needle Gap"), 0.5, 30.0, 0.5, st.Gap(), 1, .None)
+        const gap = DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Needle Gap"), 0.5, 30.0, 0.5, st.Gap(), 1, .None)
         const st4 = st.Clone()
         const owner3 = self.Clone()
         discard gap.OnValueChanged(fn() void capture($st4, gap, $owner3) {
             st4.SetGap(gap.GetValue())
             owner3.Touch()
         })
-        const off = DialogsSpinRow(g, i18n.Tr("Distance from Edge"), -30.0, 30.0, 0.5, st.Offset(), 1, .None)
+        const off = DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Distance from Edge"), -30.0, 30.0, 0.5, st.Offset(), 1, .None)
         const st5 = st.Clone()
         const owner4 = self.Clone()
         discard off.OnValueChanged(fn() void capture($st5, off, $owner4) {
             st5.SetOffset(off.GetValue())
             owner4.Touch()
         })
-        const w = DialogsSpinRow(g, i18n.Tr("Width"), 0.5, 20.0, 0.5, st.Width(), 1, .Some(i18n.Tr("Zigzag, overlock and zipper")))
+        const w = DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Width"), 0.5, 20.0, 0.5, st.Width(), 1, .Some(i18n.TrIn("singularity-atelier", "Zigzag, overlock and zipper")))
         const st6 = st.Clone()
         const owner5 = self.Clone()
         discard w.OnValueChanged(fn() void capture($st6, w, $owner5) {
             st6.SetWidth(w.GetValue())
             owner5.Touch()
         })
-        const slot = self.SlotRow(g, i18n.Tr("Thread Colour"), st.ColorSlot(), false)
+        const slot = self.SlotRow(g, i18n.TrIn("singularity-atelier", "Thread Colour"), st.ColorSlot(), false)
         const st7 = st.Clone()
         const owner6 = self.Clone()
         const slot2 = slot.Clone()
@@ -380,7 +380,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
     fn SlotRow(self, g sinty.PreferencesGroup, title String, current String, allowNone bool) Choice {
         var labels = cells.Texts()
         if allowNone {
-            labels.Add(i18n.Tr("None"))
+            labels.Add(i18n.TrIn("singularity-atelier", "None"))
         }
         var sel = 0
         for i in range(0, self.Project().Slots().Size(), 1) {
@@ -402,15 +402,15 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
         if self.Canvas().Sheet().IsNull() || self.Canvas().Selection().Size() != 1 return
         const it = self.Canvas().Sheet().Find(self.Canvas().Selection().Keys().At(0))
         if it.IsNull() return
-        const g = sinty.NewPreferencesGroup(it.Name() if it.Name() != "" else i18n.Tr("Selection"))
-        const name = DialogsEntryRow(g, i18n.Tr("Name"), it.Name(), .None)
+        const g = sinty.NewPreferencesGroup(it.Name() if it.Name() != "" else i18n.TrIn("singularity-atelier", "Selection"))
+        const name = DialogsEntryRow(g, i18n.TrIn("singularity-atelier", "Name"), it.Name(), .None)
         const it2 = it.Clone()
         discard name.OnChanged(fn() void capture($it2, name) {
             it2.SetName(name.GetText())
         })
         const subject = it.Kind()
         if subject == FlatItemKind.Shape {
-            const fill = self.SlotRow(g, i18n.Tr("Fill"), it.FillSlot(), true)
+            const fill = self.SlotRow(g, i18n.TrIn("singularity-atelier", "Fill"), it.FillSlot(), true)
             const owner = self.Clone()
             const it3 = it.Clone()
             const fill2 = fill.Clone()
@@ -419,7 +419,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 it3.SetFillSlot("" if fill2.Selected() == 0 else owner.Project().Slots().At(values.IntOfU32(fill2.Selected()) - 1))
                 owner.Touch()
             })
-            const line = self.SlotRow(g, i18n.Tr("Line Colour"), it.LineSlot(), false)
+            const line = self.SlotRow(g, i18n.TrIn("singularity-atelier", "Line Colour"), it.LineSlot(), false)
             const it4 = it.Clone()
             const owner2 = self.Clone()
             const line2 = line.Clone()
@@ -427,21 +427,21 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 it4.SetLineSlot(owner2.Project().Slots().At(values.IntOfU32(line2.Selected())))
                 owner2.Touch()
             })
-            const lw = DialogsSpinRow(g, i18n.Tr("Line Width"), 0.0, 6.0, 0.1, it.LineWidth(), 1, .None)
+            const lw = DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Line Width"), 0.0, 6.0, 0.1, it.LineWidth(), 1, .None)
             const it5 = it.Clone()
             const owner3 = self.Clone()
             discard lw.OnValueChanged(fn() void capture($it5, lw, $owner3) {
                 it5.SetLineWidth(lw.GetValue())
                 owner3.Touch()
             })
-            const dashed = DialogsSwitchRow(g, i18n.Tr("Dashed"), it.Dashed(), .None)
+            const dashed = DialogsSwitchRow(g, i18n.TrIn("singularity-atelier", "Dashed"), it.Dashed(), .None)
             const it6 = it.Clone()
             const owner4 = self.Clone()
             discard dashed.OnNotify("active", fn() void capture($it6, dashed, $owner4) {
                 it6.SetDashed(dashed.GetActive())
                 owner4.Touch()
             })
-            const mirror = DialogsSwitchRow(g, i18n.Tr("Mirror on the Centre Line"), it.Mirror(), .None)
+            const mirror = DialogsSwitchRow(g, i18n.TrIn("singularity-atelier", "Mirror on the Centre Line"), it.Mirror(), .None)
             const owner5 = self.Clone()
             const it7 = it.Clone()
             discard mirror.OnNotify("active", fn() void capture($owner5, $it7, mirror) {
@@ -450,12 +450,12 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 owner5.Touch()
             })
             self.Inspector().Append(g.AsWidget())
-            const sg = sinty.NewPreferencesGroup(i18n.Tr("Stitching"))
+            const sg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Stitching"))
             self.StitchRows(sg, it.Stitch(), it)
             self.Inspector().Append(sg.AsWidget())
             const fabrics = assets.AssetLibraryGetDefault().List(.Some("fabric"), .None)
-            const fg = sinty.NewPreferencesGroup(i18n.Tr("Fabric and Print"))
-            var fl = cells.TextsOf([i18n.Tr("Plain Colour")])
+            const fg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Fabric and Print"))
+            var fl = cells.TextsOf([i18n.TrIn("singularity-atelier", "Plain Colour")])
             var fsel = 0
             for i in range(0, fabrics.Size(), 1) {
                 fl.Add(fabrics.At(i).Name())
@@ -463,7 +463,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                     fsel = i + 1
                 }
             }
-            const fd = DialogsChoiceRow(fg, i18n.Tr("Fill With"), fl, fsel)
+            const fd = DialogsChoiceRow(fg, i18n.TrIn("singularity-atelier", "Fill With"), fl, fsel)
             const owner6 = self.Clone()
             const it8 = it.Clone()
             const fd2 = fd.Clone()
@@ -473,14 +473,14 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 it8.SetFabricId(fabrics2.At(values.IntOfU32(fd2.Selected()) - 1).IdValue() if fd2.Selected() > 0 else "")
                 owner6.Touch()
             })
-            const sc = DialogsSpinRow(fg, i18n.Tr("Print Scale"), 0.05, 20.0, 0.05, it.PatternScale(), 2, .None)
+            const sc = DialogsSpinRow(fg, i18n.TrIn("singularity-atelier", "Print Scale"), 0.05, 20.0, 0.05, it.PatternScale(), 2, .None)
             const it9 = it.Clone()
             const owner7 = self.Clone()
             discard sc.OnValueChanged(fn() void capture($it9, sc, $owner7) {
                 it9.SetPatternScale(sc.GetValue())
                 owner7.Touch()
             })
-            const ang = DialogsSpinRow(fg, i18n.Tr("Print Angle"), -180.0, 180.0, 5.0, it.PatternAngle(), 0, .None)
+            const ang = DialogsSpinRow(fg, i18n.TrIn("singularity-atelier", "Print Angle"), -180.0, 180.0, 5.0, it.PatternAngle(), 0, .None)
             const it10 = it.Clone()
             const owner8 = self.Clone()
             discard ang.OnValueChanged(fn() void capture($it10, ang, $owner8) {
@@ -488,7 +488,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 owner8.Touch()
             })
             if fabrics.Size() == 0 {
-                fg.SetDescription(i18n.Tr("Add fabrics in the Tech Pack library to fill shapes with them."))
+                fg.SetDescription(i18n.TrIn("singularity-atelier", "Add fabrics in the Tech Pack library to fill shapes with them."))
             }
             self.Inspector().Append(fg.AsWidget())
             return
@@ -502,7 +502,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                     sel = i
                 }
             }
-            const d = DialogsChoiceRow(g, i18n.Tr("Component"), labels, sel)
+            const d = DialogsChoiceRow(g, i18n.TrIn("singularity-atelier", "Component"), labels, sel)
             const it3 = it.Clone()
             const d2 = d.Clone()
             const owner = self.Clone()
@@ -510,21 +510,21 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 it3.SetTrim(Kinds().At(values.IntOfU32(d2.Selected())))
                 owner.Touch()
             })
-            const size = DialogsSpinRow(g, i18n.Tr("Size"), 1.0, 400.0, 0.5, it.Size(), 1, .None)
+            const size = DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Size"), 1.0, 400.0, 0.5, it.Size(), 1, .None)
             const it4 = it.Clone()
             const owner2 = self.Clone()
             discard size.OnValueChanged(fn() void capture($it4, size, $owner2) {
                 it4.SetSize(size.GetValue())
                 owner2.Touch()
             })
-            const rot = DialogsSpinRow(g, i18n.Tr("Rotation"), -180.0, 180.0, 5.0, it.Rotation(), 0, .None)
+            const rot = DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Rotation"), -180.0, 180.0, 5.0, it.Rotation(), 0, .None)
             const it5 = it.Clone()
             const owner3 = self.Clone()
             discard rot.OnValueChanged(fn() void capture($it5, rot, $owner3) {
                 it5.SetRotation(rot.GetValue())
                 owner3.Touch()
             })
-            const fill = self.SlotRow(g, i18n.Tr("Colour"), it.FillSlot(), false)
+            const fill = self.SlotRow(g, i18n.TrIn("singularity-atelier", "Colour"), it.FillSlot(), false)
             const it6 = it.Clone()
             const owner4 = self.Clone()
             const fill2 = fill.Clone()
@@ -532,7 +532,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 it6.SetFillSlot(owner4.Project().Slots().At(values.IntOfU32(fill2.Selected())))
                 owner4.Touch()
             })
-            const mirror = DialogsSwitchRow(g, i18n.Tr("Mirror on the Centre Line"), it.Mirror(), .None)
+            const mirror = DialogsSwitchRow(g, i18n.TrIn("singularity-atelier", "Mirror on the Centre Line"), it.Mirror(), .None)
             const it7 = it.Clone()
             const owner5 = self.Clone()
             discard mirror.OnNotify("active", fn() void capture($it7, mirror, $owner5) {
@@ -541,38 +541,38 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
             })
         }
         if subject == FlatItemKind.Callout {
-            const num = DialogsSpinRow(g, i18n.Tr("Number"), 1.0, 999.0, 1.0, f64.From(it.Number()), 0, .None)
+            const num = DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Number"), 1.0, 999.0, 1.0, f64.From(it.Number()), 0, .None)
             const it3 = it.Clone()
             const owner = self.Clone()
             discard num.OnValueChanged(fn() void capture($it3, num, $owner) {
                 it3.SetNumber(values.IntOfF64(num.GetValue()))
                 owner.Touch()
             })
-            const text = DialogsEntryRow(g, i18n.Tr("Text"), it.Text(), .None)
+            const text = DialogsEntryRow(g, i18n.TrIn("singularity-atelier", "Text"), it.Text(), .None)
             const it4 = it.Clone()
             const owner2 = self.Clone()
             discard text.OnChanged(fn() void capture($it4, text, $owner2) {
                 it4.SetText(text.GetText())
                 owner2.Canvas().base.base().QueueDraw()
             })
-            var links = cells.TextsOf([i18n.Tr("None")])
+            var links = cells.TextsOf([i18n.TrIn("singularity-atelier", "None")])
             const ids = values.NewVar<cells.List<String>>(cells.TextsOf([""]), fn(value cells.List<String>) cells.List<String> { value.Clone() })
             var sel = 0
             for b in self.Project().Techpack().Bom().Items() {
-                links.Add(i18n.Fill1(i18n.Tr("Material: %s"), b.Name()))
+                links.Add(i18n.Fill1(i18n.TrIn("singularity-atelier", "Material: %s"), b.Name()))
                 ids.Get().Add(b.IdValue())
                 if b.IdValue() == it.Link() {
                     sel = ids.Get().Size() - 1
                 }
             }
-            const link = DialogsChoiceRow(g, i18n.Tr("Linked To"), links, sel)
+            const link = DialogsChoiceRow(g, i18n.TrIn("singularity-atelier", "Linked To"), links, sel)
             const it5 = it.Clone()
             const ids2 = ids.Clone()
             const link2 = link.Clone()
             discard link.OnNotify("selected", fn() void capture($it5, $ids2, $link2) {
                 it5.SetLink(ids2.Get().At(values.IntOfU32(link2.Selected())))
             })
-            var ops = cells.TextsOf([i18n.Tr("None")])
+            var ops = cells.TextsOf([i18n.TrIn("singularity-atelier", "None")])
             var osel = 0
             for i in range(0, self.Project().Techpack().Operations().Size(), 1) {
                 const o = self.Project().Techpack().Operations().At(i)
@@ -581,7 +581,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                     osel = i + 1
                 }
             }
-            const opd = DialogsChoiceRow(g, i18n.Tr("Construction Step"), ops, osel)
+            const opd = DialogsChoiceRow(g, i18n.TrIn("singularity-atelier", "Construction Step"), ops, osel)
             const owner3 = self.Clone()
             const it6 = it.Clone()
             const opd2 = opd.Clone()
@@ -598,21 +598,21 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
             })
         }
         if subject == FlatItemKind.Dimension {
-            const text = DialogsEntryRow(g, i18n.Tr("Label"), it.Text(), .Some(i18n.Tr("Empty shows the measured length")))
+            const text = DialogsEntryRow(g, i18n.TrIn("singularity-atelier", "Label"), it.Text(), .Some(i18n.TrIn("singularity-atelier", "Empty shows the measured length")))
             const it3 = it.Clone()
             const owner = self.Clone()
             discard text.OnChanged(fn() void capture($it3, text, $owner) {
                 it3.SetText(text.GetText())
                 owner.Canvas().base.base().QueueDraw()
             })
-            const off = DialogsSpinRow(g, i18n.Tr("Offset"), -200.0, 200.0, 1.0, it.Offset(), 0, .None)
+            const off = DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Offset"), -200.0, 200.0, 1.0, it.Offset(), 0, .None)
             const it4 = it.Clone()
             const owner2 = self.Clone()
             discard off.OnValueChanged(fn() void capture($it4, off, $owner2) {
                 it4.SetOffset(off.GetValue())
                 owner2.Canvas().base.base().QueueDraw()
             })
-            var codes = cells.TextsOf([i18n.Tr("None")])
+            var codes = cells.TextsOf([i18n.TrIn("singularity-atelier", "None")])
             var sel = 0
             for p in self.Project().Techpack().Poms().Items() {
                 codes.Add(p.Code() + " " + p.Description())
@@ -620,7 +620,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                     sel = codes.Size() - 1
                 }
             }
-            const pom = DialogsChoiceRow(g, i18n.Tr("Point of Measure"), codes, sel)
+            const pom = DialogsChoiceRow(g, i18n.TrIn("singularity-atelier", "Point of Measure"), codes, sel)
             const it5 = it.Clone()
             const pom2 = pom.Clone()
             const owner3 = self.Clone()
@@ -629,17 +629,17 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 owner3.Canvas().base.base().QueueDraw()
             })
             const len = it.MeasuredLength(0.0) * self.Canvas().Sheet().ScaleMm()
-            g.AddRow(sinty.NewActionRow(i18n.Tr("Measured"), FlatRendererFormatLength(len)).AsWidget())
+            g.AddRow(sinty.NewActionRow(i18n.TrIn("singularity-atelier", "Measured"), FlatRendererFormatLength(len)).AsWidget())
         }
         if subject == FlatItemKind.Text {
-            const text = DialogsEntryRow(g, i18n.Tr("Text"), it.Text(), .None)
+            const text = DialogsEntryRow(g, i18n.TrIn("singularity-atelier", "Text"), it.Text(), .None)
             const it3 = it.Clone()
             const owner = self.Clone()
             discard text.OnChanged(fn() void capture($it3, text, $owner) {
                 it3.SetText(text.GetText())
                 owner.Canvas().base.base().QueueDraw()
             })
-            const size = DialogsSpinRow(g, i18n.Tr("Size"), 4.0, 72.0, 1.0, it.Size(), 0, .None)
+            const size = DialogsSpinRow(g, i18n.TrIn("singularity-atelier", "Size"), 4.0, 72.0, 1.0, it.Size(), 0, .None)
             const it4 = it.Clone()
             const owner2 = self.Clone()
             discard size.OnValueChanged(fn() void capture($it4, size, $owner2) {
@@ -653,16 +653,16 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
     fn FillColorways(self) void {
         DialogsClear(self.ColorwaysBox())
         const cw = self.Project().Colorway()
-        const g = sinty.NewPreferencesGroup(i18n.Tr("Colorways"))
+        const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Colorways"))
         const owner = self.Clone()
         const cw2 = cw.Clone()
-        discard DialogsHeaderButton(g, i18n.Tr("Duplicate"), NewConfirmedFunc(fn() void capture($owner, $cw2) {
+        discard DialogsHeaderButton(g, i18n.TrIn("singularity-atelier", "Duplicate"), NewConfirmedFunc(fn() void capture($owner, $cw2) {
             owner.History().Checkpoint()
             var n = owner.Project().Colorways().Size() + 1
-            var nm = i18n.Fill1(i18n.Tr("Colorway %d"), format.I32(n))
+            var nm = i18n.Fill1(i18n.TrIn("singularity-atelier", "Colorway %d"), format.I32(n))
             while !owner.Project().FindColorway(nm).IsNull() {
                 n += 1
-                nm = i18n.Fill1(i18n.Tr("Colorway %d"), format.I32(n))
+                nm = i18n.Fill1(i18n.TrIn("singularity-atelier", "Colorway %d"), format.I32(n))
             }
             owner.Project().Colorways().Add(cw2.Copy(nm))
             owner.Project().SetActiveColorway(strings.Copy(nm))
@@ -677,7 +677,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 active = i
             }
         }
-        const pickCw = DialogsChoiceRow(g, i18n.Tr("Shown"), names, active)
+        const pickCw = DialogsChoiceRow(g, i18n.TrIn("singularity-atelier", "Shown"), names, active)
         const owner3 = self.Clone()
         const pickCw2 = pickCw.Clone()
         discard pickCw.OnNotify("selected", fn() void capture($owner3, $pickCw2) {
@@ -700,14 +700,14 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                 var oog = false
                 discard ColorManagerSoftProof(cref.Color(), .Some(self.Canvas().ProofProfile()), &oog)
                 if oog {
-                    sub = .Some(i18n.Fill1(i18n.Tr("%s, outside the printable range"), cells.Or(sub, "")))
+                    sub = .Some(i18n.Fill1(i18n.TrIn("singularity-atelier", "%s, outside the printable range"), cells.Or(sub, "")))
                 }
             }
             const row = sinty.NewActionRow(sl, cells.OrEmpty(sub))
             const book = sit.NewButtonFromIconName("atelier-colorway-symbolic")
             book.AddCssClass("flat")
             book.SetValign(sit.Align.Center)
-            book.SetTooltipText(i18n.Tr("Choose from a Colour Book"))
+            book.SetTooltipText(i18n.TrIn("singularity-atelier", "Choose from a Colour Book"))
             const owner4 = self.Clone()
             const cw3 = cw.Clone()
             const sl2 = strings.Copy(sl)
@@ -732,7 +732,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
         }
         const profiles = ColorManagerSystemProfiles()
         if ColorManagerAvailable() && profiles.Size() > 0 {
-            var pl = cells.TextsOf([i18n.Tr("Screen Colours")])
+            var pl = cells.TextsOf([i18n.TrIn("singularity-atelier", "Screen Colours")])
             var psel = 0
             for i in range(0, profiles.Size(), 1) {
                 pl.Add(values.BaseName(profiles.At(i)))
@@ -740,7 +740,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                     psel = i + 1
                 }
             }
-            const proof = DialogsChoiceRow(g, i18n.Tr("Proof For"), pl, psel)
+            const proof = DialogsChoiceRow(g, i18n.TrIn("singularity-atelier", "Proof For"), pl, psel)
             const owner5 = self.Clone()
             const proof2 = proof.Clone()
             const profiles2 = profiles.Clone()
@@ -756,14 +756,14 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
         }
         const owner5 = self.Clone()
         const cw4 = cw.Clone()
-        discard DialogsButtonRow(g, i18n.Tr("Rename Colorway"), .Some(cw.Name()), i18n.Tr("Rename"), NewConfirmedFunc(fn() void capture($owner5, $cw4) {
+        discard DialogsButtonRow(g, i18n.TrIn("singularity-atelier", "Rename Colorway"), .Some(cw.Name()), i18n.TrIn("singularity-atelier", "Rename"), NewConfirmedFunc(fn() void capture($owner5, $cw4) {
             var body Option<sit.Box> = .None
             const e = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
-            var result sit.Box = unported("", "no empty value for Sit.Box")
+            var result sit.Box = sit.NewBox(sit.Orientation.Vertical, 0)
             const e2 = e.Clone()
             const owner4 = owner5.Clone()
             const cw3 = cw4.Clone()
-            const outcome = DialogsForm(values.Must(values.Must(owner5.base.base().GetRoot()).AsWindow()), i18n.Tr("Rename Colorway"), i18n.Tr("Rename"), &result, NewConfirmedFunc(fn() void capture($e2, $owner4, $cw3) {
+            const outcome = DialogsForm(values.Must(values.Must(owner5.base.base().GetRoot()).AsWindow()), i18n.TrIn("singularity-atelier", "Rename Colorway"), i18n.TrIn("singularity-atelier", "Rename"), &result, NewConfirmedFunc(fn() void capture($e2, $owner4, $cw3) {
                 const nm = cells.Strip(values.Must(e2.Get()).GetText())
                 if nm == "" || !owner4.Project().FindColorway(nm).IsNull() return
                 owner4.History().Checkpoint()
@@ -780,14 +780,14 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
             }))
             body = .Some(result)
             const dlg = outcome
-            const gg = sinty.NewPreferencesGroup(i18n.Tr("Colorway"))
-            e.Set(.Some(DialogsEntryRow(gg, i18n.Tr("Name"), cw4.Name(), .None)))
+            const gg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Colorway"))
+            e.Set(.Some(DialogsEntryRow(gg, i18n.TrIn("singularity-atelier", "Name"), cw4.Name(), .None)))
             values.Must(body).Append(gg.AsWidget())
             dlg.OpenDialog()
         }))
         if self.Project().Colorways().Size() > 1 {
-            const del = sinty.NewConfirmRow(i18n.Tr("Delete Colorway"), cw.Name(), "")
-            del.SetConfirmLabel(i18n.Tr("Delete"))
+            const del = sinty.NewConfirmRow(i18n.TrIn("singularity-atelier", "Delete Colorway"), cw.Name(), "")
+            del.SetConfirmLabel(i18n.TrIn("singularity-atelier", "Delete"))
             const owner7 = self.Clone()
             const cw5 = cw.Clone()
             discard del.OnConfirmed(fn() void capture($owner7, $cw5) {
@@ -817,11 +817,11 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
         box.SetMarginBottom(8)
         const books = cells.Handles<ColorBook>()
         books.Add(ColorBookTextile())
-        const lib = NewColorBook(i18n.Tr("Library"))
+        const lib = NewColorBook(i18n.TrIn("singularity-atelier", "Library"))
         for a in assets.AssetLibraryGetDefault().List(.Some("color"), .None).Items() {
             const c = NewColorRef(RgbaParse(.Some(a.GetField("color", "")), NewRgba(0.0, 0.0, 0.0, 1.0)), a.Name())
             c.SetCode(a.GetField("code", ""))
-            c.SetBook(a.GetField("book", i18n.Tr("Library")))
+            c.SetBook(a.GetField("book", i18n.TrIn("singularity-atelier", "Library")))
             lib.Colors().Add(c.Clone())
         }
         if lib.Colors().Size() > 0 {

@@ -162,7 +162,7 @@ fn DialogsForm(parent sit.Window, title String, actionValue String, &body sit.Bo
     buttons.SetHalign(sit.Align.End)
     buttons.SetMarginEnd(18)
     buttons.SetMarginBottom(18)
-    buttons.Append(dlg.AddCancelButton(i18n.Tr("Cancel")))
+    buttons.Append(dlg.AddCancelButton(i18n.TrIn("singularity-atelier", "Cancel")))
     const ok = sit.NewButtonWithLabel(actionValue)
     ok.AddCssClass("suggested-action")
     const done2 = done.Clone()
@@ -312,14 +312,13 @@ fn fieldRowFields() fieldRowData {
     }
 }
 
-fn freshFieldRow() FieldRow {
-    const base = unported("ui_dialogs.vala", "base widget Singularity.Widgets.EntryRow")
+fn freshFieldRow(title String) FieldRow {
+    const base = sinty.NewEntryRow(title, "")
     FieldRow { native = .Some(base) cell = cells.NewCell(fieldRowFields()) }
 }
 
 fn NewFieldRow(title String) FieldRow {
-    const made = freshFieldRow()
-    unported("188", "base constructor")
+    const made = freshFieldRow(title)
     made
 }
 

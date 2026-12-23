@@ -243,7 +243,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
 
     fn Build(self) void {
         self.SetPalette(NewToolPalette())
-        const list = values.GridOf<String>(cells.TextsOf(["brush", "atelier-brush-symbolic", i18n.Tr("Brush (B)"), "eraser", "atelier-eraser-symbolic", i18n.Tr("Eraser (E)"), "select", "atelier-lasso-symbolic", i18n.Tr("Select and Transform (V)"), "edit", "atelier-pen-symbolic", i18n.Tr("Edit Strokes"), "liquify", "atelier-transform-symbolic", i18n.Tr("Liquify"), "fill", "atelier-bucket-symbolic", i18n.Tr("Fill (G)"), "gradient", "atelier-fill-symbolic", i18n.Tr("Gradient"), "picker", "atelier-picker-symbolic", i18n.Tr("Pick Colour"), "guide", "atelier-ruler-symbolic", i18n.Tr("Move Guides"), "tape", "atelier-tape-symbolic", i18n.Tr("Tape Drawing")]), 3)
+        const list = values.GridOf<String>(cells.TextsOf(["brush", "atelier-brush-symbolic", i18n.TrIn("singularity-atelier", "Brush (B)"), "eraser", "atelier-eraser-symbolic", i18n.TrIn("singularity-atelier", "Eraser (E)"), "select", "atelier-lasso-symbolic", i18n.TrIn("singularity-atelier", "Select and Transform (V)"), "edit", "atelier-pen-symbolic", i18n.TrIn("singularity-atelier", "Edit Strokes"), "liquify", "atelier-transform-symbolic", i18n.TrIn("singularity-atelier", "Liquify"), "fill", "atelier-bucket-symbolic", i18n.TrIn("singularity-atelier", "Fill (G)"), "gradient", "atelier-fill-symbolic", i18n.TrIn("singularity-atelier", "Gradient"), "picker", "atelier-picker-symbolic", i18n.TrIn("singularity-atelier", "Pick Colour"), "guide", "atelier-ruler-symbolic", i18n.TrIn("singularity-atelier", "Move Guides"), "tape", "atelier-tape-symbolic", i18n.TrIn("singularity-atelier", "Tape Drawing")]), 3)
         var i = 0
         while i < list.Rows() {
             discard self.Palette().AddTool(list.At(i, 0), list.At(i, 1), list.At(i, 2))
@@ -255,8 +255,8 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
             owner.Canvas().SetTool(strings.Copy(id))
             owner.Canvas().base.base().QueueDraw()
         })
-        const cg = sinty.NewPreferencesGroup(i18n.Tr("Colour"))
-        const crow = sinty.NewActionRow(i18n.Tr("Stroke and Fill"), "")
+        const cg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Colour"))
+        const crow = sinty.NewActionRow(i18n.TrIn("singularity-atelier", "Stroke and Fill"), "")
         self.SetColorBtn(sinty.NewColorPickerButton(DialogsToGdk(self.Canvas().Color())))
         self.ColorBtn().Button.SetValign(sit.Align.Center)
         const owner2 = self.Clone()
@@ -269,7 +269,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         })
         crow.AddSuffix(self.ColorBtn().Button)
         cg.AddRow(crow.AsWidget())
-        const crow2 = sinty.NewActionRow(i18n.Tr("Gradient End"), "")
+        const crow2 = sinty.NewActionRow(i18n.TrIn("singularity-atelier", "Gradient End"), "")
         self.SetColor2Btn(sinty.NewColorPickerButton(DialogsToGdk(self.Canvas().Color2())))
         self.Color2Btn().Button.SetValign(sit.Align.Center)
         const owner3 = self.Clone()
@@ -278,7 +278,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         })
         crow2.AddSuffix(self.Color2Btn().Button)
         cg.AddRow(crow2.AsWidget())
-        const radial = DialogsSwitchRow(cg, i18n.Tr("Radial Gradient"), false, .None)
+        const radial = DialogsSwitchRow(cg, i18n.TrIn("singularity-atelier", "Radial Gradient"), false, .None)
         const owner4 = self.Clone()
         discard radial.OnNotify("active", fn() void capture($owner4, radial) {
             owner4.Canvas().SetRadialGradient(radial.GetActive())
@@ -294,46 +294,46 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         swScroll.SetChild(self.Swatches())
         cg.AddRow(swScroll)
         self.base.base().Append(cg.AsWidget())
-        self.SetBrushesGroup(sinty.NewPreferencesGroup(i18n.Tr("Brushes")))
+        self.SetBrushesGroup(sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Brushes")))
         self.base.base().Append(self.BrushesGroup().AsWidget())
-        const bg = sinty.NewPreferencesGroup(i18n.Tr("Stroke"))
-        self.SetSizeSpin(DialogsSpinRow(bg, i18n.Tr("Size"), 0.2, 400.0, 0.2, self.Canvas().Brush().Size(), 1, .None))
+        const bg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Stroke"))
+        self.SetSizeSpin(DialogsSpinRow(bg, i18n.TrIn("singularity-atelier", "Size"), 0.2, 400.0, 0.2, self.Canvas().Brush().Size(), 1, .None))
         const owner5 = self.Clone()
         discard self.SizeSpin().OnValueChanged(fn() void capture($owner5) {
             owner5.Canvas().Brush().SetSize(owner5.SizeSpin().GetValue())
             owner5.Canvas().Brush().SetMinSize(numeric.Min(owner5.Canvas().Brush().MinSize(), owner5.Canvas().Brush().Size()))
         })
-        self.SetOpacitySpin(DialogsSpinRow(bg, i18n.Tr("Opacity"), 1.0, 100.0, 1.0, self.Canvas().Brush().Opacity() * 100.0, 0, .None))
+        self.SetOpacitySpin(DialogsSpinRow(bg, i18n.TrIn("singularity-atelier", "Opacity"), 1.0, 100.0, 1.0, self.Canvas().Brush().Opacity() * 100.0, 0, .None))
         const owner6 = self.Clone()
         discard self.OpacitySpin().OnValueChanged(fn() void capture($owner6) {
             owner6.Canvas().Brush().SetOpacity(owner6.OpacitySpin().GetValue() / 100.0)
         })
-        const stab = DialogsSpinRow(bg, i18n.Tr("Stabilizer"), 0.0, 95.0, 5.0, self.Canvas().Stabilizer() * 100.0, 0, .None)
+        const stab = DialogsSpinRow(bg, i18n.TrIn("singularity-atelier", "Stabilizer"), 0.0, 95.0, 5.0, self.Canvas().Stabilizer() * 100.0, 0, .None)
         const owner7 = self.Clone()
         discard stab.OnValueChanged(fn() void capture($owner7, stab) {
             owner7.Canvas().SetStabilizer(stab.GetValue() / 100.0)
         })
-        const hold = DialogsSwitchRow(bg, i18n.Tr("Hold to Straighten"), self.Canvas().HoldToShape(), .Some(i18n.Tr("Keep the pen still to get a line, arc or ellipse")))
+        const hold = DialogsSwitchRow(bg, i18n.TrIn("singularity-atelier", "Hold to Straighten"), self.Canvas().HoldToShape(), .Some(i18n.TrIn("singularity-atelier", "Keep the pen still to get a line, arc or ellipse")))
         const owner8 = self.Clone()
         discard hold.OnNotify("active", fn() void capture($owner8, hold) {
             owner8.Canvas().SetHoldToShape(hold.GetActive())
         })
-        const pred = DialogsSwitchRow(bg, i18n.Tr("Predictive Stroke"), self.Canvas().Predictive(), .Some(i18n.Tr("Smooth curves when the pen is lifted")))
+        const pred = DialogsSwitchRow(bg, i18n.TrIn("singularity-atelier", "Predictive Stroke"), self.Canvas().Predictive(), .Some(i18n.TrIn("singularity-atelier", "Smooth curves when the pen is lifted")))
         const owner9 = self.Clone()
         discard pred.OnNotify("active", fn() void capture($owner9, pred) {
             owner9.Canvas().SetPredictive(pred.GetActive())
         })
-        const tilt = DialogsSpinRow(bg, i18n.Tr("Tilt Widens"), 0.0, 3.0, 0.1, self.Canvas().Brush().TiltSize(), 1, .None)
+        const tilt = DialogsSpinRow(bg, i18n.TrIn("singularity-atelier", "Tilt Widens"), 0.0, 3.0, 0.1, self.Canvas().Brush().TiltSize(), 1, .None)
         const owner10 = self.Clone()
         discard tilt.OnValueChanged(fn() void capture($owner10, tilt) {
             owner10.Canvas().Brush().SetTiltSize(tilt.GetValue())
         })
-        const speed = DialogsSpinRow(bg, i18n.Tr("Speed Thins"), 0.0, 1.0, 0.05, self.Canvas().Brush().VelocityThin(), 2, .None)
+        const speed = DialogsSpinRow(bg, i18n.TrIn("singularity-atelier", "Speed Thins"), 0.0, 1.0, 0.05, self.Canvas().Brush().VelocityThin(), 2, .None)
         const owner11 = self.Clone()
         discard speed.OnValueChanged(fn() void capture($owner11, speed) {
             owner11.Canvas().Brush().SetVelocityThin(speed.GetValue())
         })
-        const curveRow = sinty.NewActionRow(i18n.Tr("Pressure Response"), i18n.Tr("Drag the two handles"))
+        const curveRow = sinty.NewActionRow(i18n.TrIn("singularity-atelier", "Pressure Response"), i18n.TrIn("singularity-atelier", "Drag the two handles"))
         self.SetCurveEditor(NewCurveEditor(self.Canvas().Brush().PressureCurve()))
         self.CurveEditor().base().SetSizeRequest(96, 96)
         self.CurveEditor().base().SetValign(sit.Align.Center)
@@ -344,21 +344,21 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         curveRow.AddSuffix(self.CurveEditor().base())
         bg.AddRow(curveRow.AsWidget())
         self.base.base().Append(bg.AsWidget())
-        const gg = sinty.NewPreferencesGroup(i18n.Tr("Guides"))
+        const gg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Guides"))
         const g = self.Canvas().Project().Sketch().Guides()
-        const ruler = DialogsSwitchRow(gg, i18n.Tr("Ruler"), g.RulerOn(), .None)
+        const ruler = DialogsSwitchRow(gg, i18n.TrIn("singularity-atelier", "Ruler"), g.RulerOn(), .None)
         const owner13 = self.Clone()
         discard ruler.OnNotify("active", fn() void capture($owner13, ruler) {
             owner13.Canvas().Project().Sketch().Guides().SetRulerOn(ruler.GetActive())
             owner13.PlaceGuides()
         })
-        const ell = DialogsSwitchRow(gg, i18n.Tr("Ellipse"), g.EllipseOn(), .None)
+        const ell = DialogsSwitchRow(gg, i18n.TrIn("singularity-atelier", "Ellipse"), g.EllipseOn(), .None)
         const owner14 = self.Clone()
         discard ell.OnNotify("active", fn() void capture($owner14, ell) {
             owner14.Canvas().Project().Sketch().Guides().SetEllipseOn(ell.GetActive())
             owner14.PlaceGuides()
         })
-        const curve = DialogsSwitchRow(gg, i18n.Tr("French Curve"), g.CurveOn(), .None)
+        const curve = DialogsSwitchRow(gg, i18n.TrIn("singularity-atelier", "French Curve"), g.CurveOn(), .None)
         const owner15 = self.Clone()
         discard curve.OnNotify("active", fn() void capture($owner15, curve) {
             owner15.Canvas().Project().Sketch().Guides().SetCurveOn(curve.GetActive())
@@ -368,7 +368,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         for id in Ids().Items() {
             labels.Add(FrenchCurvesLabel(id))
         }
-        const tmpl = DialogsChoiceRow(gg, i18n.Tr("Curve"), labels, 0)
+        const tmpl = DialogsChoiceRow(gg, i18n.TrIn("singularity-atelier", "Curve"), labels, 0)
         const owner16 = self.Clone()
         const tmpl2 = tmpl.Clone()
         discard tmpl.OnNotify("selected", fn() void capture($owner16, $tmpl2) {
@@ -376,7 +376,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
             owner16.Canvas().base.base().QueueDraw()
         })
         const owner17 = self.Clone()
-        discard DialogsButtonRow(gg, i18n.Tr("Curve from Selection"), .Some(i18n.Tr("Use the selected stroke as a free-form guide")), i18n.Tr("Use"), NewConfirmedFunc(fn() void capture($owner17, curve) {
+        discard DialogsButtonRow(gg, i18n.TrIn("singularity-atelier", "Curve from Selection"), .Some(i18n.TrIn("singularity-atelier", "Use the selected stroke as a free-form guide")), i18n.TrIn("singularity-atelier", "Use"), NewConfirmedFunc(fn() void capture($owner17, curve) {
             for st in owner17.Canvas().Selection().Keys().Items() {
                 const pd = shapes.NewPathData()
                 pd.AddPolygon(st.Centers(), false)
@@ -392,7 +392,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
             }
             owner17.Canvas().base.base().QueueDraw()
         }))
-        const persp = DialogsChoiceRow(gg, i18n.Tr("Perspective"), cells.TextsOf([i18n.Tr("Off"), i18n.Tr("1 Point"), i18n.Tr("2 Points"), i18n.Tr("3 Points")]), numeric.ClampInt(g.Perspective(), 0, 3))
+        const persp = DialogsChoiceRow(gg, i18n.TrIn("singularity-atelier", "Perspective"), cells.TextsOf([i18n.TrIn("singularity-atelier", "Off"), i18n.TrIn("singularity-atelier", "1 Point"), i18n.TrIn("singularity-atelier", "2 Points"), i18n.TrIn("singularity-atelier", "3 Points")]), numeric.ClampInt(g.Perspective(), 0, 3))
         const owner18 = self.Clone()
         const persp2 = persp.Clone()
         discard persp.OnNotify("selected", fn() void capture($owner18, $persp2) {
@@ -418,7 +418,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
                 symSel = i2
             }
         }
-        const sym = DialogsChoiceRow(gg, i18n.Tr("Symmetry"), cells.TextsOf([i18n.Tr("Off"), i18n.Tr("Vertical"), i18n.Tr("Horizontal"), i18n.Tr("Radial")]), symSel)
+        const sym = DialogsChoiceRow(gg, i18n.TrIn("singularity-atelier", "Symmetry"), cells.TextsOf([i18n.TrIn("singularity-atelier", "Off"), i18n.TrIn("singularity-atelier", "Vertical"), i18n.TrIn("singularity-atelier", "Horizontal"), i18n.TrIn("singularity-atelier", "Radial")]), symSel)
         const owner19 = self.Clone()
         const symIds2 = symIds.Clone()
         const sym2 = sym.Clone()
@@ -429,13 +429,13 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
             gd.SetSymmetryCenter(shapes.NewPoint(v.Cx(), v.Cy()))
             owner19.Canvas().base.base().QueueDraw()
         })
-        const rc = DialogsSpinRow(gg, i18n.Tr("Radial Copies"), 2.0, 24.0, 1.0, f64.From(g.RadialCount()), 0, .None)
+        const rc = DialogsSpinRow(gg, i18n.TrIn("singularity-atelier", "Radial Copies"), 2.0, 24.0, 1.0, f64.From(g.RadialCount()), 0, .None)
         const owner20 = self.Clone()
         discard rc.OnValueChanged(fn() void capture($owner20, rc) {
             owner20.Canvas().Project().Sketch().Guides().SetRadialCount(values.IntOfF64(rc.GetValue()))
             owner20.Canvas().base.base().QueueDraw()
         })
-        const snap = DialogsSwitchRow(gg, i18n.Tr("Snap Strokes to Guides"), g.SnapEnabled(), .None)
+        const snap = DialogsSwitchRow(gg, i18n.TrIn("singularity-atelier", "Snap Strokes to Guides"), g.SnapEnabled(), .None)
         const owner21 = self.Clone()
         discard snap.OnNotify("active", fn() void capture($owner21, snap) {
             owner21.Canvas().Project().Sketch().Guides().SetSnapEnabled(snap.GetActive())
@@ -443,19 +443,19 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         self.base.base().Append(gg.AsWidget())
         self.SetSelectionBox(sit.NewBox(sit.Orientation.Vertical, 0))
         self.base.base().Append(self.SelectionBox())
-        const lg = sinty.NewDescribedPreferencesGroup(i18n.Tr("Layers"), i18n.Tr("New strokes go on the active layer."))
+        const lg = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Layers"), i18n.TrIn("singularity-atelier", "New strokes go on the active layer."))
         self.SetLayerList(NewLayerList())
         lg.AddRow(self.LayerList().base())
         self.WireLayers()
         self.base.base().Append(lg.AsWidget())
-        const tl = sinty.NewPreferencesGroup(i18n.Tr("Time-Lapse"))
-        const rec = DialogsSwitchRow(tl, i18n.Tr("Record Strokes"), self.Canvas().Project().Sketch().RecordTimelapse(), .None)
+        const tl = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Time-Lapse"))
+        const rec = DialogsSwitchRow(tl, i18n.TrIn("singularity-atelier", "Record Strokes"), self.Canvas().Project().Sketch().RecordTimelapse(), .None)
         const owner22 = self.Clone()
         discard rec.OnNotify("active", fn() void capture($owner22, rec) {
             owner22.Canvas().Project().Sketch().SetRecordTimelapse(rec.GetActive())
         })
         const owner23 = self.Clone()
-        discard DialogsButtonRow(tl, i18n.Tr("Export Video"), .Some(i18n.Tr("Replays the drawing stroke by stroke")), i18n.Tr("Export"), NewConfirmedFunc(fn() void capture($owner23) {
+        discard DialogsButtonRow(tl, i18n.TrIn("singularity-atelier", "Export Video"), .Some(i18n.TrIn("singularity-atelier", "Replays the drawing stroke by stroke")), i18n.TrIn("singularity-atelier", "Export"), NewConfirmedFunc(fn() void capture($owner23) {
             owner23.Win().Export("timelapse")
         }))
         self.base.base().Append(tl.AsWidget())
@@ -465,15 +465,15 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
     fn AddMenu(self, anchor sit.WidgetRef) void {
         const m = sinty.NewContextMenu(anchor)
         const owner = self.Clone()
-        m.AddItem(i18n.Tr("New Layer"), "list-add-symbolic", fn() void capture($owner) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "New Layer"), "list-add-symbolic", fn() void capture($owner) {
             owner.AddLayer()
         })
         const owner2 = self.Clone()
-        m.AddItem(i18n.Tr("New Group"), "atelier-group-symbolic", fn() void capture($owner2) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "New Group"), "atelier-group-symbolic", fn() void capture($owner2) {
             owner2.Canvas().History().Checkpoint()
             const sk = owner2.Canvas().Project().Sketch()
-            const gl = NewSketchLayer(sk.NewId(), i18n.Fill1(i18n.Tr("Group %d"), format.I32(sk.Layers().Size() + 1)), LayerKind.Group)
-            const child = NewSketchLayer(sk.NewId(), i18n.Fill1(i18n.Tr("Layer %d"), format.I32(sk.AllLayers().Size() + 1)), LayerKind.Strokes)
+            const gl = NewSketchLayer(sk.NewId(), i18n.Fill1(i18n.TrIn("singularity-atelier", "Group %d"), format.I32(sk.Layers().Size() + 1)), LayerKind.Group)
+            const child = NewSketchLayer(sk.NewId(), i18n.Fill1(i18n.TrIn("singularity-atelier", "Layer %d"), format.I32(sk.AllLayers().Size() + 1)), LayerKind.Strokes)
             gl.Children().Add(child.Clone())
             sk.Layers().Add(gl.Clone())
             owner2.Canvas().SetLayer(child.Clone())
@@ -482,10 +482,10 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         })
         m.AddSeparator()
         const owner3 = self.Clone()
-        m.AddItem(i18n.Tr("Reference Image…"), "image-x-generic-symbolic", fn() void capture($owner3) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Reference Image…"), "image-x-generic-symbolic", fn() void capture($owner3) {
             owner3.Win().Import("image")
         })
-        const vehicles = m.AddSubmenu(i18n.Tr("Vehicle Template"), "atelier-car-symbolic")
+        const vehicles = m.AddSubmenu(i18n.TrIn("singularity-atelier", "Vehicle Template"), "atelier-car-symbolic")
         for k in VehicleTemplateKinds().Items() {
             const kind = strings.Copy(k)
             const owner4 = self.Clone()
@@ -520,7 +520,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
             g.SetCurveScale(v.W / 800.0)
         }
         if self.Canvas().Tool() == "brush" && (g.RulerOn() || g.EllipseOn() || g.CurveOn()) {
-            self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("Draw near a guide to follow it; use Move Guides to place it")))
+            self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-atelier", "Draw near a guide to follow it; use Move Guides to place it")))
         }
         self.Canvas().base.base().QueueDraw()
     }
@@ -602,17 +602,17 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
     fn FillSelection(self) void {
         DialogsClear(self.SelectionBox())
         if self.Canvas().Selection().Size() == 0 return
-        const g = sinty.NewDescribedPreferencesGroup(i18n.Fill1(i18n.TrN("%d Stroke Selected", "%d Strokes Selected", self.Canvas().Selection().Size()), format.I32(self.Canvas().Selection().Size())), i18n.Tr("Drag inside to move, corners to scale, Ctrl and a corner to distort in perspective, the circle to rotate."))
+        const g = sinty.NewDescribedPreferencesGroup(i18n.Fill1(i18n.TrNIn("singularity-atelier", "%d Stroke Selected", "%d Strokes Selected", self.Canvas().Selection().Size()), format.I32(self.Canvas().Selection().Size())), i18n.TrIn("singularity-atelier", "Drag inside to move, corners to scale, Ctrl and a corner to distort in perspective, the circle to rotate."))
         const owner = self.Clone()
-        discard DialogsButtonRow(g, i18n.Tr("Smooth"), .Some(i18n.Tr("Evens out the selected strokes")), i18n.Tr("Smooth"), NewConfirmedFunc(fn() void capture($owner) {
+        discard DialogsButtonRow(g, i18n.TrIn("singularity-atelier", "Smooth"), .Some(i18n.TrIn("singularity-atelier", "Evens out the selected strokes")), i18n.TrIn("singularity-atelier", "Smooth"), NewConfirmedFunc(fn() void capture($owner) {
             owner.Canvas().SmoothSelection()
         }))
         const owner2 = self.Clone()
-        discard DialogsButtonRow(g, i18n.Tr("Apply Colour"), .Some(i18n.Tr("Uses the stroke colour above")), i18n.Tr("Apply"), NewConfirmedFunc(fn() void capture($owner2) {
+        discard DialogsButtonRow(g, i18n.TrIn("singularity-atelier", "Apply Colour"), .Some(i18n.TrIn("singularity-atelier", "Uses the stroke colour above")), i18n.TrIn("singularity-atelier", "Apply"), NewConfirmedFunc(fn() void capture($owner2) {
             owner2.Canvas().RecolorSelection(owner2.Canvas().Color())
         }))
-        const del = sinty.NewActionRow(i18n.Tr("Delete"), i18n.Tr("Removes the selected strokes"))
-        const db = sit.NewButtonWithLabel(i18n.Tr("Delete"))
+        const del = sinty.NewActionRow(i18n.TrIn("singularity-atelier", "Delete"), i18n.TrIn("singularity-atelier", "Removes the selected strokes"))
+        const db = sit.NewButtonWithLabel(i18n.TrIn("singularity-atelier", "Delete"))
         db.SetValign(sit.Align.Center)
         db.AddCssClass("destructive-action")
         const owner3 = self.Clone()
@@ -627,7 +627,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
     fn AddLayer(self) void {
         self.Canvas().History().Checkpoint()
         const sk = self.Canvas().Project().Sketch()
-        const l = NewSketchLayer(sk.NewId(), i18n.Fill1(i18n.Tr("Layer %d"), format.I32(sk.Layers().Size() + 1)), LayerKind.Strokes)
+        const l = NewSketchLayer(sk.NewId(), i18n.Fill1(i18n.TrIn("singularity-atelier", "Layer %d"), format.I32(sk.Layers().Size() + 1)), LayerKind.Strokes)
         sk.Layers().Add(l.Clone())
         self.Canvas().SetLayer(l.Clone())
         self.Canvas().Project().Touch("layers")
@@ -658,16 +658,16 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         const subject = l.Kind()
         match subject {
             Group: {
-                it.SetSubtitle(i18n.Fill1(i18n.TrN("%d layer", "%d layers", l.Children().Size()), format.I32(l.Children().Size())))
+                it.SetSubtitle(i18n.Fill1(i18n.TrNIn("singularity-atelier", "%d layer", "%d layers", l.Children().Size()), format.I32(l.Children().Size())))
             }
             Image: {
-                it.SetSubtitle(i18n.Tr("Reference image"))
+                it.SetSubtitle(i18n.TrIn("singularity-atelier", "Reference image"))
             }
             Underlay: {
-                it.SetSubtitle(i18n.Tr("Template"))
+                it.SetSubtitle(i18n.TrIn("singularity-atelier", "Template"))
             }
             _: {
-                it.SetSubtitle(i18n.Fill1(i18n.TrN("%d stroke", "%d strokes", l.Strokes().Size()), format.I32(l.Strokes().Size())))
+                it.SetSubtitle(i18n.Fill1(i18n.TrNIn("singularity-atelier", "%d stroke", "%d strokes", l.Strokes().Size()), format.I32(l.Strokes().Size())))
             }
         }
         return it
@@ -789,7 +789,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
     fn DuplicateLayer(self, l SketchLayer) void {
         const sk = self.Canvas().Project().Sketch()
         self.Canvas().History().Checkpoint()
-        const d = NewSketchLayer(sk.NewId(), l.Name() + " " + i18n.Tr("Copy"), l.Kind())
+        const d = NewSketchLayer(sk.NewId(), l.Name() + " " + i18n.TrIn("singularity-atelier", "Copy"), l.Kind())
         for st in l.Strokes().Items() {
             d.Strokes().Add(st.Copy())
         }
@@ -837,7 +837,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         const m = sinty.NewContextMenu(anchor)
         const owner = self.Clone()
         const l2 = l.Clone()
-        m.AddItem(i18n.Tr("Rename"), "document-edit-symbolic", fn() void capture($owner, $l2) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Rename"), "document-edit-symbolic", fn() void capture($owner, $l2) {
             owner.RenameLayer(l2)
         })
         var parent = NoSketchLayer()
@@ -852,7 +852,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
             const par2 = par.Clone()
             const l3 = l.Clone()
             const sk2 = sk.Clone()
-            m.AddItem(i18n.Tr("Move out of Group"), "go-previous-symbolic", fn() void capture($owner2, $par2, $l3, $sk2) {
+            m.AddItem(i18n.TrIn("singularity-atelier", "Move out of Group"), "go-previous-symbolic", fn() void capture($owner2, $par2, $l3, $sk2) {
                 owner2.Canvas().History().Checkpoint()
                 discard par2.Children().Remove(l3)
                 sk2.Layers().Insert(sk2.Layers().IndexOf(par2) + 1, l3.Clone())
@@ -868,7 +868,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
                     const sk2 = sk.Clone()
                     const l3 = l.Clone()
                     const grp2 = grp.Clone()
-                    m.AddItem(i18n.Fill1(i18n.Tr("Move into %s"), grp.Name()), "go-next-symbolic", fn() void capture($owner2, $sk2, $l3, $grp2) {
+                    m.AddItem(i18n.Fill1(i18n.TrIn("singularity-atelier", "Move into %s"), grp.Name()), "go-next-symbolic", fn() void capture($owner2, $sk2, $l3, $grp2) {
                         owner2.Canvas().History().Checkpoint()
                         discard sk2.Layers().Remove(l3)
                         grp2.Children().Add(l3.Clone())
@@ -881,29 +881,29 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         if l.Kind() == LayerKind.Underlay {
             const owner2 = self.Clone()
             const l3 = l.Clone()
-            m.AddItem(i18n.Tr("Proportions…"), "atelier-car-symbolic", fn() void capture($owner2, $l3) {
+            m.AddItem(i18n.TrIn("singularity-atelier", "Proportions…"), "atelier-car-symbolic", fn() void capture($owner2, $l3) {
                 owner2.VehicleDialog(l3)
             })
         }
         const owner2 = self.Clone()
         const l3 = l.Clone()
-        m.AddItem(i18n.Tr("Move Up"), "go-up-symbolic", fn() void capture($owner2, $l3) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Move Up"), "go-up-symbolic", fn() void capture($owner2, $l3) {
             owner2.MoveLayer(l3, 1)
         })
         const owner3 = self.Clone()
         const l4 = l.Clone()
-        m.AddItem(i18n.Tr("Move Down"), "go-down-symbolic", fn() void capture($owner3, $l4) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Move Down"), "go-down-symbolic", fn() void capture($owner3, $l4) {
             owner3.MoveLayer(l4, -1)
         })
         const owner4 = self.Clone()
         const l5 = l.Clone()
-        m.AddItem(i18n.Tr("Duplicate"), "edit-copy-symbolic", fn() void capture($owner4, $l5) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Duplicate"), "edit-copy-symbolic", fn() void capture($owner4, $l5) {
             owner4.DuplicateLayer(l5)
         })
         const sk2 = sk.Clone()
         const l6 = l.Clone()
         const owner5 = self.Clone()
-        m.AddItem(i18n.Tr("Group with Layer Below"), "atelier-group-symbolic", fn() void capture($sk2, $l6, $owner5) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Group with Layer Below"), "atelier-group-symbolic", fn() void capture($sk2, $l6, $owner5) {
             const i = sk2.Layers().IndexOf(l6)
             if i <= 0 return
             owner5.Canvas().History().Checkpoint()
@@ -914,7 +914,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
                 discard sk2.Layers().Remove(l6)
                 group.Children().Add(l6.Clone())
             } else {
-                group = NewSketchLayer(sk2.NewId(), i18n.Fill1(i18n.Tr("Group %d"), format.I32(sk2.Layers().Size())), LayerKind.Group)
+                group = NewSketchLayer(sk2.NewId(), i18n.Fill1(i18n.TrIn("singularity-atelier", "Group %d"), format.I32(sk2.Layers().Size())), LayerKind.Group)
                 discard sk2.Layers().Remove(l6)
                 discard sk2.Layers().Remove(below)
                 group.Children().Add(below.Clone())
@@ -929,7 +929,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
             const sk3 = sk.Clone()
             const l7 = l.Clone()
             const owner6 = self.Clone()
-            m.AddItem(i18n.Tr("Ungroup"), "atelier-group-symbolic", fn() void capture($sk3, $l7, $owner6) {
+            m.AddItem(i18n.TrIn("singularity-atelier", "Ungroup"), "atelier-group-symbolic", fn() void capture($sk3, $l7, $owner6) {
                 var i = sk3.Layers().IndexOf(l7)
                 if i < 0 return
                 owner6.Canvas().History().Checkpoint()
@@ -947,7 +947,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         const sk3 = sk.Clone()
         const l7 = l.Clone()
         const owner6 = self.Clone()
-        m.AddItem(i18n.Tr("Merge Down"), "go-bottom-symbolic", fn() void capture($sk3, $l7, $owner6) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Merge Down"), "go-bottom-symbolic", fn() void capture($sk3, $l7, $owner6) {
             const i = sk3.Layers().IndexOf(l7)
             if i <= 0 return
             const below = sk3.Layers().At(i - 1)
@@ -966,14 +966,14 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
             const o = op
             const l8 = l.Clone()
             const owner7 = self.Clone()
-            m.AddItem(i18n.Fill1(i18n.Tr("Opacity %d%%"), format.I32(o)), "", fn() void capture($l8, o, $owner7) {
+            m.AddItem(i18n.Fill1(i18n.TrIn("singularity-atelier", "Opacity %d%%"), format.I32(o)), "", fn() void capture($l8, o, $owner7) {
                 l8.SetOpacity(f64.From(o) / 100.0)
                 owner7.Canvas().base.base().QueueDraw()
             })
         }
         m.AddSeparator()
         const modes = cells.TextsOf(["normal", "multiply", "screen", "overlay", "darken", "lighten"])
-        const names = cells.TextsOf([i18n.Tr("Normal"), i18n.Tr("Multiply"), i18n.Tr("Screen"), i18n.Tr("Overlay"), i18n.Tr("Darken"), i18n.Tr("Lighten")])
+        const names = cells.TextsOf([i18n.TrIn("singularity-atelier", "Normal"), i18n.TrIn("singularity-atelier", "Multiply"), i18n.TrIn("singularity-atelier", "Screen"), i18n.TrIn("singularity-atelier", "Overlay"), i18n.TrIn("singularity-atelier", "Darken"), i18n.TrIn("singularity-atelier", "Lighten")])
         for i in range(0, modes.Size(), 1) {
             const md = modes.At(i)
             const l8 = l.Clone()
@@ -987,7 +987,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         m.AddSeparator()
         const owner7 = self.Clone()
         const l8 = l.Clone()
-        m.AddStyledItem(i18n.Tr("Delete Layer"), "user-trash-symbolic", "destructive-action", fn() void capture($owner7, $l8) {
+        m.AddStyledItem(i18n.TrIn("singularity-atelier", "Delete Layer"), "user-trash-symbolic", "destructive-action", fn() void capture($owner7, $l8) {
             owner7.DeleteLayer(l8)
         })
         DialogsPopup(m)
@@ -1015,16 +1015,16 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
     fn VehicleDialog(self, l SketchLayer) void {
         const t = VehicleTemplatePreset(cells.Substring(l.Underlay(), 8, -1) if strings.StartsWith(l.Underlay(), "vehicle:") else "sedan")
         const keys = cells.TextsOf(["wheelbase", "length", "height", "wheel", "front_overhang", "ground"])
-        const labels = cells.TextsOf([i18n.Tr("Wheelbase"), i18n.Tr("Overall Length"), i18n.Tr("Height"), i18n.Tr("Wheel Diameter"), i18n.Tr("Front Overhang"), i18n.Tr("Ground Clearance")])
+        const labels = cells.TextsOf([i18n.TrIn("singularity-atelier", "Wheelbase"), i18n.TrIn("singularity-atelier", "Overall Length"), i18n.TrIn("singularity-atelier", "Height"), i18n.TrIn("singularity-atelier", "Wheel Diameter"), i18n.TrIn("singularity-atelier", "Front Overhang"), i18n.TrIn("singularity-atelier", "Ground Clearance")])
         const defaults = samples.DoublesOf([t.Wheelbase(), t.Length(), t.Height(), t.Wheel(), t.FrontOverhang(), t.Ground()])
         var body Option<sit.Box> = .None
         const spins = cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false })
-        var result sit.Box = unported("", "no empty value for Sit.Box")
+        var result sit.Box = sit.NewBox(sit.Orientation.Vertical, 0)
         const owner = self.Clone()
         const keys2 = keys.Clone()
         const l2 = l.Clone()
         const spins2 = spins.Clone()
-        const outcome = DialogsForm(self.Win().base().Window, i18n.Tr("Vehicle Proportions"), i18n.Tr("Apply"), &result, NewConfirmedFunc(fn() void capture($owner, $keys2, $l2, $spins2) {
+        const outcome = DialogsForm(self.Win().base().Window, i18n.TrIn("singularity-atelier", "Vehicle Proportions"), i18n.TrIn("singularity-atelier", "Apply"), &result, NewConfirmedFunc(fn() void capture($owner, $keys2, $l2, $spins2) {
             owner.Canvas().History().Checkpoint()
             for i in range(0, keys2.Size(), 1) {
                 l2.UnderlayParams().Set(keys2.At(i), spins2.At(i).GetValue())
@@ -1034,7 +1034,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         }))
         body = .Some(result)
         const dlg = outcome
-        const g = sinty.NewDescribedPreferencesGroup(i18n.Tr("Dimensions"), i18n.Tr("In millimetres"))
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Dimensions"), i18n.TrIn("singularity-atelier", "In millimetres"))
         for i in range(0, keys.Size(), 1) {
             spins.Add(DialogsSpinRow(g, labels.At(i), 50.0, 8000.0, 10.0, values.ValueOr<f64>(l.UnderlayParams().Get(keys.At(i)), values.Gap()) if l.UnderlayParams().Has(keys.At(i)) else defaults.At(i), 0, .None))
         }
@@ -1045,19 +1045,19 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
     fn RenameLayer(self, l SketchLayer) void {
         var body Option<sit.Box> = .None
         const e = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
-        var result sit.Box = unported("", "no empty value for Sit.Box")
+        var result sit.Box = sit.NewBox(sit.Orientation.Vertical, 0)
         const owner = self.Clone()
         const l2 = l.Clone()
         const e2 = e.Clone()
-        const outcome = DialogsForm(self.Win().base().Window, i18n.Tr("Rename Layer"), i18n.Tr("Rename"), &result, NewConfirmedFunc(fn() void capture($owner, $l2, $e2) {
+        const outcome = DialogsForm(self.Win().base().Window, i18n.TrIn("singularity-atelier", "Rename Layer"), i18n.TrIn("singularity-atelier", "Rename"), &result, NewConfirmedFunc(fn() void capture($owner, $l2, $e2) {
             owner.Canvas().History().Checkpoint()
             l2.SetName(cells.Strip(values.Must(e2.Get()).GetText()) if cells.Strip(values.Must(e2.Get()).GetText()) != "" else l2.Name())
             owner.FillLayers()
         }))
         body = .Some(result)
         const dlg = outcome
-        const g = sinty.NewPreferencesGroup(i18n.Tr("Layer"))
-        e.Set(.Some(DialogsEntryRow(g, i18n.Tr("Name"), l.Name(), .None)))
+        const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Layer"))
+        e.Set(.Some(DialogsEntryRow(g, i18n.TrIn("singularity-atelier", "Name"), l.Name(), .None)))
         values.Must(body).Append(g.AsWidget())
         dlg.OpenDialog()
     }

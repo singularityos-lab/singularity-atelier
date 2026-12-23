@@ -174,7 +174,7 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
     }
 
     fn StatusText(self) String {
-        return self.Sheet().Name() if !self.Sheet().IsNull() else i18n.Tr("No Drawing")
+        return self.Sheet().Name() if !self.Sheet().IsNull() else i18n.TrIn("singularity-atelier", "No Drawing")
     }
 
     fn FitAll(self) void {
@@ -289,25 +289,25 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
             match subject {
                 Shape: {
                     const full = self.Sheet().FullPath(it)
-                    if full.DistanceTo(p.X, p.Y) < tol + it.LineWidth() return it
+                    if full.DistanceTo(p.X, p.Y) < tol + it.LineWidth() return it.Clone()
                 }
                 Trim: {
-                    if p.Distance(it.At()) < it.Size() / 2.0 + tol return it
+                    if p.Distance(it.At()) < it.Size() / 2.0 + tol return it.Clone()
                 }
                 Callout: {
-                    if p.Distance(it.At2()) < 10.0 || shapes.PathDataSegmentDistance(it.At(), it.At2(), p.X, p.Y) < tol return it
+                    if p.Distance(it.At2()) < 10.0 || shapes.PathDataSegmentDistance(it.At(), it.At2(), p.X, p.Y) < tol return it.Clone()
                 }
                 Dimension: {
-                    if it.Path().DistanceTo(p.X, p.Y) < tol if !it.Path().IsEmpty() else shapes.PathDataSegmentDistance(it.At(), it.At2(), p.X, p.Y) < tol + numeric.Abs(it.Offset()) return it
+                    if it.Path().DistanceTo(p.X, p.Y) < tol if !it.Path().IsEmpty() else shapes.PathDataSegmentDistance(it.At(), it.At2(), p.X, p.Y) < tol + numeric.Abs(it.Offset()) return it.Clone()
                 }
                 Text: {
-                    if p.X >= it.At().X - 2.0 && p.Y >= it.At().Y - 2.0 && p.X <= it.At().X + f64.From(cells.Length(it.Text())) * it.Size() * 0.6 && p.Y <= it.At().Y + it.Size() * 1.4 return it
+                    if p.X >= it.At().X - 2.0 && p.Y >= it.At().Y - 2.0 && p.X <= it.At().X + f64.From(cells.Length(it.Text())) * it.Size() * 0.6 && p.Y <= it.At().Y + it.Size() * 1.4 return it.Clone()
                 }
             }
         }
         for i in range(self.Sheet().Items().Size() - 1, 0 - 1, -1) {
             const it = self.Sheet().Items().At(i)
-            if it.Kind() == FlatItemKind.Shape && self.Sheet().FullPath(it).HasClosedSubpath() && self.Sheet().FullPath(it).Contains(p.X, p.Y, false) return it
+            if it.Kind() == FlatItemKind.Shape && self.Sheet().FullPath(it).HasClosedSubpath() && self.Sheet().FullPath(it).Contains(p.X, p.Y, false) return it.Clone()
         }
         return NoFlatItem()
     }
@@ -380,7 +380,7 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
             it.SetOffset(12.0)
             if self.Tool() == "callout" {
                 it.SetNumber(self.Sheet().NextCallout())
-                it.SetText(i18n.Fill1(i18n.Tr("Detail %d"), format.I32(it.Number())))
+                it.SetText(i18n.Fill1(i18n.TrIn("singularity-atelier", "Detail %d"), format.I32(it.Number())))
             }
             self.SetClicks(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
             self.AddItem(it)
@@ -389,7 +389,7 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
         if subject == "curve-dimension" {
             const hit = self.ItemAt(p)
             if hit.IsNull() || hit.Kind() != FlatItemKind.Shape {
-                self.EmitMessage(i18n.Tr("Click a line or seam to measure along it"))
+                self.EmitMessage(i18n.TrIn("singularity-atelier", "Click a line or seam to measure along it"))
                 return
             }
             const it = NewFlatItem(self.Sheet().NewId(), FlatItemKind.Dimension)
@@ -402,21 +402,21 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
         if subject == "text" {
             const it = NewFlatItem(self.Sheet().NewId(), FlatItemKind.Text)
             it.SetAt(q)
-            it.SetText(i18n.Tr("Note"))
+            it.SetText(i18n.TrIn("singularity-atelier", "Note"))
             it.SetSize(10.0)
             self.AddItem(it)
             return
         }
         if subject == "comment" {
             self.History().Checkpoint()
-            const c = NewComment(self.Project().Techpack().NewId("k"), i18n.Tr("New comment"))
+            const c = NewComment(self.Project().Techpack().NewId("k"), i18n.TrIn("singularity-atelier", "New comment"))
             c.SetAuthor(values.RealName() if values.RealName() != "Unknown" else values.UserName())
             c.SetSheet(self.Sheet().IdValue())
             c.SetX(p.X)
             c.SetY(p.Y)
             self.Project().Techpack().Comments().Add(c.Clone())
             self.Project().Touch("techpack")
-            self.EmitMessage(i18n.Tr("Comment added; write it in the Tech Pack"))
+            self.EmitMessage(i18n.TrIn("singularity-atelier", "Comment added; write it in the Tech Pack"))
             self.base.base().QueueDraw()
             return
         }
@@ -633,7 +633,7 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
             it.SetLineWidth(0.0)
             it.SetLineSlot("Stitching")
         } else {
-            it.SetName(i18n.Tr("Shape") if closed else i18n.Tr("Line"))
+            it.SetName(i18n.TrIn("singularity-atelier", "Shape") if closed else i18n.TrIn("singularity-atelier", "Line"))
             it.SetFillSlot("Body" if closed else "")
         }
         if !closed && numeric.Abs(first.X() - self.Sheet().AxisX()) < 0.5 && numeric.Abs(last.X() - self.Sheet().AxisX()) < 0.5 && self.Tool() == "pen" {
@@ -673,12 +673,12 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
         self.EmitSelectionChanged()
         const m = sinty.NewContextMenu(self.base.base())
         const owner = self.Clone()
-        m.AddItem(i18n.Tr("Duplicate"), "edit-copy-symbolic", fn() void capture($owner) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Duplicate"), "edit-copy-symbolic", fn() void capture($owner) {
             owner.Duplicate()
         })
         const owner2 = self.Clone()
         const hit2 = hit.Clone()
-        m.AddItem(i18n.Tr("Stop Mirroring") if hit.Mirror() else i18n.Tr("Mirror on the Centre Line"), "atelier-symmetry-symbolic", fn() void capture($owner2, $hit2) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Stop Mirroring") if hit.Mirror() else i18n.TrIn("singularity-atelier", "Mirror on the Centre Line"), "atelier-symmetry-symbolic", fn() void capture($owner2, $hit2) {
             owner2.History().Checkpoint()
             hit2.SetMirror(!hit2.Mirror())
             owner2.Project().Touch("flats")
@@ -686,7 +686,7 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
         })
         const owner3 = self.Clone()
         const hit3 = hit.Clone()
-        m.AddItem(i18n.Tr("Bring to Front"), "go-top-symbolic", fn() void capture($owner3, $hit3) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Bring to Front"), "go-top-symbolic", fn() void capture($owner3, $hit3) {
             owner3.History().Checkpoint()
             discard owner3.Sheet().Items().Remove(hit3)
             owner3.Sheet().Items().Add(hit3.Clone())
@@ -695,7 +695,7 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
         })
         const owner4 = self.Clone()
         const hit4 = hit.Clone()
-        m.AddItem(i18n.Tr("Send to Back"), "go-bottom-symbolic", fn() void capture($owner4, $hit4) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Send to Back"), "go-bottom-symbolic", fn() void capture($owner4, $hit4) {
             owner4.History().Checkpoint()
             discard owner4.Sheet().Items().Remove(hit4)
             owner4.Sheet().Items().Insert(0, hit4.Clone())
@@ -704,7 +704,7 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
         })
         m.AddSeparator()
         const owner5 = self.Clone()
-        m.AddItem(i18n.Tr("Delete"), "user-trash-symbolic", fn() void capture($owner5) {
+        m.AddItem(i18n.TrIn("singularity-atelier", "Delete"), "user-trash-symbolic", fn() void capture($owner5) {
             owner5.DeleteSelection()
         })
         const r = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }

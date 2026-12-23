@@ -1,0 +1,13 @@
+format foundation.package/v1
+name atelier-cut-list
+version 0.1.0
+language 1
+fcs strict
+native_library c
+native_name atelier-cut-list
+target linux
+source src
+dependency sinty.cells 0.1.0 path ../../libsinty-own/repo/cells
+dependency sinty.jsondoc 0.1.0 path ../../libsinty-own/repo/jsondoc
+native_source native/cut_list.c target linux
+foreign c atelier-cut-list-native 0.1.0 path native abi c/v1
