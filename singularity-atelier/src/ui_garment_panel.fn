@@ -1590,6 +1590,7 @@ fn NewGarmentPanel(project Project, viewValue View3D, canvas GarmentCanvas) Garm
     }
     discard made.Pages().AddTitled(made.FabricPage(), "fabric", i18n.TrIn("singularity-atelier", "Fabric"))
     const tabs = sinty.NewBubbleSwitcher()
+    tabs.SetStack(made.Pages())
     tabs.Root.SetMarginTop(4)
     tabs.Root.SetMarginBottom(8)
     made.base.base().Append(tabs.Root)

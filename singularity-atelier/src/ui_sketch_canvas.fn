@@ -565,7 +565,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
     fn ExtendStroke(self, s shapes.StrokeSample) void {
         if self.Live().IsNull() return
         if self.Held() == ShapeGuess.Line {
-            const last Option<shapes.StrokeSample> = .Some(self.Live().Samples().At(self.Live().Samples().Size() - 1))
+            var last = self.Live().Samples().At(self.Live().Samples().Size() - 1)
             last.X = s.X
             last.Y = s.Y
             self.Live().Samples().Set(self.Live().Samples().Size() - 1, last)
@@ -848,8 +848,8 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
             const src = entry.Clone()
             var i = 0
             while i < src.Samples().Size() && i < dst.Samples().Size() {
-                const smp Option<shapes.StrokeSample> = .Some(src.Samples().At(i))
-                const q = fnValue.Call(shapes.NewPoint(values.Must<shapes.StrokeSample>(smp).X, values.Must<shapes.StrokeSample>(smp).Y))
+                var smp = src.Samples().At(i)
+                const q = fnValue.Call(shapes.NewPoint(smp.X, smp.Y))
                 smp.X = q.X
                 smp.Y = q.Y
                 dst.Samples().Set(i, smp)
@@ -956,7 +956,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
         if self.Selection().Size() == 0 || self.Layer().IsNull() return
         self.History().Checkpoint()
         for l in self.Project().Sketch().AllLayers().Items() {
-            l.Strokes().RemoveAll(self.Selection())
+            l.Strokes().RemoveAll(self.Selection().Keys())
         }
         self.Selection().Clear()
         self.Project().Touch("sketch")
@@ -1022,9 +1022,9 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
             const d = values.AbsI32(i - self.EditIndex())
             if d > reach continue
             const w = 0.5 + 0.5 * numeric.Cos(numeric.Pi() * f64.From(d) / f64.From(reach + 1))
-            const s Option<shapes.StrokeSample> = .Some(orig.Samples().At(i))
-            s.X = values.Must<shapes.StrokeSample>(s).X + dx * w
-            s.Y = values.Must<shapes.StrokeSample>(s).Y + dy * w
+            var s = orig.Samples().At(i)
+            s.X += dx * w
+            s.Y += dy * w
             self.EditStroke().Samples().Set(i, s)
         }
         self.Project().Touch("sketch")
@@ -1038,13 +1038,13 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
         const r = self.LiquifyRadius()
         for st in self.Layer().Strokes().Items() {
             for i in range(0, st.Samples().Size(), 1) {
-                const s Option<shapes.StrokeSample> = .Some(st.Samples().At(i))
-                const d = numeric.Hypot(values.Must<shapes.StrokeSample>(s).X - p.X, values.Must<shapes.StrokeSample>(s).Y - p.Y)
+                var s = st.Samples().At(i)
+                const d = numeric.Hypot(s.X - p.X, s.Y - p.Y)
                 if d > r continue
                 var w = 1.0 - d / r
                 w = w * w
-                s.X = values.Must<shapes.StrokeSample>(s).X + dx * w
-                s.Y = values.Must<shapes.StrokeSample>(s).Y + dy * w
+                s.X += dx * w
+                s.Y += dy * w
                 st.Samples().Set(i, s)
             }
         }

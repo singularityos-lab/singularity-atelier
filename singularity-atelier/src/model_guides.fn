@@ -691,7 +691,7 @@ fn StrokeRecognizerGuess(pts cells.List<shapes.Point>, &result cells.List<shapes
             const a1 = numeric.Atan2(b.Y - center.Y, b.X - center.X)
             var sweep = StrokeRecognizerNorm(a1 - a0)
             const half = StrokeRecognizerNorm(am - a0)
-            if sweep > 0.0 != half > 0.0 || numeric.Abs(half) > numeric.Abs(sweep) {
+            if (sweep > 0.0) != (half > 0.0) || numeric.Abs(half) > numeric.Abs(sweep) {
                 sweep = sweep - 2.0 * numeric.Pi() if sweep > 0.0 else sweep + 2.0 * numeric.Pi()
             }
             var arc = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })

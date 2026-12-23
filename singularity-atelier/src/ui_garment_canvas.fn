@@ -357,7 +357,7 @@ struct GarmentCanvas implements cells.Handle<GarmentCanvas> {
             var a = 0
             var b = pts.Size() - 1
             while a < pts.Size() {
-                if pts.At(a).Y > p.Y != pts.At(b).Y > p.Y && p.X < (pts.At(b).X - pts.At(a).X) * (p.Y - pts.At(a).Y) / (pts.At(b).Y - pts.At(a).Y) + pts.At(a).X {
+                if (pts.At(a).Y > p.Y) != (pts.At(b).Y > p.Y) && p.X < (pts.At(b).X - pts.At(a).X) * (p.Y - pts.At(a).Y) / (pts.At(b).Y - pts.At(a).Y) + pts.At(a).X {
                     inside = !inside
                 }
                 const before = a
@@ -533,7 +533,7 @@ struct GarmentCanvas implements cells.Handle<GarmentCanvas> {
             const pa = GarmentCanvasSpan(ga.Edges().At(sp.EdgeA()).Pts(), sp.A0(), sp.A1())
             const pb = GarmentCanvasSpan(gb.Edges().At(sp.EdgeB()).Pts(), sp.B0(), sp.B1())
             self.SeamSide(cr, ga, pa, c, sel, sp.A0() > sp.A1())
-            self.SeamSide(cr, gb, pb, c, sel, sp.B0() > sp.B1() != sp.ReverseB())
+            self.SeamSide(cr, gb, pb, c, sel, (sp.B0() > sp.B1()) != sp.ReverseB())
             if sel {
                 const oa = self.OffsetOf(sp.PieceA())
                 const ob = self.OffsetOf(sp.PieceB())
@@ -703,7 +703,7 @@ struct GarmentCanvas implements cells.Handle<GarmentCanvas> {
                     break
                 }
                 const sp = NewSeamPair(self.PendingPiece(), self.PendingEdge(), cells.OrEmpty(piece), edge)
-                sp.SetReverseB(self.PendingT() < 0.5 != t < 0.5)
+                sp.SetReverseB((self.PendingT() < 0.5) != (t < 0.5))
                 self.Cancel()
                 self.AddSeam(sp)
                 break
