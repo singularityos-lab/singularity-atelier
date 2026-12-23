@@ -1,6 +1,7 @@
 package main
 
 import sinty
+import sinty.appcore
 import sinty.cells
 import sinty.fibers
 import sinty.i18n
@@ -467,10 +468,12 @@ struct ProductPanel implements cells.Handle<ProductPanel> {
         const owner = self.Clone()
         const kind2 = strings.Copy(kind)
         fibers.Start(fn() void capture(d, $owner, $kind2) {
-            const outcome = d.Save(values.Must(owner.base.base().GetRoot()).AsWindow(), .None)
             var failure Option<values.Fault> = .None
             while true {
-                const file = outcome
+                const file = appcore.ChooseSave(values.Must(owner.base.base().GetRoot()).AsWindow(), d) else fault {
+                    failure = .Some(fault)
+                    break
+                }
                 if file.IsNull() return
                 const list = cells.Handles<Mesh>()
                 for m in owner.Model().Scene().Items() {
@@ -569,8 +572,8 @@ fn freshProductPanel() ProductPanel {
 
 fn NewProductPanel(project Project, history History, viewValue View3D) ProductPanel {
     const made = freshProductPanel()
-    made.base().SetOrientation(sit.Orientation.Vertical)
-    made.base().SetSpacing(0)
+    made.base.base().SetOrientation(sit.Orientation.Vertical)
+    made.base.base().SetSpacing(0)
     made.base.base().AddCssClass("sx-inspector")
     made.base.base().SetMarginBottom(12)
     made.base.base().SetMarginEnd(6)

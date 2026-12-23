@@ -748,7 +748,7 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
     }
 
     fn Popup(self, m sinty.ContextMenu, x f64, y f64) void {
-        const r = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+        var r = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
         r.X = values.IntOfF64(x)
         r.Y = values.IntOfF64(y)
         r.Width = 1

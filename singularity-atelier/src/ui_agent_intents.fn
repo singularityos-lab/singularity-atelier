@@ -6,7 +6,6 @@ import sinty.i18n
 import sinty.jsondoc
 import sinty.platform
 import sinty.values
-import sit
 import sit.gio as gio
 import std.text as strings
 
@@ -92,13 +91,7 @@ fn AtelierIntentsList(valuesValue cells.List<String>) String {
 fn AtelierIntentsWindow(app AtelierApp, needProject bool) AtelierWindow {
     var found = AtelierWindowOf(app.base().Native.GetActiveWindow())
     if found.IsNull() || found.IsEmpty() {
-        const found2 = app.base().Native.GetWindows()
-        const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value })
-        for at in range(0, found2.Len()) {
-            const taken = found2.At(at, fn(value sit.Window) sit.Window { value }) else { break }
-            each.Add(taken)
-        }
-        for w in each.Items() {
+        for w in app.Windows().Items() {
             const aw = AtelierWindowOf(.Some(w))
             if !aw.IsNull() && !aw.IsEmpty() {
                 found = aw.Clone()

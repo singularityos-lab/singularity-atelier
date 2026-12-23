@@ -270,7 +270,7 @@ struct ProductEditor implements cells.Handle<ProductEditor> {
         var i = 0
         while i < mesh.Vertices().Size() {
             const v Option<Vec3> = .Some(mesh.Vertices().At(i))
-            mesh.Vertices().Set(i, .Some(PlaneCurveTo3d(curve.Plane(), curve.Offset() + valueVec3(v).Z, valueVec3(v).X, valueVec3(v).Y)))
+            mesh.Vertices().Set(i, PlaneCurveTo3d(curve.Plane(), curve.Offset() + valueVec3(v).Z, valueVec3(v).X, valueVec3(v).Y))
             i += 1
         }
         mesh.ComputeNormals()

@@ -1550,8 +1550,8 @@ fn freshPatternPanel() PatternPanel {
 
 fn NewPatternPanel(win AtelierWindow, canvas PatternCanvas) PatternPanel {
     const made = freshPatternPanel()
-    made.base().SetOrientation(sit.Orientation.Vertical)
-    made.base().SetSpacing(0)
+    made.base.base().SetOrientation(sit.Orientation.Vertical)
+    made.base.base().SetSpacing(0)
     made.base.base().AddCssClass("sx-inspector")
     made.base.base().SetMarginBottom(12)
     made.base.base().SetMarginEnd(6)

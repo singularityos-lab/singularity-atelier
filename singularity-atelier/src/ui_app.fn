@@ -58,9 +58,9 @@ struct AtelierApp implements cells.Handle<AtelierApp> {
 
     /// Returns the open windows of the application.
     fn Windows(self) cells.List<sit.Window> {
-        const found = self.base().Native.GetWindows()
-        const windows = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { left.Id() == right.Id() })
-        for at in range(0, found.Len()) {
+        var found = self.base().Native.GetWindows()
+        const windows = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { left.Id().Slot == right.Id().Slot && left.Id().Generation == right.Id().Generation })
+        for at in range(0, found.Len(), 1) {
             const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
             windows.Add(taken)
         }
@@ -167,6 +167,11 @@ fn NewAtelierApp(host sinty.AppHost) AtelierApp {
 fn windowsOf(app AtelierApp) cells.List<sit.Window> { app.Windows() }
 
 /// The state that RunApp serves.
+fn atelierNoModel() sinty.Variant {
+    var model = sinty.NewVariantBuilder("a{sv}")
+    model.End()
+}
+
 struct AtelierState implements sinty.AppState<AtelierState> {
     app AtelierApp
 
@@ -203,7 +208,7 @@ struct AtelierState implements sinty.AppState<AtelierState> {
             i += 1
             if literal || argument == "--" || !strings.StartsWith(argument, "--new") {
                 if argument == "--" { literal = true }
-                plain.Append(argument)
+                plain.Append($argument)
                 continue
             }
             if strings.StartsWith(argument, "--new=") {
@@ -212,7 +217,7 @@ struct AtelierState implements sinty.AppState<AtelierState> {
                 continue
             }
             if argument != "--new" {
-                plain.Append(argument)
+                plain.Append($argument)
                 continue
             }
             const next = arguments.At(i) if i < arguments.Len() else ""
@@ -259,7 +264,7 @@ struct AtelierState implements sinty.AppState<AtelierState> {
         discard self.app.ShowWindow()
     }
 
-    fn SaveModel(&self) sinty.Variant { sinty.NewVariantBuilder("a{sv}").End() }
+    fn SaveModel(&self) sinty.Variant { atelierNoModel() }
 
     fn RestoreModel(&self, model sinty.Variant) Result<void, sinty.MigrationError> {
         discard model
@@ -270,7 +275,7 @@ struct AtelierState implements sinty.AppState<AtelierState> {
 
     fn SaveWindow(&self, window sit.Window) sinty.Variant {
         const shown = AtelierWindowOf(.Some(window))
-        if shown.IsNull() return sinty.NewVariantBuilder("a{sv}").End()
+        if shown.IsNull() return atelierNoModel()
         appcore.SintyVariant(shown.SaveMigration())
     }
 
@@ -284,7 +289,7 @@ struct AtelierState implements sinty.AppState<AtelierState> {
             }
         }
         var list = texts.NewList()
-        for file in found.Items() { list.Append(file) }
+        for file in found.Items() { list.Append(strings.Copy(file)) }
         list
     }
 
@@ -321,5 +326,11 @@ fn AtelierAppSubmenu(label String, sub sit.Menu) sit.Menu {
 
 fn main(args [String]) i32 {
     i18n.SetLocale("singularity-atelier", i18n.ProgramLocaleDirectory())
+    var options = sinty.NewAppOptions("singularity-atelier")
+    options.Add("new", "", i18n.TrIn("singularity-atelier", "Start a new project: fashion, leather, product or automotive"), "TRADE")
+    match options.Settle(args) {
+        Some(status): { return status }
+        None: {}
+    }
     sinty.RunApp<AtelierState>(applicationId(), "singularity-atelier", "Atelier", true, args, fn(host sinty.AppHost) AtelierState { AtelierState { app = NewAtelierApp(host) } })
 }

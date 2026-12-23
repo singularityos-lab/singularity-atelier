@@ -265,8 +265,8 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         self.RecentGroup().Clear()
         const items = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { false })
         const found = values.Must(sit.RecentManagerGetDefault()).GetItems()
-        const each = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value })
-        for at in range(0, found.Len()) {
+        const each = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { false })
+        for at in range(0, found.Len(), 1) {
             const taken = found.At(at, fn(value sit.RecentInfo) sit.RecentInfo { value }) else { break }
             each.Add(taken)
         }
@@ -303,7 +303,11 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             self.RecentGroup().AddRow(row2.AsWidget())
         }
         self.RecentWrap().SetVisible(count > 0)
-        self.WelcomePage().SetExtraWidget(values.Must((.Some(self.RecentWrap()) if count > 0 else .None)))
+        if count > 0 {
+            self.WelcomePage().SetExtraWidget(self.RecentWrap().AsWidget())
+        } else {
+            self.WelcomePage().ClearExtraWidget()
+        }
     }
 
     fn ShowWelcome(self) void {

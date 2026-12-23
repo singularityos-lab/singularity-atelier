@@ -316,7 +316,7 @@ struct garmentSimData {
 
     spacing f64
     map String
-    cloth Option<Cloth>
+    cloth Cloth
 
     settings GarmentSettings
 
@@ -375,9 +375,9 @@ struct GarmentSim implements cells.Handle<GarmentSim> {
         self.Cloth().SetMap(value)
     }
 
-    fn Cloth(self) Cloth { cells.Read(self.cell, fn(data garmentSimData) Cloth { values.Must(data.cloth) }) }
+    fn Cloth(self) Cloth { cells.Read(self.cell, fn(data garmentSimData) Cloth { data.cloth.Clone() }) }
 
-    fn SetCloth(self, value Cloth) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.cloth = .Some(value) }) }
+    fn SetCloth(self, value Cloth) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.cloth = value.Clone() }) }
 
 
 
@@ -1211,7 +1211,7 @@ fn garmentSimFields() garmentSimData {
 
         spacing = 18.0
         map = "material"
-        cloth = .Some(NewCloth(true))
+        cloth = NoCloth()
 
         settings = NoGarmentSettings()
 

@@ -4,7 +4,6 @@ import sinty.cells
 import sinty.drawing
 import sinty.i18n
 import sinty.numeric
-import sinty.samples
 import sinty.shapes
 import sinty.values
 import sit
@@ -497,11 +496,11 @@ struct GarmentCanvas implements cells.Handle<GarmentCanvas> {
             if fold {
                 cr.SetSourceRgba(ink, ink, ink + 0.02, 0.45)
                 cr.SetLineWidth(1.0 / self.base.Zoom())
-                drawing.SetDash(cr, samples.DoublesOf([6.0 / self.base.Zoom(), 4.0 / self.base.Zoom()]), 0.0)
+                drawing.SetDash(cr, cells.RealsOf([6.0 / self.base.Zoom(), 4.0 / self.base.Zoom()]), 0.0)
                 cr.MoveTo(fa.X, fa.Y)
                 cr.LineTo(fb.X, fb.Y)
                 cr.Stroke()
-                drawing.SetDash(cr, samples.NewDoubles(0), 0.0)
+                cr.SetSolid()
             }
             const b = self.FullBounds(g)
             const lay = drawing.NewTextLayout(cr)
@@ -540,7 +539,7 @@ struct GarmentCanvas implements cells.Handle<GarmentCanvas> {
                 const ob = self.OffsetOf(sp.PieceB())
                 cr.SetSourceRgba(c.R, c.G, c.B, 0.7)
                 cr.SetLineWidth(1.0 / self.base.Zoom())
-                drawing.SetDash(cr, samples.DoublesOf([4.0 / self.base.Zoom(), 4.0 / self.base.Zoom()]), 0.0)
+                drawing.SetDash(cr, cells.RealsOf([4.0 / self.base.Zoom(), 4.0 / self.base.Zoom()]), 0.0)
                 const la = shapes.Length(pa, false)
                 const lb = shapes.Length(pb, false)
                 for i in range(0, 4 + 1, 1) {
@@ -551,7 +550,7 @@ struct GarmentCanvas implements cells.Handle<GarmentCanvas> {
                     cr.LineTo(qb.X + ob.X, qb.Y + ob.Y)
                 }
                 cr.Stroke()
-                drawing.SetDash(cr, samples.NewDoubles(0), 0.0)
+                cr.SetSolid()
             }
             s += 1
         }

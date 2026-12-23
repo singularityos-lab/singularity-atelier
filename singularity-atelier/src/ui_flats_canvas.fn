@@ -707,7 +707,7 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
         m.AddItem(i18n.TrIn("singularity-atelier", "Delete"), "user-trash-symbolic", fn() void capture($owner5) {
             owner5.DeleteSelection()
         })
-        const r = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+        var r = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
         r.X = values.IntOfF64(x)
         r.Y = values.IntOfF64(y)
         r.Width = 1

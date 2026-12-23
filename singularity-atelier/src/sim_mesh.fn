@@ -287,13 +287,13 @@ struct Mesh implements cells.Handle<Mesh> {
 
     fn Translate(self, d Vec3) void {
         for i in range(0, self.Vertices().Size(), 1) {
-            self.Vertices().Set(i, .Some(self.Vertices().At(i).Add(d)))
+            self.Vertices().Set(i, self.Vertices().At(i).Add(d))
         }
     }
 
     fn ScaleBy(self, s f64) void {
         for i in range(0, self.Vertices().Size(), 1) {
-            self.Vertices().Set(i, .Some(self.Vertices().At(i).Scale(s)))
+            self.Vertices().Set(i, self.Vertices().At(i).Scale(s))
         }
     }
 

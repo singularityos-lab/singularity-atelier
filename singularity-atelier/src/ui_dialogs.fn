@@ -1,6 +1,7 @@
 package main
 
 import sinty
+import sinty.appcore
 import sinty.cells
 import sinty.i18n
 import sinty.numeric
@@ -68,14 +69,14 @@ fn NewDialogs() Dialogs {
     made
 }
 
-fn DialogsFilters(name String, suffixes cells.List<String>) sit.ListStore {
+fn DialogsFilters(name String, suffixes cells.List<String>) sinty.FileFilters {
     const store = sinty.NewFileFilters()
     const f = sit.NewFileFilter()
     f.SetName(name)
     for s in suffixes.Items() {
         f.AddSuffix(s)
     }
-    store.Append(f)
+    store.Add(f)
     return store
 }
 
@@ -83,51 +84,30 @@ fn DialogsSave(parent sit.Window, title String, suggested String, filterName Str
     const d = sit.NewFileDialog()
     d.SetTitle(title)
     d.SetInitialName(suggested)
-    d.SetFilters(DialogsFilters(filterName, suffixes))
-    var failure Option<values.Fault> = .None
-    while true {
-        return d.Save(.Some(parent), .None)
+    DialogsFilters(filterName, suffixes).Apply(d)
+    match appcore.ChooseSave(.Some(parent), d) {
+        Ok(file): file
+        Err(_): platform.NoFile()
     }
-    match failure {
-        Some(e): {
-            return platform.NoFile()
-        }
-        None: {}
-    }
-    panic("not reached")
 }
 
 fn DialogsOpen(parent sit.Window, title String, filterName String, suffixes cells.List<String>) platform.File {
     const d = sit.NewFileDialog()
     d.SetTitle(title)
-    d.SetFilters(DialogsFilters(filterName, suffixes))
-    var failure Option<values.Fault> = .None
-    while true {
-        return d.Open(.Some(parent), .None)
+    DialogsFilters(filterName, suffixes).Apply(d)
+    match appcore.ChooseOpen(.Some(parent), d) {
+        Ok(file): file
+        Err(_): platform.NoFile()
     }
-    match failure {
-        Some(e): {
-            return platform.NoFile()
-        }
-        None: {}
-    }
-    panic("not reached")
 }
 
 fn DialogsFolder(parent sit.Window, title String) platform.File {
     const d = sit.NewFileDialog()
     d.SetTitle(title)
-    var failure Option<values.Fault> = .None
-    while true {
-        return d.SelectFolder(.Some(parent), .None)
+    match appcore.ChooseFolder(.Some(parent), d) {
+        Ok(file): file
+        Err(_): platform.NoFile()
     }
-    match failure {
-        Some(e): {
-            return platform.NoFile()
-        }
-        None: {}
-    }
-    panic("not reached")
 }
 
 fn DialogsEnsureSuffix(path String, suffix String) String {
@@ -135,13 +115,12 @@ fn DialogsEnsureSuffix(path String, suffix String) String {
 }
 
 fn DialogsConfirm(parent sit.Window, title String, body String, actionValue String, done ConfirmedFunc, destructive bool) void {
-    const app = values.Must(parent.GetApplication())
-    const dlg = sinty.NewConfirmDialog(app, title, "", body, actionValue, sinty.ConfirmActionStyle.Destructive if destructive else sinty.ConfirmActionStyle.Suggested)
-    dlg.Dialog.Window.SetTransientFor(parent)
+    const dlg = sinty.NewConfirmDialog(parent, title, "", body, actionValue, sinty.ConfirmActionStyle.Destructive if destructive else sinty.ConfirmActionStyle.Suggested)
     const done2 = done.Clone()
     discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($done2) {
-        if r.Same(sinty.ConfirmResponse.Primary) {
-            done2.Call()
+        match r {
+            Primary: done2.Call()
+            _: {}
         }
     })
     dlg.Present()
@@ -258,18 +237,9 @@ fn DialogsSwatch(c Rgba, tooltip String) sit.Button {
     return b
 }
 
-fn DialogsToGdk(c Rgba) sit.Rgba {
-    const g = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
-    g.Red = values.Single(c.R)
-    g.Green = values.Single(c.G)
-    g.Blue = values.Single(c.B)
-    g.Alpha = values.Single(c.A)
-    return g
-}
+fn DialogsToGdk(c Rgba) sinty.Color { sinty.Rgba(c.R, c.G, c.B, c.A) }
 
-fn DialogsFromGdk(g sit.Rgba) Rgba {
-    return NewRgba(g.Red, g.Green, g.Blue, g.Alpha)
-}
+fn DialogsFromGdk(g sinty.Color) Rgba { NewRgba(g.Red, g.Green, g.Blue, g.Alpha) }
 
 fn DialogsClear(box sit.Box) void {
     var c Option<sit.WidgetRef> = .None

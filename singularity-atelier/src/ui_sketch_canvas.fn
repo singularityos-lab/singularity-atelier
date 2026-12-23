@@ -4,7 +4,6 @@ import sinty.cells
 import sinty.drawing
 import sinty.i18n
 import sinty.numeric
-import sinty.samples
 import sinty.shapes
 import sinty.values
 import sit
@@ -341,7 +340,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
             PatternRendererPoly(cr, self.Lasso(), false)
             cr.SetSourceRgba(0.1, 0.45, 0.9, 0.9)
             cr.SetLineWidth(1.0 / self.base.Zoom())
-            drawing.SetDash(cr, samples.DoublesOf([4.0 / self.base.Zoom(), 3.0 / self.base.Zoom()]), 0.0)
+            drawing.SetDash(cr, cells.RealsOf([4.0 / self.base.Zoom(), 3.0 / self.base.Zoom()]), 0.0)
             cr.Stroke()
             cr.SetSolid()
         }
@@ -374,7 +373,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
         cr.Save()
         cr.SetLineWidth(1.2 / self.base.Zoom())
         cr.SetSourceRgba(0.1, 0.45, 0.9, 0.9)
-        drawing.SetDash(cr, samples.DoublesOf([5.0 / self.base.Zoom(), 3.0 / self.base.Zoom()]), 0.0)
+        drawing.SetDash(cr, cells.RealsOf([5.0 / self.base.Zoom(), 3.0 / self.base.Zoom()]), 0.0)
         cr.Rectangle(b.X, b.Y, b.W, b.H)
         cr.Stroke()
         cr.SetSolid()

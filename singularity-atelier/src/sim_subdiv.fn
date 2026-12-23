@@ -409,7 +409,7 @@ struct ProductModel implements cells.Handle<ProductModel> {
     fn MoveVertices(self, ids cells.List<i32>, delta Vec3) void {
         for i in ids.Items() {
             if i >= 0 && i < self.Cage().Vertices().Size() {
-                self.Cage().Vertices().Set(i, .Some(self.Cage().Vertices().At(i).Add(delta)))
+                self.Cage().Vertices().Set(i, self.Cage().Vertices().At(i).Add(delta))
             }
         }
     }
@@ -432,9 +432,9 @@ struct ProductModel implements cells.Handle<ProductModel> {
             const i = ids.At(n)
             const m = partners.At(n)
             const d = NewVec3(delta.X, delta.Y, 0.0) if m == i else delta
-            self.Cage().Vertices().Set(i, .Some(self.Cage().Vertices().At(i).Add(d)))
+            self.Cage().Vertices().Set(i, self.Cage().Vertices().At(i).Add(d))
             if m < 0 || m == i || ids.Contains(m) continue
-            self.Cage().Vertices().Set(m, .Some(self.Cage().Vertices().At(m).Add(NewVec3(delta.X, delta.Y, -delta.Z))))
+            self.Cage().Vertices().Set(m, self.Cage().Vertices().At(m).Add(NewVec3(delta.X, delta.Y, -delta.Z)))
         }
     }
 

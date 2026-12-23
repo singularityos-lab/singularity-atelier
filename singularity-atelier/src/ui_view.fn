@@ -350,8 +350,7 @@ struct ZoomCanvas implements cells.Handle<ZoomCanvas> {
             const area = sit.WidgetBounds { X = 0.0 Y = 0.0 Width = f64.From(self.base().GetWidth()) Height = f64.From(self.base().GetHeight()) }
             snapshot.AppendColor(values.Must(bg), area.X, area.Y, area.Width, area.Height)
             snapshot.Save()
-            const area2 = sit.WidgetPoint { X = 0.0 Y = 0.0 }
-            snapshot.Translate(area2.X, area2.Y)
+            snapshot.Translate(values.Single(self.PanX()), values.Single(self.PanY()))
             snapshot.Rotate(values.Single(self.Rotation()))
             snapshot.Scale(values.Single(self.Zoom()), values.Single(self.Zoom()))
             self.SetGpuDrawn(self.SnapshotContent(snapshot))

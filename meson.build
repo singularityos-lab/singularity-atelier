@@ -47,6 +47,11 @@ else
   endif
 endif
 
+install_data('singularity-atelier/native/atelier_plugin.h',
+  rename: 'atelier-plugin.h',
+  install_dir: get_option('includedir')
+)
+
 install_data('data/avatar/body.bin',
   install_dir: get_option('datadir') / 'singularity-atelier' / 'avatar'
 )

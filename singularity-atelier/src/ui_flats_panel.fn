@@ -802,7 +802,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
                     return false
                 })
             })
-            g.AddRow(del)
+            g.AddRow(del.Action.AsWidget())
         }
         self.ColorwaysBox().Append(g.AsWidget())
     }
@@ -902,8 +902,8 @@ fn freshFlatsPanel() FlatsPanel {
 fn NewFlatsPanel(project Project, history History, canvas FlatsCanvas) FlatsPanel {
     const project2 = values.NewVar<Project>(project.Clone(), fn(value Project) Project { value.Clone() })
     const made = freshFlatsPanel()
-    made.base().SetOrientation(sit.Orientation.Vertical)
-    made.base().SetSpacing(0)
+    made.base.base().SetOrientation(sit.Orientation.Vertical)
+    made.base.base().SetSpacing(0)
     made.base.base().AddCssClass("sx-inspector")
     made.base.base().SetMarginBottom(12)
     made.base.base().SetMarginEnd(6)
