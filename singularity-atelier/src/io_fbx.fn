@@ -1270,7 +1270,7 @@ fn FbxLoad(path String) Result<cells.List<Mesh>, values.Fault> {
         const got3 = FbxToMeshes(got2) else fault { return .Err(fault) }
         return .Ok(got3.Clone())
     }
-    const got2 = FbxParseAscii(data.Text()) else fault { return .Err(fault) }
+    const got2 = FbxParseAscii(values.TextFrom(data, 0)) else fault { return .Err(fault) }
     const got3 = FbxToMeshes(got2) else fault { return .Err(fault) }
     return .Ok(got3.Clone())
 }

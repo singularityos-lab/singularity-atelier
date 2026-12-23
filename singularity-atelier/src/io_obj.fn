@@ -187,14 +187,14 @@ fn ObjSave(path String, meshes cells.List<Mesh>) Result<bool, values.Fault> {
 fn ObjLoad(path String) Result<cells.List<Mesh>, values.Fault> {
     var text Option<String> = .None
     const got = values.ReadFile(path) else fault { return .Err(fault) }
-    text = .Some(got.Text())
+    text = .Some(values.TextFrom(got, 0))
     var mtl Option<String> = .None
     for line in cells.Split(cells.OrEmpty(text), "\n", 0).Items() {
         if strings.StartsWith(line, "mtllib ") {
             const mp = values.JoinPath([values.DirectoryName(path), cells.Strip(cells.Substring(line, 7, -1))])
             if values.FileExists(mp) {
                 const got2 = values.ReadFile(mp) else fault { return .Err(fault) }
-                mtl = .Some(got2.Text())
+                mtl = .Some(values.TextFrom(got2, 0))
             }
             break
         }

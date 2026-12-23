@@ -791,7 +791,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                     failure = .Some(fault)
                     break
                 }
-                text = .Some(got.Text())
+                text = .Some(values.TextFrom(got, 0))
                 p = NewProject()
                 p.Pattern().Points().Clear()
                 const done = AamaImportInto(cells.OrEmpty(text), p, true) else fault {
@@ -840,7 +840,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
     fn LoadSeamly(self, p Project, path String) Result<bool, values.Fault> {
         var text Option<String> = .None
         const got = values.ReadFile(path) else fault { return .Err(fault) }
-        text = .Some(got.Text())
+        text = .Some(values.TextFrom(got, 0))
         var rep = NoSeamlyReport()
         const got2 = SeamlyReadPattern(cells.OrEmpty(text), &rep, NoMeasurementTable()) else fault { return .Err(fault) }
         var pat = got2.Clone()
@@ -849,7 +849,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             if values.FileExists(mp) {
                 var mt Option<String> = .None
                 const got3 = values.ReadFile(mp) else fault { return .Err(fault) }
-                mt = .Some(got3.Text())
+                mt = .Some(values.TextFrom(got3, 0))
                 const got4 = SeamlyReadMeasurements(cells.OrEmpty(mt)) else fault { return .Err(fault) }
                 const table = got4.Clone()
                 const got5 = SeamlyReadPattern(cells.OrEmpty(text), &rep, table) else fault { return .Err(fault) }
@@ -1674,7 +1674,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             self.OpenFor(i18n.TrIn("singularity-atelier", "Import DXF Pattern"), i18n.TrIn("singularity-atelier", "DXF patterns"), cells.TextsOf(["dxf"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 var text Option<String> = .None
                 const got = values.ReadFile(path) else fault { return .Err(fault) }
-                text = .Some(got.Text())
+                text = .Some(values.TextFrom(got, 0))
                 owner.History().Checkpoint()
                 const done = AamaImportInto(cells.OrEmpty(text), p2, false) else fault { return .Err(fault) }
                 discard done
@@ -1715,7 +1715,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             self.OpenFor(i18n.TrIn("singularity-atelier", "Import Grade Rules"), i18n.TrIn("singularity-atelier", "ASTM grade rules"), cells.TextsOf(["rul"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 var text Option<String> = .None
                 const got = values.ReadFile(path) else fault { return .Err(fault) }
-                text = .Some(got.Text())
+                text = .Some(values.TextFrom(got, 0))
                 owner.History().Checkpoint()
                 AamaImportRules(cells.OrEmpty(text), p2.Pattern())
                 p2.Touch("pattern")
@@ -1787,7 +1787,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             self.OpenFor(i18n.TrIn("singularity-atelier", "Import SVG Drawing"), i18n.TrIn("singularity-atelier", "SVG drawings"), cells.TextsOf(["svg"]), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($owner, $p2) {
                 var text Option<String> = .None
                 const got = values.ReadFile(path) else fault { return .Err(fault) }
-                text = .Some(got.Text())
+                text = .Some(values.TextFrom(got, 0))
                 var b = shapes.ZeroRect()
                 const got2 = SvgImportPaths(cells.OrEmpty(text), &b) else fault { return .Err(fault) }
                 const paths = got2.Clone()
@@ -1821,7 +1821,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 } else {
                     var text Option<String> = .None
                     const got = values.ReadFile(path) else fault { return .Err(fault) }
-                    text = .Some(got.Text())
+                    text = .Some(values.TextFrom(got, 0))
                     book = ColorBookParseGpl(cells.OrEmpty(text), NativeFormatTitleFromPath(path))
                 }
                 const lib = assets.AssetLibraryGetDefault()

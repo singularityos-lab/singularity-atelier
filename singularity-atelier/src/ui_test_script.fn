@@ -362,7 +362,7 @@ struct TestScript implements cells.Handle<TestScript> {
                 }
                 last2.Set(now)
                 if now - begin < i64.From(total * 1000) return true
-                values.PrintError("script: lag worst " + values.Fixed(values.RealOfI64(worst2.Get()) / 1000.0, 0) + " ms over " + format.I32(total) + " ms, last 3D frame " + values.Fixed(owner.Win().View3d().base.FrameMs(), 0) + " ms, quality level " + format.I32(owner.Win().View3d().base.QualityLevel()) + "\n")
+                values.PrintError("script: lag worst " + i18n.FormatFixed(values.RealOfI64(worst2.Get()) / 1000.0, 0) + " ms over " + format.I32(total) + " ms, last 3D frame " + i18n.FormatFixed(owner.Win().View3d().base.FrameMs(), 0) + " ms, quality level " + format.I32(owner.Win().View3d().base.QualityLevel()) + "\n")
                 return false
             })
             return .Ok(values.UintOfI32(total + 300))
@@ -576,7 +576,7 @@ struct TestScript implements cells.Handle<TestScript> {
             }
             const adj = values.Must(sc).GetVadjustment()
             adj.SetValue(numeric.Min(adj.GetUpper() - adj.GetPageSize(), f64.From(numeric.ParseInt(a.At(1))) * adj.GetPageSize() * 0.9))
-            values.PrintError("script: side panel " + values.Fixed(adj.GetValue(), 0) + " of " + values.Fixed(adj.GetUpper(), 0) + "\n")
+            values.PrintError("script: side panel " + i18n.FormatFixed(adj.GetValue(), 0) + " of " + i18n.FormatFixed(adj.GetUpper(), 0) + "\n")
             return .Ok(500)
         }
         if subject == "plane-stroke" {
@@ -661,7 +661,7 @@ fn TestScriptMaybeRun(win AtelierWindow) void {
             failure = .Some(fault)
             break
         }
-        text = .Some(got.Text())
+        text = .Some(values.TextFrom(got, 0))
         break
     }
     match failure {

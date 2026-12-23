@@ -1072,12 +1072,12 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         const d = self.Dims()
         var key = self.Gender()
         for name in BodyDimsFields().Items() {
-            key += " " + values.Fixed(d.Field(name), 0)
+            key += " " + i18n.FormatFixed(d.Field(name), 0)
         }
         const g = self.Project().Garment()
         const muscle = g.LookNumber("muscle", 0.0)
         const cup = g.LookNumber("cup", 0.45)
-        key += " " + values.Fixed(muscle, 2) + " " + values.Fixed(cup, 2)
+        key += " " + i18n.FormatFixed(muscle, 2) + " " + i18n.FormatFixed(cup, 2)
         const sig = cells.NewWriterWith(key)
         sig.Append(" " + g.Pose() + " " + self.Hair() + " " + g.AvatarHairColor())
         for lk in g.Look().Keys().Items() {
@@ -1232,7 +1232,7 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
                 const fps = f64.From(done - owner.RateSteps()) * 1e6 / values.RealOfI64(now - owner.RateTime())
                 owner.SetRateSteps(done)
                 owner.SetRateTime(now)
-                owner.StatusRow().SetSubtitle(i18n.Fill3(i18n.TrIn("singularity-atelier", "%d particles, %.0f steps per second, seam gap %.1f mm"), format.I32(owner.Sim().ParticleCount()), values.Fixed(fps, 0), values.Fixed(owner.Sim().MaxSewGap(), 1)))
+                owner.StatusRow().SetSubtitle(i18n.Fill3(i18n.TrIn("singularity-atelier", "%d particles, %.0f steps per second, seam gap %.1f mm"), format.I32(owner.Sim().ParticleCount()), i18n.FormatFixed(fps, 0), i18n.FormatFixed(owner.Sim().MaxSewGap(), 1)))
             }
             return true
         }))
@@ -1253,7 +1253,7 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
             self.Sim().Release()
             self.Sim().Sync()
             self.StatusRow().SetTitle(i18n.TrIn("singularity-atelier", "Draped"))
-            self.StatusRow().SetSubtitle(i18n.Fill2(i18n.TrIn("singularity-atelier", "Largest seam gap %.1f mm, largest stretch %.0f%%"), values.Fixed(self.Sim().MaxSewGap(), 1), values.Fixed(self.Sim().MaxStretch() * 100.0, 0)))
+            self.StatusRow().SetSubtitle(i18n.Fill2(i18n.TrIn("singularity-atelier", "Largest seam gap %.1f mm, largest stretch %.0f%%"), i18n.FormatFixed(self.Sim().MaxSewGap(), 1), i18n.FormatFixed(self.Sim().MaxStretch() * 100.0, 0)))
         }
         self.View().base.Base().QueueDraw()
     }
@@ -1264,7 +1264,7 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         if self.Sim().IsNull() return
         self.Sim().Run(frames)
         self.StatusRow().SetTitle(i18n.TrIn("singularity-atelier", "Draped"))
-        self.StatusRow().SetSubtitle(i18n.Fill2(i18n.TrIn("singularity-atelier", "Largest seam gap %.1f mm, largest stretch %.0f%%"), values.Fixed(self.Sim().MaxSewGap(), 1), values.Fixed(self.Sim().MaxStretch() * 100.0, 0)))
+        self.StatusRow().SetSubtitle(i18n.Fill2(i18n.TrIn("singularity-atelier", "Largest seam gap %.1f mm, largest stretch %.0f%%"), i18n.FormatFixed(self.Sim().MaxSewGap(), 1), i18n.FormatFixed(self.Sim().MaxStretch() * 100.0, 0)))
         self.View().base.Base().QueueDraw()
     }
 
@@ -1304,10 +1304,10 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
     fn Report(self) String {
         if self.Sim().IsNull() return "no garment"
         const sb = cells.NewWriter()
-        sb.Append(format.I32(self.Sim().ParticleCount()) + " particles, gap " + values.Fixed(self.Sim().MaxSewGap(), 1) + ", stretch " + values.Fixed(self.Sim().MaxStretch(), 3) + ", body " + values.Fixed(self.Sim().MinBodyDistance(), 2) + ", motion " + values.Fixed(self.Sim().Motion(), 1) + ";")
+        sb.Append(format.I32(self.Sim().ParticleCount()) + " particles, gap " + i18n.FormatFixed(self.Sim().MaxSewGap(), 1) + ", stretch " + i18n.FormatFixed(self.Sim().MaxStretch(), 3) + ", body " + i18n.FormatFixed(self.Sim().MinBodyDistance(), 2) + ", motion " + i18n.FormatFixed(self.Sim().Motion(), 1) + ";")
         const gaps = self.Sim().SeamGaps()
         for i in range(0, gaps.Size(), 1) {
-            sb.Append(" " + self.Canvas().SeamTitle(i) + "=" + values.Fixed(gaps.At(i), 0))
+            sb.Append(" " + self.Canvas().SeamTitle(i) + "=" + i18n.FormatFixed(gaps.At(i), 0))
         }
         return sb.Text()
     }

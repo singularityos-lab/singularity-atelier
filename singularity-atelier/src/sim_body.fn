@@ -1042,9 +1042,9 @@ struct BodyShape implements cells.Handle<BodyShape> {
 
     fn Key(self) String {
         const sb = cells.NewWriter()
-        sb.Append(self.Gender() + " " + values.Fixed(self.Weight(), 4) + " " + values.Fixed(self.Muscle(), 4) + " " + values.Fixed(self.Stature(), 4) + " " + values.Fixed(self.Cup(), 4) + " " + values.Fixed(self.Scale(), 5))
+        sb.Append(self.Gender() + " " + i18n.FormatFixed(self.Weight(), 4) + " " + i18n.FormatFixed(self.Muscle(), 4) + " " + i18n.FormatFixed(self.Stature(), 4) + " " + i18n.FormatFixed(self.Cup(), 4) + " " + i18n.FormatFixed(self.Scale(), 5))
         for m in BodyShapeMeasures().Items() {
-            sb.Append(" " + values.Fixed(self.GetMeasure(m), 4))
+            sb.Append(" " + i18n.FormatFixed(self.GetMeasure(m), 4))
         }
         return sb.Text()
     }
@@ -2687,7 +2687,7 @@ fn BodyAdopt(source cells.List<Mesh>, gender String) Result<Body, values.Fault> 
     const unit = 1000.0 if tall < 3.0 else f64.From(10 if tall < 300.0 else 1)
     const height = tall * unit
     if height < 500.0 || height > 2600.0 {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Fill1(i18n.TrIn("singularity-atelier", "The body would be %.0f cm tall"), values.Fixed(height / 10.0, 0))))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Fill1(i18n.TrIn("singularity-atelier", "The body would be %.0f cm tall"), i18n.FormatFixed(height / 10.0, 0))))
     }
     const kid = height < 1500.0
     const dims = BodyDimsChild() if kid else NewBodyDims()
