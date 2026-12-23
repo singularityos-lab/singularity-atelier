@@ -646,14 +646,10 @@ struct GarmentSim implements cells.Handle<GarmentSim> {
             flat.Set(i * 2, ring.At(i).X)
             flat.Set(i * 2 + 1, ring.At(i).Y)
         }
-        var pp = 0.0
-        var tt = 0
-        var np = 0
-        var nt = 0
         const cut = NewCutMesh(flat, nb, self.Spacing())
-        if nt == 0 {
-            return
-        }
+        const np = cut.Points()
+        const nt = cut.Triangles()
+        if nt == 0 return
         var bounds = shapes.NewRectEmpty()
         for i in range(0, nb, 1) {
             bounds = bounds.Include(ring.At(i).X, ring.At(i).Y)
