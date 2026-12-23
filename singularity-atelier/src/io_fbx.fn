@@ -1165,7 +1165,7 @@ fn FbxToMeshes(root cells.List<FbxNode>) Result<cells.List<Mesh>, values.Fault> 
         if geom.IsNull() continue
         const m = NewMesh()
         const found = model.Props().At(1).Sval()
-        const label = strings.Copy(found) if !false else ""
+        const label = strings.Copy(found)
         const sep = cells.IndexOf(label, "::", 0)
         m.SetName(cells.Substring(label, sep + 2, -1) if sep >= 0 else strings.Copy(label))
         const vn = geom.Find("Vertices")
@@ -1245,7 +1245,7 @@ fn FbxToMeshes(root cells.List<FbxNode>) Result<cells.List<Mesh>, values.Fault> 
             var chosen String = ""
             if mat.Props().Size() >= 2 {
                 const found2 = mat.Props().At(1).Sval()
-                chosen = strings.Copy(found2) if !false else ""
+                chosen = strings.Copy(found2)
             } else {
                 chosen = ""
             }

@@ -164,7 +164,7 @@ fn SketchRendererDrawUnderlay(cr sit.Canvas, l SketchLayer) void {
         cr.NewPath()
         t.GroundLine().ToCairo(cr)
         t.Guides().ToCairo(cr)
-        drawing.SetDash(cr, samples.DoublesOf([8.0 / sc, 6.0 / sc]), 0.0)
+        drawing.SetDash(cr, cells.RealsOf([8.0 / sc, 6.0 / sc]), 0.0)
         cr.Stroke()
         cr.SetSolid()
         cr.NewPath()
@@ -439,7 +439,7 @@ fn SketchRendererDrawGuides(cr sit.Canvas, g Guides, zoom f64, viewValue shapes.
     }
     if g.Symmetry() != SymmetryMode.None {
         cr.SetSourceRgba(0.55, 0.2, 0.75, 0.5)
-        drawing.SetDash(cr, samples.DoublesOf([6.0 / zoom, 4.0 / zoom]), 0.0)
+        drawing.SetDash(cr, cells.RealsOf([6.0 / zoom, 4.0 / zoom]), 0.0)
         const c = g.SymmetryCenter()
         const big = numeric.Max(viewValue.W, viewValue.H) * 3.0
         if g.Symmetry() == SymmetryMode.Vertical || g.Symmetry() == SymmetryMode.Both {

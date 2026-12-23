@@ -5,7 +5,6 @@ import sinty.cells
 import sinty.drawing
 import sinty.i18n
 import sinty.numeric
-import sinty.samples
 import sinty.shapes
 import sinty.values
 import sit
@@ -140,7 +139,7 @@ fn FlatRendererDrawStitch(cr sit.Canvas, basePts cells.List<shapes.Point>, st St
     color.Apply(cr, 1.0)
     cr.SetLineWidth(numeric.Max(0.35, 0.6))
     if dashed {
-        drawing.SetDash(cr, samples.DoublesOf([st.Pitch() * 0.65, st.Pitch() * 0.35]), 0.0)
+        drawing.SetDash(cr, cells.RealsOf([st.Pitch() * 0.65, st.Pitch() * 0.35]), 0.0)
     }
     for l in lines.Items() {
         cr.NewPath()
@@ -287,7 +286,7 @@ fn FlatRendererDrawSheet(cr sit.Canvas, sheet FlatSheet, cw Colorway, zoom f64, 
         cr.Save()
         cr.SetSourceRgba(0.55, 0.2, 0.75, 0.35)
         cr.SetLineWidth(1.0 / zoom)
-        drawing.SetDash(cr, samples.DoublesOf([6.0 / zoom, 4.0 / zoom]), 0.0)
+        drawing.SetDash(cr, cells.RealsOf([6.0 / zoom, 4.0 / zoom]), 0.0)
         cr.MoveTo(sheet.AxisX(), b.Y - 40.0)
         cr.LineTo(sheet.AxisX(), b.Y2() + 40.0)
         cr.Stroke()
@@ -330,7 +329,7 @@ fn FlatRendererSelectBox(cr sit.Canvas, r shapes.Rect, zoom f64) void {
     cr.Rectangle(r.X, r.Y, r.W, r.H)
     cr.SetSourceRgba(0.95, 0.45, 0.1, 0.9)
     cr.SetLineWidth(1.5 / zoom)
-    drawing.SetDash(cr, samples.DoublesOf([4.0 / zoom, 3.0 / zoom]), 0.0)
+    drawing.SetDash(cr, cells.RealsOf([4.0 / zoom, 3.0 / zoom]), 0.0)
     cr.Stroke()
     cr.Restore()
 }
@@ -356,7 +355,7 @@ fn FlatRendererDrawShape(cr sit.Canvas, sheet FlatSheet, it FlatItem, cw Colorwa
         cr.SetLineWidth(it.LineWidth())
         cr.SetLineJoin(sit.LineJoin.Round)
         if it.Dashed() {
-            drawing.SetDash(cr, samples.DoublesOf([4.0, 2.0]), 0.0)
+            drawing.SetDash(cr, cells.RealsOf([4.0, 2.0]), 0.0)
         }
         cr.Stroke()
     } else {

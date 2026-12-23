@@ -164,7 +164,7 @@ fn NativeFormatS(o jsondoc.Object, k String, d String) String {
     var chosen String = ""
     if o.HasMember(k) && o.GetMember(k).GetNodeType() == jsondoc.NodeType.Value {
         const found = o.GetStringMember(k)
-        chosen = strings.Copy(found) if !false else strings.Copy(d)
+        chosen = strings.Copy(found) if o.GetMember(k).GetValueKind() == jsondoc.ValueKind.Text else strings.Copy(d)
     } else {
         chosen = strings.Copy(d)
     }

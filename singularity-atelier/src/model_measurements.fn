@@ -235,13 +235,12 @@ struct MeasurementTable implements cells.Handle<MeasurementTable> {
                 match failure {
                     Some(raised): {
                         if raised.Matches("Singularity.Apps.Atelier.ExprError") {
-                            const e = raised.Clone()
                             return false
-                        } else {
                         }
                     }
                     None: {}
                 }
+                return false
             })) else fault { return .Err(fault) }
             return .Ok(got)
         }

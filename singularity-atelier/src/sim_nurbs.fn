@@ -123,7 +123,7 @@ struct NurbsCurve implements cells.Handle<NurbsCurve> {
         var t2 = t
         t2 = numeric.Clamp(t2, 0.0, 1.0)
         const k = self.Span(t2)
-        const d = values.NewGrid<f64>(samples.NewDoubles(0), self.Degree() + 1, 4, 0.0)
+        const d = values.NewGrid<f64>(cells.Reals(), self.Degree() + 1, 4, 0.0)
         var j = 0
         while j <= self.Degree() {
             const i = k - self.Degree() + j

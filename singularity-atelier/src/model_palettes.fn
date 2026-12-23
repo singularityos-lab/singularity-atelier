@@ -321,7 +321,7 @@ fn ColorManagerScan(dir String, list cells.List<String>, depth i32) void {
             continue
         }
         const low = values.Down(name)
-        if strings.EndsWith(low, ".icc") || strings.EndsWith(low, ".icm") { list.Add(p) }
+        if strings.EndsWith(low, ".icc") || strings.EndsWith(low, ".icm") { list.Add(strings.Copy(p)) }
     }
 }
 

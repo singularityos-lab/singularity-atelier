@@ -503,14 +503,14 @@ fn SeamlyReadSpline(c Ctx, n xmldoc.Node) void {
     const kind = SeamlyA(n, "type", "")
     const sid = SeamlyA(n, "id", "")
     if kind == "modelingSpline" || kind == "modelingPath" {
-        c.ModelToReal().Set(sid, SeamlyA(n, "idObject", ""))
+        c.ModelToReal().Set(strings.Copy(sid), SeamlyA(n, "idObject", ""))
         return
     }
     const curve = seamlySpline(c, n, kind)
     if curve.IsNull() return
     while !c.Pattern().CurveByName(curve.Name()).IsNull() { curve.SetName(curve.Name() + "_") }
     c.Pattern().Curves().Add(curve.Clone())
-    c.Ids().Set(sid, curve.IdValue())
+    c.Ids().Set(strings.Copy(sid), curve.IdValue())
     c.Report().SetCurves(c.Report().Curves() + 1)
 }
 
@@ -1060,7 +1060,7 @@ fn seamlySplinePath(c Ctx, n xmldoc.Node, interactive bool) PatternCurve {
                 k.SetLenIn("1 * " + SeamlyA(pp, "kAsm1", "1"))
                 k.SetLenOut("1 * " + SeamlyA(pp, "kAsm2", "1"))
             }
-            knots.Add(k)
+            knots.Add($k)
         }
         pp = pp.Next()
     }

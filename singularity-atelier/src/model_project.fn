@@ -705,7 +705,7 @@ fn NewHistory(project Project) History {
 
 fn variantOfOctets(data values.Octets) appcore.Variant {
     const plain = gvariant.FromBytes("ay", data.ToBytes()) else { return appcore.NoVariant() }
-    appcore.VariantOf(plain)
+    appcore.VariantOf($plain)
 }
 
 fn octetsOfVariant(data appcore.Variant) values.Octets {

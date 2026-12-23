@@ -204,7 +204,7 @@ fn NewDigitizer(photo drawing.Picture) Digitizer {
 
 fn DigitizerSolve8(a values.Grid<f64>, b samples.Doubles) samples.Doubles {
     const n = 8
-    const m = values.NewGrid<f64>(samples.NewDoubles(0), n, n + 1, 0.0)
+    const m = values.NewGrid<f64>(cells.Reals(), n, n + 1, 0.0)
     for i in range(0, n, 1) {
         for j in range(0, n, 1) {
             m.Set(i, j, a.At(i, j))
@@ -244,7 +244,7 @@ fn DigitizerSolve8(a values.Grid<f64>, b samples.Doubles) samples.Doubles {
 }
 
 fn DigitizerHomography(src cells.List<shapes.Point>, dst cells.List<shapes.Point>) samples.Doubles {
-    const a = values.NewGrid<f64>(samples.NewDoubles(0), 8, 8, 0.0)
+    const a = values.NewGrid<f64>(cells.Reals(), 8, 8, 0.0)
     const b = samples.NewDoubles(8)
     for i in range(0, 4, 1) {
         const x = src.At(i).X

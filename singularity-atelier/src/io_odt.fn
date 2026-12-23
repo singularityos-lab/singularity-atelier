@@ -168,7 +168,7 @@ struct TechPackOdt implements cells.Handle<TechPackOdt> {
         const inner = self.Zip().Finish()
         const got = NewZipReader(inner) else fault { return .Err(fault) }
         const reader = got.Clone()
-        for name in reader.Names().Keys().Items() {
+        for name in reader.Names().Items() {
             const got2 = reader.Read(name) else fault { return .Err(fault) }
             const done5 = z.Add(name, got2, false) else fault { return .Err(fault) }
             discard done5

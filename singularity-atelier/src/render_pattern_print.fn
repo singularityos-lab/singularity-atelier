@@ -4,7 +4,6 @@ import sinty.cells
 import sinty.drawing
 import sinty.i18n
 import sinty.numeric
-import sinty.samples
 import sinty.shapes
 import sinty.values
 import sit
@@ -201,7 +200,7 @@ fn PatternPrintDrawTile(cr sit.Canvas, t PatternTiler, index i32, x0 f64, y0 f64
     const ov = t.Overlap() * k
     const w = tile.W * k
     const h = tile.H * k
-    drawing.SetDash(cr, samples.DoublesOf([3.0, 3.0]), 0.0)
+    drawing.SetDash(cr, cells.RealsOf([3.0, 3.0]), 0.0)
     if colValue > 0 {
         cr.MoveTo(x0 + ov, y0)
         cr.LineTo(x0 + ov, y0 + h)
@@ -241,7 +240,7 @@ fn PatternPrintDrawTile(cr sit.Canvas, t PatternTiler, index i32, x0 f64, y0 f64
     fd = drawing.ParseFontSpec("Sans")
     fd.SetAbsoluteSize(f64.From(7 * 1024))
     lay.SetFont(fd)
-    lay.SetText(i18n.Fill(i18n.TrIn("singularity-atelier", "%s: page %d of %d, row %d, column %d"), values.TextList([PatternTilerLabel(colValue, row), format.I32(index + 1), format.I32(t.Count()), format.I32(row + 1), format.I32(colValue + 1)])))
+    lay.SetText(i18n.Fill(i18n.TrIn("singularity-atelier", "%s: page %d of %d, row %d, column %d"), values.PlainTexts(values.TextList([PatternTilerLabel(colValue, row), format.I32(index + 1), format.I32(t.Count()), format.I32(row + 1), format.I32(colValue + 1)]))))
     cr.MoveTo(x0 + ov + 4.0, y0 + h - 12.0)
     cr.SetSourceRgb(0.3, 0.3, 0.35)
     lay.Show(cr)

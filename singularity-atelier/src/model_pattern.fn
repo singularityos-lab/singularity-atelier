@@ -884,7 +884,7 @@ struct FixedGeometry implements cells.Handle<FixedGeometry> {
             n.SetAt(shapes.NewPoint(n.At().X + dx, n.At().Y + dy))
         }
         for i in range(0, self.Drills().Size(), 1) {
-            self.Drills().Set(i, .Some(shapes.NewPoint(self.Drills().At(i).X + dx, self.Drills().At(i).Y + dy)))
+            self.Drills().Set(i, shapes.NewPoint(self.Drills().At(i).X + dx, self.Drills().At(i).Y + dy))
         }
         for l in self.Internals().Items() {
             l.SetPts(FixedGeometryShift(l.Pts(), dx, dy))
@@ -2828,10 +2828,10 @@ fn EvaluatorSubCurve(chain cells.List<shapes.Bezier>, from shapes.Point, to shap
         outSegs.Add(chain.At(i).Sub(t0, t1))
     }
     if outSegs.Size() > 0 {
-        const first Option<shapes.Bezier> = .Some(outSegs.At(0))
+        var first = outSegs.At(0)
         first.P0 = to if rev else from
         outSegs.Set(0, first)
-        const last Option<shapes.Bezier> = .Some(outSegs.At(outSegs.Size() - 1))
+        var last = outSegs.At(outSegs.Size() - 1)
         last.P3 = from if rev else to
         outSegs.Set(outSegs.Size() - 1, last)
     }

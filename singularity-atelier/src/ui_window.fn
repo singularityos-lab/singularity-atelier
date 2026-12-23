@@ -543,7 +543,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         discard self.WorkStack().AddNamed(self.WithPalette(self.PatternCanvas().base, self.PatternPanel().Palette().base().AsWidget(), .Some(self.PatternRibbon().base().Root)), "pattern")
         discard self.SideStack().AddNamed(self.PatternPanel().base.base(), "pattern")
         const found = self.PatternRibbon().base().ActiveContext()
-        const startMode = strings.Copy(found) if !false else "draft"
+        const startMode = strings.Copy(found) if found != "" else "draft"
         if startMode != self.PatternCanvas().Mode() {
             self.PatternCanvas().SwitchMode(startMode)
         }

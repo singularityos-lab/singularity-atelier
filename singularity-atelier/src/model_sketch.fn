@@ -520,8 +520,8 @@ struct Stroke implements cells.Handle<Stroke> {
 
     fn Transform(self, m sit.Matrix) void {
         for i in range(0, self.Samples().Size(), 1) {
-            const s Option<shapes.StrokeSample> = .Some(self.Samples().At(i))
-            const moved = m.TransformPoint(values.Must<shapes.StrokeSample>(s).X, values.Must<shapes.StrokeSample>(s).Y)
+            var s = self.Samples().At(i)
+            const moved = m.TransformPoint(s.X, s.Y)
             s.X = moved[0]
             s.Y = moved[1]
             self.Samples().Set(i, s)

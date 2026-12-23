@@ -343,7 +343,7 @@ fn BodyDimsFieldLabel(name String) String {
 }
 
 fn BodyDimsGet(t MeasurementTable, size String, name String, fallback f64) f64 {
-    const v = numeric.SingleOfBits(u32.From(d.At(o)) | (u32.From(d.At(o + 1)) << 8) | (u32.From(d.At(o + 2)) << 16) | (u32.From(d.At(o + 3)) << 24))
+    var v = 0.0
     if t.Lookup(name, .Some(strings.Copy(size)), &v) && v > 0.0 return v
     return fallback
 }
@@ -1761,7 +1761,7 @@ struct Body implements cells.Handle<Body> {
         self.SetPosed(samples.NewSingles(nv * 3))
         self.SetPosedJoints(samples.NewSingles(self.Joints().Size()))
         if !self.Data().Valid() return
-        const local = values.NewGrid<f64>(samples.NewDoubles(0), nb, 12, 0.0)
+        const local = values.NewGrid<f64>(cells.Reals(), nb, 12, 0.0)
         const global = samples.NewDoubles(nb * 12)
         const tmp = samples.NewDoubles(12)
         const hasLocal = values.FlagsFilled(nb, false)

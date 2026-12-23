@@ -96,7 +96,8 @@ fn ExportSaveRaster(surf drawing.Picture, path String) Result<bool, values.Fault
     const data = encodedRaster(raster, kind) else {
         return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Fill1(i18n.TrIn("singularity-atelier", "Saving %s images is not available on this system"), values.Up(kind))))
     }
-    match gio.FileSetContents(path, data.ToBytes()) {
+    const written = data.ToBytes() else { return .Err(values.NewFault("GLib.FileError.FAILED", path)) }
+    match gio.FileSetContents(path, written) {
         Ok: .Ok(true)
         Err(problem): .Err(values.NewFault("GLib.FileError.FAILED", problem.Message))
     }

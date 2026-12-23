@@ -4,7 +4,6 @@ import sinty.cells
 import sinty.drawing
 import sinty.i18n
 import sinty.numeric
-import sinty.samples
 import sinty.shapes
 import sinty.values
 import sit
@@ -210,7 +209,7 @@ fn PatternRendererHsv(h f64, s f64, v f64) Rgba {
 }
 
 fn PatternRendererPolyPath(pts cells.List<shapes.Point>, closed bool) sit.Path {
-    const b = sit.NewPathBuilder()
+    var b = sit.NewPathBuilder()
     if pts.Size() > 0 {
         b.MoveTo(values.Single(pts.At(0).X), values.Single(pts.At(0).Y))
         for i in range(1, pts.Size(), 1) {
@@ -228,13 +227,13 @@ fn PatternRendererRgba(c Rgba, alpha f64) sit.Rgba {
 }
 
 fn PatternRendererStroke(width f64) sit.Stroke {
-    const s = sit.NewStroke(values.Single(width))
+    var s = sit.NewStroke(values.Single(width))
     s.SetMiterLimit(10.0)
     return s
 }
 
 fn PatternRendererInternalsPath(g PieceGeometry) sit.Path {
-    const b = sit.NewPathBuilder()
+    var b = sit.NewPathBuilder()
     for il in g.Internals().Items() {
         if il.Pts().Size() == 0 continue
         b.MoveTo(values.Single(il.Pts().At(0).X), values.Single(il.Pts().At(0).Y))
@@ -254,14 +253,20 @@ fn PatternRendererSnapshotPiece(s sit.Snapshot, g PieceGeometry, outline sit.Pat
     }
     s.AppendStroke(outline, PatternRendererStroke(st.Px(2.2 if selected else 1.5)), PatternRendererRgba(st.Selected() if selected else valueRgba(ink), 1.0))
     if !seam.IsNone() && st.ShowSeam() && g.Cut().Size() > 2 && g.Seam().Size() > 2 && !g.Piece().BuiltIn() {
-        const dashed = PatternRendererStroke(st.Px(0.9))
+        var dashed = PatternRendererStroke(st.Px(0.9))
         dashed.SetDash([st.Px(6.0), st.Px(3.0)])
-        s.AppendStroke(values.Must(seam), dashed, PatternRendererRgba(valueRgba(ink), 0.8))
+        match seam {
+            Some(path): s.AppendStroke(path, dashed, PatternRendererRgba(valueRgba(ink), 0.8))
+            None: {}
+        }
     }
     if !internals.IsNone() && g.Internals().Size() > 0 {
-        const dashed = PatternRendererStroke(st.Px(1.1))
+        var dashed = PatternRendererStroke(st.Px(1.1))
         dashed.SetDash([st.Px(8.0), st.Px(3.0), st.Px(2.0), st.Px(3.0)])
-        s.AppendStroke(values.Must(internals), dashed, PatternRendererRgba(valueRgba(ink), 0.8))
+        match internals {
+            Some(path): s.AppendStroke(path, dashed, PatternRendererRgba(valueRgba(ink), 0.8))
+            None: {}
+        }
     }
 }
 
@@ -318,7 +323,7 @@ fn PatternRendererDrawDraft(cr sit.Canvas, pattern Pattern, r PatternResult, st 
     }
     if st.ShowConstruction() {
         cr.SetLineWidth(st.Px(0.8))
-        drawing.SetDash(cr, samples.DoublesOf([st.Px(4.0), st.Px(3.0)]), 0.0)
+        drawing.SetDash(cr, cells.RealsOf([st.Px(4.0), st.Px(3.0)]), 0.0)
         st.Construction().Apply(cr, 1.0)
         for p in pattern.Points().Items() {
             if !r.Points().Has(p.IdValue()) || p.Hidden() continue
@@ -381,7 +386,7 @@ fn PatternRendererDrawPiece(cr sit.Canvas, g PieceGeometry, st PatternStyle, siz
     if !st.GpuOutlines() && st.ShowSeam() && g.Cut().Size() > 2 && g.Seam().Size() > 2 && !g.Piece().BuiltIn() {
         cr.NewPath()
         PatternRendererPoly(cr, g.Seam(), true)
-        drawing.SetDash(cr, samples.DoublesOf([st.Px(6.0), st.Px(3.0)]), 0.0)
+        drawing.SetDash(cr, cells.RealsOf([st.Px(6.0), st.Px(3.0)]), 0.0)
         cr.SetLineWidth(st.Px(0.9))
         valueRgba(ink).Apply(cr, 0.8)
         cr.Stroke()
@@ -395,7 +400,7 @@ fn PatternRendererDrawPiece(cr sit.Canvas, g PieceGeometry, st PatternStyle, siz
         for il in g.Internals().Items() {
             cr.NewPath()
             PatternRendererPoly(cr, il.Pts(), false)
-            drawing.SetDash(cr, samples.DoublesOf([st.Px(8.0), st.Px(3.0), st.Px(2.0), st.Px(3.0)]), 0.0)
+            drawing.SetDash(cr, cells.RealsOf([st.Px(8.0), st.Px(3.0), st.Px(2.0), st.Px(3.0)]), 0.0)
             valueRgba(ink).Apply(cr, 0.8)
             cr.Stroke()
             cr.SetSolid()
@@ -405,7 +410,7 @@ fn PatternRendererDrawPiece(cr sit.Canvas, g PieceGeometry, st PatternStyle, siz
     if skive > 0.0 && g.Cut().Size() > 2 {
         cr.NewPath()
         PatternRendererPoly(cr, LeatherSkiveLine(g, skive), false)
-        drawing.SetDash(cr, samples.DoublesOf([st.Px(2.0), st.Px(2.0)]), 0.0)
+        drawing.SetDash(cr, cells.RealsOf([st.Px(2.0), st.Px(2.0)]), 0.0)
         cr.SetLineWidth(st.Px(0.9))
         valueRgba(ink).Apply(cr, 0.7)
         cr.Stroke()
