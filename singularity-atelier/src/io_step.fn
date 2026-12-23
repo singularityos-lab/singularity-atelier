@@ -204,7 +204,7 @@ fn StepReal(v f64) String {
         v2 = 0.0
     }
     if numeric.Abs(v2) < 1e-300 return "0."
-    const s = values.General(v2, 15)
+    const s = values.FormatReal(v2, "%.15G")
     var mant = strings.Copy(s)
     var exp = ""
     const e = cells.IndexOf(s, "E", 0)

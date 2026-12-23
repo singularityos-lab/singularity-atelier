@@ -303,7 +303,7 @@ fn GltfWrite(meshes cells.List<Mesh>, binary bool, scale f64) values.Octets {
     buffers.AddObjectElement(buf)
     root.SetArrayMember("buffers", buffers)
     const gen = jsondoc.NewGenerator()
-    const rn = jsondoc.NewNode(jsondoc.NodeType.Object)
+    var rn = jsondoc.NewNode(jsondoc.NodeType.Object)
     rn.SetObject(root)
     gen.SetRoot(rn)
     gen.SetPretty(!binary)
@@ -538,12 +538,12 @@ fn GltfApplyNode(m Mesh, node jsondoc.Object) void {
         var v Option<Vec3> = .Some(m.Vertices().At(i))
         v = .Some(NewVec3(valueVec3(v).X * sx, valueVec3(v).Y * sy, valueVec3(v).Z * sz))
         v = .Some(GltfRotate(valueVec3(v), qx, qy, qz, qw))
-        m.Vertices().Set(i, .Some(NewVec3(valueVec3(v).X + tx, valueVec3(v).Y + ty, valueVec3(v).Z + tz)))
+        m.Vertices().Set(i, NewVec3(valueVec3(v).X + tx, valueVec3(v).Y + ty, valueVec3(v).Z + tz))
         i += 1
     }
     var i2 = 0
     while i2 < m.Normals().Size() {
-        m.Normals().Set(i2, .Some(GltfRotate(m.Normals().At(i2), qx, qy, qz, qw)))
+        m.Normals().Set(i2, GltfRotate(m.Normals().At(i2), qx, qy, qz, qw))
         i2 += 1
     }
 }

@@ -13,12 +13,12 @@ struct channelData {
     length u32
 }
 
-struct Channel implements cells.Handle<Channel> {
+struct PsdChannel implements cells.Handle<PsdChannel> {
     cell cells.Cell<channelData>
 
-    fn Clone(self) Channel { Channel { cell = self.cell.Clone() } }
+    fn Clone(self) PsdChannel { PsdChannel { cell = self.cell.Clone() } }
 
-    fn Same(self, other Channel) bool { self.cell.Same(other.cell) }
+    fn Same(self, other PsdChannel) bool { self.cell.Same(other.cell) }
 
     fn IsNull(self) bool { self.cell.IsNull() }
 
@@ -33,7 +33,7 @@ struct Channel implements cells.Handle<Channel> {
     fn SetLength(self, value u32) void { self.cell.Edit(fn(&data channelData) void capture(value) { data.length = value }) }
 }
 
-fn NoChannel() Channel { Channel { cell = cells.NullCell<channelData>() } }
+fn NoPsdChannel() PsdChannel { PsdChannel { cell = cells.NullCell<channelData>() } }
 
 fn channelFields() channelData {
 
@@ -43,12 +43,12 @@ fn channelFields() channelData {
     }
 }
 
-fn freshChannel() Channel {
+fn freshChannel() PsdChannel {
 
-    Channel { cell = cells.NewCell(channelFields()) }
+    PsdChannel { cell = cells.NewCell(channelFields()) }
 }
 
-fn NewChannel() Channel {
+fn NewPsdChannel() PsdChannel {
     const made = freshChannel()
     made
 }
@@ -58,7 +58,7 @@ struct layerData {
     left i32
     bottom i32
     right i32
-    channels cells.List<Channel>
+    channels cells.List<PsdChannel>
     opacity u8
     hidden bool
     name String
@@ -92,9 +92,9 @@ struct Layer implements cells.Handle<Layer> {
 
     fn SetRight(self, value i32) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.right = value }) }
 
-    fn Channels(self) cells.List<Channel> { cells.Read(self.cell, fn(data layerData) cells.List<Channel> { data.channels.Clone() }) }
+    fn Channels(self) cells.List<PsdChannel> { cells.Read(self.cell, fn(data layerData) cells.List<PsdChannel> { data.channels.Clone() }) }
 
-    fn SetChannels(self, value cells.List<Channel>) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.channels = value.Clone() }) }
+    fn SetChannels(self, value cells.List<PsdChannel>) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.channels = value.Clone() }) }
 
     fn Opacity(self) u8 { cells.Read(self.cell, fn(data layerData) u8 { data.opacity }) }
 
@@ -122,7 +122,7 @@ fn layerFields() layerData {
         left = 0
         bottom = 0
         right = 0
-        channels = cells.Handles<Channel>()
+        channels = cells.Handles<PsdChannel>()
         opacity = 0
         hidden = false
         name = ""
@@ -354,7 +354,7 @@ fn PsdRead(data values.Octets, target Sketch) Result<cells.List<SketchLayer>, va
         const got16 = p.U16() else fault { return .Err(fault) }
         const nch = i32.From(got16)
         for c in range(0, nch, 1) {
-            const ch = NewChannel()
+            const ch = NewPsdChannel()
             const got17 = p.U16() else fault { return .Err(fault) }
             ch.SetIdValue(values.ShortOfU16(got17))
             const got18 = p.U32() else fault { return .Err(fault) }

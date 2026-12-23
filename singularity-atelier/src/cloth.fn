@@ -101,12 +101,12 @@ struct Cloth {
 
     fn AddFabric(self, fabric Fabric) i32 {
         // SAFETY: the solver copies the numbers during the call.
-        unsafe { return garmentAddFabric(self.handle, &fabric) }
+        unsafe { return garmentAddFabric(self.handle, addressOf(fabric)) }
     }
 
     fn SetFabric(self, index i32, fabric Fabric) void {
         // SAFETY: the solver copies the numbers during the call.
-        unsafe { garmentSetFabric(self.handle, index, &fabric) }
+        unsafe { garmentSetFabric(self.handle, index, addressOf(fabric)) }
     }
 
     fn AddParticle(self, at Vec3, u f64, v f64, piece i32) void { garmentAddParticle(self.handle, at.X, at.Y, at.Z, u, v, piece) }

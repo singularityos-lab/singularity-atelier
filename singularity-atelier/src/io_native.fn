@@ -138,9 +138,9 @@ fn NativeFormatPts(b jsondoc.Builder, list cells.List<shapes.Point>) void {
     b.EndArray()
 }
 
-fn NativeFormatSorted(keys cells.Set<String>) cells.List<String> {
+fn NativeFormatSorted(keys cells.List<String>) cells.List<String> {
     const l = cells.Texts()
-    l.AddAll(keys.Keys())
+    l.AddAll(keys)
     l.Sort(strings.Compare)
     return l
 }
@@ -2036,7 +2036,7 @@ fn NativeFormatWriteProduct(b jsondoc.Builder, pm ProductModel) void {
     b.EndArray()
     b.SetMemberName("creases")
     b.BeginArray()
-    for c in NativeFormatSorted(pm.Creases()).Items() {
+    for c in NativeFormatSorted(pm.Creases().Keys()).Items() {
         b.AddStringValue(c)
     }
     b.EndArray()

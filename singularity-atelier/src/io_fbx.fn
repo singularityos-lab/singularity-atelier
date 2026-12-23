@@ -804,7 +804,7 @@ fn FbxWriteBinary(meshes cells.List<Mesh>) values.Octets {
     b.AddAll(values.NewOctets(13))
     b.AddAll(FbxFooterId())
     b.AddAll(values.NewOctets(4))
-    var pad = values.SubU32(values.UintOfI32(b.Size() + 15) & (~15), values.UintOfI32(b.Size()))
+    var pad = values.SubU32(values.UintOfI32(b.Size() + 15) & 4294967280, values.UintOfI32(b.Size()))
     if pad == 0 {
         pad = 16
     }

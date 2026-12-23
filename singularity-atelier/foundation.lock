@@ -11,7 +11,7 @@ package keyfile 0.1.0 sha256:adebcc0ca465c69ffb0e6fcbbbf395b716f3866085805a340e6
 package linux 0.2.20 sha256:887a0da74bf6ea129168806b16dbd9c2d13f0626cb306fba11c3186c1b7be5ba registry foundation
 package reals 0.1.5 sha256:d3367b4b3f477dd2f021b2acf5dca46ae6a6b8dfa79ae07d300cbed926de5551 registry foundation
 package sinty 0.1.62 sha256:10568021d98f2f44690dd5ddb9b09a3bbdd54a132c48e805fd87b0d8e1fa8206 path ../../libsinty-own/repo/sinty
-package sinty.appcore 0.1.0 sha256:70f65078e9108dd7c50fb3187b6453b9da18ee0df0ec07571569d4f348db35f0 path ../../libsinty-own/repo/appcore
+package sinty.appcore 0.1.0 sha256:ff4ae71eb81857d4c4667d7c52bbd911af5690a9d7594bc4542c5ec7c92733b6 path ../../libsinty-own/repo/appcore
 package sinty.assets 0.1.0 sha256:fbd171ed283533c5b3a6950ab6a2349c908861216f7b9a850e8e1818298952bc path ../../libsinty-own/repo/assets
 package sinty.cells 0.1.0 sha256:ec3ba322c23bacaa76c73cd84b7b4bf0b17507ff2def57ade5ee69522e99bbd2 path ../../libsinty-own/repo/cells
 package sinty.collections 0.1.2 sha256:88bdbf198127a2d81d8f094c2f9847a64dd219dced83d58aefc0b7ada103f95e registry foundation
@@ -40,7 +40,7 @@ package sinty.system 0.1.15 sha256:6e4e528a196bd8a417a837fd0a235f8861398dd9dde0a
 package sinty.values 0.1.0 sha256:24cf8acbc31b6c0c20915ec8cfdcfda066a7b47e973962936a2efc7a15595aea path ../../libsinty-own/repo/values
 package sinty.xml 0.1.0 sha256:d0f9396364064fc0234881616fb96ac1cb64d80691277eb2596c3097f0dc7268 path ../../libsinty-own/repo/xml
 package sinty.xmldoc 0.1.0 sha256:d05f308b816d45be4977330a6b992c97e6fb563e691e087827a7dfa5f0aeddc7 path ../../libsinty-own/repo/xmldoc
-package sit 1.0.0 sha256:ac4ffb4c66f3a1b156dbc46fd0c1f0677b38a576bbfc6b8696ec2835ce02d669 path ../../libsinty-own/sit/foundation/sit
+package sit 1.0.0 sha256:b7b6ee3730e402c88cb019e43e55730217a509278a0d0ac6e5635532a18c528a path ../../libsinty-own/sit/foundation/sit
 package sit.gio 1.0.0 sha256:0619b41006c92a16ad30bda60944cb2ec0b14febb2051e9104a1899ca9521903 path ../../libsinty-own/sit/foundation/gio
 package sit.glib 0.1.18 sha256:e29d3cd0dbca3ffbefb05885ba12e85ca0a880a9d28b9ea2beff51fd36a422a2 registry foundation
 package sit.gobject 0.1.10 sha256:c3f414005c9208f8a83c2671124ca4637b25c8c68d4a5a5d1f971ed3d592407a registry foundation
@@ -104,6 +104,7 @@ edge sinty.appcore sinty
 edge sinty.appcore sinty.cells
 edge sinty.appcore sinty.collections
 edge sinty.appcore sinty.fibers
+edge sinty.appcore sinty.jsondoc
 edge sinty.appcore sinty.platform
 edge sinty.appcore sinty.streams
 edge sinty.appcore sinty.values
