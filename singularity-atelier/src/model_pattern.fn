@@ -1,0 +1,2853 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+enum PointKind {
+    Base
+    EndLine
+    AlongLine
+    Normal
+    Midpoint
+    Intersect
+    AlongCurve
+    Foot
+    Rotate
+    Offset
+    Bisector
+    CircleLine
+    Xy
+    LineAxis
+    CurveAxis
+    CircleContact
+}
+
+methods PointKind {
+    fn Value(self) i32 {
+        match self {
+            Base: 0
+            EndLine: 1
+            AlongLine: 2
+            Normal: 3
+            Midpoint: 4
+            Intersect: 5
+            AlongCurve: 6
+            Foot: 7
+            Rotate: 8
+            Offset: 9
+            Bisector: 10
+            CircleLine: 11
+            Xy: 12
+            LineAxis: 13
+            CurveAxis: 14
+            CircleContact: 15
+        }
+    }
+
+    fn ToId(self) String {
+        match self {
+            EndLine: {
+                return "end-line"
+            }
+            AlongLine: {
+                return "along-line"
+            }
+            Normal: {
+                return "normal"
+            }
+            Midpoint: {
+                return "midpoint"
+            }
+            Intersect: {
+                return "intersect"
+            }
+            AlongCurve: {
+                return "along-curve"
+            }
+            Foot: {
+                return "foot"
+            }
+            Rotate: {
+                return "rotate"
+            }
+            Offset: {
+                return "offset"
+            }
+            Bisector: {
+                return "bisector"
+            }
+            CircleLine: {
+                return "circle-line"
+            }
+            Xy: {
+                return "xy"
+            }
+            LineAxis: {
+                return "line-axis"
+            }
+            CurveAxis: {
+                return "curve-axis"
+            }
+            CircleContact: {
+                return "circle-contact"
+            }
+            _: {
+                return "base"
+            }
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            EndLine: {
+                return i18n.Tr("Length and Angle")
+            }
+            AlongLine: {
+                return i18n.Tr("Along a Line")
+            }
+            Normal: {
+                return i18n.Tr("Perpendicular")
+            }
+            Midpoint: {
+                return i18n.Tr("Midpoint")
+            }
+            Intersect: {
+                return i18n.Tr("Intersection of Lines")
+            }
+            AlongCurve: {
+                return i18n.Tr("Along a Curve")
+            }
+            Foot: {
+                return i18n.Tr("Foot of Perpendicular")
+            }
+            Rotate: {
+                return i18n.Tr("Rotated Point")
+            }
+            Offset: {
+                return i18n.Tr("Moved Point")
+            }
+            Bisector: {
+                return i18n.Tr("Bisector")
+            }
+            CircleLine: {
+                return i18n.Tr("Distance from a Point on a Line")
+            }
+            Xy: {
+                return i18n.Tr("X of One Point, Y of Another")
+            }
+            LineAxis: {
+                return i18n.Tr("Line and Axis")
+            }
+            CurveAxis: {
+                return i18n.Tr("Curve and Axis")
+            }
+            CircleContact: {
+                return i18n.Tr("Circle and Line")
+            }
+            _: {
+                return i18n.Tr("Base Point")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn PointKindOf(value i32) PointKind {
+    if value == 1 return PointKind.EndLine
+    if value == 2 return PointKind.AlongLine
+    if value == 3 return PointKind.Normal
+    if value == 4 return PointKind.Midpoint
+    if value == 5 return PointKind.Intersect
+    if value == 6 return PointKind.AlongCurve
+    if value == 7 return PointKind.Foot
+    if value == 8 return PointKind.Rotate
+    if value == 9 return PointKind.Offset
+    if value == 10 return PointKind.Bisector
+    if value == 11 return PointKind.CircleLine
+    if value == 12 return PointKind.Xy
+    if value == 13 return PointKind.LineAxis
+    if value == 14 return PointKind.CurveAxis
+    if value == 15 return PointKind.CircleContact
+    PointKind.Base
+}
+
+fn PointKindFromId(id Option<String>) PointKind {
+    if cells.IsText(id, "end-line") return PointKind.EndLine
+    if cells.IsText(id, "along-line") return PointKind.AlongLine
+    if cells.IsText(id, "normal") return PointKind.Normal
+    if cells.IsText(id, "midpoint") return PointKind.Midpoint
+    if cells.IsText(id, "intersect") return PointKind.Intersect
+    if cells.IsText(id, "along-curve") return PointKind.AlongCurve
+    if cells.IsText(id, "foot") return PointKind.Foot
+    if cells.IsText(id, "rotate") return PointKind.Rotate
+    if cells.IsText(id, "offset") return PointKind.Offset
+    if cells.IsText(id, "bisector") return PointKind.Bisector
+    if cells.IsText(id, "circle-line") return PointKind.CircleLine
+    if cells.IsText(id, "xy") return PointKind.Xy
+    if cells.IsText(id, "line-axis") return PointKind.LineAxis
+    if cells.IsText(id, "curve-axis") return PointKind.CurveAxis
+    if cells.IsText(id, "circle-contact") return PointKind.CircleContact
+    return PointKind.Base
+}
+
+enum CurveKind {
+    Line
+    Path
+    Auto
+    Segment
+}
+
+methods CurveKind {
+    fn Value(self) i32 {
+        match self {
+            Line: 0
+            Path: 1
+            Auto: 2
+            Segment: 3
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn CurveKindOf(value i32) CurveKind {
+    if value == 1 return CurveKind.Path
+    if value == 2 return CurveKind.Auto
+    if value == 3 return CurveKind.Segment
+    CurveKind.Line
+}
+
+struct patternPointData {
+    id String
+    name String
+    kind PointKind
+    a String
+    b String
+    c String
+    d String
+    fx String
+    fy String
+    flength String
+    fangle String
+    rule i32
+    labelDx f64
+    labelDy f64
+    hidden bool
+}
+
+struct PatternPoint implements cells.Handle<PatternPoint> {
+    cell cells.Cell<patternPointData>
+
+    fn Clone(self) PatternPoint { PatternPoint { cell = self.cell.Clone() } }
+
+    fn Same(self, other PatternPoint) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data patternPointData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data patternPointData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Kind(self) PointKind { cells.Read(self.cell, fn(data patternPointData) PointKind { data.kind }) }
+
+    fn SetKind(self, value PointKind) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.kind = value }) }
+
+    fn A(self) String { cells.Read(self.cell, fn(data patternPointData) String { strings.Copy(data.a) }) }
+
+    fn SetA(self, value String) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.a = strings.Copy(value) }) }
+
+    fn B(self) String { cells.Read(self.cell, fn(data patternPointData) String { strings.Copy(data.b) }) }
+
+    fn SetB(self, value String) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.b = strings.Copy(value) }) }
+
+    fn C(self) String { cells.Read(self.cell, fn(data patternPointData) String { strings.Copy(data.c) }) }
+
+    fn SetC(self, value String) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.c = strings.Copy(value) }) }
+
+    fn D(self) String { cells.Read(self.cell, fn(data patternPointData) String { strings.Copy(data.d) }) }
+
+    fn SetD(self, value String) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.d = strings.Copy(value) }) }
+
+    fn Fx(self) String { cells.Read(self.cell, fn(data patternPointData) String { strings.Copy(data.fx) }) }
+
+    fn SetFx(self, value String) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.fx = strings.Copy(value) }) }
+
+    fn Fy(self) String { cells.Read(self.cell, fn(data patternPointData) String { strings.Copy(data.fy) }) }
+
+    fn SetFy(self, value String) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.fy = strings.Copy(value) }) }
+
+    fn Flength(self) String { cells.Read(self.cell, fn(data patternPointData) String { strings.Copy(data.flength) }) }
+
+    fn SetFlength(self, value String) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.flength = strings.Copy(value) }) }
+
+    fn Fangle(self) String { cells.Read(self.cell, fn(data patternPointData) String { strings.Copy(data.fangle) }) }
+
+    fn SetFangle(self, value String) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.fangle = strings.Copy(value) }) }
+
+    fn Rule(self) i32 { cells.Read(self.cell, fn(data patternPointData) i32 { data.rule }) }
+
+    fn SetRule(self, value i32) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.rule = value }) }
+
+    fn LabelDx(self) f64 { cells.Read(self.cell, fn(data patternPointData) f64 { data.labelDx }) }
+
+    fn SetLabelDx(self, value f64) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.labelDx = value }) }
+
+    fn LabelDy(self) f64 { cells.Read(self.cell, fn(data patternPointData) f64 { data.labelDy }) }
+
+    fn SetLabelDy(self, value f64) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.labelDy = value }) }
+
+    fn Hidden(self) bool { cells.Read(self.cell, fn(data patternPointData) bool { data.hidden }) }
+
+    fn SetHidden(self, value bool) void { self.cell.Edit(fn(&data patternPointData) void capture(value) { data.hidden = value }) }
+
+    fn Refs(self) cells.List<String> {
+        var r = cells.Texts()
+        for s in cells.TextsOf([self.A(), self.B(), self.C(), self.D()]).Items() {
+            if s != "" {
+                r.Add(strings.Copy(s))
+            }
+        }
+        return r.Copy()
+    }
+}
+
+fn NoPatternPoint() PatternPoint { PatternPoint { cell = cells.NullCell<patternPointData>() } }
+
+fn patternPointFields() patternPointData {
+
+    patternPointData {
+        id = ""
+        name = ""
+        kind = PointKind.Base
+        a = ""
+        b = ""
+        c = ""
+        d = ""
+        fx = "0"
+        fy = "0"
+        flength = "0"
+        fangle = "0"
+        rule = 0
+        labelDx = 2.0
+        labelDy = -2.0
+        hidden = false
+    }
+}
+
+fn freshPatternPoint() PatternPoint {
+
+    PatternPoint { cell = cells.NewCell(patternPointFields()) }
+}
+
+fn NewPatternPoint(id String, name String) PatternPoint {
+    const made = freshPatternPoint()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made
+}
+
+struct curveKnotData {
+    point String
+    angleIn String
+    lenIn String
+    angleOut String
+    lenOut String
+}
+
+struct CurveKnot implements cells.Handle<CurveKnot> {
+    cell cells.Cell<curveKnotData>
+
+    fn Clone(self) CurveKnot { CurveKnot { cell = self.cell.Clone() } }
+
+    fn Same(self, other CurveKnot) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Point(self) String { cells.Read(self.cell, fn(data curveKnotData) String { strings.Copy(data.point) }) }
+
+    fn SetPoint(self, value String) void { self.cell.Edit(fn(&data curveKnotData) void capture(value) { data.point = strings.Copy(value) }) }
+
+    fn AngleIn(self) String { cells.Read(self.cell, fn(data curveKnotData) String { strings.Copy(data.angleIn) }) }
+
+    fn SetAngleIn(self, value String) void { self.cell.Edit(fn(&data curveKnotData) void capture(value) { data.angleIn = strings.Copy(value) }) }
+
+    fn LenIn(self) String { cells.Read(self.cell, fn(data curveKnotData) String { strings.Copy(data.lenIn) }) }
+
+    fn SetLenIn(self, value String) void { self.cell.Edit(fn(&data curveKnotData) void capture(value) { data.lenIn = strings.Copy(value) }) }
+
+    fn AngleOut(self) String { cells.Read(self.cell, fn(data curveKnotData) String { strings.Copy(data.angleOut) }) }
+
+    fn SetAngleOut(self, value String) void { self.cell.Edit(fn(&data curveKnotData) void capture(value) { data.angleOut = strings.Copy(value) }) }
+
+    fn LenOut(self) String { cells.Read(self.cell, fn(data curveKnotData) String { strings.Copy(data.lenOut) }) }
+
+    fn SetLenOut(self, value String) void { self.cell.Edit(fn(&data curveKnotData) void capture(value) { data.lenOut = strings.Copy(value) }) }
+}
+
+fn NoCurveKnot() CurveKnot { CurveKnot { cell = cells.NullCell<curveKnotData>() } }
+
+fn curveKnotFields() curveKnotData {
+
+    curveKnotData {
+        point = ""
+        angleIn = ""
+        lenIn = ""
+        angleOut = ""
+        lenOut = ""
+    }
+}
+
+fn freshCurveKnot() CurveKnot {
+
+    CurveKnot { cell = cells.NewCell(curveKnotFields()) }
+}
+
+fn NewCurveKnot(point String) CurveKnot {
+    const made = freshCurveKnot()
+    made.SetPoint(strings.Copy(point))
+    made
+}
+
+struct patternCurveData {
+    id String
+    name String
+    kind CurveKind
+    knots cells.List<CurveKnot>
+    tension String
+    parent String
+    targetLength String
+}
+
+struct PatternCurve implements cells.Handle<PatternCurve> {
+    cell cells.Cell<patternCurveData>
+
+    fn Clone(self) PatternCurve { PatternCurve { cell = self.cell.Clone() } }
+
+    fn Same(self, other PatternCurve) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data patternCurveData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data patternCurveData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data patternCurveData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data patternCurveData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Kind(self) CurveKind { cells.Read(self.cell, fn(data patternCurveData) CurveKind { data.kind }) }
+
+    fn SetKind(self, value CurveKind) void { self.cell.Edit(fn(&data patternCurveData) void capture(value) { data.kind = value }) }
+
+    fn Knots(self) cells.List<CurveKnot> { cells.Read(self.cell, fn(data patternCurveData) cells.List<CurveKnot> { data.knots.Clone() }) }
+
+    fn SetKnots(self, value cells.List<CurveKnot>) void { self.cell.Edit(fn(&data patternCurveData) void capture(value) { data.knots = value.Clone() }) }
+
+    fn Tension(self) String { cells.Read(self.cell, fn(data patternCurveData) String { strings.Copy(data.tension) }) }
+
+    fn SetTension(self, value String) void { self.cell.Edit(fn(&data patternCurveData) void capture(value) { data.tension = strings.Copy(value) }) }
+
+    fn Parent(self) String { cells.Read(self.cell, fn(data patternCurveData) String { strings.Copy(data.parent) }) }
+
+    fn SetParent(self, value String) void { self.cell.Edit(fn(&data patternCurveData) void capture(value) { data.parent = strings.Copy(value) }) }
+
+    fn TargetLength(self) String { cells.Read(self.cell, fn(data patternCurveData) String { strings.Copy(data.targetLength) }) }
+
+    fn SetTargetLength(self, value String) void { self.cell.Edit(fn(&data patternCurveData) void capture(value) { data.targetLength = strings.Copy(value) }) }
+}
+
+fn NoPatternCurve() PatternCurve { PatternCurve { cell = cells.NullCell<patternCurveData>() } }
+
+fn patternCurveFields() patternCurveData {
+
+    patternCurveData {
+        id = ""
+        name = ""
+        kind = CurveKind.Path
+        knots = cells.Handles<CurveKnot>()
+        tension = "1"
+        parent = ""
+        targetLength = ""
+    }
+}
+
+fn freshPatternCurve() PatternCurve {
+
+    PatternCurve { cell = cells.NewCell(patternCurveFields()) }
+}
+
+fn NewPatternCurve(id String, name String) PatternCurve {
+    const made = freshPatternCurve()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made
+}
+
+struct pieceNodeData {
+    refId String
+    isCurve bool
+    reverse bool
+    saAfter String
+    corner shapes.CornerStyle
+    notch bool
+    notchType String
+}
+
+struct PieceNode implements cells.Handle<PieceNode> {
+    cell cells.Cell<pieceNodeData>
+
+    fn Clone(self) PieceNode { PieceNode { cell = self.cell.Clone() } }
+
+    fn Same(self, other PieceNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn RefId(self) String { cells.Read(self.cell, fn(data pieceNodeData) String { strings.Copy(data.refId) }) }
+
+    fn SetRefId(self, value String) void { self.cell.Edit(fn(&data pieceNodeData) void capture(value) { data.refId = strings.Copy(value) }) }
+
+    fn IsCurve(self) bool { cells.Read(self.cell, fn(data pieceNodeData) bool { data.isCurve }) }
+
+    fn SetIsCurve(self, value bool) void { self.cell.Edit(fn(&data pieceNodeData) void capture(value) { data.isCurve = value }) }
+
+    fn Reverse(self) bool { cells.Read(self.cell, fn(data pieceNodeData) bool { data.reverse }) }
+
+    fn SetReverse(self, value bool) void { self.cell.Edit(fn(&data pieceNodeData) void capture(value) { data.reverse = value }) }
+
+    fn SaAfter(self) String { cells.Read(self.cell, fn(data pieceNodeData) String { strings.Copy(data.saAfter) }) }
+
+    fn SetSaAfter(self, value String) void { self.cell.Edit(fn(&data pieceNodeData) void capture(value) { data.saAfter = strings.Copy(value) }) }
+
+    fn Corner(self) shapes.CornerStyle { cells.Read(self.cell, fn(data pieceNodeData) shapes.CornerStyle { data.corner }) }
+
+    fn SetCorner(self, value shapes.CornerStyle) void { self.cell.Edit(fn(&data pieceNodeData) void capture(value) { data.corner = value }) }
+
+    fn Notch(self) bool { cells.Read(self.cell, fn(data pieceNodeData) bool { data.notch }) }
+
+    fn SetNotch(self, value bool) void { self.cell.Edit(fn(&data pieceNodeData) void capture(value) { data.notch = value }) }
+
+    fn NotchType(self) String { cells.Read(self.cell, fn(data pieceNodeData) String { strings.Copy(data.notchType) }) }
+
+    fn SetNotchType(self, value String) void { self.cell.Edit(fn(&data pieceNodeData) void capture(value) { data.notchType = strings.Copy(value) }) }
+}
+
+fn NoPieceNode() PieceNode { PieceNode { cell = cells.NullCell<pieceNodeData>() } }
+
+fn pieceNodeFields() pieceNodeData {
+
+    pieceNodeData {
+        refId = ""
+        isCurve = false
+        reverse = false
+        saAfter = ""
+        corner = shapes.CornerStyle.Intersect
+        notch = false
+        notchType = "slit"
+    }
+}
+
+fn freshPieceNode() PieceNode {
+
+    PieceNode { cell = cells.NewCell(pieceNodeFields()) }
+}
+
+fn NewPieceNode(refId String, isCurve bool) PieceNode {
+    const made = freshPieceNode()
+    made.SetRefId(strings.Copy(refId))
+    made.SetIsCurve(isCurve)
+    made
+}
+
+struct extraNotchData {
+    edge i32
+    distance f64
+    typeValue String
+}
+
+struct ExtraNotch implements cells.Handle<ExtraNotch> {
+    cell cells.Cell<extraNotchData>
+
+    fn Clone(self) ExtraNotch { ExtraNotch { cell = self.cell.Clone() } }
+
+    fn Same(self, other ExtraNotch) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Edge(self) i32 { cells.Read(self.cell, fn(data extraNotchData) i32 { data.edge }) }
+
+    fn SetEdge(self, value i32) void { self.cell.Edit(fn(&data extraNotchData) void capture(value) { data.edge = value }) }
+
+    fn Distance(self) f64 { cells.Read(self.cell, fn(data extraNotchData) f64 { data.distance }) }
+
+    fn SetDistance(self, value f64) void { self.cell.Edit(fn(&data extraNotchData) void capture(value) { data.distance = value }) }
+
+    fn Type(self) String { cells.Read(self.cell, fn(data extraNotchData) String { strings.Copy(data.typeValue) }) }
+
+    fn SetType(self, value String) void { self.cell.Edit(fn(&data extraNotchData) void capture(value) { data.typeValue = strings.Copy(value) }) }
+}
+
+fn NoExtraNotch() ExtraNotch { ExtraNotch { cell = cells.NullCell<extraNotchData>() } }
+
+fn extraNotchFields() extraNotchData {
+
+    extraNotchData {
+        edge = 0
+        distance = 0.0
+        typeValue = "slit"
+    }
+}
+
+fn freshExtraNotch() ExtraNotch {
+
+    ExtraNotch { cell = cells.NewCell(extraNotchFields()) }
+}
+
+fn NewExtraNotch(edge i32, distance f64) ExtraNotch {
+    const made = freshExtraNotch()
+    made.SetEdge(edge)
+    made.SetDistance(distance)
+    made
+}
+
+struct drillHoleData {
+    point String
+    dx f64
+    dy f64
+    diameter f64
+}
+
+struct DrillHole implements cells.Handle<DrillHole> {
+    cell cells.Cell<drillHoleData>
+
+    fn Clone(self) DrillHole { DrillHole { cell = self.cell.Clone() } }
+
+    fn Same(self, other DrillHole) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Point(self) String { cells.Read(self.cell, fn(data drillHoleData) String { strings.Copy(data.point) }) }
+
+    fn SetPoint(self, value String) void { self.cell.Edit(fn(&data drillHoleData) void capture(value) { data.point = strings.Copy(value) }) }
+
+    fn Dx(self) f64 { cells.Read(self.cell, fn(data drillHoleData) f64 { data.dx }) }
+
+    fn SetDx(self, value f64) void { self.cell.Edit(fn(&data drillHoleData) void capture(value) { data.dx = value }) }
+
+    fn Dy(self) f64 { cells.Read(self.cell, fn(data drillHoleData) f64 { data.dy }) }
+
+    fn SetDy(self, value f64) void { self.cell.Edit(fn(&data drillHoleData) void capture(value) { data.dy = value }) }
+
+    fn Diameter(self) f64 { cells.Read(self.cell, fn(data drillHoleData) f64 { data.diameter }) }
+
+    fn SetDiameter(self, value f64) void { self.cell.Edit(fn(&data drillHoleData) void capture(value) { data.diameter = value }) }
+}
+
+fn NoDrillHole() DrillHole { DrillHole { cell = cells.NullCell<drillHoleData>() } }
+
+fn drillHoleFields() drillHoleData {
+
+    drillHoleData {
+        point = ""
+        dx = 0.0
+        dy = 0.0
+        diameter = 3.0
+    }
+}
+
+fn freshDrillHole() DrillHole {
+
+    DrillHole { cell = cells.NewCell(drillHoleFields()) }
+}
+
+fn NewDrillHole() DrillHole {
+    const made = freshDrillHole()
+    made
+}
+
+struct internalLineData {
+    refs cells.List<String>
+    kind String
+}
+
+struct InternalLine implements cells.Handle<InternalLine> {
+    cell cells.Cell<internalLineData>
+
+    fn Clone(self) InternalLine { InternalLine { cell = self.cell.Clone() } }
+
+    fn Same(self, other InternalLine) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Refs(self) cells.List<String> { cells.Read(self.cell, fn(data internalLineData) cells.List<String> { data.refs.Clone() }) }
+
+    fn SetRefs(self, value cells.List<String>) void { self.cell.Edit(fn(&data internalLineData) void capture(value) { data.refs = value.Clone() }) }
+
+    fn Kind(self) String { cells.Read(self.cell, fn(data internalLineData) String { strings.Copy(data.kind) }) }
+
+    fn SetKind(self, value String) void { self.cell.Edit(fn(&data internalLineData) void capture(value) { data.kind = strings.Copy(value) }) }
+}
+
+fn NoInternalLine() InternalLine { InternalLine { cell = cells.NullCell<internalLineData>() } }
+
+fn internalLineFields() internalLineData {
+
+    internalLineData {
+        refs = cells.Texts()
+        kind = "line"
+    }
+}
+
+fn freshInternalLine() InternalLine {
+
+    InternalLine { cell = cells.NewCell(internalLineFields()) }
+}
+
+fn NewInternalLine() InternalLine {
+    const made = freshInternalLine()
+    made
+}
+
+struct fixedGeometryData {
+    seam cells.List<shapes.Point>
+    cut cells.List<shapes.Point>
+    notches cells.List<FixedNotch>
+    drills cells.List<shapes.Point>
+    internals cells.List<PointList>
+    grainA shapes.Point
+    grainB shapes.Point
+    hasGrain bool
+    nodes cells.List<shapes.Point>
+    smooth cells.List<bool>
+    starts cells.List<i32>
+}
+
+struct FixedGeometry implements cells.Handle<FixedGeometry> {
+    cell cells.Cell<fixedGeometryData>
+
+    fn Clone(self) FixedGeometry { FixedGeometry { cell = self.cell.Clone() } }
+
+    fn Same(self, other FixedGeometry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Seam(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data fixedGeometryData) cells.List<shapes.Point> { data.seam.Clone() }) }
+
+    fn SetSeam(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data fixedGeometryData) void capture(value) { data.seam = value.Clone() }) }
+
+    fn Cut(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data fixedGeometryData) cells.List<shapes.Point> { data.cut.Clone() }) }
+
+    fn SetCut(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data fixedGeometryData) void capture(value) { data.cut = value.Clone() }) }
+
+    fn Notches(self) cells.List<FixedNotch> { cells.Read(self.cell, fn(data fixedGeometryData) cells.List<FixedNotch> { data.notches.Clone() }) }
+
+    fn SetNotches(self, value cells.List<FixedNotch>) void { self.cell.Edit(fn(&data fixedGeometryData) void capture(value) { data.notches = value.Clone() }) }
+
+    fn Drills(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data fixedGeometryData) cells.List<shapes.Point> { data.drills.Clone() }) }
+
+    fn SetDrills(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data fixedGeometryData) void capture(value) { data.drills = value.Clone() }) }
+
+    fn Internals(self) cells.List<PointList> { cells.Read(self.cell, fn(data fixedGeometryData) cells.List<PointList> { data.internals.Clone() }) }
+
+    fn SetInternals(self, value cells.List<PointList>) void { self.cell.Edit(fn(&data fixedGeometryData) void capture(value) { data.internals = value.Clone() }) }
+
+    fn GrainA(self) shapes.Point { cells.Read(self.cell, fn(data fixedGeometryData) shapes.Point { data.grainA }) }
+
+    fn SetGrainA(self, value shapes.Point) void { self.cell.Edit(fn(&data fixedGeometryData) void capture(value) { data.grainA = value }) }
+
+    fn GrainB(self) shapes.Point { cells.Read(self.cell, fn(data fixedGeometryData) shapes.Point { data.grainB }) }
+
+    fn SetGrainB(self, value shapes.Point) void { self.cell.Edit(fn(&data fixedGeometryData) void capture(value) { data.grainB = value }) }
+
+    fn HasGrain(self) bool { cells.Read(self.cell, fn(data fixedGeometryData) bool { data.hasGrain }) }
+
+    fn SetHasGrain(self, value bool) void { self.cell.Edit(fn(&data fixedGeometryData) void capture(value) { data.hasGrain = value }) }
+
+    fn Nodes(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data fixedGeometryData) cells.List<shapes.Point> { data.nodes.Clone() }) }
+
+    fn SetNodes(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data fixedGeometryData) void capture(value) { data.nodes = value.Clone() }) }
+
+    fn Smooth(self) cells.List<bool> { cells.Read(self.cell, fn(data fixedGeometryData) cells.List<bool> { data.smooth.Clone() }) }
+
+    fn SetSmooth(self, value cells.List<bool>) void { self.cell.Edit(fn(&data fixedGeometryData) void capture(value) { data.smooth = value.Clone() }) }
+
+    fn Starts(self) cells.List<i32> { cells.Read(self.cell, fn(data fixedGeometryData) cells.List<i32> { data.starts.Clone() }) }
+
+    fn SetStarts(self, value cells.List<i32>) void { self.cell.Edit(fn(&data fixedGeometryData) void capture(value) { data.starts = value.Clone() }) }
+
+    fn Rebuild(self) void {
+        const n = self.Nodes().Size()
+        if n < 3 return
+        if self.Smooth().Size() != n {
+            self.SetSmooth(values.FlagsFilled(n, false))
+        }
+        var first = 0
+        while first < n && self.Smooth().At(first) {
+            first += 1
+        }
+        if first == n {
+            first = 0
+        }
+        var outline = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        var begin = cells.Ints()
+        for k in range(0, n, 1) {
+            const i = (first + k) % n
+            const j = (i + 1) % n
+            if !self.Smooth().At(i) || k == 0 {
+                begin.Add(outline.Size())
+            }
+            outline.Add(self.Nodes().At(i))
+            if !self.Smooth().At(i) && !self.Smooth().At(j) continue
+            const p0 = self.Nodes().At((i + n - 1) % n) if self.Smooth().At(i) else self.Nodes().At(i)
+            const p3 = self.Nodes().At((j + 1) % n) if self.Smooth().At(j) else self.Nodes().At(j)
+            for q in range(1, 8, 1) {
+                outline.Add(FixedGeometrySpline(p0, self.Nodes().At(i), self.Nodes().At(j), p3, f64.From(q) / 8.0))
+            }
+        }
+        self.SetSeam(outline.Copy())
+        self.SetCut(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
+        self.SetStarts(begin.Copy())
+    }
+
+    fn EdgeStarts(self) cells.List<i32> {
+        if self.Starts().Size() >= 2 return self.Starts().Copy()
+        const n = self.Seam().Size()
+        var found = cells.Ints()
+        for i in range(0, n, 1) {
+            const a = self.Seam().At((i + n - 1) % n)
+            const b = self.Seam().At(i)
+            const c = self.Seam().At((i + 1) % n)
+            const a1 = numeric.Atan2(b.Y - a.Y, b.X - a.X)
+            const a2 = numeric.Atan2(c.Y - b.Y, c.X - b.X)
+            var turn = numeric.Abs(a2 - a1)
+            if turn > numeric.Pi() {
+                turn = 2.0 * numeric.Pi() - turn
+            }
+            if turn > 0.5 {
+                found.Add(i)
+            }
+        }
+        return found.Copy()
+    }
+
+    fn Copy(self) FixedGeometry {
+        const g = NewFixedGeometry()
+        g.SetNodes(self.Nodes().Copy())
+        g.SetSmooth(self.Smooth().Copy())
+        g.SetStarts(self.Starts().Copy())
+        g.SetSeam(self.Seam().Copy())
+        g.SetCut(self.Cut().Copy())
+        for n in self.Notches().Items() {
+            g.Notches().Add(NewFixedNotch(n.At(), n.Angle(), n.Type(), n.Length()))
+        }
+        for d in self.Drills().Items() {
+            g.Drills().Add(d)
+        }
+        for i in self.Internals().Items() {
+            g.Internals().Add(NewPointList(i.Pts()))
+        }
+        g.SetGrainA(self.GrainA())
+        g.SetGrainB(self.GrainB())
+        g.SetHasGrain(self.HasGrain())
+        return g
+    }
+
+    fn Translate(self, dx f64, dy f64) void {
+        self.SetNodes(FixedGeometryShift(self.Nodes(), dx, dy))
+        self.SetSeam(FixedGeometryShift(self.Seam(), dx, dy))
+        self.SetCut(FixedGeometryShift(self.Cut(), dx, dy))
+        for n in self.Notches().Items() {
+            n.SetAt(shapes.NewPoint(n.At().X + dx, n.At().Y + dy))
+        }
+        for i in range(0, self.Drills().Size(), 1) {
+            self.Drills().Set(i, .Some(shapes.NewPoint(self.Drills().At(i).X + dx, self.Drills().At(i).Y + dy)))
+        }
+        for l in self.Internals().Items() {
+            l.SetPts(FixedGeometryShift(l.Pts(), dx, dy))
+        }
+        self.SetGrainA(shapes.NewPoint(self.GrainA().X + dx, self.GrainA().Y + dy))
+        self.SetGrainB(shapes.NewPoint(self.GrainB().X + dx, self.GrainB().Y + dy))
+    }
+}
+
+fn NoFixedGeometry() FixedGeometry { FixedGeometry { cell = cells.NullCell<fixedGeometryData>() } }
+
+fn fixedGeometryFields() fixedGeometryData {
+
+    fixedGeometryData {
+        seam = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        cut = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        notches = cells.Handles<FixedNotch>()
+        drills = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        internals = cells.Handles<PointList>()
+        grainA = shapes.NewPoint(0.0, 0.0)
+        grainB = shapes.NewPoint(0.0, 0.0)
+        hasGrain = false
+        nodes = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        smooth = cells.Flags()
+        starts = cells.Ints()
+    }
+}
+
+fn freshFixedGeometry() FixedGeometry {
+
+    FixedGeometry { cell = cells.NewCell(fixedGeometryFields()) }
+}
+
+fn NewFixedGeometry() FixedGeometry {
+    const made = freshFixedGeometry()
+    made
+}
+
+fn FixedGeometrySpline(p0 shapes.Point, p1 shapes.Point, p2 shapes.Point, p3 shapes.Point, t f64) shapes.Point {
+    const t2 = t * t
+    const t3 = t2 * t
+    return shapes.NewPoint(0.5 * (2.0 * p1.X + (-p0.X + p2.X) * t + (2.0 * p0.X - 5.0 * p1.X + 4.0 * p2.X - p3.X) * t2 + (-p0.X + 3.0 * p1.X - 3.0 * p2.X + p3.X) * t3), 0.5 * (2.0 * p1.Y + (-p0.Y + p2.Y) * t + (2.0 * p0.Y - 5.0 * p1.Y + 4.0 * p2.Y - p3.Y) * t2 + (-p0.Y + 3.0 * p1.Y - 3.0 * p2.Y + p3.Y) * t3))
+}
+
+fn FixedGeometryShift(pts cells.List<shapes.Point>, dx f64, dy f64) cells.List<shapes.Point> {
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Resize(pts.Size(), shapes.ZeroPoint())
+    const r = items.Clone()
+    for i in range(0, pts.Size(), 1) {
+        r.Set(i, shapes.NewPoint(pts.At(i).X + dx, pts.At(i).Y + dy))
+    }
+    return r.Copy()
+}
+
+struct fixedNotchData {
+    at shapes.Point
+    angle f64
+    typeValue String
+    length f64
+}
+
+struct FixedNotch implements cells.Handle<FixedNotch> {
+    cell cells.Cell<fixedNotchData>
+
+    fn Clone(self) FixedNotch { FixedNotch { cell = self.cell.Clone() } }
+
+    fn Same(self, other FixedNotch) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn At(self) shapes.Point { cells.Read(self.cell, fn(data fixedNotchData) shapes.Point { data.at }) }
+
+    fn SetAt(self, value shapes.Point) void { self.cell.Edit(fn(&data fixedNotchData) void capture(value) { data.at = value }) }
+
+    fn Angle(self) f64 { cells.Read(self.cell, fn(data fixedNotchData) f64 { data.angle }) }
+
+    fn SetAngle(self, value f64) void { self.cell.Edit(fn(&data fixedNotchData) void capture(value) { data.angle = value }) }
+
+    fn Type(self) String { cells.Read(self.cell, fn(data fixedNotchData) String { strings.Copy(data.typeValue) }) }
+
+    fn SetType(self, value String) void { self.cell.Edit(fn(&data fixedNotchData) void capture(value) { data.typeValue = strings.Copy(value) }) }
+
+    fn Length(self) f64 { cells.Read(self.cell, fn(data fixedNotchData) f64 { data.length }) }
+
+    fn SetLength(self, value f64) void { self.cell.Edit(fn(&data fixedNotchData) void capture(value) { data.length = value }) }
+}
+
+fn NoFixedNotch() FixedNotch { FixedNotch { cell = cells.NullCell<fixedNotchData>() } }
+
+fn fixedNotchFields() fixedNotchData {
+
+    fixedNotchData {
+        at = shapes.ZeroPoint()
+        angle = 0.0
+        typeValue = ""
+        length = 0.0
+    }
+}
+
+fn freshFixedNotch() FixedNotch {
+
+    FixedNotch { cell = cells.NewCell(fixedNotchFields()) }
+}
+
+fn NewFixedNotch(at shapes.Point, angle f64, typeValue String, length f64) FixedNotch {
+    const made = freshFixedNotch()
+    made.SetAt(at)
+    made.SetAngle(angle)
+    made.SetType(strings.Copy(typeValue))
+    made.SetLength(length)
+    made
+}
+
+struct pointListData {
+    pts cells.List<shapes.Point>
+}
+
+struct PointList implements cells.Handle<PointList> {
+    cell cells.Cell<pointListData>
+
+    fn Clone(self) PointList { PointList { cell = self.cell.Clone() } }
+
+    fn Same(self, other PointList) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pts(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data pointListData) cells.List<shapes.Point> { data.pts.Clone() }) }
+
+    fn SetPts(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data pointListData) void capture(value) { data.pts = value.Clone() }) }
+}
+
+fn NoPointList() PointList { PointList { cell = cells.NullCell<pointListData>() } }
+
+fn pointListFields() pointListData {
+
+    pointListData {
+        pts = cells.NullList<shapes.Point>()
+    }
+}
+
+fn freshPointList() PointList {
+
+    PointList { cell = cells.NewCell(pointListFields()) }
+}
+
+fn NewPointList(pts cells.List<shapes.Point>) PointList {
+    const made = freshPointList()
+    made.SetPts(pts.Copy())
+    made
+}
+
+struct pieceData {
+    id String
+    name String
+    code String
+    material String
+    quantity i32
+    pair bool
+    onFold bool
+    foldEdge i32
+    seamAllowance String
+    builtIn bool
+    nodes cells.List<PieceNode>
+    extraNotches cells.List<ExtraNotch>
+    drills cells.List<DrillHole>
+    internals cells.List<InternalLine>
+    grainA String
+    grainB String
+    grainAngle f64
+    grainArrows i32
+    label String
+    placeX f64
+    placeY f64
+    rotation f64
+    flipped bool
+    placement String
+    leatherTurn String
+    leatherSkive String
+    thickness f64
+    fixed FixedGeometry
+    fixedSizes cells.Map<String, FixedGeometry>
+}
+
+struct Piece implements cells.Handle<Piece> {
+    cell cells.Cell<pieceData>
+
+    fn Clone(self) Piece { Piece { cell = self.cell.Clone() } }
+
+    fn Same(self, other Piece) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data pieceData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data pieceData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Code(self) String { cells.Read(self.cell, fn(data pieceData) String { strings.Copy(data.code) }) }
+
+    fn SetCode(self, value String) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.code = strings.Copy(value) }) }
+
+    fn Material(self) String { cells.Read(self.cell, fn(data pieceData) String { strings.Copy(data.material) }) }
+
+    fn SetMaterial(self, value String) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.material = strings.Copy(value) }) }
+
+    fn Quantity(self) i32 { cells.Read(self.cell, fn(data pieceData) i32 { data.quantity }) }
+
+    fn SetQuantity(self, value i32) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.quantity = value }) }
+
+    fn Pair(self) bool { cells.Read(self.cell, fn(data pieceData) bool { data.pair }) }
+
+    fn SetPair(self, value bool) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.pair = value }) }
+
+    fn OnFold(self) bool { cells.Read(self.cell, fn(data pieceData) bool { data.onFold }) }
+
+    fn SetOnFold(self, value bool) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.onFold = value }) }
+
+    fn FoldEdge(self) i32 { cells.Read(self.cell, fn(data pieceData) i32 { data.foldEdge }) }
+
+    fn SetFoldEdge(self, value i32) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.foldEdge = value }) }
+
+    fn SeamAllowance(self) String { cells.Read(self.cell, fn(data pieceData) String { strings.Copy(data.seamAllowance) }) }
+
+    fn SetSeamAllowance(self, value String) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.seamAllowance = strings.Copy(value) }) }
+
+    fn BuiltIn(self) bool { cells.Read(self.cell, fn(data pieceData) bool { data.builtIn }) }
+
+    fn SetBuiltIn(self, value bool) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.builtIn = value }) }
+
+    fn Nodes(self) cells.List<PieceNode> { cells.Read(self.cell, fn(data pieceData) cells.List<PieceNode> { data.nodes.Clone() }) }
+
+    fn SetNodes(self, value cells.List<PieceNode>) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.nodes = value.Clone() }) }
+
+    fn ExtraNotches(self) cells.List<ExtraNotch> { cells.Read(self.cell, fn(data pieceData) cells.List<ExtraNotch> { data.extraNotches.Clone() }) }
+
+    fn SetExtraNotches(self, value cells.List<ExtraNotch>) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.extraNotches = value.Clone() }) }
+
+    fn Drills(self) cells.List<DrillHole> { cells.Read(self.cell, fn(data pieceData) cells.List<DrillHole> { data.drills.Clone() }) }
+
+    fn SetDrills(self, value cells.List<DrillHole>) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.drills = value.Clone() }) }
+
+    fn Internals(self) cells.List<InternalLine> { cells.Read(self.cell, fn(data pieceData) cells.List<InternalLine> { data.internals.Clone() }) }
+
+    fn SetInternals(self, value cells.List<InternalLine>) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.internals = value.Clone() }) }
+
+    fn GrainA(self) String { cells.Read(self.cell, fn(data pieceData) String { strings.Copy(data.grainA) }) }
+
+    fn SetGrainA(self, value String) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.grainA = strings.Copy(value) }) }
+
+    fn GrainB(self) String { cells.Read(self.cell, fn(data pieceData) String { strings.Copy(data.grainB) }) }
+
+    fn SetGrainB(self, value String) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.grainB = strings.Copy(value) }) }
+
+    fn GrainAngle(self) f64 { cells.Read(self.cell, fn(data pieceData) f64 { data.grainAngle }) }
+
+    fn SetGrainAngle(self, value f64) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.grainAngle = value }) }
+
+    fn GrainArrows(self) i32 { cells.Read(self.cell, fn(data pieceData) i32 { data.grainArrows }) }
+
+    fn SetGrainArrows(self, value i32) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.grainArrows = value }) }
+
+    fn Label(self) String { cells.Read(self.cell, fn(data pieceData) String { strings.Copy(data.label) }) }
+
+    fn SetLabel(self, value String) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.label = strings.Copy(value) }) }
+
+    fn PlaceX(self) f64 { cells.Read(self.cell, fn(data pieceData) f64 { data.placeX }) }
+
+    fn SetPlaceX(self, value f64) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.placeX = value }) }
+
+    fn PlaceY(self) f64 { cells.Read(self.cell, fn(data pieceData) f64 { data.placeY }) }
+
+    fn SetPlaceY(self, value f64) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.placeY = value }) }
+
+    fn Rotation(self) f64 { cells.Read(self.cell, fn(data pieceData) f64 { data.rotation }) }
+
+    fn SetRotation(self, value f64) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.rotation = value }) }
+
+    fn Flipped(self) bool { cells.Read(self.cell, fn(data pieceData) bool { data.flipped }) }
+
+    fn SetFlipped(self, value bool) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.flipped = value }) }
+
+    fn Placement(self) String { cells.Read(self.cell, fn(data pieceData) String { strings.Copy(data.placement) }) }
+
+    fn SetPlacement(self, value String) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.placement = strings.Copy(value) }) }
+
+    fn LeatherTurn(self) String { cells.Read(self.cell, fn(data pieceData) String { strings.Copy(data.leatherTurn) }) }
+
+    fn SetLeatherTurn(self, value String) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.leatherTurn = strings.Copy(value) }) }
+
+    fn LeatherSkive(self) String { cells.Read(self.cell, fn(data pieceData) String { strings.Copy(data.leatherSkive) }) }
+
+    fn SetLeatherSkive(self, value String) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.leatherSkive = strings.Copy(value) }) }
+
+    fn Thickness(self) f64 { cells.Read(self.cell, fn(data pieceData) f64 { data.thickness }) }
+
+    fn SetThickness(self, value f64) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.thickness = value }) }
+
+    fn Fixed(self) FixedGeometry { cells.Read(self.cell, fn(data pieceData) FixedGeometry { data.fixed.Clone() }) }
+
+    fn SetFixed(self, value FixedGeometry) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.fixed = value.Clone() }) }
+
+    fn FixedSizes(self) cells.Map<String, FixedGeometry> { cells.Read(self.cell, fn(data pieceData) cells.Map<String, FixedGeometry> { data.fixedSizes.Clone() }) }
+
+    fn SetFixedSizes(self, value cells.Map<String, FixedGeometry>) void { self.cell.Edit(fn(&data pieceData) void capture(value) { data.fixedSizes = value.Clone() }) }
+
+    fn IsFixed(self) bool {
+        return !self.Fixed().IsNull()
+    }
+}
+
+fn NoPiece() Piece { Piece { cell = cells.NullCell<pieceData>() } }
+
+fn pieceFields() pieceData {
+
+    pieceData {
+        id = ""
+        name = ""
+        code = ""
+        material = "fabric"
+        quantity = 1
+        pair = false
+        onFold = false
+        foldEdge = -1
+        seamAllowance = "1"
+        builtIn = false
+        nodes = cells.Handles<PieceNode>()
+        extraNotches = cells.Handles<ExtraNotch>()
+        drills = cells.Handles<DrillHole>()
+        internals = cells.Handles<InternalLine>()
+        grainA = ""
+        grainB = ""
+        grainAngle = 90.0
+        grainArrows = 0
+        label = "{name}\n{size}\n{cut}"
+        placeX = 0.0
+        placeY = 0.0
+        rotation = 0.0
+        flipped = false
+        placement = "front"
+        leatherTurn = ""
+        leatherSkive = ""
+        thickness = 0.0
+        fixed = NoFixedGeometry()
+        fixedSizes = cells.TextMap<FixedGeometry>(fn(value FixedGeometry) FixedGeometry { value.Clone() })
+    }
+}
+
+fn freshPiece() Piece {
+
+    Piece { cell = cells.NewCell(pieceFields()) }
+}
+
+fn NewPiece(id String, name String) Piece {
+    const made = freshPiece()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made
+}
+
+struct incrementData {
+    name String
+    formula String
+    description String
+}
+
+struct Increment implements cells.Handle<Increment> {
+    cell cells.Cell<incrementData>
+
+    fn Clone(self) Increment { Increment { cell = self.cell.Clone() } }
+
+    fn Same(self, other Increment) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data incrementData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data incrementData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Formula(self) String { cells.Read(self.cell, fn(data incrementData) String { strings.Copy(data.formula) }) }
+
+    fn SetFormula(self, value String) void { self.cell.Edit(fn(&data incrementData) void capture(value) { data.formula = strings.Copy(value) }) }
+
+    fn Description(self) String { cells.Read(self.cell, fn(data incrementData) String { strings.Copy(data.description) }) }
+
+    fn SetDescription(self, value String) void { self.cell.Edit(fn(&data incrementData) void capture(value) { data.description = strings.Copy(value) }) }
+}
+
+fn NoIncrement() Increment { Increment { cell = cells.NullCell<incrementData>() } }
+
+fn incrementFields() incrementData {
+
+    incrementData {
+        name = ""
+        formula = ""
+        description = ""
+    }
+}
+
+fn freshIncrement() Increment {
+
+    Increment { cell = cells.NewCell(incrementFields()) }
+}
+
+fn NewIncrement(name String, formula String) Increment {
+    const made = freshIncrement()
+    made.SetName(strings.Copy(name))
+    made.SetFormula(strings.Copy(formula))
+    made
+}
+
+struct notchGeometryData {
+    seamAt shapes.Point
+    cutAt shapes.Point
+    angle f64
+    typeValue String
+    length f64
+    width f64
+}
+
+struct NotchGeometry implements cells.Handle<NotchGeometry> {
+    cell cells.Cell<notchGeometryData>
+
+    fn Clone(self) NotchGeometry { NotchGeometry { cell = self.cell.Clone() } }
+
+    fn Same(self, other NotchGeometry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn SeamAt(self) shapes.Point { cells.Read(self.cell, fn(data notchGeometryData) shapes.Point { data.seamAt }) }
+
+    fn SetSeamAt(self, value shapes.Point) void { self.cell.Edit(fn(&data notchGeometryData) void capture(value) { data.seamAt = value }) }
+
+    fn CutAt(self) shapes.Point { cells.Read(self.cell, fn(data notchGeometryData) shapes.Point { data.cutAt }) }
+
+    fn SetCutAt(self, value shapes.Point) void { self.cell.Edit(fn(&data notchGeometryData) void capture(value) { data.cutAt = value }) }
+
+    fn Angle(self) f64 { cells.Read(self.cell, fn(data notchGeometryData) f64 { data.angle }) }
+
+    fn SetAngle(self, value f64) void { self.cell.Edit(fn(&data notchGeometryData) void capture(value) { data.angle = value }) }
+
+    fn Type(self) String { cells.Read(self.cell, fn(data notchGeometryData) String { strings.Copy(data.typeValue) }) }
+
+    fn SetType(self, value String) void { self.cell.Edit(fn(&data notchGeometryData) void capture(value) { data.typeValue = strings.Copy(value) }) }
+
+    fn Length(self) f64 { cells.Read(self.cell, fn(data notchGeometryData) f64 { data.length }) }
+
+    fn SetLength(self, value f64) void { self.cell.Edit(fn(&data notchGeometryData) void capture(value) { data.length = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data notchGeometryData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data notchGeometryData) void capture(value) { data.width = value }) }
+}
+
+fn NoNotchGeometry() NotchGeometry { NotchGeometry { cell = cells.NullCell<notchGeometryData>() } }
+
+fn notchGeometryFields() notchGeometryData {
+
+    notchGeometryData {
+        seamAt = shapes.ZeroPoint()
+        cutAt = shapes.ZeroPoint()
+        angle = 0.0
+        typeValue = ""
+        length = 6.0
+        width = 3.0
+    }
+}
+
+fn freshNotchGeometry() NotchGeometry {
+
+    NotchGeometry { cell = cells.NewCell(notchGeometryFields()) }
+}
+
+fn NewNotchGeometry() NotchGeometry {
+    const made = freshNotchGeometry()
+    made
+}
+
+struct pieceGeometryData {
+    piece Piece
+    seam cells.List<shapes.Point>
+    cut cells.List<shapes.Point>
+    edges cells.List<PointList>
+    notches cells.List<NotchGeometry>
+    drills cells.List<shapes.Point>
+    drillSizes cells.List<f64>
+    internals cells.List<PointList>
+    grainA shapes.Point
+    grainB shapes.Point
+    hasGrain bool
+    error String
+}
+
+struct PieceGeometry implements cells.Handle<PieceGeometry> {
+    cell cells.Cell<pieceGeometryData>
+
+    fn Clone(self) PieceGeometry { PieceGeometry { cell = self.cell.Clone() } }
+
+    fn Same(self, other PieceGeometry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Piece(self) Piece { cells.Read(self.cell, fn(data pieceGeometryData) Piece { data.piece.Clone() }) }
+
+    fn SetPiece(self, value Piece) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.piece = value.Clone() }) }
+
+    fn Seam(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data pieceGeometryData) cells.List<shapes.Point> { data.seam.Clone() }) }
+
+    fn SetSeam(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.seam = value.Clone() }) }
+
+    fn Cut(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data pieceGeometryData) cells.List<shapes.Point> { data.cut.Clone() }) }
+
+    fn SetCut(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.cut = value.Clone() }) }
+
+    fn Edges(self) cells.List<PointList> { cells.Read(self.cell, fn(data pieceGeometryData) cells.List<PointList> { data.edges.Clone() }) }
+
+    fn SetEdges(self, value cells.List<PointList>) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.edges = value.Clone() }) }
+
+    fn Notches(self) cells.List<NotchGeometry> { cells.Read(self.cell, fn(data pieceGeometryData) cells.List<NotchGeometry> { data.notches.Clone() }) }
+
+    fn SetNotches(self, value cells.List<NotchGeometry>) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.notches = value.Clone() }) }
+
+    fn Drills(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data pieceGeometryData) cells.List<shapes.Point> { data.drills.Clone() }) }
+
+    fn SetDrills(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.drills = value.Clone() }) }
+
+    fn DrillSizes(self) cells.List<f64> { cells.Read(self.cell, fn(data pieceGeometryData) cells.List<f64> { data.drillSizes.Clone() }) }
+
+    fn SetDrillSizes(self, value cells.List<f64>) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.drillSizes = value.Clone() }) }
+
+    fn Internals(self) cells.List<PointList> { cells.Read(self.cell, fn(data pieceGeometryData) cells.List<PointList> { data.internals.Clone() }) }
+
+    fn SetInternals(self, value cells.List<PointList>) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.internals = value.Clone() }) }
+
+    fn GrainA(self) shapes.Point { cells.Read(self.cell, fn(data pieceGeometryData) shapes.Point { data.grainA }) }
+
+    fn SetGrainA(self, value shapes.Point) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.grainA = value }) }
+
+    fn GrainB(self) shapes.Point { cells.Read(self.cell, fn(data pieceGeometryData) shapes.Point { data.grainB }) }
+
+    fn SetGrainB(self, value shapes.Point) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.grainB = value }) }
+
+    fn HasGrain(self) bool { cells.Read(self.cell, fn(data pieceGeometryData) bool { data.hasGrain }) }
+
+    fn SetHasGrain(self, value bool) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.hasGrain = value }) }
+
+    fn Error(self) String { cells.Read(self.cell, fn(data pieceGeometryData) String { strings.Copy(data.error) }) }
+
+    fn SetError(self, value String) void { self.cell.Edit(fn(&data pieceGeometryData) void capture(value) { data.error = strings.Copy(value) }) }
+
+    fn Bounds(self) shapes.Rect {
+        var r = shapes.NewRectEmpty()
+        for p in (self.Cut() if self.Cut().Size() > 0 else self.Seam()).Items() {
+            r = r.Include(p.X, p.Y)
+        }
+        return r
+    }
+
+    fn Area(self) f64 {
+        return numeric.Abs(shapes.SignedArea(self.Cut() if self.Cut().Size() > 0 else self.Seam()))
+    }
+
+    fn Center(self) shapes.Point {
+        const b = self.Bounds()
+        return shapes.NewPoint(b.Cx(), b.Cy())
+    }
+
+    fn PlacementMatrix(self) sit.Matrix {
+        const c = self.Center()
+        var m = sit.IdentityMatrix()
+        m.Translate(self.Piece().PlaceX(), self.Piece().PlaceY())
+        m.Translate(c.X, c.Y)
+        m.Rotate(self.Piece().Rotation() * numeric.Pi() / 180.0)
+        if self.Piece().Flipped() {
+            m.Scale(-1.0, 1.0)
+        }
+        m.Translate(-c.X, -c.Y)
+        return m
+    }
+
+    fn Transformed(self, m sit.Matrix) PieceGeometry {
+        const g = NewPieceGeometry(self.Piece())
+        g.SetSeam(PieceGeometryXf(self.Seam(), m))
+        g.SetCut(PieceGeometryXf(self.Cut(), m))
+        for e in self.Edges().Items() {
+            g.Edges().Add(NewPointList(PieceGeometryXf(e.Pts(), m)))
+        }
+        for n in self.Notches().Items() {
+            const nn = NewNotchGeometry()
+            nn.SetSeamAt(PieceGeometryXp(n.SeamAt(), m))
+            nn.SetCutAt(PieceGeometryXp(n.CutAt(), m))
+            var dx = numeric.Cos(n.Angle())
+            var dy = numeric.Sin(n.Angle())
+            const moved = m.TransformDistance(dx, dy)
+            dx = moved[0]
+            dy = moved[1]
+            nn.SetAngle(numeric.Atan2(dy, dx))
+            nn.SetType(n.Type())
+            nn.SetLength(n.Length())
+            nn.SetWidth(n.Width())
+            g.Notches().Add(nn.Clone())
+        }
+        for d in self.Drills().Items() {
+            g.Drills().Add(PieceGeometryXp(d, m))
+        }
+        g.DrillSizes().AddAll(self.DrillSizes())
+        for l in self.Internals().Items() {
+            g.Internals().Add(NewPointList(PieceGeometryXf(l.Pts(), m)))
+        }
+        g.SetGrainA(PieceGeometryXp(self.GrainA(), m))
+        g.SetGrainB(PieceGeometryXp(self.GrainB(), m))
+        g.SetHasGrain(self.HasGrain())
+        g.SetError(self.Error())
+        return g
+    }
+
+    fn EdgeLength(self, i i32) f64 {
+        if i < 0 || i >= self.Edges().Size() return 0.0
+        return shapes.Length(self.Edges().At(i).Pts(), false)
+    }
+}
+
+fn NoPieceGeometry() PieceGeometry { PieceGeometry { cell = cells.NullCell<pieceGeometryData>() } }
+
+fn pieceGeometryFields() pieceGeometryData {
+
+    pieceGeometryData {
+        piece = NoPiece()
+        seam = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        cut = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        edges = cells.Handles<PointList>()
+        notches = cells.Handles<NotchGeometry>()
+        drills = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        drillSizes = cells.Reals()
+        internals = cells.Handles<PointList>()
+        grainA = shapes.ZeroPoint()
+        grainB = shapes.ZeroPoint()
+        hasGrain = false
+        error = ""
+    }
+}
+
+fn freshPieceGeometry() PieceGeometry {
+
+    PieceGeometry { cell = cells.NewCell(pieceGeometryFields()) }
+}
+
+fn NewPieceGeometry(piece Piece) PieceGeometry {
+    const made = freshPieceGeometry()
+    made.SetPiece(piece.Clone())
+    made
+}
+
+fn PieceGeometryXp(p shapes.Point, m sit.Matrix) shapes.Point {
+    var x = p.X
+    var y = p.Y
+    const moved = m.TransformPoint(x, y)
+    x = moved[0]
+    y = moved[1]
+    return shapes.NewPoint(x, y)
+}
+
+fn PieceGeometryXf(pts cells.List<shapes.Point>, m sit.Matrix) cells.List<shapes.Point> {
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Resize(pts.Size(), shapes.ZeroPoint())
+    const r = items.Clone()
+    for i in range(0, pts.Size(), 1) {
+        r.Set(i, PieceGeometryXp(pts.At(i), m))
+    }
+    return r.Copy()
+}
+
+struct patternResultData {
+    size String
+    points cells.Map<String, shapes.Point>
+    curves cells.Map<String, cells.List<shapes.Bezier>>
+    errors cells.Map<String, String>
+    pieces cells.List<PieceGeometry>
+}
+
+struct PatternResult implements cells.Handle<PatternResult> {
+    cell cells.Cell<patternResultData>
+
+    fn Clone(self) PatternResult { PatternResult { cell = self.cell.Clone() } }
+
+    fn Same(self, other PatternResult) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Size(self) String { cells.Read(self.cell, fn(data patternResultData) String { strings.Copy(data.size) }) }
+
+    fn SetSize(self, value String) void { self.cell.Edit(fn(&data patternResultData) void capture(value) { data.size = strings.Copy(value) }) }
+
+    fn Points(self) cells.Map<String, shapes.Point> { cells.Read(self.cell, fn(data patternResultData) cells.Map<String, shapes.Point> { data.points.Clone() }) }
+
+    fn SetPoints(self, value cells.Map<String, shapes.Point>) void { self.cell.Edit(fn(&data patternResultData) void capture(value) { data.points = value.Clone() }) }
+
+    fn Curves(self) cells.Map<String, cells.List<shapes.Bezier>> { cells.Read(self.cell, fn(data patternResultData) cells.Map<String, cells.List<shapes.Bezier>> { data.curves.Clone() }) }
+
+    fn SetCurves(self, value cells.Map<String, cells.List<shapes.Bezier>>) void { self.cell.Edit(fn(&data patternResultData) void capture(value) { data.curves = value.Clone() }) }
+
+    fn Errors(self) cells.Map<String, String> { cells.Read(self.cell, fn(data patternResultData) cells.Map<String, String> { data.errors.Clone() }) }
+
+    fn SetErrors(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data patternResultData) void capture(value) { data.errors = value.Clone() }) }
+
+    fn Pieces(self) cells.List<PieceGeometry> { cells.Read(self.cell, fn(data patternResultData) cells.List<PieceGeometry> { data.pieces.Clone() }) }
+
+    fn SetPieces(self, value cells.List<PieceGeometry>) void { self.cell.Edit(fn(&data patternResultData) void capture(value) { data.pieces = value.Clone() }) }
+
+    fn Piece(self, id String) PieceGeometry {
+        for p in self.Pieces().Items() {
+            if p.Piece().IdValue() == id return p
+        }
+        return NoPieceGeometry()
+    }
+}
+
+fn NoPatternResult() PatternResult { PatternResult { cell = cells.NullCell<patternResultData>() } }
+
+fn patternResultFields() patternResultData {
+
+    patternResultData {
+        size = ""
+        points = cells.TextMap<shapes.Point>(fn(value shapes.Point) shapes.Point { value })
+        curves = cells.TextMap<cells.List<shapes.Bezier>>(fn(value cells.List<shapes.Bezier>) cells.List<shapes.Bezier> { value.Clone() })
+        errors = cells.TextTable()
+        pieces = cells.Handles<PieceGeometry>()
+    }
+}
+
+fn freshPatternResult() PatternResult {
+
+    PatternResult { cell = cells.NewCell(patternResultFields()) }
+}
+
+fn NewPatternResult() PatternResult {
+    const made = freshPatternResult()
+    made
+}
+
+struct patternData {
+    unit String
+    table MeasurementTable
+    increments cells.List<Increment>
+    points cells.List<PatternPoint>
+    curves cells.List<PatternCurve>
+    pieces cells.List<Piece>
+    rules GradeRuleTable
+    grading String
+    activeSize String
+    nextId i32
+}
+
+struct Pattern implements cells.Handle<Pattern> {
+    cell cells.Cell<patternData>
+
+    fn Clone(self) Pattern { Pattern { cell = self.cell.Clone() } }
+
+    fn Same(self, other Pattern) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Unit(self) String { cells.Read(self.cell, fn(data patternData) String { strings.Copy(data.unit) }) }
+
+    fn SetUnit(self, value String) void { self.cell.Edit(fn(&data patternData) void capture(value) { data.unit = strings.Copy(value) }) }
+
+    fn Table(self) MeasurementTable { cells.Read(self.cell, fn(data patternData) MeasurementTable { data.table.Clone() }) }
+
+    fn SetTable(self, value MeasurementTable) void { self.cell.Edit(fn(&data patternData) void capture(value) { data.table = value.Clone() }) }
+
+    fn Increments(self) cells.List<Increment> { cells.Read(self.cell, fn(data patternData) cells.List<Increment> { data.increments.Clone() }) }
+
+    fn SetIncrements(self, value cells.List<Increment>) void { self.cell.Edit(fn(&data patternData) void capture(value) { data.increments = value.Clone() }) }
+
+    fn Points(self) cells.List<PatternPoint> { cells.Read(self.cell, fn(data patternData) cells.List<PatternPoint> { data.points.Clone() }) }
+
+    fn SetPoints(self, value cells.List<PatternPoint>) void { self.cell.Edit(fn(&data patternData) void capture(value) { data.points = value.Clone() }) }
+
+    fn Curves(self) cells.List<PatternCurve> { cells.Read(self.cell, fn(data patternData) cells.List<PatternCurve> { data.curves.Clone() }) }
+
+    fn SetCurves(self, value cells.List<PatternCurve>) void { self.cell.Edit(fn(&data patternData) void capture(value) { data.curves = value.Clone() }) }
+
+    fn Pieces(self) cells.List<Piece> { cells.Read(self.cell, fn(data patternData) cells.List<Piece> { data.pieces.Clone() }) }
+
+    fn SetPieces(self, value cells.List<Piece>) void { self.cell.Edit(fn(&data patternData) void capture(value) { data.pieces = value.Clone() }) }
+
+    fn Rules(self) GradeRuleTable { cells.Read(self.cell, fn(data patternData) GradeRuleTable { data.rules.Clone() }) }
+
+    fn SetRules(self, value GradeRuleTable) void { self.cell.Edit(fn(&data patternData) void capture(value) { data.rules = value.Clone() }) }
+
+    fn Grading(self) String { cells.Read(self.cell, fn(data patternData) String { strings.Copy(data.grading) }) }
+
+    fn SetGrading(self, value String) void { self.cell.Edit(fn(&data patternData) void capture(value) { data.grading = strings.Copy(value) }) }
+
+    fn ActiveSize(self) String { cells.Read(self.cell, fn(data patternData) String { strings.Copy(data.activeSize) }) }
+
+    fn SetActiveSize(self, value String) void { self.cell.Edit(fn(&data patternData) void capture(value) { data.activeSize = strings.Copy(value) }) }
+
+    fn NextId(self) i32 { cells.Read(self.cell, fn(data patternData) i32 { data.nextId }) }
+
+    fn SetNextId(self, value i32) void { self.cell.Edit(fn(&data patternData) void capture(value) { data.nextId = value }) }
+
+    fn UnitMm(self) f64 {
+        const subject = self.Unit()
+        if subject == "mm" return 1.0
+        if subject == "inch" || subject == "in" return 25.4
+        return 10.0
+    }
+
+    fn NewId(self, prefix String) String {
+        while true {
+            const before = self.NextId()
+            self.SetNextId(self.NextId() + 1)
+            const id = prefix + format.I32(before)
+            if self.FindPoint(id).IsNull() && self.FindCurve(id).IsNull() && self.FindPiece(id).IsNull() return id
+        }
+        panic("not reached")
+    }
+
+    fn BumpIds(self, id String) void {
+        var i = 0
+        while i < cells.Length(id) && !cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(id, i)))) {
+            i += 1
+        }
+        const n = numeric.ParseInt(cells.Substring(id, i, -1))
+        if n >= self.NextId() {
+            self.SetNextId(n + 1)
+        }
+    }
+
+    fn FindPoint(self, id String) PatternPoint {
+        for p in self.Points().Items() {
+            if p.IdValue() == id return p
+        }
+        return NoPatternPoint()
+    }
+
+    fn PointByName(self, name String) PatternPoint {
+        for p in self.Points().Items() {
+            if p.Name() == name return p
+        }
+        return NoPatternPoint()
+    }
+
+    fn FindCurve(self, id String) PatternCurve {
+        for c in self.Curves().Items() {
+            if c.IdValue() == id return c
+        }
+        return NoPatternCurve()
+    }
+
+    fn CurveByName(self, name String) PatternCurve {
+        for c in self.Curves().Items() {
+            if c.Name() == name return c
+        }
+        return NoPatternCurve()
+    }
+
+    fn FindPiece(self, id String) Piece {
+        for p in self.Pieces().Items() {
+            if p.IdValue() == id return p
+        }
+        return NoPiece()
+    }
+
+    fn NextPointName(self) String {
+        var i = 0
+        while true {
+            var n = ""
+            var k = i
+            while true {
+                n = values.ByteText(values.ByteOfI32(65 + k % 26)) + n
+                k = k / 26 - 1
+                if !(k >= 0) break
+            }
+            if self.PointByName(n).IsNull() return n
+            i += 1
+        }
+        panic("not reached")
+    }
+
+    fn AddPoint(self, kind PointKind, name Option<String>) PatternPoint {
+        const p = NewPatternPoint(self.NewId("p"), cells.Or(name, self.NextPointName()))
+        p.SetKind(kind)
+        self.Points().Add(p.Clone())
+        return p
+    }
+
+    fn AddCurve(self, pointIds cells.List<String>, kind CurveKind) PatternCurve {
+        var nm = "Spl"
+        for pid in pointIds.Items() {
+            const pp = self.FindPoint(pid)
+            nm += "_" + (pp.Name() if !pp.IsNull() else strings.Copy(pid))
+        }
+        const c = NewPatternCurve(self.NewId("c"), nm)
+        c.SetKind(kind)
+        for pid2 in pointIds.Items() {
+            c.Knots().Add(NewCurveKnot(pid2))
+        }
+        self.Curves().Add(c.Clone())
+        return c
+    }
+
+    fn DependentsOf(self, id String) cells.List<String> {
+        const r = cells.Texts()
+        const set = cells.TextSet()
+        discard set.Add(strings.Copy(id))
+        var grew = true
+        while grew {
+            grew = false
+            for p in self.Points().Items() {
+                if set.Has(p.IdValue()) continue
+                for rf in p.Refs().Items() {
+                    if set.Has(rf) {
+                        discard set.Add(p.IdValue())
+                        r.Add(p.IdValue())
+                        grew = true
+                        break
+                    }
+                }
+            }
+            for c in self.Curves().Items() {
+                if set.Has(c.IdValue()) continue
+                if c.Parent() != "" && set.Has(c.Parent()) {
+                    discard set.Add(c.IdValue())
+                    r.Add(c.IdValue())
+                    grew = true
+                    continue
+                }
+                for k in c.Knots().Items() {
+                    if set.Has(k.Point()) {
+                        discard set.Add(c.IdValue())
+                        r.Add(c.IdValue())
+                        grew = true
+                        break
+                    }
+                }
+            }
+        }
+        return r
+    }
+
+    fn Evaluate(self, size Option<String>) PatternResult {
+        const ev = NewEvaluator(self, cells.OrEmpty(values.EitherText(size, .Some(self.ActiveSize()) if self.ActiveSize() != "" else .Some(self.Table().BaseSize()))))
+        return ev.Run()
+    }
+
+    fn EvalFormula(self, formula String, size String) Result<f64, values.Fault> {
+        const ev = NewEvaluator(self, size)
+        discard ev.Run()
+        const got = ev.Formula(formula) else fault { return .Err(fault) }
+        return .Ok(got)
+    }
+
+    fn AllSizes(self) cells.List<String> {
+        const r = cells.Texts()
+        if self.Table().Sizes().Size() > 0 {
+            r.AddAll(self.Table().Sizes())
+        } else {
+            r.Add(self.Table().BaseSize() if self.Table().BaseSize() != "" else "base")
+        }
+        return r
+    }
+}
+
+fn NoPattern() Pattern { Pattern { cell = cells.NullCell<patternData>() } }
+
+fn patternFields() patternData {
+
+    patternData {
+        unit = "cm"
+        table = NoMeasurementTable()
+        increments = cells.Handles<Increment>()
+        points = cells.Handles<PatternPoint>()
+        curves = cells.Handles<PatternCurve>()
+        pieces = cells.Handles<Piece>()
+        rules = NewGradeRuleTable()
+        grading = "measurements"
+        activeSize = ""
+        nextId = 1
+    }
+}
+
+fn freshPattern() Pattern {
+
+    Pattern { cell = cells.NewCell(patternFields()) }
+}
+
+fn NewPattern() Pattern {
+    const made = freshPattern()
+    made.SetTable(MeasurementTableStandardWomen())
+    made.SetActiveSize(made.Table().BaseSize())
+    made
+}
+
+struct evaluatorData {
+    pattern Pattern
+    size String
+    result PatternResult
+    um f64
+    ignoreRules bool
+}
+
+struct Evaluator implements cells.Handle<Evaluator> {
+    cell cells.Cell<evaluatorData>
+
+    fn Clone(self) Evaluator { Evaluator { cell = self.cell.Clone() } }
+
+    fn Same(self, other Evaluator) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pattern(self) Pattern { cells.Read(self.cell, fn(data evaluatorData) Pattern { data.pattern.Clone() }) }
+
+    fn SetPattern(self, value Pattern) void { self.cell.Edit(fn(&data evaluatorData) void capture(value) { data.pattern = value.Clone() }) }
+
+    fn Size(self) String { cells.Read(self.cell, fn(data evaluatorData) String { strings.Copy(data.size) }) }
+
+    fn SetSize(self, value String) void { self.cell.Edit(fn(&data evaluatorData) void capture(value) { data.size = strings.Copy(value) }) }
+
+    fn Result(self) PatternResult { cells.Read(self.cell, fn(data evaluatorData) PatternResult { data.result.Clone() }) }
+
+    fn SetResult(self, value PatternResult) void { self.cell.Edit(fn(&data evaluatorData) void capture(value) { data.result = value.Clone() }) }
+
+    fn Um(self) f64 { cells.Read(self.cell, fn(data evaluatorData) f64 { data.um }) }
+
+    fn SetUm(self, value f64) void { self.cell.Edit(fn(&data evaluatorData) void capture(value) { data.um = value }) }
+
+    fn IgnoreRules(self) bool { cells.Read(self.cell, fn(data evaluatorData) bool { data.ignoreRules }) }
+
+    fn SetIgnoreRules(self, value bool) void { self.cell.Edit(fn(&data evaluatorData) void capture(value) { data.ignoreRules = value }) }
+
+    fn Lookup(self, raw String, &v f64) bool {
+        v = 0.0
+        const name = strings.Copy(raw)
+        for inc in self.Pattern().Increments().Items() {
+            if inc.Name() == name || "#" + inc.Name() == name || inc.Name() == "#" + name {
+                var failure Option<values.Fault> = .None
+                while true {
+                    const owner = self.Clone()
+                    const got = ExprEvaluate(inc.Formula(), NewVariableLookup(fn(n String, &o f64) bool capture($owner) {
+                        owner.Lookup(n, &o)
+                    })) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    v = got
+                    return true
+                }
+                match failure {
+                    Some(raised): {
+                        if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                            const e = raised.Clone()
+                            return false
+                        } else {
+                        }
+                    }
+                    None: {}
+                }
+            }
+        }
+        const mname = cells.Substring(name, 1, -1) if strings.StartsWith(name, "@") || strings.StartsWith(name, "#") else strings.Copy(name)
+        if self.Pattern().Table().Lookup(mname, .Some(self.Pattern().Table().BaseSize()) if self.Pattern().Grading() == "rules" else .Some(self.Size()), &v) {
+            v /= self.Um()
+            return true
+        }
+        if strings.StartsWith(name, "Line_") {
+            var a = shapes.ZeroPoint()
+            var b = shapes.ZeroPoint()
+            if self.TwoPoints(cells.Substring(name, 5, -1), &a, &b) {
+                v = a.Distance(b) / self.Um()
+                return true
+            }
+        }
+        if strings.StartsWith(name, "AngleLine_") {
+            var a = shapes.ZeroPoint()
+            var b = shapes.ZeroPoint()
+            if self.TwoPoints(cells.Substring(name, 10, -1), &a, &b) {
+                v = EvaluatorAngleDeg(a, b)
+                return true
+            }
+        }
+        if true {
+            const cn = cells.Substring(name, 7, -1) if strings.StartsWith(name, "Length_") else strings.Copy(name)
+            var c = self.Pattern().CurveByName(cn)
+            if c.IsNull() && strings.StartsWith(cn, "Spl_") {
+                c = self.Pattern().CurveByName("SplPath_" + cells.Substring(cn, 4, -1))
+            }
+            if c.IsNull() && strings.StartsWith(cn, "SplPath_") {
+                c = self.Pattern().CurveByName("Spl_" + cells.Substring(cn, 8, -1))
+            }
+            if !c.IsNull() && self.Result().Curves().Has(c.IdValue()) {
+                var l = 0.0
+                for bz in values.ValueOr<cells.List<shapes.Bezier>>(self.Result().Curves().Get(c.IdValue()), cells.NullList<shapes.Bezier>()).Items() {
+                    l += bz.Length(0.01)
+                }
+                v = l / self.Um()
+                return true
+            }
+        }
+        return false
+    }
+
+    fn TwoPoints(self, rest String, &a shapes.Point, &b shapes.Point) bool {
+        a = shapes.NewPoint(0.0, 0.0)
+        b = shapes.NewPoint(0.0, 0.0)
+        const parts = cells.Split(rest, "_", 0)
+        for cut in range(1, parts.Size(), 1) {
+            const n1 = cells.Join("_", parts.Slice(0, cut))
+            const n2 = cells.Join("_", parts.Slice(cut, parts.Size()))
+            const p1 = self.Pattern().PointByName(n1)
+            const p2 = self.Pattern().PointByName(n2)
+            if !p1.IsNull() && !p2.IsNull() && self.Result().Points().Has(p1.IdValue()) && self.Result().Points().Has(p2.IdValue()) {
+                a = values.ValueOr<shapes.Point>(self.Result().Points().Get(p1.IdValue()), shapes.ZeroPoint())
+                b = values.ValueOr<shapes.Point>(self.Result().Points().Get(p2.IdValue()), shapes.ZeroPoint())
+                return true
+            }
+        }
+        return false
+    }
+
+    fn Formula(self, text String) Result<f64, values.Fault> {
+        const got = self.Eval(text) else fault { return .Err(fault) }
+        return .Ok(got)
+    }
+
+    fn Eval(self, formula String) Result<f64, values.Fault> {
+        const owner = self.Clone()
+        const got = ExprEvaluate(formula, NewVariableLookup(fn(n String, &o f64) bool capture($owner) {
+            owner.Lookup(n, &o)
+        })) else fault { return .Err(fault) }
+        return .Ok(got)
+    }
+
+    fn Pt(self, id String) Result<shapes.Point, values.Fault> {
+        if !self.Result().Points().Has(id) {
+            const p = self.Pattern().FindPoint(id)
+            return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.UNKNOWN", "Point \"" + (p.Name() if !p.IsNull() else strings.Copy(id)) + "\" is not available"))
+        }
+        return .Ok(values.ValueOr<shapes.Point>(self.Result().Points().Get(id), shapes.ZeroPoint()))
+    }
+
+    fn Run(self) PatternResult {
+        self.SetResult(NewPatternResult())
+        self.Result().SetSize(self.Size())
+        var baseResult = NoPatternResult()
+        if !self.IgnoreRules() && self.Pattern().Grading() == "rules" && self.Size() != self.Pattern().Table().BaseSize() {
+            const be = NewEvaluator(self.Pattern(), self.Pattern().Table().BaseSize())
+            be.SetIgnoreRules(true)
+            baseResult = be.Run()
+        }
+        const pendingCurves = cells.Handles<PatternCurve>()
+        pendingCurves.AddAll(self.Pattern().Curves())
+        for p in self.Pattern().Points().Items() {
+            var failure Option<values.Fault> = .None
+            while true {
+                if !baseResult.IsNull() {
+                    if baseResult.Points().Has(p.IdValue()) {
+                        const at Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(baseResult.Points().Get(p.IdValue()), shapes.ZeroPoint()))
+                        const dlt = self.Pattern().Rules().Delta(p.Rule(), self.Size(), self.Pattern().Table())
+                        self.Result().Points().Set(p.IdValue(), shapes.NewPoint(shapes.ValuePoint(at).X + dlt.X, shapes.ValuePoint(at).Y + dlt.Y))
+                    } else {
+                        if baseResult.Errors().Has(p.IdValue()) {
+                            self.Result().Errors().Set(p.IdValue(), cells.OrEmpty(baseResult.Errors().Get(p.IdValue())))
+                        }
+                    }
+                } else {
+                    const got = self.Compute(p) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    self.Result().Points().Set(p.IdValue(), got)
+                }
+                break
+            }
+            match failure {
+                Some(raised): {
+                    if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                        const e = raised.Clone()
+                        self.Result().Errors().Set(p.IdValue(), strings.Copy(e.Message))
+                    } else {
+                    }
+                }
+                None: {}
+            }
+            const done = cells.Handles<PatternCurve>()
+            for c in pendingCurves.Items() {
+                var ready = true
+                for k in c.Knots().Items() {
+                    if !self.Result().Points().Has(k.Point()) {
+                        ready = false
+                    }
+                }
+                if c.Kind() == CurveKind.Segment && !self.Result().Curves().Has(c.Parent()) {
+                    ready = false
+                }
+                if ready {
+                    var failure2 Option<values.Fault> = .None
+                    while true {
+                        const got = self.BuildCurve(c) else fault {
+                            failure2 = .Some(fault)
+                            break
+                        }
+                        self.Result().Curves().Set(c.IdValue(), got.Clone())
+                        break
+                    }
+                    match failure2 {
+                        Some(raised): {
+                            if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                                const e = raised.Clone()
+                                self.Result().Errors().Set(c.IdValue(), strings.Copy(e.Message))
+                            } else {
+                            }
+                        }
+                        None: {}
+                    }
+                    done.Add(c.Clone())
+                }
+            }
+            pendingCurves.RemoveAll(done)
+        }
+        for c in pendingCurves.Items() {
+            self.Result().Errors().Set(c.IdValue(), i18n.Tr("Curve points are missing"))
+        }
+        for piece in self.Pattern().Pieces().Items() {
+            self.Result().Pieces().Add(self.BuildPiece(piece))
+        }
+        return self.Result()
+    }
+
+    fn Compute(self, p PatternPoint) Result<shapes.Point, values.Fault> {
+        const subject = p.Kind()
+        if subject == PointKind.Base {
+            const got = self.Eval(p.Fx()) else fault { return .Err(fault) }
+            const got2 = self.Eval(p.Fy()) else fault { return .Err(fault) }
+            return .Ok(shapes.NewPoint(got * self.Um(), got2 * self.Um()))
+        }
+        if subject == PointKind.EndLine {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const got2 = self.Eval(p.Flength()) else fault { return .Err(fault) }
+            const got3 = self.Eval(p.Fangle()) else fault { return .Err(fault) }
+            return .Ok(EvaluatorPolar(got, got2 * self.Um(), got3))
+        }
+        if subject == PointKind.AlongLine {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const a = got
+            const got2 = self.Pt(p.B()) else fault { return .Err(fault) }
+            const b = got2
+            const ang = EvaluatorAngleDeg(a, b)
+            const got3 = self.Eval(p.Flength()) else fault { return .Err(fault) }
+            return .Ok(EvaluatorPolar(a, got3 * self.Um(), ang))
+        }
+        if subject == PointKind.Normal {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const a = got
+            const got2 = self.Pt(p.B()) else fault { return .Err(fault) }
+            const b = got2
+            const got3 = self.Eval(p.Fangle()) else fault { return .Err(fault) }
+            const ang = EvaluatorAngleDeg(a, b) + 90.0 + got3
+            const got4 = self.Eval(p.Flength()) else fault { return .Err(fault) }
+            return .Ok(EvaluatorPolar(a, got4 * self.Um(), ang))
+        }
+        if subject == PointKind.Midpoint {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const a = got
+            const got2 = self.Pt(p.B()) else fault { return .Err(fault) }
+            const b = got2
+            return .Ok(shapes.NewPoint((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0))
+        }
+        if subject == PointKind.Intersect {
+            var hit = shapes.ZeroPoint()
+            var t = 0.0
+            var u = 0.0
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const got2 = self.Pt(p.B()) else fault { return .Err(fault) }
+            const got3 = self.Pt(p.C()) else fault { return .Err(fault) }
+            const got4 = self.Pt(p.D()) else fault { return .Err(fault) }
+            if !shapes.SegmentIntersection(got, got2, got3, got4, &hit, &t, &u) {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.MATH", "The lines are parallel"))
+            }
+            return .Ok(hit)
+        }
+        if subject == PointKind.AlongCurve {
+            if !self.Result().Curves().Has(p.A()) {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.UNKNOWN", "The curve is not available"))
+            }
+            const got = self.Eval(p.Flength()) else fault { return .Err(fault) }
+            var len = got * self.Um()
+            const segs = values.ValueOr<cells.List<shapes.Bezier>>(self.Result().Curves().Get(p.A()), cells.NullList<shapes.Bezier>())
+            for bz in segs.Items() {
+                const l = bz.Length(0.01)
+                if len <= l return .Ok(bz.At(bz.TAtLength(len)))
+                len -= l
+            }
+            return .Ok(segs.At(segs.Size() - 1).P3 if segs.Size() > 0 else shapes.NewPoint(0.0, 0.0))
+        }
+        if subject == PointKind.Foot {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const a = got
+            const got2 = self.Pt(p.B()) else fault { return .Err(fault) }
+            const b = got2
+            const got3 = self.Pt(p.C()) else fault { return .Err(fault) }
+            const c = got3
+            const dx = b.X - a.X
+            const dy = b.Y - a.Y
+            const l2 = dx * dx + dy * dy
+            if l2 < 1e-12 return .Ok(a)
+            const t = ((c.X - a.X) * dx + (c.Y - a.Y) * dy) / l2
+            return .Ok(shapes.NewPoint(a.X + dx * t, a.Y + dy * t))
+        }
+        if subject == PointKind.Rotate {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const a = got
+            const got2 = self.Pt(p.B()) else fault { return .Err(fault) }
+            const o = got2
+            const got3 = self.Eval(p.Fangle()) else fault { return .Err(fault) }
+            const r = -got3 * numeric.Pi() / 180.0
+            const cs = numeric.Cos(r)
+            const sn = numeric.Sin(r)
+            const dx = a.X - o.X
+            const dy = a.Y - o.Y
+            return .Ok(shapes.NewPoint(o.X + dx * cs - dy * sn, o.Y + dx * sn + dy * cs))
+        }
+        if subject == PointKind.Offset {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const a = got
+            const got2 = self.Eval(p.Fx()) else fault { return .Err(fault) }
+            const got3 = self.Eval(p.Fy()) else fault { return .Err(fault) }
+            return .Ok(shapes.NewPoint(a.X + got2 * self.Um(), a.Y + got3 * self.Um()))
+        }
+        if subject == PointKind.Bisector {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const a = got
+            const got2 = self.Pt(p.B()) else fault { return .Err(fault) }
+            const v = got2
+            const got3 = self.Pt(p.C()) else fault { return .Err(fault) }
+            const c = got3
+            const a1 = EvaluatorAngleDeg(v, a)
+            const a2 = EvaluatorAngleDeg(v, c)
+            var diff = a2 - a1
+            while diff < 0.0 {
+                diff = diff + 360.0
+            }
+            var bis = a1 + diff / 2.0
+            if diff > 180.0 {
+                bis = bis + 180.0
+            }
+            const got4 = self.Eval(p.Flength()) else fault { return .Err(fault) }
+            return .Ok(EvaluatorPolar(v, got4 * self.Um(), bis))
+        }
+        if subject == PointKind.Xy {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const got2 = self.Pt(p.B()) else fault { return .Err(fault) }
+            return .Ok(shapes.NewPoint(got.X, got2.Y))
+        }
+        if subject == PointKind.LineAxis {
+            const got = self.Pt(p.C()) else fault { return .Err(fault) }
+            const basePt = got
+            const got2 = self.Eval(p.Fangle()) else fault { return .Err(fault) }
+            const axisEnd = EvaluatorPolar(basePt, 1000.0, got2)
+            var hit = shapes.ZeroPoint()
+            var t = 0.0
+            var u = 0.0
+            const got3 = self.Pt(p.A()) else fault { return .Err(fault) }
+            const got4 = self.Pt(p.B()) else fault { return .Err(fault) }
+            if !shapes.SegmentIntersection(got3, got4, basePt, axisEnd, &hit, &t, &u) {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.MATH", "The line and the axis are parallel"))
+            }
+            return .Ok(hit)
+        }
+        if subject == PointKind.CurveAxis {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const basePt = got
+            if !self.Result().Curves().Has(p.B()) {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.UNKNOWN", "The curve is not available"))
+            }
+            const got2 = self.Eval(p.Fangle()) else fault { return .Err(fault) }
+            const ang = got2
+            const farA = EvaluatorPolar(basePt, -100000.0, ang)
+            const farB = EvaluatorPolar(basePt, 100000.0, ang)
+            var best = basePt
+            var bd = numeric.Infinity()
+            var found = false
+            for bz in values.ValueOr<cells.List<shapes.Bezier>>(self.Result().Curves().Get(p.B()), cells.NullList<shapes.Bezier>()).Items() {
+                const f = bz.Flatten(0.05)
+                for i in range(1, f.Size(), 1) {
+                    var hit = shapes.ZeroPoint()
+                    var t = 0.0
+                    var u = 0.0
+                    if shapes.SegmentIntersection(farA, farB, f.At(i - 1), f.At(i), &hit, &t, &u) && u >= -1e-9 && u <= 1.0 + 1e-9 {
+                        const dd = hit.Distance(basePt)
+                        if dd < bd {
+                            bd = dd
+                            best = hit
+                            found = true
+                        }
+                    }
+                }
+            }
+            if !found {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.MATH", "The axis does not cross the curve"))
+            }
+            return .Ok(best)
+        }
+        if subject == PointKind.CircleContact {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const a = got
+            const got2 = self.Pt(p.B()) else fault { return .Err(fault) }
+            const b = got2
+            const got3 = self.Pt(p.C()) else fault { return .Err(fault) }
+            const c = got3
+            const got4 = self.Eval(p.Flength()) else fault { return .Err(fault) }
+            const r = got4 * self.Um()
+            const dx = b.X - a.X
+            const dy = b.Y - a.Y
+            const fx = a.X - c.X
+            const fy = a.Y - c.Y
+            const qa = dx * dx + dy * dy
+            const qb = 2.0 * (fx * dx + fy * dy)
+            const qc = fx * fx + fy * fy - r * r
+            const disc = qb * qb - 4.0 * qa * qc
+            if qa < 1e-12 || disc < 0.0 {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.MATH", "The circle does not reach the line"))
+            }
+            const t1 = (-qb + numeric.Sqrt(disc)) / (2.0 * qa)
+            const t2 = (-qb - numeric.Sqrt(disc)) / (2.0 * qa)
+            const h1 = shapes.NewPoint(a.X + dx * t1, a.Y + dy * t1)
+            const h2 = shapes.NewPoint(a.X + dx * t2, a.Y + dy * t2)
+            return .Ok(h1 if h1.Distance(a) < h2.Distance(a) else h2)
+        }
+        if subject == PointKind.CircleLine {
+            const got = self.Pt(p.A()) else fault { return .Err(fault) }
+            const a = got
+            const got2 = self.Pt(p.B()) else fault { return .Err(fault) }
+            const b = got2
+            const got3 = self.Pt(p.C()) else fault { return .Err(fault) }
+            const c = got3
+            const got4 = self.Eval(p.Flength()) else fault { return .Err(fault) }
+            const r = got4 * self.Um()
+            const dx = b.X - a.X
+            const dy = b.Y - a.Y
+            const fx = a.X - c.X
+            const fy = a.Y - c.Y
+            const qa = dx * dx + dy * dy
+            const qb = 2.0 * (fx * dx + fy * dy)
+            const qc = fx * fx + fy * fy - r * r
+            const disc = qb * qb - 4.0 * qa * qc
+            if qa < 1e-12 || disc < 0.0 {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.MATH", "The circle does not reach the line"))
+            }
+            const t = (-qb + numeric.Sqrt(disc)) / (2.0 * qa)
+            return .Ok(shapes.NewPoint(a.X + dx * t, a.Y + dy * t))
+        }
+        return .Ok(shapes.NewPoint(0.0, 0.0))
+    }
+
+    fn BuildCurve(self, c PatternCurve) Result<cells.List<shapes.Bezier>, values.Fault> {
+        const segs = cells.NewList<shapes.Bezier>(fn(value shapes.Bezier) shapes.Bezier { value }, fn(left shapes.Bezier, right shapes.Bezier) bool { false })
+        const n = c.Knots().Size()
+        if n < 2 return .Ok(segs)
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Resize(n, shapes.ZeroPoint())
+        const pts = items.Clone()
+        for i in range(0, n, 1) {
+            const got = self.Pt(c.Knots().At(i).Point()) else fault { return .Err(fault) }
+            pts.Set(i, got)
+        }
+        if c.Kind() == CurveKind.Line {
+            for i in range(0, n - 1, 1) {
+                segs.Add(shapes.NewBezierLine(pts.At(i), pts.At(i + 1)))
+            }
+            return .Ok(segs)
+        }
+        if c.Kind() == CurveKind.Segment {
+            if !self.Result().Curves().Has(c.Parent()) {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.UNKNOWN", "The parent curve is not available"))
+            }
+            return .Ok(EvaluatorSubCurve(values.ValueOr<cells.List<shapes.Bezier>>(self.Result().Curves().Get(c.Parent()), cells.NullList<shapes.Bezier>()), pts.At(0), pts.At(n - 1)))
+        }
+        var chosen f64 = 0.0
+        if c.Tension() != "" {
+            const got = self.Eval(c.Tension()) else fault { return .Err(fault) }
+            chosen = got
+        } else {
+            chosen = 1.0
+        }
+        const tension = chosen
+        for i in range(0, n - 1, 1) {
+            const k0 = c.Knots().At(i)
+            const k1 = c.Knots().At(i + 1)
+            const p0 = pts.At(i)
+            const p3 = pts.At(i + 1)
+            var p1 = shapes.ZeroPoint()
+            var p2 = shapes.ZeroPoint()
+            const chord = p0.Distance(p3)
+            if k0.AngleOut() != "" && k0.LenOut() != "" {
+                const got2 = self.Eval(k0.LenOut()) else fault { return .Err(fault) }
+                const got3 = self.Eval(k0.AngleOut()) else fault { return .Err(fault) }
+                p1 = EvaluatorPolar(p0, got2 * self.Um(), got3)
+            } else {
+                const prev = pts.At(i - 1) if i > 0 else p0
+                const tx = p3.X - prev.X
+                const ty = p3.Y - prev.Y
+                const tl = numeric.Hypot(tx, ty)
+                if i == 0 || tl < 1e-9 {
+                    p1 = shapes.BezierLerp(p0, p3, 1.0 / 3.0)
+                } else {
+                    p1 = shapes.NewPoint(p0.X + tx / tl * chord / 3.0 * tension, p0.Y + ty / tl * chord / 3.0 * tension)
+                }
+            }
+            if k1.AngleIn() != "" && k1.LenIn() != "" {
+                const got2 = self.Eval(k1.LenIn()) else fault { return .Err(fault) }
+                const got3 = self.Eval(k1.AngleIn()) else fault { return .Err(fault) }
+                p2 = EvaluatorPolar(p3, got2 * self.Um(), got3)
+            } else {
+                const next = pts.At(i + 2) if i + 2 < n else p3
+                const tx = next.X - p0.X
+                const ty = next.Y - p0.Y
+                const tl = numeric.Hypot(tx, ty)
+                if i + 2 >= n || tl < 1e-9 {
+                    p2 = shapes.BezierLerp(p0, p3, 2.0 / 3.0)
+                } else {
+                    p2 = shapes.NewPoint(p3.X - tx / tl * chord / 3.0 * tension, p3.Y - ty / tl * chord / 3.0 * tension)
+                }
+            }
+            segs.Add(shapes.NewBezier(p0, p1, p2, p3))
+        }
+        if c.TargetLength() != "" {
+            const got2 = self.Eval(c.TargetLength()) else fault { return .Err(fault) }
+            const got3 = EvaluatorFitLength(segs, got2 * self.Um()) else fault { return .Err(fault) }
+            return .Ok(got3.Clone())
+        }
+        return .Ok(segs)
+    }
+
+    fn CurvePoints(self, id String, reverse bool) cells.List<shapes.Point> {
+        var pts = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        if !self.Result().Curves().Has(id) return pts.Copy()
+        for bz in values.ValueOr<cells.List<shapes.Bezier>>(self.Result().Curves().Get(id), cells.NullList<shapes.Bezier>()).Items() {
+            const f = bz.Flatten(0.2)
+            for i in range(0 if pts.Size() == 0 else 1, f.Size(), 1) {
+                pts.Add(f.At(i))
+            }
+        }
+        return shapes.Reversed(pts) if reverse else pts.Copy()
+    }
+
+    fn BuildPiece(self, piece Piece) PieceGeometry {
+        const g = NewPieceGeometry(piece)
+        if piece.IsFixed() {
+            const fg = values.ValueOr<FixedGeometry>(piece.FixedSizes().Get(self.Size()), NoFixedGeometry()) if piece.FixedSizes().Has(self.Size()) else piece.Fixed()
+            g.SetSeam(fg.Seam().Copy())
+            g.SetCut((fg.Cut() if fg.Cut().Size() > 0 else fg.Seam()).Copy())
+            for n in fg.Notches().Items() {
+                const ng = NewNotchGeometry()
+                ng.SetCutAt(n.At())
+                ng.SetSeamAt(n.At())
+                ng.SetAngle(n.Angle())
+                ng.SetType(n.Type())
+                ng.SetLength(n.Length())
+                g.Notches().Add(ng.Clone())
+            }
+            for d in fg.Drills().Items() {
+                g.Drills().Add(d)
+                g.DrillSizes().Add(3.0)
+            }
+            for l in fg.Internals().Items() {
+                g.Internals().Add(NewPointList(l.Pts()))
+            }
+            g.SetGrainA(fg.GrainA())
+            g.SetGrainB(fg.GrainB())
+            g.SetHasGrain(fg.HasGrain())
+            const begin = fg.EdgeStarts()
+            if begin.Size() < 2 {
+                g.Edges().Add(NewPointList(g.Seam()))
+                return g
+            }
+            const total = g.Seam().Size()
+            for e in range(0, begin.Size(), 1) {
+                const from = begin.At(e)
+                const to = begin.At((e + 1) % begin.Size())
+                var run = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+                var i = from
+                while true {
+                    run.Add(g.Seam().At(i))
+                    if i == to && run.Size() > 1 break
+                    i = (i + 1) % total
+                }
+                g.Edges().Add(NewPointList(run))
+            }
+            return g
+        }
+        const edges = cells.Handles<shapes.OffsetEdge>()
+        const edgeNodes = cells.Ints()
+        var seam = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        var defaultSa = 0.0
+        var failure Option<values.Fault> = .None
+        while true {
+            var chosen f64 = 0.0
+            if piece.BuiltIn() {
+                chosen = 0.0
+            } else {
+                const got = self.Eval(piece.SeamAllowance()) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                chosen = got * self.Um()
+            }
+            defaultSa = chosen
+            break
+        }
+        match failure {
+            Some(raised): {
+                if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                    const e = raised.Clone()
+                    g.SetError(strings.Copy(e.Message))
+                } else {
+                }
+            }
+            None: {}
+        }
+        const n = piece.Nodes().Size()
+        if n < 2 {
+            g.SetError(i18n.Tr("A piece needs at least two points or curves"))
+            return g
+        }
+        const nodePts = cells.Handles<PointList>()
+        var last Option<shapes.Point> = .None
+        for i in range(0, n, 1) {
+            const node = piece.Nodes().At(i)
+            var pts = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            if node.IsCurve() {
+                pts = self.CurvePoints(node.RefId(), node.Reverse())
+                if pts.Size() > 1 && !last.IsNone() && !node.Reverse() {
+                    const rev = shapes.Reversed(pts)
+                    if rev.At(0).Distance(shapes.ValuePoint(last)) + 1e-6 < pts.At(0).Distance(shapes.ValuePoint(last)) {
+                        pts = rev.Copy()
+                    }
+                }
+            } else {
+                if self.Result().Points().Has(node.RefId()) {
+                    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+                    items.Add(values.ValueOr<shapes.Point>(self.Result().Points().Get(node.RefId()), shapes.ZeroPoint()))
+                    pts = items.Clone()
+                }
+            }
+            if pts.Size() == 0 {
+                g.SetError(i18n.Tr("Some parts of the piece are not available"))
+                return g
+            }
+            nodePts.Add(NewPointList(pts))
+            last = .Some(pts.At(pts.Size() - 1))
+        }
+        for i in range(0, n, 1) {
+            const cur = nodePts.At(i).Pts().Copy()
+            const next = nodePts.At((i + 1) % n).Pts().Copy()
+            const node = piece.Nodes().At(i)
+            var w = defaultSa
+            if node.SaAfter() != "" && !piece.BuiltIn() {
+                var failure2 Option<values.Fault> = .None
+                while true {
+                    const got = self.Eval(node.SaAfter()) else fault {
+                        failure2 = .Some(fault)
+                        break
+                    }
+                    w = got * self.Um()
+                    break
+                }
+                match failure2 {
+                    Some(raised): {
+                        if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                            const e = raised.Clone()
+                            g.SetError(strings.Copy(e.Message))
+                        } else {
+                        }
+                    }
+                    None: {}
+                }
+            }
+            if node.IsCurve() && cur.Size() > 1 {
+                const ce = shapes.NewOffsetEdge(cur, w)
+                ce.SetEndCorner(node.Corner())
+                edges.Add(ce.Clone())
+                edgeNodes.Add(i)
+            }
+            const a = cur.At(cur.Size() - 1)
+            const b = next.At(0)
+            if a.Distance(b) > 1e-6 {
+                const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+                items.Add(a)
+                items.Add(b)
+                const le = shapes.NewOffsetEdge(items, w)
+                le.SetEndCorner(piece.Nodes().At((i + 1) % n).Corner())
+                edges.Add(le.Clone())
+                edgeNodes.Add(i)
+            } else {
+                if edges.Size() > 0 {
+                    edges.At(edges.Size() - 1).SetEndCorner(piece.Nodes().At((i + 1) % n).Corner())
+                }
+            }
+        }
+        for e in edges.Items() {
+            for k in range(0, e.Pts().Size() - 1, 1) {
+                seam.Add(e.Pts().At(k))
+            }
+            g.Edges().Add(NewPointList(e.Pts()))
+        }
+        g.SetSeam(seam.Copy())
+        if piece.OnFold() && piece.FoldEdge() >= 0 && piece.FoldEdge() < edges.Size() {
+            edges.At(piece.FoldEdge()).SetWidth(0.0)
+        }
+        g.SetCut(shapes.OffsetClosed(edges) if defaultSa > 0.0 || EvaluatorHasAnyWidth(edges) else seam.Copy())
+        const sign = 1.0 if shapes.SignedArea(seam) >= 0.0 else -1.0
+        for i in range(0, n, 1) {
+            const node = piece.Nodes().At(i)
+            if !node.Notch() continue
+            const at = nodePts.At(i).Pts().At(0)
+            self.AddNotch(g, at, node.NotchType(), sign)
+        }
+        for xn in piece.ExtraNotches().Items() {
+            if xn.Edge() < 0 || xn.Edge() >= g.Edges().Size() continue
+            var ang = 0.0
+            const at = shapes.AtLength(g.Edges().At(xn.Edge()).Pts(), xn.Distance(), &ang)
+            self.AddNotch(g, at, xn.Type(), sign)
+        }
+        for d in piece.Drills().Items() {
+            if !self.Result().Points().Has(d.Point()) continue
+            const p Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(self.Result().Points().Get(d.Point()), shapes.ZeroPoint()))
+            g.Drills().Add(shapes.NewPoint(shapes.ValuePoint(p).X + d.Dx(), shapes.ValuePoint(p).Y + d.Dy()))
+            g.DrillSizes().Add(d.Diameter())
+        }
+        for il in piece.Internals().Items() {
+            var pts = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            for r in il.Refs().Items() {
+                if self.Result().Points().Has(r) {
+                    pts.Add(values.ValueOr<shapes.Point>(self.Result().Points().Get(r), shapes.ZeroPoint()))
+                } else {
+                    if self.Result().Curves().Has(r) {
+                        for q in self.CurvePoints(r, false).Items() {
+                            pts.Add(q)
+                        }
+                    }
+                }
+            }
+            if pts.Size() > 1 {
+                g.Internals().Add(NewPointList(pts))
+            }
+        }
+        if piece.GrainA() != "" && piece.GrainB() != "" && self.Result().Points().Has(piece.GrainA()) && self.Result().Points().Has(piece.GrainB()) {
+            g.SetGrainA(values.ValueOr<shapes.Point>(self.Result().Points().Get(piece.GrainA()), shapes.ZeroPoint()))
+            g.SetGrainB(values.ValueOr<shapes.Point>(self.Result().Points().Get(piece.GrainB()), shapes.ZeroPoint()))
+            g.SetHasGrain(true)
+        } else {
+            if seam.Size() > 2 {
+                const b = g.Bounds()
+                const len = numeric.Min(b.W, b.H) * 0.6
+                const c = shapes.NewPoint(b.Cx(), b.Cy())
+                g.SetGrainA(EvaluatorPolar(c, len / 2.0, piece.GrainAngle() + 180.0))
+                g.SetGrainB(EvaluatorPolar(c, len / 2.0, piece.GrainAngle()))
+                g.SetHasGrain(true)
+            }
+        }
+        return g
+    }
+
+    fn AddNotch(self, g PieceGeometry, at shapes.Point, typeValue String, sign f64) void {
+        var best = -1
+        var bd = numeric.Infinity()
+        for i in range(0, g.Seam().Size(), 1) {
+            const d = g.Seam().At(i).Distance(at)
+            if d < bd {
+                bd = d
+                best = i
+            }
+        }
+        if best < 0 return
+        const prev = g.Seam().At((best - 1 + g.Seam().Size()) % g.Seam().Size())
+        const next = g.Seam().At((best + 1) % g.Seam().Size())
+        const tx = next.X - prev.X
+        const ty = next.Y - prev.Y
+        const outAng = numeric.Atan2(-tx * sign, ty * sign)
+        const ng = NewNotchGeometry()
+        ng.SetSeamAt(at)
+        ng.SetType(strings.Copy(typeValue))
+        ng.SetAngle(outAng + numeric.Pi())
+        var hit = at
+        var far = 0.0
+        const ox = numeric.Cos(outAng)
+        const oy = numeric.Sin(outAng)
+        const probeEnd = shapes.NewPoint(at.X + ox * 500.0, at.Y + oy * 500.0)
+        var bestT = numeric.Infinity()
+        for i in range(0, g.Cut().Size(), 1) {
+            var h = shapes.ZeroPoint()
+            var t = 0.0
+            var u = 0.0
+            const c0 = g.Cut().At(i)
+            const c1 = g.Cut().At((i + 1) % g.Cut().Size())
+            if shapes.SegmentIntersection(at, probeEnd, c0, c1, &h, &t, &u) && t >= -1e-6 && u >= -1e-6 && u <= 1.0 + 1e-6 && t < bestT {
+                bestT = t
+                hit = h
+            }
+        }
+        far = bestT
+        ng.SetCutAt(at if values.InfinitySign(far) != 0 else hit)
+        g.Notches().Add(ng.Clone())
+    }
+}
+
+fn NoEvaluator() Evaluator { Evaluator { cell = cells.NullCell<evaluatorData>() } }
+
+fn evaluatorFields() evaluatorData {
+
+    evaluatorData {
+        pattern = NoPattern()
+        size = ""
+        result = NoPatternResult()
+        um = 0.0
+        ignoreRules = false
+    }
+}
+
+fn freshEvaluator() Evaluator {
+
+    Evaluator { cell = cells.NewCell(evaluatorFields()) }
+}
+
+fn NewEvaluator(pattern Pattern, size String) Evaluator {
+    const made = freshEvaluator()
+    made.SetPattern(pattern.Clone())
+    made.SetSize(strings.Copy(size))
+    made.SetUm(pattern.UnitMm())
+    made
+}
+
+fn EvaluatorAngleDeg(a shapes.Point, b shapes.Point) f64 {
+    var ang = numeric.Atan2(-(b.Y - a.Y), b.X - a.X) * 180.0 / numeric.Pi()
+    if ang < 0.0 {
+        ang = ang + 360.0
+    }
+    return ang
+}
+
+fn EvaluatorPolar(from shapes.Point, lengthMm f64, angleDeg f64) shapes.Point {
+    const r = angleDeg * numeric.Pi() / 180.0
+    return shapes.NewPoint(from.X + lengthMm * numeric.Cos(r), from.Y - lengthMm * numeric.Sin(r))
+}
+
+fn EvaluatorChainLength(segs cells.List<shapes.Bezier>) f64 {
+    var l = 0.0
+    for bz in segs.Items() {
+        l += bz.Length(0.01)
+    }
+    return l
+}
+
+fn EvaluatorScaled(segs cells.List<shapes.Bezier>, k f64) cells.List<shapes.Bezier> {
+    const r = cells.NewList<shapes.Bezier>(fn(value shapes.Bezier) shapes.Bezier { value }, fn(left shapes.Bezier, right shapes.Bezier) bool { false })
+    for bz in segs.Items() {
+        r.Add(shapes.NewBezier(bz.P0, shapes.NewPoint(bz.P0.X + (bz.P1.X - bz.P0.X) * k, bz.P0.Y + (bz.P1.Y - bz.P0.Y) * k), shapes.NewPoint(bz.P3.X + (bz.P2.X - bz.P3.X) * k, bz.P3.Y + (bz.P2.Y - bz.P3.Y) * k), bz.P3))
+    }
+    return r
+}
+
+fn EvaluatorFitLength(segs cells.List<shapes.Bezier>, target f64) Result<cells.List<shapes.Bezier>, values.Fault> {
+    var chord = 0.0
+    for bz in segs.Items() {
+        chord += bz.P0.Distance(bz.P3)
+    }
+    if target < chord - 1e-6 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.MATH", "The curve cannot be shorter than its chord"))
+    }
+    var lo = 0.0
+    var hi = 1.0
+    while EvaluatorChainLength(EvaluatorScaled(segs, hi)) < target && hi < 64.0 {
+        hi = hi * 2.0
+    }
+    if EvaluatorChainLength(EvaluatorScaled(segs, hi)) < target {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.MATH", "The curve cannot reach that length"))
+    }
+    for i in range(0, 50, 1) {
+        const mid = (lo + hi) / 2.0
+        if EvaluatorChainLength(EvaluatorScaled(segs, mid)) < target {
+            lo = mid
+        } else {
+            hi = mid
+        }
+    }
+    return .Ok(EvaluatorScaled(segs, (lo + hi) / 2.0))
+}
+
+fn EvaluatorChainParam(chain cells.List<shapes.Bezier>, p shapes.Point) f64 {
+    var best = numeric.Infinity()
+    var param = 0.0
+    for i in range(0, chain.Size(), 1) {
+        const t = chain.At(i).NearestT(p.X, p.Y)
+        const d = chain.At(i).At(t).Distance(p)
+        if d < best {
+            best = d
+            param = f64.From(i) + t
+        }
+    }
+    return param
+}
+
+fn EvaluatorSubCurve(chain cells.List<shapes.Bezier>, from shapes.Point, to shapes.Point) cells.List<shapes.Bezier> {
+    const outSegs = cells.NewList<shapes.Bezier>(fn(value shapes.Bezier) shapes.Bezier { value }, fn(left shapes.Bezier, right shapes.Bezier) bool { false })
+    var a = EvaluatorChainParam(chain, from)
+    var b = EvaluatorChainParam(chain, to)
+    const rev = a > b
+    if rev {
+        const tmp = a
+        a = b
+        b = tmp
+    }
+    const ia = numeric.MinInt(values.IntOfF64(numeric.Floor(a)), chain.Size() - 1)
+    const ib = numeric.MinInt(values.IntOfF64(numeric.Floor(b)), chain.Size() - 1)
+    for i in range(ia, ib + 1, 1) {
+        const t0 = a - f64.From(ia) if i == ia else 0.0
+        const t1 = b - f64.From(ib) if i == ib else 1.0
+        if t1 - t0 < 1e-9 continue
+        outSegs.Add(chain.At(i).Sub(t0, t1))
+    }
+    if outSegs.Size() > 0 {
+        const first Option<shapes.Bezier> = .Some(outSegs.At(0))
+        first.P0 = to if rev else from
+        outSegs.Set(0, first)
+        const last Option<shapes.Bezier> = .Some(outSegs.At(outSegs.Size() - 1))
+        last.P3 = from if rev else to
+        outSegs.Set(outSegs.Size() - 1, last)
+    }
+    if rev {
+        const r = cells.NewList<shapes.Bezier>(fn(value shapes.Bezier) shapes.Bezier { value }, fn(left shapes.Bezier, right shapes.Bezier) bool { false })
+        for i in range(outSegs.Size() - 1, 0 - 1, -1) {
+            r.Add(outSegs.At(i).Reversed())
+        }
+        return r
+    }
+    return outSegs
+}
+
+fn EvaluatorHasAnyWidth(edges cells.List<shapes.OffsetEdge>) bool {
+    for e in edges.Items() {
+        if e.Width() > 0.0 return true
+    }
+    return false
+}

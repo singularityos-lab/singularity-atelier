@@ -1,0 +1,546 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct flatRendererData {
+    made bool
+}
+
+struct FlatRenderer implements cells.Handle<FlatRenderer> {
+    cell cells.Cell<flatRendererData>
+
+    fn Clone(self) FlatRenderer { FlatRenderer { cell = self.cell.Clone() } }
+
+    fn Same(self, other FlatRenderer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoFlatRenderer() FlatRenderer { FlatRenderer { cell = cells.NullCell<flatRendererData>() } }
+
+fn flatRendererFields() flatRendererData {
+
+    flatRendererData {
+        made = true
+    }
+}
+
+fn freshFlatRenderer() FlatRenderer {
+
+    FlatRenderer { cell = cells.NewCell(flatRendererFields()) }
+}
+
+fn NewFlatRenderer() FlatRenderer {
+    const made = freshFlatRenderer()
+    made
+}
+
+@threadlocal
+var flatRendererFabricCacheKept cells.Map<String, drawing.Picture> = cells.NullMap<String, drawing.Picture>()
+
+fn FlatRendererFabricCache() cells.Map<String, drawing.Picture> { flatRendererFabricCacheKept.With(fn(value cells.Map<String, drawing.Picture>) cells.Map<String, drawing.Picture> { value.Clone() }) }
+
+fn SetFlatRendererFabricCache(fresh cells.Map<String, drawing.Picture>) void {
+    flatRendererFabricCacheKept.Edit(fn(&value cells.Map<String, drawing.Picture>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn FlatRendererPathPoints(p shapes.PathData) cells.List<shapes.Point> {
+    var pts = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    for poly in p.Flatten(0.3).Items() {
+        for q in poly.Pts().Items() {
+            pts.Add(q)
+        }
+        if poly.Closed() && poly.Pts().Size() > 0 {
+            pts.Add(poly.Pts().At(0))
+        }
+    }
+    return pts.Copy()
+}
+
+fn FlatRendererPolylines(p shapes.PathData) cells.List<PointList> {
+    const list = cells.Handles<PointList>()
+    for poly in p.Flatten(0.3).Items() {
+        var pts = poly.Pts().Copy()
+        if poly.Closed() && pts.Size() > 0 {
+            pts.Add(pts.At(0))
+        }
+        list.Add(NewPointList(pts))
+    }
+    return list
+}
+
+fn FlatRendererStitchGeometry(basePts cells.List<shapes.Point>, st StitchStyle, &dashed bool) cells.List<PointList> {
+    const outLines = cells.Handles<PointList>()
+    dashed = false
+    if basePts.Size() < 2 return outLines
+    const line = shapes.OffsetPolyline(basePts, st.Offset()) if st.Offset() != 0.0 else basePts.Copy()
+    const subject = st.Kind()
+    if subject == StitchKind.Single || subject == StitchKind.Chain {
+        dashed = st.Kind() == StitchKind.Single
+        outLines.Add(NewPointList(line))
+    }
+    if subject == StitchKind.Double {
+        dashed = true
+        outLines.Add(NewPointList(shapes.OffsetPolyline(line, -st.Gap() / 2.0)))
+        outLines.Add(NewPointList(shapes.OffsetPolyline(line, st.Gap() / 2.0)))
+    }
+    if subject == StitchKind.Triple {
+        dashed = true
+        outLines.Add(NewPointList(shapes.OffsetPolyline(line, -st.Gap() / 2.0)))
+        outLines.Add(NewPointList(line))
+        outLines.Add(NewPointList(shapes.OffsetPolyline(line, st.Gap() / 2.0)))
+    }
+    if subject == StitchKind.Coverstitch {
+        dashed = true
+        outLines.Add(NewPointList(shapes.OffsetPolyline(line, -st.Gap() / 3.0)))
+        outLines.Add(NewPointList(shapes.OffsetPolyline(line, st.Gap() / 3.0)))
+    }
+    if subject == StitchKind.Zigzag {
+        outLines.Add(NewPointList(FlatRendererZigzag(line, st.Pitch(), st.Width() / 2.0)))
+    }
+    if subject == StitchKind.Overlock {
+        outLines.Add(NewPointList(FlatRendererZigzag(line, st.Pitch() * 0.8, st.Width() / 2.0)))
+        outLines.Add(NewPointList(shapes.OffsetPolyline(line, st.Width() / 2.0)))
+    }
+    if subject != StitchKind.Single && subject != StitchKind.Chain && subject != StitchKind.Double && subject != StitchKind.Triple && subject != StitchKind.Coverstitch && subject != StitchKind.Zigzag && subject != StitchKind.Overlock {
+        outLines.Add(NewPointList(line))
+    }
+    return outLines
+}
+
+fn FlatRendererZigzag(line cells.List<shapes.Point>, pitch f64, amp f64) cells.List<shapes.Point> {
+    const total = shapes.Length(line, false)
+    const n = numeric.MaxInt(2, values.IntOfF64(total / numeric.Max(0.5, pitch / 2.0)))
+    var pts = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    for i in range(0, n + 1, 1) {
+        var ang = 0.0
+        const p = shapes.AtLength(line, total * f64.From(i) / f64.From(n), &ang)
+        const s = f64.From(1 if i % 2 == 0 else -1) * amp
+        pts.Add(shapes.NewPoint(p.X - numeric.Sin(ang) * s, p.Y + numeric.Cos(ang) * s))
+    }
+    return pts.Copy()
+}
+
+fn FlatRendererDrawStitch(cr sit.Canvas, basePts cells.List<shapes.Point>, st StitchStyle, color Rgba, zoom f64) void {
+    var dashed = false
+    const lines = FlatRendererStitchGeometry(basePts, st, &dashed)
+    cr.Save()
+    color.Apply(cr, 1.0)
+    cr.SetLineWidth(numeric.Max(0.35, 0.6))
+    if dashed {
+        drawing.SetDash(cr, samples.DoublesOf([st.Pitch() * 0.65, st.Pitch() * 0.35]), 0.0)
+    }
+    for l in lines.Items() {
+        cr.NewPath()
+        PatternRendererPoly(cr, l.Pts(), false)
+        cr.Stroke()
+    }
+    cr.SetSolid()
+    const line = shapes.OffsetPolyline(basePts, st.Offset()) if st.Offset() != 0.0 else basePts.Copy()
+    const total = shapes.Length(line, false)
+    if st.Kind() == StitchKind.Chain {
+        var d = 0.0
+        while d < total {
+            var ang = 0.0
+            const p = shapes.AtLength(line, d, &ang)
+            cr.Save()
+            cr.Translate(p.X, p.Y)
+            cr.Rotate(ang)
+            cr.Scale(st.Pitch() * 0.45, st.Pitch() * 0.25)
+            cr.Arc(0.0, 0.0, 1.0, 0.0, 2.0 * numeric.Pi())
+            cr.Restore()
+            cr.Stroke()
+            d += st.Pitch()
+        }
+    } else {
+        if st.Kind() == StitchKind.Zipper {
+            cr.SetLineWidth(1.2)
+            cr.NewPath()
+            PatternRendererPoly(cr, line, false)
+            cr.Stroke()
+            cr.SetLineWidth(0.6)
+            var d = 0.0
+            while d < total {
+                var ang = 0.0
+                const p = shapes.AtLength(line, d, &ang)
+                const s = st.Width()
+                cr.MoveTo(p.X - numeric.Sin(ang) * s, p.Y + numeric.Cos(ang) * s)
+                cr.LineTo(p.X + numeric.Sin(ang) * s, p.Y - numeric.Cos(ang) * s)
+                d += st.Pitch() * 0.7
+            }
+            cr.Stroke()
+        } else {
+            if st.Kind() == StitchKind.Blind {
+                var d = 0.0
+                while d < total {
+                    var ang = 0.0
+                    const p = shapes.AtLength(line, d, &ang)
+                    const q = shapes.AtLength(line, d + st.Pitch(), &ang)
+                    cr.MoveTo(p.X, p.Y)
+                    cr.LineTo((p.X + q.X) / 2.0 - numeric.Sin(ang) * st.Width(), (p.Y + q.Y) / 2.0 + numeric.Cos(ang) * st.Width())
+                    cr.LineTo(q.X, q.Y)
+                    d += st.Pitch() * 3.0
+                }
+                cr.Stroke()
+            } else {
+                if st.Kind() == StitchKind.Coverstitch {
+                    const zz = FlatRendererZigzag(line, st.Pitch() * 2.0, st.Gap() / 3.0)
+                    cr.SetLineWidth(0.3)
+                    cr.NewPath()
+                    PatternRendererPoly(cr, zz, false)
+                    cr.Stroke()
+                }
+            }
+        }
+    }
+    cr.Restore()
+}
+
+fn FlatRendererFabricPattern(it FlatItem) drawing.Ink {
+    if it.FabricId() == "" return drawing.NoInk()
+    const asset = sinty.DefaultAssetLibrary().Find(it.FabricId())
+    if assetFound.IsNone() return drawing.NoInk()
+    const img = asset.Field("image", "")
+    var surf = drawing.NoPicture()
+    if FlatRendererFabricCache().IsNull() {
+        SetFlatRendererFabricCache(cells.TextMap<drawing.Picture>(fn(value drawing.Picture) drawing.Picture { value.Clone() }))
+    }
+    if img != "" {
+        if !FlatRendererFabricCache().Has(img) {
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = drawing.OpenPicture(img) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const pb = got.Clone()
+                const s = drawing.NewPicture(pb.Width(), pb.Height())
+                const c = s.Canvas()
+                c.SetSourceSurface(pb.Surface(), 0.0, 0.0)
+                c.Paint()
+                FlatRendererFabricCache().Set(strings.Copy(img), s.Clone())
+                break
+            }
+        }
+        if FlatRendererFabricCache().Has(img) {
+            surf = values.ValueOr<drawing.Picture>(FlatRendererFabricCache().Get(img), drawing.NoPicture())
+        }
+    }
+    if surf.IsNull() {
+        const colValue = RgbaParse(.Some(values.Must(asset).Field("color", "#b0b0b0")), NewRgba(0.0, 0.0, 0.0, 1.0))
+        const weave = values.Must(asset).Field("weave", "plain")
+        surf = drawing.NewPicture(16, 16)
+        const c = surf.Canvas()
+        colValue.Apply(c, 1.0)
+        c.Paint()
+        c.SetSourceRgba(0.0, 0.0, 0.0, 0.18)
+        c.SetLineWidth(1.2)
+        if weave == "twill" {
+            for i in range(-16, 32, 4) {
+                c.MoveTo(f64.From(i), 16.0)
+                c.LineTo(f64.From(i + 16), 0.0)
+            }
+        } else {
+            if weave == "check" {
+                c.Rectangle(0.0, 0.0, 8.0, 8.0)
+                c.Rectangle(8.0, 8.0, 8.0, 8.0)
+                c.Fill()
+            } else {
+                if weave == "stripe" {
+                    c.Rectangle(0.0, 0.0, 16.0, 4.0)
+                    c.Fill()
+                } else {
+                    for i in range(0, 16, 2) {
+                        c.MoveTo(f64.From(i), 0.0)
+                        c.LineTo(f64.From(i), 16.0)
+                    }
+                }
+            }
+        }
+        c.Stroke()
+    }
+    const pat = drawing.PictureInk(surf)
+    pat.SetExtend(sit.CanvasExtend.Repeat)
+    var m = sit.IdentityMatrix()
+    const sc = it.PatternScale() if it.PatternScale() > 0.0 else 1.0
+    m.Rotate(-it.PatternAngle() * numeric.Pi() / 180.0)
+    m.Scale(1.0 / sc, 1.0 / sc)
+    pat.SetMatrix(m)
+    return pat
+}
+
+fn FlatRendererDrawSheet(cr sit.Canvas, sheet FlatSheet, cw Colorway, zoom f64, selected cells.Set<String>, showAxis bool) void {
+    if showAxis {
+        const b = sheet.Bounds()
+        cr.Save()
+        cr.SetSourceRgba(0.55, 0.2, 0.75, 0.35)
+        cr.SetLineWidth(1.0 / zoom)
+        drawing.SetDash(cr, samples.DoublesOf([6.0 / zoom, 4.0 / zoom]), 0.0)
+        cr.MoveTo(sheet.AxisX(), b.Y - 40.0)
+        cr.LineTo(sheet.AxisX(), b.Y2() + 40.0)
+        cr.Stroke()
+        cr.Restore()
+    }
+    for it in sheet.Items().Items() {
+        if it.Kind() != FlatItemKind.Shape continue
+        FlatRendererDrawShape(cr, sheet, it, cw, zoom, !selected.IsNull() && selected.Has(it.IdValue()))
+    }
+    for it2 in sheet.Items().Items() {
+        const sel = !selected.IsNull() && selected.Has(it2.IdValue())
+        const subject = it2.Kind()
+        match subject {
+            Trim: {
+                Draw(cr, it2.Trim(), it2.At().X, it2.At().Y, it2.Size(), it2.Rotation(), cw.Color(it2.FillSlot(), NewRgba(0.3, 0.3, 0.3, 1.0)), cw.Color("Outline", NewRgba(0.1, 0.1, 0.1, 1.0)))
+                if it2.Mirror() {
+                    Draw(cr, it2.Trim(), 2.0 * sheet.AxisX() - it2.At().X, it2.At().Y, it2.Size(), -it2.Rotation(), cw.Color(it2.FillSlot(), NewRgba(0.3, 0.3, 0.3, 1.0)), cw.Color("Outline", NewRgba(0.1, 0.1, 0.1, 1.0)))
+                }
+                if sel {
+                    FlatRendererSelectBox(cr, shapes.NewRect(it2.At().X - it2.Size() / 2.0 - 3.0, it2.At().Y - it2.Size() / 2.0 - 3.0, it2.Size() + 6.0, it2.Size() + 6.0), zoom)
+                }
+            }
+            Dimension: {
+                FlatRendererDrawDimension(cr, it2, sheet, zoom, sel)
+            }
+            Callout: {
+                FlatRendererDrawCallout(cr, it2, zoom, sel)
+            }
+            Text: {
+                FlatRendererDrawText(cr, it2, sel, zoom)
+            }
+            _: {
+            }
+        }
+    }
+}
+
+fn FlatRendererSelectBox(cr sit.Canvas, r shapes.Rect, zoom f64) void {
+    cr.Save()
+    cr.Rectangle(r.X, r.Y, r.W, r.H)
+    cr.SetSourceRgba(0.95, 0.45, 0.1, 0.9)
+    cr.SetLineWidth(1.5 / zoom)
+    drawing.SetDash(cr, samples.DoublesOf([4.0 / zoom, 3.0 / zoom]), 0.0)
+    cr.Stroke()
+    cr.Restore()
+}
+
+fn FlatRendererDrawShape(cr sit.Canvas, sheet FlatSheet, it FlatItem, cw Colorway, zoom f64, selected bool) void {
+    const full = sheet.FullPath(it)
+    cr.Save()
+    cr.NewPath()
+    full.ToCairo(cr)
+    const closed = full.HasClosedSubpath()
+    if closed && (it.FillSlot() != "" || it.FabricId() != "") {
+        const fp = FlatRendererFabricPattern(it)
+        if !fp.IsNull() {
+            fp.Apply(cr)
+        } else {
+            cw.Color(it.FillSlot(), NewRgba(0.9, 0.9, 0.9, 1.0)).Apply(cr, 1.0)
+        }
+        cr.SetFillRule(sit.FillRule.Winding)
+        cr.FillPreserve()
+    }
+    if it.LineWidth() > 0.0 {
+        cw.Color(it.LineSlot(), NewRgba(0.1, 0.1, 0.1, 1.0)).Apply(cr, 1.0)
+        cr.SetLineWidth(it.LineWidth())
+        cr.SetLineJoin(sit.LineJoin.Round)
+        if it.Dashed() {
+            drawing.SetDash(cr, samples.DoublesOf([4.0, 2.0]), 0.0)
+        }
+        cr.Stroke()
+    } else {
+        cr.NewPath()
+    }
+    cr.SetSolid()
+    if it.Stitch().Kind() != StitchKind.None {
+        const colValue = cw.Color(it.Stitch().ColorSlot(), NewRgba(0.4, 0.3, 0.2, 1.0))
+        for pl in FlatRendererPolylines(it.Path()).Items() {
+            FlatRendererDrawStitch(cr, pl.Pts(), it.Stitch(), colValue, zoom)
+        }
+        if it.Mirror() {
+            for pl2 in FlatRendererPolylines(it.Path().Transformed(sit.NewMatrix(-1.0, 0.0, 0.0, 1.0, 2.0 * sheet.AxisX(), 0.0))).Items() {
+                const mirrored = it.Stitch().Copy()
+                mirrored.SetOffset(-mirrored.Offset())
+                FlatRendererDrawStitch(cr, pl2.Pts(), mirrored, colValue, zoom)
+            }
+        }
+    }
+    if selected {
+        cr.NewPath()
+        full.ToCairo(cr)
+        cr.SetSourceRgba(0.95, 0.45, 0.1, 0.9)
+        cr.SetLineWidth(2.0 / zoom)
+        cr.Stroke()
+        for s in it.Path().Segs().Items() {
+            if s.Kind() == shapes.SegKind.Close continue
+            cr.Rectangle(s.X() - 3.0 / zoom, s.Y() - 3.0 / zoom, 6.0 / zoom, 6.0 / zoom)
+        }
+        cr.Fill()
+    }
+    cr.Restore()
+}
+
+fn FlatRendererFormatLength(mm f64) String {
+    return i18n.Fill1(i18n.Tr("%s cm"), shapes.PathDataFmt(mm / 10.0, 1))
+}
+
+fn FlatRendererDrawDimension(cr sit.Canvas, it FlatItem, sheet FlatSheet, zoom f64, sel bool) void {
+    cr.Save()
+    const colValue = NewRgba(0.95, 0.45, 0.1, 1.0) if sel else NewRgba(0.1, 0.4, 0.8, 1.0)
+    colValue.Apply(cr, 1.0)
+    cr.SetLineWidth(0.7)
+    var len = 0.0
+    var labelAt = shapes.ZeroPoint()
+    if !it.Path().IsEmpty() {
+        cr.NewPath()
+        it.Path().ToCairo(cr)
+        cr.Stroke()
+        const pts = FlatRendererPathPoints(it.Path())
+        len = shapes.Length(pts, false) * sheet.ScaleMm()
+        var ang = 0.0
+        labelAt = shapes.AtLength(pts, shapes.Length(pts, false) / 2.0, &ang)
+        FlatRendererArrow(cr, pts.At(1), pts.At(0))
+        FlatRendererArrow(cr, pts.At(pts.Size() - 2), pts.At(pts.Size() - 1))
+    } else {
+        const a = it.At()
+        const b = it.At2()
+        const dx = b.X - a.X
+        const dy = b.Y - a.Y
+        const l = numeric.Hypot(dx, dy)
+        const nx = -dy / l if l > 0.0 else 0.0
+        const ny = dx / l if l > 0.0 else 1.0
+        const a2 = shapes.NewPoint(a.X + nx * it.Offset(), a.Y + ny * it.Offset())
+        const b2 = shapes.NewPoint(b.X + nx * it.Offset(), b.Y + ny * it.Offset())
+        cr.MoveTo(a.X, a.Y)
+        cr.LineTo(a2.X + nx * 3.0, a2.Y + ny * 3.0)
+        cr.MoveTo(b.X, b.Y)
+        cr.LineTo(b2.X + nx * 3.0, b2.Y + ny * 3.0)
+        cr.MoveTo(a2.X, a2.Y)
+        cr.LineTo(b2.X, b2.Y)
+        cr.Stroke()
+        FlatRendererArrow(cr, b2, a2)
+        FlatRendererArrow(cr, a2, b2)
+        len = l * sheet.ScaleMm()
+        labelAt = shapes.NewPoint((a2.X + b2.X) / 2.0 + nx * 6.0, (a2.Y + b2.Y) / 2.0 + ny * 6.0)
+    }
+    var text = it.Text() if it.Text() != "" else FlatRendererFormatLength(len)
+    if it.Link() != "" {
+        text = it.Link() + "  " + text
+    }
+    const layout = drawing.NewTextLayout(cr)
+    const fd = drawing.ParseFontSpec("Sans")
+    fd.SetAbsoluteSize(f64.From(9 * 1024))
+    layout.SetFont(fd)
+    layout.SetText(text)
+    var w = 0
+    var h = 0
+    const size = layout.PixelSize()
+    w = size.Width
+    h = size.Height
+    cr.Rectangle(labelAt.X - f64.From(w) / 2.0 - 2.0, labelAt.Y - f64.From(h) / 2.0 - 1.0, f64.From(w + 4), f64.From(h + 2))
+    cr.SetSourceRgba(1.0, 1.0, 1.0, 0.9)
+    cr.Fill()
+    colValue.Apply(cr, 1.0)
+    cr.MoveTo(labelAt.X - f64.From(w) / 2.0, labelAt.Y - f64.From(h) / 2.0)
+    layout.Show(cr)
+    cr.Restore()
+}
+
+fn FlatRendererArrow(cr sit.Canvas, from shapes.Point, to shapes.Point) void {
+    const ang = numeric.Atan2(to.Y - from.Y, to.X - from.X)
+    const h = 5.0
+    cr.MoveTo(to.X, to.Y)
+    cr.LineTo(to.X - h * numeric.Cos(ang - 0.4), to.Y - h * numeric.Sin(ang - 0.4))
+    cr.LineTo(to.X - h * numeric.Cos(ang + 0.4), to.Y - h * numeric.Sin(ang + 0.4))
+    cr.ClosePath()
+    cr.Fill()
+}
+
+fn FlatRendererDrawCallout(cr sit.Canvas, it FlatItem, zoom f64, sel bool) void {
+    cr.Save()
+    const colValue = NewRgba(0.95, 0.45, 0.1, 1.0) if sel else NewRgba(0.8, 0.15, 0.2, 1.0)
+    colValue.Apply(cr, 1.0)
+    cr.SetLineWidth(0.8)
+    cr.MoveTo(it.At().X, it.At().Y)
+    cr.LineTo(it.At2().X, it.At2().Y)
+    cr.Stroke()
+    cr.Arc(it.At().X, it.At().Y, 1.8, 0.0, 2.0 * numeric.Pi())
+    cr.Fill()
+    const r = 8.0
+    cr.Arc(it.At2().X, it.At2().Y, r, 0.0, 2.0 * numeric.Pi())
+    cr.Fill()
+    const layout = drawing.NewTextLayout(cr)
+    var fd = drawing.ParseFontSpec("Sans Bold")
+    fd.SetAbsoluteSize(f64.From(9 * 1024))
+    layout.SetFont(fd)
+    layout.SetText(format.I32(it.Number()))
+    var w = 0
+    var h = 0
+    const size = layout.PixelSize()
+    w = size.Width
+    h = size.Height
+    cr.SetSourceRgb(1.0, 1.0, 1.0)
+    cr.MoveTo(it.At2().X - f64.From(w) / 2.0, it.At2().Y - f64.From(h) / 2.0)
+    layout.Show(cr)
+    if it.Text() != "" {
+        fd = drawing.ParseFontSpec("Sans")
+        fd.SetAbsoluteSize(f64.From(8 * 1024))
+        layout.SetFont(fd)
+        layout.SetWidth(140 * 1024)
+        layout.SetWrap(sit.WrapMode.Word)
+        layout.SetText(it.Text())
+        colValue.Apply(cr, 1.0)
+        cr.MoveTo(it.At2().X + r + 3.0, it.At2().Y - 5.0)
+        layout.Show(cr)
+    }
+    cr.Restore()
+}
+
+fn FlatRendererDrawText(cr sit.Canvas, it FlatItem, sel bool, zoom f64) void {
+    const layout = drawing.NewTextLayout(cr)
+    const fd = drawing.ParseFontSpec("Sans")
+    fd.SetAbsoluteSize(it.Size() * f64.From(1024))
+    layout.SetFont(fd)
+    layout.SetText(it.Text())
+    cr.Save()
+    cr.SetSourceRgba(0.1, 0.1, 0.1, 1.0)
+    cr.MoveTo(it.At().X, it.At().Y)
+    layout.Show(cr)
+    if sel {
+        var w = 0
+        var h = 0
+        const size = layout.PixelSize()
+        w = size.Width
+        h = size.Height
+        FlatRendererSelectBox(cr, shapes.NewRect(it.At().X - 2.0, it.At().Y - 2.0, f64.From(w + 4), f64.From(h + 4)), zoom)
+    }
+    cr.Restore()
+}
+
+fn FlatRendererSheetBounds(sheet FlatSheet) shapes.Rect {
+    const b = sheet.Bounds()
+    return shapes.NewRect(0.0, 0.0, 800.0, 800.0) if b.IsEmpty() else b.Inflate(30.0)
+}
+
+fn FlatRendererRenderSheet(sheet FlatSheet, cw Colorway, maxPx i32) drawing.Picture {
+    const b = FlatRendererSheetBounds(sheet)
+    const sc = numeric.Min(f64.From(maxPx) / b.W, f64.From(maxPx) / b.H)
+    const surf = drawing.NewPicture(numeric.MaxInt(1, values.IntOfF64(b.W * sc)), numeric.MaxInt(1, values.IntOfF64(b.H * sc)))
+    const cr = surf.Canvas()
+    cr.SetSourceRgb(1.0, 1.0, 1.0)
+    cr.Paint()
+    cr.Scale(sc, sc)
+    cr.Translate(-b.X, -b.Y)
+    FlatRendererDrawSheet(cr, sheet, cw, sc, cells.NullSet<String>(), false)
+    return surf
+}

@@ -1,0 +1,1072 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sinty.xmldoc
+import std.format
+import std.text as strings
+
+struct seamlyReportData {
+    points i32
+    curves i32
+    pieces i32
+    skipped cells.List<String>
+    measurementsFile String
+}
+
+struct SeamlyReport implements cells.Handle<SeamlyReport> {
+    cell cells.Cell<seamlyReportData>
+
+    fn Clone(self) SeamlyReport { SeamlyReport { cell = self.cell.Clone() } }
+
+    fn Same(self, other SeamlyReport) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Points(self) i32 { cells.Read(self.cell, fn(data seamlyReportData) i32 { data.points }) }
+
+    fn SetPoints(self, value i32) void { self.cell.Edit(fn(&data seamlyReportData) void capture(value) { data.points = value }) }
+
+    fn Curves(self) i32 { cells.Read(self.cell, fn(data seamlyReportData) i32 { data.curves }) }
+
+    fn SetCurves(self, value i32) void { self.cell.Edit(fn(&data seamlyReportData) void capture(value) { data.curves = value }) }
+
+    fn Pieces(self) i32 { cells.Read(self.cell, fn(data seamlyReportData) i32 { data.pieces }) }
+
+    fn SetPieces(self, value i32) void { self.cell.Edit(fn(&data seamlyReportData) void capture(value) { data.pieces = value }) }
+
+    fn Skipped(self) cells.List<String> { cells.Read(self.cell, fn(data seamlyReportData) cells.List<String> { data.skipped.Clone() }) }
+
+    fn SetSkipped(self, value cells.List<String>) void { self.cell.Edit(fn(&data seamlyReportData) void capture(value) { data.skipped = value.Clone() }) }
+
+    fn MeasurementsFile(self) String { cells.Read(self.cell, fn(data seamlyReportData) String { strings.Copy(data.measurementsFile) }) }
+
+    fn SetMeasurementsFile(self, value String) void { self.cell.Edit(fn(&data seamlyReportData) void capture(value) { data.measurementsFile = strings.Copy(value) }) }
+}
+
+fn NoSeamlyReport() SeamlyReport { SeamlyReport { cell = cells.NullCell<seamlyReportData>() } }
+
+fn seamlyReportFields() seamlyReportData {
+
+    seamlyReportData {
+        points = 0
+        curves = 0
+        pieces = 0
+        skipped = cells.Texts()
+        measurementsFile = ""
+    }
+}
+
+fn freshSeamlyReport() SeamlyReport {
+
+    SeamlyReport { cell = cells.NewCell(seamlyReportFields()) }
+}
+
+fn NewSeamlyReport() SeamlyReport {
+    const made = freshSeamlyReport()
+    made
+}
+
+struct ctxData {
+    pattern Pattern
+    ids cells.Map<String, String>
+    modelToReal cells.Map<String, String>
+    names cells.Map<String, String>
+    report SeamlyReport
+    dx f64
+}
+
+struct Ctx implements cells.Handle<Ctx> {
+    cell cells.Cell<ctxData>
+
+    fn Clone(self) Ctx { Ctx { cell = self.cell.Clone() } }
+
+    fn Same(self, other Ctx) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pattern(self) Pattern { cells.Read(self.cell, fn(data ctxData) Pattern { data.pattern.Clone() }) }
+
+    fn SetPattern(self, value Pattern) void { self.cell.Edit(fn(&data ctxData) void capture(value) { data.pattern = value.Clone() }) }
+
+    fn Ids(self) cells.Map<String, String> { cells.Read(self.cell, fn(data ctxData) cells.Map<String, String> { data.ids.Clone() }) }
+
+    fn SetIds(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data ctxData) void capture(value) { data.ids = value.Clone() }) }
+
+    fn ModelToReal(self) cells.Map<String, String> { cells.Read(self.cell, fn(data ctxData) cells.Map<String, String> { data.modelToReal.Clone() }) }
+
+    fn SetModelToReal(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data ctxData) void capture(value) { data.modelToReal = value.Clone() }) }
+
+    fn Names(self) cells.Map<String, String> { cells.Read(self.cell, fn(data ctxData) cells.Map<String, String> { data.names.Clone() }) }
+
+    fn SetNames(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data ctxData) void capture(value) { data.names = value.Clone() }) }
+
+    fn Report(self) SeamlyReport { cells.Read(self.cell, fn(data ctxData) SeamlyReport { data.report.Clone() }) }
+
+    fn SetReport(self, value SeamlyReport) void { self.cell.Edit(fn(&data ctxData) void capture(value) { data.report = value.Clone() }) }
+
+    fn Dx(self) f64 { cells.Read(self.cell, fn(data ctxData) f64 { data.dx }) }
+
+    fn SetDx(self, value f64) void { self.cell.Edit(fn(&data ctxData) void capture(value) { data.dx = value }) }
+}
+
+fn NoCtx() Ctx { Ctx { cell = cells.NullCell<ctxData>() } }
+
+fn ctxFields() ctxData {
+
+    ctxData {
+        pattern = NoPattern()
+        ids = cells.TextTable()
+        modelToReal = cells.TextTable()
+        names = cells.TextTable()
+        report = NoSeamlyReport()
+        dx = 0.0
+    }
+}
+
+fn freshCtx() Ctx {
+
+    Ctx { cell = cells.NewCell(ctxFields()) }
+}
+
+fn NewCtx() Ctx {
+    const made = freshCtx()
+    made
+}
+
+struct seamlyData {
+    made bool
+}
+
+struct Seamly implements cells.Handle<Seamly> {
+    cell cells.Cell<seamlyData>
+
+    fn Clone(self) Seamly { Seamly { cell = self.cell.Clone() } }
+
+    fn Same(self, other Seamly) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSeamly() Seamly { Seamly { cell = cells.NullCell<seamlyData>() } }
+
+fn seamlyFields() seamlyData {
+
+    seamlyData {
+        made = true
+    }
+}
+
+fn freshSeamly() Seamly {
+
+    Seamly { cell = cells.NewCell(seamlyFields()) }
+}
+
+fn NewSeamly() Seamly {
+    const made = freshSeamly()
+    made
+}
+
+fn SeamlyAttr(n xmldoc.Node, name String) Option<String> {
+    return n.Prop(name)
+}
+
+fn SeamlyA(n xmldoc.Node, name String, fallback String) String {
+    const v = n.Prop(name)
+    return cells.Or(v, fallback)
+}
+
+fn SeamlyTextOf(root xmldoc.Node, name String) String {
+    var c = root.Children()
+    while !c.IsNull() {
+        if c.Kind() == xmldoc.ElementNode() && c.Name() == name return cells.Strip(c.Content())
+        c = c.Next()
+    }
+    return ""
+}
+
+fn SeamlyChild(root xmldoc.Node, name String) xmldoc.Node {
+    var c = root.Children()
+    while !c.IsNull() {
+        if c.Kind() == xmldoc.ElementNode() && c.Name() == name return c
+        c = c.Next()
+    }
+    return xmldoc.NoNode()
+}
+
+fn SeamlyReadMeasurements(xmlText String) Result<MeasurementTable, values.Fault> {
+    const doc = xmldoc.Parse(xmlText, xmldoc.NoNet() | xmldoc.NoBlanks())
+    if doc.IsNull() {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The measurements file is not valid XML")))
+    }
+    const root = doc.Root()
+    const t = NewMeasurementTable()
+    const rn = root.Name()
+    t.SetUnit(SeamlyTextOf(root, "unit"))
+    if t.Unit() == "" {
+        t.SetUnit("cm")
+    }
+    const unitToCm = 0.1 if t.Unit() == "mm" else (2.54 if t.Unit() == "inch" else 1.0)
+    if rn == "vit" || rn == "smis" {
+        t.SetKind(TableKind.Individual)
+        t.SetName(i18n.Tr("Individual"))
+        const pers = SeamlyChild(root, "personal")
+        if !pers.IsNull() {
+            t.SetCustomer(cells.Strip(SeamlyTextOf(pers, "given-name") + " " + SeamlyTextOf(pers, "family-name")))
+            t.SetGender(SeamlyTextOf(pers, "gender"))
+        }
+        t.SetBaseSize("base")
+        t.Sizes().Add("base")
+    } else {
+        if rn == "vst" || rn == "smms" {
+            t.SetKind(TableKind.Multisize)
+            t.SetName(i18n.Tr("Multisize"))
+            const sz = SeamlyChild(root, "size")
+            const baseSize = values.ParseReal(SeamlyA(sz, "base", "50")) * unitToCm if !sz.IsNull() else 50.0
+            for i in range(-3, 3 + 1, 1) {
+                t.Sizes().Add(shapes.PathDataFmt(baseSize + f64.From(i * 2), 1))
+            }
+            t.SetBaseSize(shapes.PathDataFmt(baseSize, 1))
+        } else {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Tr("This is not a Seamly2D or Valentina measurements file")))
+        }
+    }
+    const bm = SeamlyChild(root, "body-measurements")
+    if !bm.IsNull() {
+        var m = bm.Children()
+        while !m.IsNull() {
+            if m.Kind() != xmldoc.ElementNode() || m.Name() != "m" {
+                m = m.Next()
+                continue
+            }
+            const name = SeamlyA(m, "name", "")
+            if name == "" {
+                m = m.Next()
+                continue
+            }
+            const mm = NewMeasurement(cells.Substring(name, 1, -1) if strings.StartsWith(name, "@") else strings.Copy(name), 0.0)
+            mm.SetFullName(SeamlyA(m, "full_name", ""))
+            mm.SetDescription(SeamlyA(m, "description", ""))
+            if t.Kind() == TableKind.Individual {
+                const v = SeamlyA(m, "value", "0")
+                var d = 0.0
+                if values.TryReal(v, &d) {
+                    mm.SetBaseValue(d)
+                } else {
+                    mm.SetFormula(strings.Copy(v))
+                }
+            } else {
+                mm.SetBaseValue(values.ParseReal(SeamlyA(m, "base", "0")))
+                mm.SetSizeStep(values.ParseReal(SeamlyA(m, "size_increase", "0")) * f64.From(1 if t.Unit() == "mm" else 1))
+                mm.SetHeightStep(values.ParseReal(SeamlyA(m, "height_increase", "0")))
+            }
+            t.Items().Add(mm.Clone())
+            m = m.Next()
+        }
+    }
+    return .Ok(t)
+}
+
+fn SeamlyWriteMeasurements(t MeasurementTable) String {
+    const sb = cells.NewWriter()
+    sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+    const indiv = t.Kind() == TableKind.Individual
+    const root = "smis" if indiv else "smms"
+    sb.Append("<" + root + ">\n")
+    sb.Append("    <version>" + ("0.3.3" if indiv else "0.4.4") + "</version>\n")
+    sb.Append("    <read-only>false</read-only>\n")
+    sb.Append("    <notes/>\n")
+    sb.Append("    <unit>" + cells.EscapeMarkup(t.Unit()) + "</unit>\n")
+    sb.Append("    <pm_system>998</pm_system>\n")
+    if indiv {
+        sb.Append("    <personal>\n        <family-name/>\n        <given-name>" + cells.EscapeMarkup(t.Customer()) + "</given-name>\n        <birth-date>1900-01-01</birth-date>\n        <gender>" + (t.Gender() if t.Gender() != "" else "unknown") + "</gender>\n        <email/>\n    </personal>\n")
+    } else {
+        const bs = values.ParseReal(t.BaseSize())
+        const toUnit = 10.0 if t.Unit() == "mm" else (1.0 / 2.54 if t.Unit() == "inch" else 1.0)
+        sb.Append("    <size base=\"" + shapes.PathDataFmt(bs * toUnit, 3) + "\"/>\n    <height base=\"" + shapes.PathDataFmt(176.0 * toUnit, 3) + "\"/>\n")
+    }
+    sb.Append("    <body-measurements>\n")
+    for m in t.Items().Items() {
+        if indiv {
+            var v Option<String> = .None
+            if m.Formula() != "" {
+                v = .Some(m.Formula())
+            } else {
+                var d = m.BaseValue()
+                var failure Option<values.Fault> = .None
+                while true {
+                    const got = t.Value(m.Name(), .Some(t.BaseSize())) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    d = got
+                    break
+                }
+                match failure {
+                    Some(raised): {
+                        if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                        } else {
+                        }
+                    }
+                    None: {}
+                }
+                v = .Some(shapes.PathDataFmt(d, 4))
+            }
+            sb.Append("        <m name=\"" + cells.EscapeMarkup(m.Name()) + "\" value=\"" + cells.EscapeMarkup(cells.OrEmpty(v)) + "\" full_name=\"" + cells.EscapeMarkup(m.FullName()) + "\" description=\"" + cells.EscapeMarkup(m.Description()) + "\"/>\n")
+        } else {
+            sb.Append("        <m name=\"" + cells.EscapeMarkup(m.Name()) + "\" base=\"" + shapes.PathDataFmt(m.BaseValue(), 4) + "\" size_increase=\"" + shapes.PathDataFmt(m.SizeStep(), 4) + "\" height_increase=\"" + shapes.PathDataFmt(m.HeightStep(), 4) + "\" full_name=\"" + cells.EscapeMarkup(m.FullName()) + "\" description=\"" + cells.EscapeMarkup(m.Description()) + "\"/>\n")
+        }
+    }
+    sb.Append("    </body-measurements>\n")
+    sb.Append("</" + root + ">\n")
+    return sb.Text()
+}
+
+fn SeamlyRid(c Ctx, seamlyId Option<String>) String {
+    if seamlyId.IsNone() return ""
+    var sid = cells.CopyOption(seamlyId)
+    if c.ModelToReal().Has(cells.OrEmpty(sid)) {
+        sid = c.ModelToReal().Get(cells.OrEmpty(sid))
+    }
+    return cells.OrEmpty(c.Ids().Get(cells.OrEmpty(sid)) if c.Ids().Has(cells.OrEmpty(sid)) else .Some(""))
+}
+
+fn SeamlyFixFormula(f Option<String>) String {
+    if f.IsNone() return "0"
+    const r = cells.Strip(values.Replaced(cells.OrEmpty(f), "\n", " "))
+    if r == "" return "0"
+    return r
+}
+
+fn SeamlyNewPoint(c Ctx, n xmldoc.Node, kind PointKind) PatternPoint {
+    const name = SeamlyA(n, "name", c.Pattern().NextPointName())
+    const p = NewPatternPoint(c.Pattern().NewId("p"), name)
+    p.SetKind(kind)
+    p.SetLabelDx(values.ParseReal(SeamlyA(n, "mx", "0.2")) * c.Pattern().UnitMm())
+    p.SetLabelDy(values.ParseReal(SeamlyA(n, "my", "0.2")) * c.Pattern().UnitMm())
+    c.Pattern().Points().Add(p.Clone())
+    c.Ids().Set(SeamlyA(n, "id", ""), p.IdValue())
+    c.Names().Set(SeamlyA(n, "id", ""), strings.Copy(name))
+    c.Report().SetPoints(c.Report().Points() + 1)
+    return p
+}
+
+fn SeamlyPointName(c Ctx, sid Option<String>) String {
+    var id Option<String> = .Some(cells.Or(sid, ""))
+    if c.ModelToReal().Has(cells.OrEmpty(id)) {
+        id = c.ModelToReal().Get(cells.OrEmpty(id))
+    }
+    return cells.OrEmpty(c.Names().Get(cells.OrEmpty(id)) if c.Names().Has(cells.OrEmpty(id)) else cells.CopyOption(id))
+}
+
+fn SeamlyReadPoint(c Ctx, n xmldoc.Node) void {
+    const typeValue = SeamlyA(n, "type", "")
+    var p = NoPatternPoint()
+    if typeValue == "single" {
+        p = SeamlyNewPoint(c, n, PointKind.Base)
+        p.SetFx(shapes.PathDataFmt(values.ParseReal(SeamlyA(n, "x", "0")) + c.Dx(), 4))
+        p.SetFy(SeamlyA(n, "y", "0"))
+    }
+    if typeValue == "endLine" {
+        p = SeamlyNewPoint(c, n, PointKind.EndLine)
+        p.SetA(SeamlyRid(c, SeamlyAttr(n, "basePoint")))
+        p.SetFlength(SeamlyFixFormula(SeamlyAttr(n, "length")))
+        p.SetFangle(SeamlyFixFormula(SeamlyAttr(n, "angle")))
+    }
+    if typeValue == "alongLine" {
+        p = SeamlyNewPoint(c, n, PointKind.AlongLine)
+        p.SetA(SeamlyRid(c, SeamlyAttr(n, "firstPoint")))
+        p.SetB(SeamlyRid(c, SeamlyAttr(n, "secondPoint")))
+        p.SetFlength(SeamlyFixFormula(SeamlyAttr(n, "length")))
+    }
+    if typeValue == "normal" {
+        p = SeamlyNewPoint(c, n, PointKind.Normal)
+        p.SetA(SeamlyRid(c, SeamlyAttr(n, "firstPoint")))
+        p.SetB(SeamlyRid(c, SeamlyAttr(n, "secondPoint")))
+        p.SetFlength(SeamlyFixFormula(SeamlyAttr(n, "length")))
+        p.SetFangle(SeamlyFixFormula(SeamlyAttr(n, "angle")))
+    }
+    if typeValue == "bisector" {
+        p = SeamlyNewPoint(c, n, PointKind.Bisector)
+        p.SetA(SeamlyRid(c, SeamlyAttr(n, "firstPoint")))
+        p.SetB(SeamlyRid(c, SeamlyAttr(n, "secondPoint")))
+        p.SetC(SeamlyRid(c, SeamlyAttr(n, "thirdPoint")))
+        p.SetFlength(SeamlyFixFormula(SeamlyAttr(n, "length")))
+    }
+    if typeValue == "shoulder" {
+        p = SeamlyNewPoint(c, n, PointKind.CircleLine)
+        p.SetA(SeamlyRid(c, SeamlyAttr(n, "p1Line")))
+        p.SetB(SeamlyRid(c, SeamlyAttr(n, "p2Line")))
+        p.SetC(SeamlyRid(c, SeamlyAttr(n, "pShoulder")))
+        p.SetFlength(SeamlyFixFormula(SeamlyAttr(n, "length")))
+    }
+    if typeValue == "pointOfContact" {
+        p = SeamlyNewPoint(c, n, PointKind.CircleContact)
+        p.SetA(SeamlyRid(c, SeamlyAttr(n, "firstPoint")))
+        p.SetB(SeamlyRid(c, SeamlyAttr(n, "secondPoint")))
+        p.SetC(SeamlyRid(c, SeamlyAttr(n, "center")))
+        p.SetFlength(SeamlyFixFormula(SeamlyAttr(n, "radius")))
+    }
+    if typeValue == "lineIntersect" {
+        p = SeamlyNewPoint(c, n, PointKind.Intersect)
+        p.SetA(SeamlyRid(c, SeamlyAttr(n, "p1Line1")))
+        p.SetB(SeamlyRid(c, SeamlyAttr(n, "p2Line1")))
+        p.SetC(SeamlyRid(c, SeamlyAttr(n, "p1Line2")))
+        p.SetD(SeamlyRid(c, SeamlyAttr(n, "p2Line2")))
+    }
+    if typeValue == "pointOfIntersection" {
+        p = SeamlyNewPoint(c, n, PointKind.Xy)
+        p.SetA(SeamlyRid(c, SeamlyAttr(n, "firstPoint")))
+        p.SetB(SeamlyRid(c, SeamlyAttr(n, "secondPoint")))
+    }
+    if typeValue == "height" {
+        p = SeamlyNewPoint(c, n, PointKind.Foot)
+        p.SetA(SeamlyRid(c, SeamlyAttr(n, "p1Line")))
+        p.SetB(SeamlyRid(c, SeamlyAttr(n, "p2Line")))
+        p.SetC(SeamlyRid(c, SeamlyAttr(n, "basePoint")))
+    }
+    if typeValue == "lineIntersectAxis" {
+        p = SeamlyNewPoint(c, n, PointKind.LineAxis)
+        p.SetA(SeamlyRid(c, SeamlyAttr(n, "p1Line")))
+        p.SetB(SeamlyRid(c, SeamlyAttr(n, "p2Line")))
+        p.SetC(SeamlyRid(c, SeamlyAttr(n, "basePoint")))
+        p.SetFangle(SeamlyFixFormula(SeamlyAttr(n, "angle")))
+    }
+    if typeValue == "curveIntersectAxis" {
+        p = SeamlyNewPoint(c, n, PointKind.CurveAxis)
+        p.SetA(SeamlyRid(c, SeamlyAttr(n, "basePoint")))
+        p.SetB(SeamlyRid(c, SeamlyAttr(n, "curve")))
+        p.SetFangle(SeamlyFixFormula(SeamlyAttr(n, "angle")))
+        SeamlyCutSegments(c, n, p, p.B())
+    }
+    if typeValue == "cutSpline" || typeValue == "cutSplinePath" || typeValue == "cutArc" {
+        const curve = SeamlyRid(c, SeamlyAttr(n, "spline" if typeValue == "cutSpline" else ("arc" if typeValue == "cutArc" else "splinePath")))
+        p = SeamlyNewPoint(c, n, PointKind.AlongCurve)
+        p.SetA(strings.Copy(curve))
+        var len = SeamlyFixFormula(SeamlyAttr(n, "length"))
+        const dir = SeamlyA(n, "direction", "forward")
+        const parent = c.Pattern().FindCurve(curve)
+        if dir == "backward" && !parent.IsNull() {
+            len = parent.Name() + " - (" + len + ")"
+        }
+        p.SetFlength(strings.Copy(len))
+        SeamlyCutSegments(c, n, p, curve)
+    }
+    if typeValue == "modeling" {
+        c.ModelToReal().Set(SeamlyA(n, "id", ""), SeamlyA(n, "idObject", ""))
+    }
+    if typeValue != "single" && typeValue != "endLine" && typeValue != "alongLine" && typeValue != "normal" && typeValue != "bisector" && typeValue != "shoulder" && typeValue != "pointOfContact" && typeValue != "lineIntersect" && typeValue != "pointOfIntersection" && typeValue != "height" && typeValue != "lineIntersectAxis" && typeValue != "curveIntersectAxis" && typeValue != "cutSpline" && typeValue != "cutSplinePath" && typeValue != "cutArc" && typeValue != "modeling" {
+        c.Report().Skipped().Add(typeValue + " (" + SeamlyA(n, "name", "") + ")")
+    }
+}
+
+fn SeamlyCutSegments(c Ctx, n xmldoc.Node, p PatternPoint, curve String) void {
+    const parent = c.Pattern().FindCurve(curve)
+    if parent.IsNull() || parent.Knots().Size() < 2 return
+    const prefix = "SplPath" if strings.StartsWith(parent.Name(), "SplPath") else "Spl"
+    const s1 = NewPatternCurve(c.Pattern().NewId("c"), prefix + "_" + SeamlyPointName(c, .Some(SeamlyKeyOf(c, parent.Knots().At(0).Point()))) + "_" + p.Name())
+    s1.SetKind(CurveKind.Segment)
+    s1.SetParent(strings.Copy(curve))
+    s1.Knots().Add(NewCurveKnot(parent.Knots().At(0).Point()))
+    s1.Knots().Add(NewCurveKnot(p.IdValue()))
+    const s2 = NewPatternCurve(c.Pattern().NewId("c"), prefix + "_" + p.Name() + "_" + SeamlyPointName(c, .Some(SeamlyKeyOf(c, parent.Knots().At(parent.Knots().Size() - 1).Point()))))
+    s2.SetKind(CurveKind.Segment)
+    s2.SetParent(strings.Copy(curve))
+    s2.Knots().Add(NewCurveKnot(p.IdValue()))
+    s2.Knots().Add(NewCurveKnot(parent.Knots().At(parent.Knots().Size() - 1).Point()))
+    c.Pattern().Curves().Add(s1.Clone())
+    c.Pattern().Curves().Add(s2.Clone())
+    const ownValue = numeric.ParseInt(SeamlyA(n, "id", ""))
+    c.Ids().Set(format.I32(ownValue + 1), s1.IdValue())
+    c.Ids().Set(format.I32(ownValue + 2), s2.IdValue())
+}
+
+fn SeamlyKeyOf(c Ctx, internalId String) String {
+    const table = c.Ids()
+    for key in table.Keys().Items() {
+        const entry = table.At(key)
+        if entry == internalId return key
+    }
+    return strings.Copy(internalId)
+}
+
+fn SeamlyReadSpline(c Ctx, n xmldoc.Node) void {
+    const kind = SeamlyA(n, "type", "")
+    const sid = SeamlyA(n, "id", "")
+    if kind == "modelingSpline" || kind == "modelingPath" {
+        c.ModelToReal().Set(sid, SeamlyA(n, "idObject", ""))
+        return
+    }
+    const curve = seamlySpline(c, n, kind)
+    if curve.IsNull() return
+    while !c.Pattern().CurveByName(curve.Name()).IsNull() { curve.SetName(curve.Name() + "_") }
+    c.Pattern().Curves().Add(curve.Clone())
+    c.Ids().Set(sid, curve.IdValue())
+    c.Report().SetCurves(c.Report().Curves() + 1)
+}
+
+fn SeamlyReadLine(c Ctx, n xmldoc.Node) void {
+    const curve = NewPatternCurve(c.Pattern().NewId("c"), "Line_" + SeamlyPointName(c, SeamlyAttr(n, "firstPoint")) + "_" + SeamlyPointName(c, SeamlyAttr(n, "secondPoint")))
+    curve.SetKind(CurveKind.Line)
+    curve.Knots().Add(NewCurveKnot(SeamlyRid(c, SeamlyAttr(n, "firstPoint"))))
+    curve.Knots().Add(NewCurveKnot(SeamlyRid(c, SeamlyAttr(n, "secondPoint"))))
+    if curve.Knots().At(0).Point() == "" || curve.Knots().At(1).Point() == "" return
+    while !c.Pattern().CurveByName(curve.Name()).IsNull() {
+        curve.SetName(curve.Name() + "_")
+    }
+    c.Pattern().Curves().Add(curve.Clone())
+    c.Ids().Set(SeamlyA(n, "id", ""), curve.IdValue())
+}
+
+fn SeamlyReadArc(c Ctx, n xmldoc.Node) void {
+    const typeValue = SeamlyA(n, "type", "")
+    if typeValue == "modeling" {
+        c.ModelToReal().Set(SeamlyA(n, "id", ""), SeamlyA(n, "idObject", ""))
+        return
+    }
+    if typeValue != "simple" {
+        c.Report().Skipped().Add("arc " + typeValue)
+        return
+    }
+    const center = SeamlyRid(c, SeamlyAttr(n, "center"))
+    const cname = SeamlyPointName(c, SeamlyAttr(n, "center"))
+    const r = SeamlyFixFormula(SeamlyAttr(n, "radius"))
+    const a1 = SeamlyFixFormula(SeamlyAttr(n, "angle1"))
+    const a2 = SeamlyFixFormula(SeamlyAttr(n, "angle2"))
+    const s = c.Pattern().AddPoint(PointKind.EndLine, .Some("Arc_" + cname + "_s"))
+    s.SetA(strings.Copy(center))
+    s.SetFlength(strings.Copy(r))
+    s.SetFangle(strings.Copy(a1))
+    s.SetHidden(true)
+    const m = c.Pattern().AddPoint(PointKind.EndLine, .Some("Arc_" + cname + "_m"))
+    m.SetA(strings.Copy(center))
+    m.SetFlength(strings.Copy(r))
+    m.SetFangle("(" + a1 + " + " + a2 + ") / 2")
+    m.SetHidden(true)
+    const e = c.Pattern().AddPoint(PointKind.EndLine, .Some("Arc_" + cname + "_e"))
+    e.SetA(strings.Copy(center))
+    e.SetFlength(strings.Copy(r))
+    e.SetFangle(strings.Copy(a2))
+    e.SetHidden(true)
+    const curve = c.Pattern().AddCurve(cells.TextsOf([s.IdValue(), m.IdValue(), e.IdValue()]), CurveKind.Path)
+    curve.SetName("Arc_" + cname + "_" + SeamlyA(n, "id", ""))
+    const k = "(" + r + ") * 4 / 3 * tan(((" + a2 + ") - (" + a1 + ")) * pi / 720)"
+    curve.Knots().At(0).SetAngleOut("(" + a1 + ") + 90")
+    curve.Knots().At(0).SetLenOut(strings.Copy(k))
+    curve.Knots().At(1).SetAngleIn("(" + a1 + " + " + a2 + ") / 2 - 90")
+    curve.Knots().At(1).SetLenIn(strings.Copy(k))
+    curve.Knots().At(1).SetAngleOut("(" + a1 + " + " + a2 + ") / 2 + 90")
+    curve.Knots().At(1).SetLenOut(strings.Copy(k))
+    curve.Knots().At(2).SetAngleIn("(" + a2 + ") - 90")
+    curve.Knots().At(2).SetLenIn(strings.Copy(k))
+    c.Ids().Set(SeamlyA(n, "id", ""), curve.IdValue())
+    c.Report().SetCurves(c.Report().Curves() + 1)
+}
+
+fn SeamlyReadOperation(c Ctx, n xmldoc.Node) void {
+    const typeValue = SeamlyA(n, "type", "")
+    if typeValue != "rotation" && typeValue != "moving" && typeValue != "flippingByLine" {
+        c.Report().Skipped().Add("operation " + typeValue)
+        return
+    }
+    const src = SeamlyChild(n, "source")
+    const dst = SeamlyChild(n, "destination")
+    if src.IsNull() || dst.IsNull() return
+    const sources = cells.Texts()
+    var it = src.Children()
+    while !it.IsNull() {
+        if it.Kind() == xmldoc.ElementNode() {
+            sources.Add(SeamlyA(it, "idObject", ""))
+        }
+        it = it.Next()
+    }
+    var i = 0
+    const suffix = SeamlyA(n, "suffix", "a")
+    var it2 = dst.Children()
+    while !it2.IsNull() {
+        if it2.Kind() != xmldoc.ElementNode() {
+            it2 = it2.Next()
+            continue
+        }
+        if i >= sources.Size() break
+        const before = i
+        i += 1
+        const srcid = sources.At(before)
+        const dstid = SeamlyA(it2, "idObject", "")
+        const real = SeamlyRid(c, .Some(strings.Copy(srcid)))
+        const sp = c.Pattern().FindPoint(real)
+        if sp.IsNull() {
+            c.Report().Skipped().Add(typeValue + " of a curve")
+            it2 = it2.Next()
+            continue
+        }
+        var p = NoPatternPoint()
+        if typeValue == "rotation" {
+            p = c.Pattern().AddPoint(PointKind.Rotate, .Some(sp.Name() + suffix))
+            p.SetA(strings.Copy(real))
+            p.SetB(SeamlyRid(c, SeamlyAttr(n, "center")))
+            p.SetFangle(SeamlyFixFormula(SeamlyAttr(n, "angle")))
+        } else {
+            if typeValue == "moving" {
+                p = c.Pattern().AddPoint(PointKind.Offset, .Some(sp.Name() + suffix))
+                p.SetA(strings.Copy(real))
+                const len = SeamlyFixFormula(SeamlyAttr(n, "length"))
+                const ang = SeamlyFixFormula(SeamlyAttr(n, "angle"))
+                p.SetFx("(" + len + ") * cosD(" + ang + ")")
+                p.SetFy("-(" + len + ") * sinD(" + ang + ")")
+            } else {
+                c.Report().Skipped().Add("flipping of " + sp.Name())
+                it2 = it2.Next()
+                continue
+            }
+        }
+        c.Ids().Set(strings.Copy(dstid), p.IdValue())
+        c.Names().Set(strings.Copy(dstid), p.Name())
+        c.Report().SetPoints(c.Report().Points() + 1)
+        it2 = it2.Next()
+    }
+}
+
+fn SeamlyReadDetail(c Ctx, n xmldoc.Node) void {
+    const piece = NewPiece(c.Pattern().NewId("d"), SeamlyA(n, "name", i18n.Tr("Piece")))
+    const v2 = SeamlyA(n, "version", "") == "2"
+    var width = values.ParseReal(SeamlyA(n, "width", "1"))
+    const saOn = SeamlyA(n, "seamAllowance", "0") == "1" || SeamlyA(n, "seamAllowance", "") == "true" if v2 else SeamlyA(n, "supplement", "0") == "1"
+    if !v2 {
+        width = width / 10.0 * (10.0 / c.Pattern().UnitMm())
+    }
+    piece.SetSeamAllowance(shapes.PathDataFmt(width, 4))
+    piece.SetBuiltIn(!saOn)
+    var nodes = SeamlyChild(n, "nodes")
+    if nodes.IsNull() {
+        nodes = n
+    }
+    var nd = nodes.Children()
+    while !nd.IsNull() {
+        if nd.Kind() != xmldoc.ElementNode() || nd.Name() != "node" {
+            nd = nd.Next()
+            continue
+        }
+        if SeamlyA(nd, "excluded", "") == "true" {
+            nd = nd.Next()
+            continue
+        }
+        const typeValue = SeamlyA(nd, "type", "")
+        const real = SeamlyRid(c, SeamlyAttr(nd, "idObject"))
+        if real == "" {
+            nd = nd.Next()
+            continue
+        }
+        const isCurve = typeValue != "NodePoint"
+        const pn = NewPieceNode(real, isCurve)
+        pn.SetReverse(SeamlyA(nd, "reverse", "0") == "1")
+        const after = SeamlyA(nd, "after", "")
+        if after != "" && saOn {
+            pn.SetSaAfter(strings.Copy(after))
+        }
+        const pm = SeamlyA(nd, "passmark", SeamlyA(nd, "notch", ""))
+        if pm == "true" {
+            pn.SetNotch(true)
+            const line = SeamlyA(nd, "passmarkLine", SeamlyA(nd, "notchType", "one"))
+            pn.SetNotchType("t" if line == "tMark" else ("v" if line == "vMark" else "slit"))
+        }
+        piece.Nodes().Add(pn.Clone())
+        nd = nd.Next()
+    }
+    const grain = SeamlyChild(n, "grainline")
+    if !grain.IsNull() {
+        piece.SetGrainAngle(values.ParseReal(SeamlyA(grain, "rotation", "90")))
+        const ga = SeamlyRid(c, SeamlyAttr(grain, "topPin"))
+        const gb = SeamlyRid(c, SeamlyAttr(grain, "bottomPin"))
+        if ga != "" && gb != "" {
+            piece.SetGrainA(strings.Copy(gb))
+            piece.SetGrainB(strings.Copy(ga))
+        }
+    }
+    const data = SeamlyChild(n, "data")
+    if !data.IsNull() {
+        const letter = SeamlyA(data, "letter", "")
+        if letter != "" {
+            piece.SetCode(strings.Copy(letter))
+        }
+        var mc = data.Children()
+        while !mc.IsNull() {
+            if mc.Kind() == xmldoc.ElementNode() && mc.Name() == "mcp" {
+                piece.SetQuantity(numeric.MaxInt(1, numeric.ParseInt(SeamlyA(mc, "cutNumber", "1"))))
+            }
+            mc = mc.Next()
+        }
+    }
+    piece.SetPlaceX(values.ParseReal(SeamlyA(n, "mx", "0")) * c.Pattern().UnitMm())
+    piece.SetPlaceY(values.ParseReal(SeamlyA(n, "my", "0")) * c.Pattern().UnitMm())
+    if piece.Nodes().Size() >= 2 {
+        c.Pattern().Pieces().Add(piece.Clone())
+        c.Report().SetPieces(c.Report().Pieces() + 1)
+    }
+}
+
+fn SeamlyReadPattern(xmlText String, &report SeamlyReport, table MeasurementTable) Result<Pattern, values.Fault> {
+    report = NewSeamlyReport()
+    const doc = xmldoc.Parse(xmlText, xmldoc.NoNet() | xmldoc.NoBlanks())
+    if doc.IsNull() {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The pattern file is not valid XML")))
+    }
+    const root = doc.Root()
+    if root.Name() != "pattern" {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Tr("This is not a Seamly2D or Valentina pattern")))
+    }
+    const c = NewCtx()
+    c.SetReport(report.Clone())
+    c.SetPattern(NewPattern())
+    c.Pattern().SetUnit(SeamlyTextOf(root, "unit"))
+    if c.Pattern().Unit() == "" {
+        c.Pattern().SetUnit("cm")
+    }
+    report.SetMeasurementsFile(SeamlyTextOf(root, "measurements"))
+    if !table.IsNull() {
+        c.Pattern().SetTable(table.Clone())
+        c.Pattern().SetActiveSize(table.BaseSize())
+    } else {
+        c.Pattern().SetTable(NewMeasurementTable())
+        c.Pattern().Table().SetBaseSize("base")
+        c.Pattern().Table().Sizes().Add("base")
+        c.Pattern().SetActiveSize("base")
+    }
+    const incs = SeamlyChild(root, "increments")
+    if !incs.IsNull() {
+        var i = incs.Children()
+        while !i.IsNull() {
+            if i.Kind() != xmldoc.ElementNode() || i.Name() != "increment" {
+                i = i.Next()
+                continue
+            }
+            const nm = SeamlyA(i, "name", "")
+            const inc = NewIncrement(cells.Substring(nm, 1, -1) if strings.StartsWith(nm, "#") else strings.Copy(nm), SeamlyFixFormula(SeamlyAttr(i, "formula")))
+            inc.SetDescription(SeamlyA(i, "description", ""))
+            c.Pattern().Increments().Add(inc.Clone())
+            i = i.Next()
+        }
+    }
+    var drawIndex = 0
+    var d = root.Children()
+    while !d.IsNull() {
+        if d.Kind() != xmldoc.ElementNode() || d.Name() != "draw" {
+            d = d.Next()
+            continue
+        }
+        c.SetDx(0.0)
+        drawIndex += 1
+        const calc = SeamlyChild(d, "calculation")
+        if !calc.IsNull() {
+            var n = calc.Children()
+            while !n.IsNull() {
+                if n.Kind() != xmldoc.ElementNode() {
+                    n = n.Next()
+                    continue
+                }
+                const subject = n.Name()
+                if subject == "point" {
+                    SeamlyReadPoint(c, n)
+                }
+                if subject == "spline" {
+                    SeamlyReadSpline(c, n)
+                }
+                if subject == "line" {
+                    SeamlyReadLine(c, n)
+                }
+                if subject == "arc" {
+                    SeamlyReadArc(c, n)
+                }
+                if subject == "operation" {
+                    SeamlyReadOperation(c, n)
+                }
+                if subject != "point" && subject != "spline" && subject != "line" && subject != "arc" && subject != "operation" {
+                    c.Report().Skipped().Add(n.Name())
+                }
+                n = n.Next()
+            }
+        }
+        const model = SeamlyChild(d, "modeling")
+        if !model.IsNull() {
+            var n = model.Children()
+            while !n.IsNull() {
+                if n.Kind() != xmldoc.ElementNode() {
+                    n = n.Next()
+                    continue
+                }
+                const id = SeamlyA(n, "id", "")
+                const obj = SeamlyA(n, "idObject", "")
+                if id != "" && obj != "" {
+                    c.ModelToReal().Set(strings.Copy(id), strings.Copy(obj))
+                }
+                n = n.Next()
+            }
+        }
+        const details = SeamlyChild(d, "details")
+        if !details.IsNull() {
+            var n = details.Children()
+            while !n.IsNull() {
+                if n.Kind() == xmldoc.ElementNode() && n.Name() == "detail" {
+                    SeamlyReadDetail(c, n)
+                }
+                n = n.Next()
+            }
+        }
+        d = d.Next()
+    }
+    return .Ok(c.Pattern())
+}
+
+fn SeamlyNid(num cells.Map<String, i32>, internalId String) String {
+    return format.I32(values.ValueOr<i32>(num.Get(internalId), 0)) if num.Has(internalId) else "0"
+}
+
+fn SeamlyE(s String) String {
+    return cells.EscapeMarkup(s)
+}
+
+fn SeamlyWritePoint(sb cells.Writer, p Pattern, pt PatternPoint, num cells.Map<String, i32>) void {
+    const common = "id=\"" + SeamlyNid(num, pt.IdValue()) + "\" name=\"" + SeamlyE(pt.Name()) + "\" mx=\"" + shapes.PathDataFmt(pt.LabelDx() / p.UnitMm(), 4) + "\" my=\"" + shapes.PathDataFmt(pt.LabelDy() / p.UnitMm(), 4) + "\""
+    const subject = pt.Kind()
+    match subject {
+        Base: {
+            sb.Append("            <point type=\"single\" " + common + " x=\"" + SeamlyE(pt.Fx()) + "\" y=\"" + SeamlyE(pt.Fy()) + "\"/>\n")
+        }
+        EndLine: {
+            sb.Append("            <point type=\"endLine\" " + common + " typeLine=\"hair\" lineColor=\"black\" basePoint=\"" + SeamlyNid(num, pt.A()) + "\" length=\"" + SeamlyE(pt.Flength()) + "\" angle=\"" + SeamlyE(pt.Fangle()) + "\"/>\n")
+        }
+        AlongLine: {
+            sb.Append("            <point type=\"alongLine\" " + common + " typeLine=\"none\" lineColor=\"black\" firstPoint=\"" + SeamlyNid(num, pt.A()) + "\" secondPoint=\"" + SeamlyNid(num, pt.B()) + "\" length=\"" + SeamlyE(pt.Flength()) + "\"/>\n")
+        }
+        Midpoint: {
+            sb.Append("            <point type=\"alongLine\" " + common + " typeLine=\"none\" lineColor=\"black\" firstPoint=\"" + SeamlyNid(num, pt.A()) + "\" secondPoint=\"" + SeamlyNid(num, pt.B()) + "\" length=\"" + SeamlyE("Line_" + p.FindPoint(pt.A()).Name() + "_" + p.FindPoint(pt.B()).Name() + "/2") + "\"/>\n")
+        }
+        Normal: {
+            sb.Append("            <point type=\"normal\" " + common + " typeLine=\"hair\" lineColor=\"black\" firstPoint=\"" + SeamlyNid(num, pt.A()) + "\" secondPoint=\"" + SeamlyNid(num, pt.B()) + "\" length=\"" + SeamlyE(pt.Flength()) + "\" angle=\"" + SeamlyE(pt.Fangle()) + "\"/>\n")
+        }
+        Intersect: {
+            sb.Append("            <point type=\"lineIntersect\" " + common + " p1Line1=\"" + SeamlyNid(num, pt.A()) + "\" p2Line1=\"" + SeamlyNid(num, pt.B()) + "\" p1Line2=\"" + SeamlyNid(num, pt.C()) + "\" p2Line2=\"" + SeamlyNid(num, pt.D()) + "\"/>\n")
+        }
+        Bisector: {
+            sb.Append("            <point type=\"bisector\" " + common + " typeLine=\"hair\" lineColor=\"black\" firstPoint=\"" + SeamlyNid(num, pt.A()) + "\" secondPoint=\"" + SeamlyNid(num, pt.B()) + "\" thirdPoint=\"" + SeamlyNid(num, pt.C()) + "\" length=\"" + SeamlyE(pt.Flength()) + "\"/>\n")
+        }
+        CircleLine: {
+            sb.Append("            <point type=\"shoulder\" " + common + " typeLine=\"hair\" lineColor=\"black\" p1Line=\"" + SeamlyNid(num, pt.A()) + "\" p2Line=\"" + SeamlyNid(num, pt.B()) + "\" pShoulder=\"" + SeamlyNid(num, pt.C()) + "\" length=\"" + SeamlyE(pt.Flength()) + "\"/>\n")
+        }
+        Foot: {
+            sb.Append("            <point type=\"height\" " + common + " typeLine=\"hair\" lineColor=\"black\" p1Line=\"" + SeamlyNid(num, pt.A()) + "\" p2Line=\"" + SeamlyNid(num, pt.B()) + "\" basePoint=\"" + SeamlyNid(num, pt.C()) + "\"/>\n")
+        }
+        Xy: {
+            sb.Append("            <point type=\"pointOfIntersection\" " + common + " firstPoint=\"" + SeamlyNid(num, pt.A()) + "\" secondPoint=\"" + SeamlyNid(num, pt.B()) + "\"/>\n")
+        }
+        LineAxis: {
+            sb.Append("            <point type=\"lineIntersectAxis\" " + common + " typeLine=\"hair\" lineColor=\"black\" p1Line=\"" + SeamlyNid(num, pt.A()) + "\" p2Line=\"" + SeamlyNid(num, pt.B()) + "\" basePoint=\"" + SeamlyNid(num, pt.C()) + "\" angle=\"" + SeamlyE(pt.Fangle()) + "\"/>\n")
+        }
+        CurveAxis: {
+            sb.Append("            <point type=\"curveIntersectAxis\" " + common + " typeLine=\"hair\" lineColor=\"black\" basePoint=\"" + SeamlyNid(num, pt.A()) + "\" curve=\"" + SeamlyNid(num, pt.B()) + "\" angle=\"" + SeamlyE(pt.Fangle()) + "\"/>\n")
+        }
+        AlongCurve: {
+            sb.Append("            <point type=\"cutSplinePath\" " + common + " color=\"black\" splinePath=\"" + SeamlyNid(num, pt.A()) + "\" length=\"" + SeamlyE(pt.Flength()) + "\"/>\n")
+        }
+        Offset: {
+            sb.Append("            <point type=\"endLine\" " + common + " typeLine=\"none\" lineColor=\"black\" basePoint=\"" + SeamlyNid(num, pt.A()) + "\" length=\"" + SeamlyE("sqrt((" + pt.Fx() + ")^2 + (" + pt.Fy() + ")^2)") + "\" angle=\"" + SeamlyE("atan2(-(" + pt.Fy() + "), " + pt.Fx() + ") * 180 / pi") + "\"/>\n")
+        }
+        _: {
+            sb.Append("            <point type=\"single\" " + common + " x=\"0\" y=\"0\"/>\n")
+        }
+    }
+}
+
+fn SeamlyWriteCurve(sb cells.Writer, cv PatternCurve, num cells.Map<String, i32>) void {
+    if cv.Kind() == CurveKind.Segment return
+    if cv.Kind() == CurveKind.Line && cv.Knots().Size() == 2 {
+        sb.Append("            <line id=\"" + SeamlyNid(num, cv.IdValue()) + "\" typeLine=\"hair\" lineColor=\"black\" firstPoint=\"" + SeamlyNid(num, cv.Knots().At(0).Point()) + "\" secondPoint=\"" + SeamlyNid(num, cv.Knots().At(1).Point()) + "\"/>\n")
+        return
+    }
+    if cv.Knots().Size() == 2 {
+        const k0 = cv.Knots().At(0)
+        const k1 = cv.Knots().At(1)
+        sb.Append("            <spline type=\"simpleInteractive\" id=\"" + SeamlyNid(num, cv.IdValue()) + "\" color=\"black\" point1=\"" + SeamlyNid(num, k0.Point()) + "\" point4=\"" + SeamlyNid(num, k1.Point()) + "\" angle1=\"" + SeamlyE(k0.AngleOut() if k0.AngleOut() != "" else "0") + "\" length1=\"" + SeamlyE(k0.LenOut() if k0.LenOut() != "" else "0") + "\" angle2=\"" + SeamlyE(k1.AngleIn() if k1.AngleIn() != "" else "0") + "\" length2=\"" + SeamlyE(k1.LenIn() if k1.LenIn() != "" else "0") + "\"/>\n")
+        return
+    }
+    sb.Append("            <spline type=\"pathInteractive\" id=\"" + SeamlyNid(num, cv.IdValue()) + "\" color=\"black\">\n")
+    for k in cv.Knots().Items() {
+        var ai = k.AngleIn() if k.AngleIn() != "" else "0"
+        const ao = k.AngleOut() if k.AngleOut() != "" else "(" + ai + ") + 180"
+        if k.AngleIn() == "" && k.AngleOut() != "" {
+            ai = "(" + k.AngleOut() + ") + 180"
+        }
+        sb.Append("                <pathPoint pSpline=\"" + SeamlyNid(num, k.Point()) + "\" angle1=\"" + SeamlyE(ai) + "\" angle2=\"" + SeamlyE(ao) + "\" length1=\"" + SeamlyE(k.LenIn() if k.LenIn() != "" else "0") + "\" length2=\"" + SeamlyE(k.LenOut() if k.LenOut() != "" else "0") + "\"/>\n")
+    }
+    sb.Append("            </spline>\n")
+}
+
+fn SeamlyWritePattern(p Pattern, measurementsFile String) String {
+    const sb = cells.NewWriter()
+    sb.Append("<?xml version='1.0' encoding='UTF-8'?>\n<pattern>\n")
+    sb.Append("    <version>0.6.0</version>\n")
+    sb.Append("    <unit>" + p.Unit() + "</unit>\n")
+    sb.Append("    <description/>\n    <notes/>\n")
+    sb.Append("    <measurements>" + cells.EscapeMarkup(measurementsFile) + "</measurements>\n")
+    sb.Append("    <increments>\n")
+    for inc in p.Increments().Items() {
+        sb.Append("        <increment name=\"#" + cells.EscapeMarkup(inc.Name()) + "\" description=\"" + cells.EscapeMarkup(inc.Description()) + "\" formula=\"" + cells.EscapeMarkup(inc.Formula()) + "\"/>\n")
+    }
+    sb.Append("    </increments>\n")
+    sb.Append("    <draw name=\"Atelier\">\n        <calculation>\n")
+    const num = cells.TextMap<i32>(fn(value i32) i32 { value })
+    var next = 1
+    for pt in p.Points().Items() {
+        const before = next
+        next += 1
+        num.Set(pt.IdValue(), before)
+        if pt.Kind() == PointKind.AlongCurve || pt.Kind() == PointKind.CurveAxis {
+            next += 2
+        }
+    }
+    for cv in p.Curves().Items() {
+        if cv.Kind() == CurveKind.Segment && cv.Knots().Size() == 2 {
+            for pt2 in p.Points().Items() {
+                if pt2.Kind() != PointKind.AlongCurve && pt2.Kind() != PointKind.CurveAxis continue
+                const host = pt2.A() if pt2.Kind() == PointKind.AlongCurve else pt2.B()
+                if host != cv.Parent() continue
+                if cv.Knots().At(1).Point() == pt2.IdValue() {
+                    num.Set(cv.IdValue(), values.ValueOr<i32>(num.Get(pt2.IdValue()), 0) + 1)
+                } else {
+                    if cv.Knots().At(0).Point() == pt2.IdValue() {
+                        num.Set(cv.IdValue(), values.ValueOr<i32>(num.Get(pt2.IdValue()), 0) + 2)
+                    }
+                }
+            }
+            if num.Has(cv.IdValue()) continue
+        }
+        const before = next
+        next += 1
+        num.Set(cv.IdValue(), before)
+    }
+    const donePts = cells.TextSet()
+    const doneCurves = cells.TextSet()
+    for pt2 in p.Points().Items() {
+        SeamlyWritePoint(sb, p, pt2, num)
+        discard donePts.Add(pt2.IdValue())
+        var again = true
+        while again {
+            again = false
+            for cv2 in p.Curves().Items() {
+                if doneCurves.Has(cv2.IdValue()) continue
+                var ready = cv2.Parent() == "" || doneCurves.Has(cv2.Parent())
+                for k in cv2.Knots().Items() {
+                    if !donePts.Has(k.Point()) {
+                        ready = false
+                    }
+                }
+                if !ready continue
+                SeamlyWriteCurve(sb, cv2, num)
+                discard doneCurves.Add(cv2.IdValue())
+                again = true
+            }
+        }
+    }
+    sb.Append("        </calculation>\n        <modeling/>\n        <details>\n")
+    for pc in p.Pieces().Items() {
+        if pc.IsFixed() continue
+        const before = next
+        next += 1
+        sb.Append("            <detail closed=\"1\" id=\"" + format.I32(before) + "\" name=\"" + SeamlyE(pc.Name()) + "\" seamAllowance=\"" + ("0" if pc.BuiltIn() else "1") + "\" width=\"" + SeamlyE(pc.SeamAllowance()) + "\" mx=\"0\" my=\"0\" version=\"2\">\n                <nodes>\n")
+        for nd in pc.Nodes().Items() {
+            const t = "NodeSplinePath" if nd.IsCurve() else "NodePoint"
+            sb.Append("                    <node type=\"" + t + "\" idObject=\"" + SeamlyNid(num, nd.RefId()) + "\"" + (" reverse=\"1\"" if nd.Reverse() else "") + (" after=\"" + SeamlyE(nd.SaAfter()) + "\"" if nd.SaAfter() != "" else "") + (" passmark=\"true\" passmarkLine=\"one\"" if nd.Notch() else "") + "/>\n")
+        }
+        sb.Append("                </nodes>\n            </detail>\n")
+    }
+    sb.Append("        </details>\n    </draw>\n</pattern>\n")
+    return sb.Text()
+}
+
+fn pathCurve(c Ctx, name String, first CurveKnot, last CurveKnot) PatternCurve {
+    const curve = NewPatternCurve(c.Pattern().NewId("c"), name)
+    curve.SetKind(CurveKind.Path)
+    curve.Knots().Add(first.Clone())
+    curve.Knots().Add(last.Clone())
+    curve
+}
+
+/// Reads a spline; the null curve stands for one that is left out.
+fn seamlySpline(c Ctx, n xmldoc.Node, kind String) PatternCurve {
+    if kind == "simpleInteractive" {
+        const first = NewCurveKnot(SeamlyRid(c, SeamlyAttr(n, "point1")))
+        const last = NewCurveKnot(SeamlyRid(c, SeamlyAttr(n, "point4")))
+        first.SetAngleOut(SeamlyFixFormula(SeamlyAttr(n, "angle1")))
+        first.SetLenOut(SeamlyFixFormula(SeamlyAttr(n, "length1")))
+        last.SetAngleIn(SeamlyFixFormula(SeamlyAttr(n, "angle2")))
+        last.SetLenIn(SeamlyFixFormula(SeamlyAttr(n, "length2")))
+        return pathCurve(c, "Spl_" + SeamlyPointName(c, SeamlyAttr(n, "point1")) + "_" + SeamlyPointName(c, SeamlyAttr(n, "point4")), first, last)
+    }
+    if kind == "simple" {
+        const n1 = SeamlyPointName(c, SeamlyAttr(n, "point1"))
+        const n4 = SeamlyPointName(c, SeamlyAttr(n, "point4"))
+        const l = "Line_" + n1 + "_" + n4 + " / sqrt(2) * 4 / 3 * tan(pi / 8) * " + SeamlyA(n, "kCurve", "1")
+        const first = NewCurveKnot(SeamlyRid(c, SeamlyAttr(n, "point1")))
+        const last = NewCurveKnot(SeamlyRid(c, SeamlyAttr(n, "point4")))
+        first.SetAngleOut(SeamlyA(n, "angle1", "0"))
+        first.SetLenOut(l + " * " + SeamlyA(n, "kAsm1", "1"))
+        last.SetAngleIn(SeamlyA(n, "angle2", "0"))
+        last.SetLenIn(l + " * " + SeamlyA(n, "kAsm2", "1"))
+        return pathCurve(c, "Spl_" + n1 + "_" + n4, first, last)
+    }
+    if kind == "cubicBezier" {
+        const n1 = SeamlyPointName(c, SeamlyAttr(n, "point1"))
+        const n2 = SeamlyPointName(c, SeamlyAttr(n, "point2"))
+        const n3 = SeamlyPointName(c, SeamlyAttr(n, "point3"))
+        const n4 = SeamlyPointName(c, SeamlyAttr(n, "point4"))
+        const first = NewCurveKnot(SeamlyRid(c, SeamlyAttr(n, "point1")))
+        const last = NewCurveKnot(SeamlyRid(c, SeamlyAttr(n, "point4")))
+        first.SetAngleOut("AngleLine_" + n1 + "_" + n2)
+        first.SetLenOut("Line_" + n1 + "_" + n2)
+        last.SetAngleIn("AngleLine_" + n4 + "_" + n3)
+        last.SetLenIn("Line_" + n4 + "_" + n3)
+        return pathCurve(c, "Spl_" + n1 + "_" + n4, first, last)
+    }
+    if kind == "pathInteractive" || kind == "path" return seamlySplinePath(c, n, kind == "pathInteractive")
+    c.Report().Skipped().Add("spline " + kind)
+    NoPatternCurve()
+}
+
+fn seamlySplinePath(c Ctx, n xmldoc.Node, interactive bool) PatternCurve {
+    const names = cells.Texts()
+    const knots = cells.Handles<CurveKnot>()
+    var pp = n.Children()
+    while !pp.IsNull() {
+        if pp.IsElement() && pp.Name() == "pathPoint" {
+            const k = NewCurveKnot(SeamlyRid(c, SeamlyAttr(pp, "pSpline")))
+            names.Add(SeamlyPointName(c, SeamlyAttr(pp, "pSpline")))
+            if interactive {
+                k.SetAngleIn(SeamlyFixFormula(SeamlyAttr(pp, "angle1")))
+                k.SetLenIn(SeamlyFixFormula(SeamlyAttr(pp, "length1")))
+                k.SetAngleOut(SeamlyFixFormula(SeamlyAttr(pp, "angle2")))
+                k.SetLenOut(SeamlyFixFormula(SeamlyAttr(pp, "length2")))
+            } else {
+                k.SetAngleIn("(" + SeamlyA(pp, "angle", "0") + ") + 180")
+                k.SetAngleOut(SeamlyA(pp, "angle", "0"))
+                k.SetLenIn("1 * " + SeamlyA(pp, "kAsm1", "1"))
+                k.SetLenOut("1 * " + SeamlyA(pp, "kAsm2", "1"))
+            }
+            knots.Add(k)
+        }
+        pp = pp.Next()
+    }
+    if knots.Size() < 2 return NoPatternCurve()
+    const curve = NewPatternCurve(c.Pattern().NewId("c"), "SplPath_" + names.At(0) + "_" + names.At(names.Size() - 1))
+    curve.SetKind(CurveKind.Path)
+    curve.Knots().AddAll(knots)
+    curve
+}

@@ -1,0 +1,743 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.scene
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct testScriptData {
+    win AtelierWindow
+    lines cells.List<String>
+    index i32
+}
+
+struct TestScript implements cells.Handle<TestScript> {
+    cell cells.Cell<testScriptData>
+
+    fn Clone(self) TestScript { TestScript { cell = self.cell.Clone() } }
+
+    fn Same(self, other TestScript) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Win(self) AtelierWindow { cells.Read(self.cell, fn(data testScriptData) AtelierWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value AtelierWindow) void { self.cell.Edit(fn(&data testScriptData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Lines(self) cells.List<String> { cells.Read(self.cell, fn(data testScriptData) cells.List<String> { data.lines.Clone() }) }
+
+    fn SetLines(self, value cells.List<String>) void { self.cell.Edit(fn(&data testScriptData) void capture(value) { data.lines = value.Clone() }) }
+
+    fn Index(self) i32 { cells.Read(self.cell, fn(data testScriptData) i32 { data.index }) }
+
+    fn SetIndex(self, value i32) void { self.cell.Edit(fn(&data testScriptData) void capture(value) { data.index = value }) }
+
+    fn Step(self) void {
+        while self.Index() < self.Lines().Size() {
+            const before = self.Index()
+            self.SetIndex(self.Index() + 1)
+            const line = cells.Strip(self.Lines().At(before))
+            if line == "" || strings.StartsWith(line, "#") continue
+            var wait u32 = 400
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = self.Run(line) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                wait = got
+                break
+            }
+            match failure {
+                Some(e): {
+                    values.PrintError("script: " + line + " failed: " + e.Message + "\n")
+                }
+                None: {}
+            }
+            values.PrintError("script: ok " + line + "\n")
+            const owner = self.Clone()
+            discard sit.AddTimeout(0, wait, fn() bool capture($owner) {
+                owner.Step()
+                return false
+            })
+            return
+        }
+        values.PrintError("script: finished\n")
+        unported(\"50\", "function GLib.Object.unref")
+    }
+
+    fn Run(self, line String) Result<u32, values.Fault> {
+        const a = cells.Split(line, " ", 0)
+        const rest = cells.Substring(line, cells.Length(a.At(0)) + 1, -1) if cells.Length(line) > cells.Length(a.At(0)) else ""
+        const subject = a.At(0)
+        if subject == "sleep" return .Ok(values.UintOfI32(numeric.ParseInt(a.At(1))))
+        if subject == "new" {
+            self.Win().NewProject(a.At(1))
+            return .Ok(900)
+        }
+        if subject == "open" {
+            self.Win().OpenFile(platform.FileForPath(rest))
+            return .Ok(1200)
+        }
+        if subject == "workspace" {
+            self.Win().ShowWorkspace(a.At(1))
+            return .Ok(700)
+        }
+        if subject == "sidebar" {
+            self.Win().base().SetSidebarVisible(a.At(1) == "on")
+            return .Ok(300)
+        }
+        if subject == "fit" {
+            values.Must(self.Win().base().Window.AsApplicationWindow()).ActivateAction("zoom-fit", .None)
+            return .Ok(300)
+        }
+        if subject == "tool" {
+            if self.Win().Workspace() == "sketch" {
+                self.Win().SketchCanvas().SetTool(a.At(1))
+                self.Win().SketchPanel().SyncTool()
+            } else {
+                if self.Win().Workspace() == "flats" {
+                    self.Win().FlatsCanvas().ChooseTool(a.At(1))
+                    self.Win().FlatsPanel().SyncTool()
+                } else {
+                    self.Win().PatternCanvas().SetTool(a.At(1))
+                    self.Win().PatternPanel().SyncTool()
+                }
+            }
+            return .Ok(200)
+        }
+        if subject == "brush" {
+            for b in self.Win().Project().Sketch().Brushes().Items() {
+                if b.IdValue() == a.At(1) {
+                    self.Win().SketchCanvas().SetBrush(b.Copy())
+                }
+            }
+            if a.Size() > 2 {
+                self.Win().SketchCanvas().Brush().SetSize(values.ParseReal(a.At(2)))
+            }
+            return .Ok(100)
+        }
+        if subject == "color" {
+            self.Win().SketchCanvas().SetColor(RgbaParse(.Some(a.At(1)), NewRgba(0.0, 0.0, 0.0, 1.0)))
+            return .Ok(100)
+        }
+        if subject == "stroke" {
+            const c = self.Win().SketchCanvas()
+            const found = c.Layer()
+            const layer = found.Clone() if !found.IsNull() else c.FirstStrokeLayer()
+            const st = NewStrokeFromBrush(c.Brush(), c.Color())
+            for i in range(1, a.Size(), 1) {
+                const p = TestScriptPoint(a.At(i))
+                const pr = 0.3 + 0.7 * numeric.Sin(numeric.Pi() * f64.From(i) / f64.From(a.Size()))
+                st.Samples().Add(shapes.NewStrokeSample(p.X, p.Y, pr, 0.2, 0.1, f64.From(i) * 0.02))
+            }
+            c.History().Checkpoint()
+            layer.Strokes().Add(st.Clone())
+            for m in self.Win().Project().Sketch().Guides().SymmetryTransforms().Items() {
+                const cp = st.Copy()
+                cp.Transform(m)
+                layer.Strokes().Add(cp.Clone())
+            }
+            self.Win().Project().Sketch().Timelapse().Add(NewTimelapseEvent(layer.IdValue(), layer.Strokes().Size() - 1, 0.0))
+            self.Win().Project().Touch("sketch")
+            c.base.base().QueueDraw()
+            return .Ok(60)
+        }
+        if subject == "curve" {
+            const c = self.Win().SketchCanvas()
+            const found = c.Layer()
+            const layer = found.Clone() if !found.IsNull() else c.FirstStrokeLayer()
+            const st = NewStrokeFromBrush(c.Brush(), c.Color())
+            const p0 = TestScriptPoint(a.At(1))
+            const p1 = TestScriptPoint(a.At(2))
+            const p2 = TestScriptPoint(a.At(3))
+            const p3 = TestScriptPoint(a.At(4))
+            const bz = shapes.NewBezier(p0, p1, p2, p3)
+            for i in range(0, 40 + 1, 1) {
+                const q = bz.At(f64.From(i) / 40.0)
+                st.Samples().Add(shapes.NewStrokeSample(q.X, q.Y, 0.35 + 0.6 * numeric.Sin(numeric.Pi() * f64.From(i) / 40.0), 0.1, 0.1, f64.From(i) * 0.01))
+            }
+            layer.Strokes().Add(st.Clone())
+            for m in self.Win().Project().Sketch().Guides().SymmetryTransforms().Items() {
+                const cp = st.Copy()
+                cp.Transform(m)
+                layer.Strokes().Add(cp.Clone())
+            }
+            self.Win().Project().Touch("sketch")
+            c.base.base().QueueDraw()
+            return .Ok(40)
+        }
+        if subject == "guide" {
+            const g = self.Win().Project().Sketch().Guides()
+            const subject2 = a.At(1)
+            if subject2 == "ruler" {
+                g.SetRulerOn(true)
+                g.SetRulerA(TestScriptPoint(a.At(2)))
+                g.SetRulerB(TestScriptPoint(a.At(3)))
+            }
+            if subject2 == "ellipse" {
+                g.SetEllipseOn(true)
+                g.SetEllipseCenter(TestScriptPoint(a.At(2)))
+                g.SetEllipseRx(values.ParseReal(a.At(3)))
+                g.SetEllipseRy(values.ParseReal(a.At(4)))
+            }
+            if subject2 == "curve" {
+                g.SetCurveOn(true)
+                g.SetCurvePos(TestScriptPoint(a.At(2)))
+            }
+            if subject2 == "perspective" {
+                g.SetPerspective(numeric.ParseInt(a.At(2)))
+                g.SetVp1(TestScriptPoint(a.At(3)))
+                if a.Size() > 4 {
+                    g.SetVp2(TestScriptPoint(a.At(4)))
+                }
+            }
+            if subject2 == "symmetry" {
+                g.SetSymmetry(SymmetryModeFromId(.Some(a.At(2))))
+                g.SetSymmetryCenter(TestScriptPoint(a.At(3)))
+            }
+            if subject2 == "off" {
+                g.SetCurveOn(false)
+                g.SetEllipseOn(g.CurveOn())
+                g.SetRulerOn(g.EllipseOn())
+                g.SetPerspective(0)
+                g.SetSymmetry(SymmetryMode.None)
+            }
+            self.Win().SketchCanvas().base.base().QueueDraw()
+            return .Ok(100)
+        }
+        if subject == "fill" {
+            const p = TestScriptPoint(a.At(1))
+            const c = self.Win().SketchCanvas()
+            const path = RegionFillRegion(self.Win().Project().Sketch(), c.Layer(), p, 0.3, 1.0)
+            if !path.IsNull() {
+                const f = NewFillRegion()
+                f.SetPath(path.Clone())
+                f.SetColor(RgbaParse(.Some(a.At(2)), NewRgba(0.0, 0.0, 0.0, 1.0)))
+                f.SetOpacity(values.ParseReal(a.At(3)) if a.Size() > 3 else 1.0)
+                c.Layer().Fills().Add(f.Clone())
+            }
+            c.base.base().QueueDraw()
+            return .Ok(100)
+        }
+        if subject == "reference" {
+            const done = self.Win().SketchCanvas().AddReference(rest) else fault { return .Err(fault) }
+            discard done
+            return .Ok(600)
+        }
+        if subject == "vehicle" {
+            self.Win().SketchCanvas().AddVehicleUnderlay(a.At(1))
+            return .Ok(300)
+        }
+        if subject == "mode" {
+            self.Win().PatternCanvas().SwitchMode(a.At(1))
+            return .Ok(700)
+        }
+        if subject == "select-piece" {
+            self.Win().PatternCanvas().SetSelectedPiece(.Some(self.Win().Project().Pattern().Pieces().At(numeric.ParseInt(a.At(1))).IdValue()))
+            self.Win().PatternCanvas().EmitSelectionChanged()
+            self.Win().PatternCanvas().base.base().QueueDraw()
+            return .Ok(300)
+        }
+        if subject == "select-point" {
+            const p = self.Win().Project().Pattern().PointByName(a.At(1))
+            if !p.IsNull() {
+                self.Win().PatternCanvas().Selection().Clear()
+                self.Win().PatternCanvas().Selection().Add(p.IdValue())
+                self.Win().PatternCanvas().EmitSelectionChanged()
+                self.Win().PatternCanvas().base.base().QueueDraw()
+            }
+            return .Ok(300)
+        }
+        if subject == "size" {
+            self.Win().Project().Pattern().SetActiveSize(a.At(1))
+            self.Win().PatternCanvas().Reevaluate()
+            self.Win().PatternPanel().Refresh()
+            return .Ok(300)
+        }
+        if subject == "walk" {
+            const r = self.Win().Project().Pattern().Evaluate(.None)
+            const pairs = SeamsGuessPairs(r, 3.0)
+            if pairs.Size() > numeric.ParseInt(a.At(1)) {
+                self.Win().PatternCanvas().StartWalk(pairs.At(numeric.ParseInt(a.At(1))))
+            }
+            return .Ok(2500)
+        }
+        if subject == "sheet" {
+            self.Win().FlatsCanvas().SetSheet(self.Win().Project().Flats().At(numeric.ParseInt(a.At(1))))
+            self.Win().FlatsCanvas().FitAll()
+            return .Ok(300)
+        }
+        if subject == "select-flat" {
+            self.Win().FlatsCanvas().Selection().Clear()
+            for it in self.Win().FlatsCanvas().Sheet().Items().Items() {
+                if it.Name() == rest {
+                    discard self.Win().FlatsCanvas().Selection().Add(it.IdValue())
+                }
+            }
+            self.Win().FlatsCanvas().EmitSelectionChanged()
+            self.Win().FlatsCanvas().base.base().QueueDraw()
+            return .Ok(300)
+        }
+        if subject == "colorway" {
+            self.Win().Project().SetActiveColorway(strings.Copy(rest))
+            self.Win().FlatsPanel().Refresh()
+            self.Win().FlatsCanvas().base.base().QueueDraw()
+            return .Ok(300)
+        }
+        if subject == "add-colorway" {
+            const cw = self.Win().Project().Colorway().Copy(a.At(1))
+            var i = 2
+            while i + 1 < a.Size() {
+                cw.Colors().Set(a.At(i), NewColorRef(RgbaParse(.Some(a.At(i + 1)), NewRgba(0.0, 0.0, 0.0, 1.0)), a.At(i)))
+                i += 2
+            }
+            self.Win().Project().Colorways().Add(cw.Clone())
+            self.Win().FlatsPanel().Refresh()
+            return .Ok(200)
+        }
+        if subject == "callout" {
+            const sh = self.Win().FlatsCanvas().Sheet()
+            const it = NewFlatItem(sh.NewId(), FlatItemKind.Callout)
+            it.SetAt(TestScriptPoint(a.At(1)))
+            it.SetAt2(TestScriptPoint(a.At(2)))
+            it.SetNumber(sh.NextCallout())
+            it.SetText(cells.Join(" ", a.Slice(3, a.Size())) if a.Size() > 3 else "")
+            sh.Items().Add(it.Clone())
+            self.Win().FlatsCanvas().base.base().QueueDraw()
+            return .Ok(100)
+        }
+        if subject == "dimension" {
+            const sh = self.Win().FlatsCanvas().Sheet()
+            const it = NewFlatItem(sh.NewId(), FlatItemKind.Dimension)
+            it.SetAt(TestScriptPoint(a.At(1)))
+            it.SetAt2(TestScriptPoint(a.At(2)))
+            it.SetOffset(values.ParseReal(a.At(3)) if a.Size() > 3 else 12.0)
+            sh.Items().Add(it.Clone())
+            self.Win().FlatsCanvas().base.base().QueueDraw()
+            return .Ok(100)
+        }
+        if subject == "techpack" {
+            self.Win().ShowWorkspace("techpack")
+            self.Win().TechpackView().ShowSection(a.At(1))
+            return .Ok(500)
+        }
+        if subject == "garment" {
+            self.Win().ShowWorkspace("3d")
+            return .Ok(800)
+        }
+        if subject == "car" {
+            self.Win().Project().Product().MakeVehicle(VehicleTemplatePreset(a.At(1)))
+            if a.Size() > 2 {
+                self.Win().Project().Product().SetMaterial(a.At(2))
+            }
+            self.Win().Show3dMode("product")
+            self.Win().ProductPanel().Refresh()
+            self.Win().View3d().ResetCamera()
+            return .Ok(900)
+        }
+        if subject == "lag" {
+            const total = numeric.ParseInt(a.At(1))
+            const begin = values.MonotonicMicros()
+            const last = values.NewVar<i64>(begin, fn(value i64) i64 { value })
+            const worst = values.NewVar<i64>(0, fn(value i64) i64 { value })
+            const last2 = last.Clone()
+            const worst2 = worst.Clone()
+            const owner = self.Clone()
+            discard sit.AddTimeout(0, 10, fn() bool capture($last2, $worst2, begin, total, $owner) {
+                const now = values.MonotonicMicros()
+                if now - last2.Get() > worst2.Get() {
+                    worst2.Set(now - last2.Get())
+                }
+                last2.Set(now)
+                if now - begin < i64.From(total * 1000) return true
+                values.PrintError("script: lag worst " + values.Fixed(values.RealOfI64(worst2.Get()) / 1000.0, 0) + " ms over " + format.I32(total) + " ms, last 3D frame " + values.Fixed(owner.Win().View3d().base.FrameMs(), 0) + " ms, quality level " + format.I32(owner.Win().View3d().base.QualityLevel()) + "\n")
+                return false
+            })
+            return .Ok(values.UintOfI32(total + 300))
+        }
+        if subject == "loop" {
+            const pm = self.Win().Project().Product()
+            const list = pm.Edges()
+            const k = numeric.ParseInt(a.At(1))
+            if k < list.Rows() {
+                discard pm.InsertLoop(list.At(k, 0), list.At(k, 1))
+            }
+            self.Win().ProductPanel().Refresh()
+            return .Ok(500)
+        }
+        if subject == "pull" {
+            const pm = self.Win().Project().Product()
+            const ids = cells.IntsOf([numeric.ParseInt(a.At(1))])
+            pm.MoveSymmetric(ids, NewVec3(values.ParseReal(a.At(2)), values.ParseReal(a.At(3)), values.ParseReal(a.At(4))))
+            self.Win().ProductPanel().Refresh()
+            return .Ok(500)
+        }
+        if subject == "block" {
+            self.Win().GarmentPanel().UseBlock(a.At(1))
+            return .Ok(900)
+        }
+        if subject == "look" {
+            self.Win().Project().Garment().Look().Set(a.At(1), a.At(2))
+            if strings.StartsWith(a.At(1), "pose_") {
+                self.Win().Project().Garment().SetPose("custom")
+            }
+            self.Win().GarmentPanel().AvatarUpdated()
+            return .Ok(2000)
+        }
+        if subject == "avatar" {
+            self.Win().Project().Garment().SetAvatarGender(a.At(1))
+            if a.Size() > 2 {
+                self.Win().Project().Garment().SetAvatarHair(a.At(2))
+            }
+            if a.Size() > 3 {
+                self.Win().Project().Garment().SetPose(a.At(3))
+            }
+            if a.Size() > 4 {
+                self.Win().Project().Garment().SetAvatarHairColor(a.At(4))
+            }
+            self.Win().GarmentPanel().AvatarUpdated()
+            return .Ok(2500)
+        }
+        if subject == "gpage" {
+            self.Win().GarmentPanel().ShowPage(a.At(1))
+            return .Ok(400)
+        }
+        if subject == "fabric" {
+            const g = self.Win().Project().Garment()
+            g.EnsureFabrics()
+            var f = g.Fabrics().At(0)
+            if a.At(1) == "new" {
+                f = FabricPresetFind(.Some(a.At(2))).Copy(g.NewFabricId(), FabricPresetFind(.Some(a.At(2))).Name())
+                g.Fabrics().Add(f.Clone())
+            } else {
+                if a.At(1) == "color" {
+                    f.SetColor(RgbaParse(.Some(a.At(2)), NewRgba(0.0, 0.0, 0.0, 1.0)))
+                } else {
+                    if a.At(1) == "print" {
+                        f.SetTexture(a.At(2))
+                    } else {
+                        if a.At(1) == "assign" {
+                            g.PieceFabrics().Set(self.Win().Project().Pattern().Pieces().At(numeric.ParseInt(a.At(2))).IdValue(), g.Fabrics().At(numeric.ParseInt(a.At(3))).IdValue())
+                        } else {
+                            f.TakePhysics(FabricPresetFind(.Some(a.At(1))))
+                        }
+                    }
+                }
+            }
+            self.Win().GarmentPanel().FabricsUpdated()
+            return .Ok(400)
+        }
+        if subject == "gtool" {
+            self.Win().GarmentCanvas().ChooseTool(a.At(1))
+            return .Ok(200)
+        }
+        if subject == "gclick" {
+            self.Win().GarmentCanvas().ClickAt(TestScriptPoint(a.At(1)))
+            return .Ok(300)
+        }
+        if subject == "gdrag" {
+            self.Win().GarmentCanvas().DragBetween(TestScriptPoint(a.At(1)), TestScriptPoint(a.At(2)))
+            return .Ok(400)
+        }
+        if subject == "gremove" {
+            while self.Win().Project().Pattern().Pieces().Size() > 0 {
+                self.Win().GarmentCanvas().DeletePiece(self.Win().Project().Pattern().Pieces().At(0).IdValue())
+            }
+            return .Ok(400)
+        }
+        if subject == "gnode" {
+            if a.At(1) == "toggle" {
+                self.Win().GarmentCanvas().ToggleNode()
+            } else {
+                self.Win().GarmentCanvas().DeleteNode()
+            }
+            return .Ok(400)
+        }
+        if subject == "gfit" {
+            self.Win().GarmentCanvas().FitAll()
+            return .Ok(300)
+        }
+        if subject == "greport" {
+            values.PrintError("script: report " + self.Win().GarmentPanel().Report() + "\n")
+            return .Ok(100)
+        }
+        if subject == "gstate" {
+            values.PrintError("script: garment tool " + self.Win().GarmentCanvas().Tool() + " seams " + format.I32(self.Win().Project().Garment().Seams().Size()) + " selected seam " + format.I32(self.Win().GarmentCanvas().SelectedSeam()) + " piece " + self.Win().GarmentCanvas().SelectedPiece() + "\n")
+            return .Ok(100)
+        }
+        if subject == "gdelete" {
+            self.Win().GarmentCanvas().DeleteSelectedSeam()
+            return .Ok(300)
+        }
+        if subject == "simulate" {
+            if !self.Win().GarmentPanel().IsNull() {
+                self.Win().GarmentPanel().SimulateFor(numeric.ParseInt(a.At(1)))
+            }
+            return .Ok(600)
+        }
+        if subject == "camera" {
+            const c = self.Win().View3d().base.Camera()
+            c.SetYaw(values.ParseReal(a.At(1)) * numeric.Pi() / 180.0)
+            c.SetPitch(values.ParseReal(a.At(2)) * numeric.Pi() / 180.0)
+            if a.Size() > 3 {
+                c.SetDistance(values.ParseReal(a.At(3)))
+            }
+            if a.Size() > 4 {
+                c.SetTarget(scene.NewVec3(values.ParseReal(a.At(5)) if a.Size() > 5 else c.Target().X, values.ParseReal(a.At(4)), c.Target().Z))
+            }
+            self.Win().View3d().base.Base().QueueDraw()
+            return .Ok(500)
+        }
+        if subject == "turntable" {
+            if !self.Win().GarmentPanel().IsNull() {
+                self.Win().GarmentPanel().Turntable(rest)
+            }
+            return .Ok(3000)
+        }
+        if subject == "action" {
+            values.Must(self.Win().base().Window.AsApplicationWindow()).ActivateAction(a.At(1), appcore.PlainVariant(appcore.VariantString(a.At(2)) if a.Size() > 2 else appcore.NoVariant()))
+            return .Ok(1200)
+        }
+        if subject == "print" {
+            const owner = self.Clone()
+            fibers.Start(fn() void capture($owner) {
+                owner.Win().PrintCurrent()
+            })
+            return .Ok(2500)
+        }
+        if subject == "save" {
+            const done = self.Win().WriteTo(rest) else fault { return .Err(fault) }
+            discard done
+            return .Ok(300)
+        }
+        if subject == "zoom" {
+            const cv = self.Win().SketchCanvas().base.Clone() if self.Win().Workspace() == "sketch" else (self.Win().FlatsCanvas().base.Clone() if self.Win().Workspace() == "flats" else self.Win().PatternCanvas().base.Clone())
+            cv.ZoomAt(f64.From(cv.base().GetWidth()) / 2.0, f64.From(cv.base().GetHeight()) / 2.0, values.ParseReal(a.At(1)))
+            return .Ok(200)
+        }
+        if subject == "shot" {
+            const dir = cells.Or(values.EnvironmentText("ATELIER_SHOTS"), values.TemporaryDirectory())
+            unported(\"442\", "function GLib.Process.spawn_command_line_async")
+            return .Ok(900)
+        }
+        if subject == "click" {
+            const b = TestScriptFindButton(self.Win().base().Window.AsWidget(), rest)
+            if b.IsNone() {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", "no button " + rest))
+            }
+            values.Must(b).Click()
+            return .Ok(800)
+        }
+        if subject == "spin" {
+            const row = unported(\"452\", "cast from Singularity.Widgets.ActionRow? to Singularity.Widgets.SpinRow?")
+            if row.IsNone() {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", "no spin row " + a.At(1)))
+            }
+            values.Must(row).Spin.SetValue(values.ParseReal(a.At(2)))
+            return .Ok(600)
+        }
+        if subject == "choose" {
+            const row = unported(\"458\", "cast from Singularity.Widgets.ActionRow? to Singularity.Widgets.SelectionRow?")
+            if row.IsNone() {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", "no selection row " + a.At(1)))
+            }
+            values.Must(row).SetCurrentValue(values.Replaced(a.At(2), "_", " "))
+            unported(\"461\", "emission of Singularity.Widgets.SelectionRow.selected")
+            return .Ok(600)
+        }
+        if subject == "scroll" {
+            const row = TestScriptFindRow(self.Win().base().Window.AsWidget(), rest)
+            if row.IsNone() {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", "no row " + rest))
+            }
+            const scrolled = values.Must(values.Must(row).Row.GetAncestor(unported(\"467\", "typeof"))).AsScrolledWindow()
+            var at = values.Must(unported(\"468\", "function Graphene.Point.zero"))
+            var holds = !scrolled.IsNone()
+            if holds {
+                const area = unported(\"469\", "function Graphene.Point.zero")
+                holds = unported(\"469\", "ComputePoint takes only target Widget, x f64, y f64")
+            }
+            if holds {
+                values.Must(scrolled).GetVadjustment().SetValue(at.Y - 12.0)
+            }
+            return .Ok(600)
+        }
+        if subject == "side-page" {
+            const sc = TestScriptSideScroller(self.Win().base().Window.AsWidget())
+            if sc.IsNone() {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", "no side panel"))
+            }
+            const adj = values.Must(sc).GetVadjustment()
+            adj.SetValue(numeric.Min(adj.GetUpper() - adj.GetPageSize(), f64.From(numeric.ParseInt(a.At(1))) * adj.GetPageSize() * 0.9))
+            values.PrintError("script: side panel " + values.Fixed(adj.GetValue(), 0) + " of " + values.Fixed(adj.GetUpper(), 0) + "\n")
+            return .Ok(500)
+        }
+        if subject == "plane-stroke" {
+            const viewValue = self.Win().View3d()
+            const mode = viewValue.PlaneMode()
+            const offset = viewValue.PlaneOffset()
+            viewValue.SetPlaneMode(a.At(1))
+            viewValue.SetPlaneOffset(values.ParseReal(a.At(2)))
+            for i in range(3, a.Size(), 1) {
+                const q = TestScriptPoint(a.At(i))
+                viewValue.EmitPlanePoint(q.X, q.Y, i == 3)
+            }
+            viewValue.EmitPlaneStrokeDone()
+            viewValue.SetPlaneMode(strings.Copy(mode))
+            viewValue.SetPlaneOffset(offset)
+            return .Ok(600)
+        }
+        if subject == "close-dialogs" {
+            const others = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { false })
+            for w in unported(\"497\", "call GLib.List.copy on #collections.List<sit.Window>").Items() {
+                if !w.Same(self.Win()) {
+                    others.Add(w)
+                }
+            }
+            for w2 in others.Items() {
+                const cancel = TestScriptFindButton(w2.AsWidget(), i18n.Tr("Cancel"))
+                if !cancel.IsNone() {
+                    values.Must(cancel).Click()
+                } else {
+                    w2.Close()
+                }
+            }
+            return .Ok(900)
+        }
+        if subject == "quit" {
+            self.Win().Project().SetModified(false)
+            values.Must(self.Win().base().Window.GetApplication()).Quit()
+            return .Ok(100)
+        }
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", "unknown command"))
+    }
+}
+
+fn NoTestScript() TestScript { TestScript { cell = cells.NullCell<testScriptData>() } }
+
+fn testScriptFields() testScriptData {
+
+    testScriptData {
+        win = NoAtelierWindow()
+        lines = cells.NullList<String>()
+        index = 0
+    }
+}
+
+fn freshTestScript() TestScript {
+
+    TestScript { cell = cells.NewCell(testScriptFields()) }
+}
+
+fn NewTestScript() TestScript {
+    const made = freshTestScript()
+    made
+}
+
+@threadlocal
+var testScriptStartedKept bool = false
+
+fn TestScriptStarted() bool { testScriptStartedKept.With(fn(value bool) bool { value }) }
+
+fn SetTestScriptStarted(fresh bool) void {
+    testScriptStartedKept.Edit(fn(&value bool) void capture(fresh) { value = fresh })
+}
+
+fn TestScriptMaybeRun(win AtelierWindow) void {
+    const path = values.EnvironmentText("SINGULARITY_ATELIER_TEST_SCRIPT")
+    if path.IsNone() || TestScriptStarted() return
+    SetTestScriptStarted(true)
+    var text Option<String> = .None
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = values.ReadFile(cells.OrEmpty(path)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        text = .Some(got.Text())
+        break
+    }
+    match failure {
+        Some(e): {
+            values.PrintError("script: " + e.Message + "\n")
+            return
+        }
+        None: {}
+    }
+    const s = NewTestScript()
+    s.SetWin(win.Clone())
+    s.SetLines(cells.Split(cells.OrEmpty(text), "\n", 0))
+    unported(\"25\", "call GLib.Object.ref on x")
+    const s2 = s.Clone()
+    discard sit.AddTimeout(0, 900, fn() bool capture($s2) {
+        s2.Step()
+        return false
+    })
+}
+
+fn TestScriptFindButton(w sit.WidgetRef, label String) Option<sit.Button> {
+    if !w.AsButton().IsNone() && w.IsVisible() && (values.Must(w.AsButton()).GetLabel() == label || cells.IsText(TestScriptFaceText(values.Must(w.AsButton()).GetChild()), label)) return w.AsButton()
+    var c = w.GetFirstChild()
+    while !c.IsNone() {
+        const r = TestScriptFindButton(values.Must(c), label)
+        if !r.IsNone() return r
+        c = values.Must(c).GetNextSibling()
+    }
+    return .None
+}
+
+fn TestScriptFaceText(w Option<sit.WidgetRef>) Option<String> {
+    if w.IsNone() return .None
+    if !values.Must(w).AsLabel().IsNone() return .Some(values.Must(values.Must(w).AsLabel()).GetLabel())
+    var c = values.Must(w).GetFirstChild()
+    while !c.IsNone() {
+        const t = TestScriptFaceText(c)
+        if !t.IsNone() && !cells.IsText(t, "") return t
+        c = values.Must(c).GetNextSibling()
+    }
+    return .None
+}
+
+fn TestScriptFindRow(w sit.WidgetRef, title String) Option<sinty.ActionRow> {
+    if unported(\"73\", "type test Singularity.Widgets.ActionRow") && unported(\"73\", "cast from Sit.Widget to Singularity.Widgets.ActionRow").Title() == title && w.GetMapped() return .Some(unported(\"73\", "cast from Sit.Widget to Singularity.Widgets.ActionRow"))
+    var c = w.GetFirstChild()
+    while !c.IsNone() {
+        const r = TestScriptFindRow(values.Must(c), title)
+        if !r.IsNone() return r
+        c = values.Must(c).GetNextSibling()
+    }
+    return .None
+}
+
+fn TestScriptSideScroller(w sit.WidgetRef) Option<sit.ScrolledWindow> {
+    var best Option<sit.ScrolledWindow> = .None
+    if !w.AsScrolledWindow().IsNone() && w.GetMapped() && w.GetWidth() <= 420 {
+        best = w.AsScrolledWindow()
+    }
+    var c = w.GetFirstChild()
+    while !c.IsNone() {
+        const r = TestScriptSideScroller(values.Must(c))
+        if !r.IsNone() && (best.IsNone() || values.Must(r).GetVadjustment().GetUpper() - values.Must(r).GetVadjustment().GetPageSize() > values.Must(best).GetVadjustment().GetUpper() - values.Must(best).GetVadjustment().GetPageSize()) {
+            best = r
+        }
+        c = values.Must(c).GetNextSibling()
+    }
+    return best
+}
+
+fn TestScriptPoint(s String) shapes.Point {
+    const v = cells.Split(s, ",", 0)
+    return shapes.NewPoint(values.ParseReal(v.At(0)), values.ParseReal(v.At(1) if v.Size() > 1 else "0"))
+}

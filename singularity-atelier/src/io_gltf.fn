@@ -1,0 +1,651 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.jsondoc
+import sinty.numeric
+import sinty.platform
+import sinty.samples
+import sinty.values
+import std.format
+import std.text as strings
+
+struct gltfData {
+    made bool
+}
+
+struct Gltf implements cells.Handle<Gltf> {
+    cell cells.Cell<gltfData>
+
+    fn Clone(self) Gltf { Gltf { cell = self.cell.Clone() } }
+
+    fn Same(self, other Gltf) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoGltf() Gltf { Gltf { cell = cells.NullCell<gltfData>() } }
+
+fn gltfFields() gltfData {
+
+    gltfData {
+        made = true
+    }
+}
+
+fn freshGltf() Gltf {
+
+    Gltf { cell = cells.NewCell(gltfFields()) }
+}
+
+fn NewGltf() Gltf {
+    const made = freshGltf()
+    made
+}
+
+fn GltfGlbMagic() u32 { 0x46546C67 }
+
+fn GltfChunkJson() u32 { 0x4E4F534A }
+
+fn GltfChunkBin() u32 { 0x004E4942 }
+
+fn GltfPutF32(b values.Octets, v f64) void {
+    const f = values.Single(v)
+    var bits u32 = 0
+    bits = numeric.SingleBits(f)
+    GltfPutU32(b, bits)
+}
+
+fn GltfPutU32(b values.Octets, v u32) void {
+    const d = values.OctetsOfInts([i32.From(values.ByteOfU32(v)), i32.From(values.ByteOfU32(v >> 8)), i32.From(values.ByteOfU32(v >> 16)), i32.From(values.ByteOfU32(v >> 24))])
+    b.AddAll(d)
+}
+
+fn GltfPad(b values.Octets, withValue u8) void {
+    while b.Size() % 4 != 0 {
+        const d = values.OctetsOfInts([i32.From(withValue)])
+        b.AddAll(d)
+    }
+}
+
+fn GltfAddView(jb jsondoc.Builder, bin values.Octets, start i32, length i32, target i32, &views i32) i32 {
+    jb.BeginObject()
+    jb.SetMemberName("buffer")
+    jb.AddIntValue(0)
+    jb.SetMemberName("byteOffset")
+    jb.AddIntValue(i64.From(start))
+    jb.SetMemberName("byteLength")
+    jb.AddIntValue(i64.From(length))
+    if target > 0 {
+        jb.SetMemberName("target")
+        jb.AddIntValue(i64.From(target))
+    }
+    jb.EndObject()
+    const before = views
+    views += 1
+    return before
+}
+
+fn GltfWrite(meshes cells.List<Mesh>, binary bool, scale f64) values.Octets {
+    const bin = values.NewOctets(0)
+    const views = jsondoc.NewBuilder()
+    const accessors = jsondoc.NewBuilder()
+    const meshJson = jsondoc.NewBuilder()
+    const materials = jsondoc.NewBuilder()
+    const nodes = jsondoc.NewBuilder()
+    views.BeginArray()
+    accessors.BeginArray()
+    meshJson.BeginArray()
+    materials.BeginArray()
+    nodes.BeginArray()
+    var viewCount = 0
+    var accCount = 0
+    var index = 0
+    for m in meshes.Items() {
+        if m.Vertices().Size() == 0 || m.Triangles().Size() == 0 continue
+        if m.Normals().Size() != m.Vertices().Size() {
+            m.ComputeNormals()
+        }
+        var start = bin.Size()
+        var minx = numeric.Infinity()
+        var miny = numeric.Infinity()
+        var minz = numeric.Infinity()
+        var maxx = -numeric.Infinity()
+        var maxy = -numeric.Infinity()
+        var maxz = -numeric.Infinity()
+        for v in m.Vertices().Items() {
+            GltfPutF32(bin, v.X * scale)
+            GltfPutF32(bin, v.Y * scale)
+            GltfPutF32(bin, v.Z * scale)
+            minx = numeric.Min(minx, values.Single(v.X * scale))
+            miny = numeric.Min(miny, values.Single(v.Y * scale))
+            minz = numeric.Min(minz, values.Single(v.Z * scale))
+            maxx = numeric.Max(maxx, values.Single(v.X * scale))
+            maxy = numeric.Max(maxy, values.Single(v.Y * scale))
+            maxz = numeric.Max(maxz, values.Single(v.Z * scale))
+        }
+        const posView = GltfAddView(views, bin, start, bin.Size() - start, 34962, &viewCount)
+        start = bin.Size()
+        for n in m.Normals().Items() {
+            GltfPutF32(bin, n.X)
+            GltfPutF32(bin, n.Y)
+            GltfPutF32(bin, n.Z)
+        }
+        const nrmView = GltfAddView(views, bin, start, bin.Size() - start, 34962, &viewCount)
+        var uvView = -1
+        if m.Uvs().Size() == m.Vertices().Size() * 2 {
+            start = bin.Size()
+            for u in m.Uvs().Items() {
+                GltfPutF32(bin, u)
+            }
+            uvView = GltfAddView(views, bin, start, bin.Size() - start, 34962, &viewCount)
+        }
+        start = bin.Size()
+        for i in m.Triangles().Items() {
+            GltfPutU32(bin, values.UintOfI32(i))
+        }
+        const idxView = GltfAddView(views, bin, start, bin.Size() - start, 34963, &viewCount)
+        const before = accCount
+        accCount += 1
+        const posAcc = before
+        accessors.BeginObject()
+        accessors.SetMemberName("bufferView")
+        accessors.AddIntValue(i64.From(posView))
+        accessors.SetMemberName("componentType")
+        accessors.AddIntValue(5126)
+        accessors.SetMemberName("count")
+        accessors.AddIntValue(i64.From(m.Vertices().Size()))
+        accessors.SetMemberName("type")
+        accessors.AddStringValue("VEC3")
+        accessors.SetMemberName("min")
+        accessors.BeginArray()
+        accessors.AddDoubleValue(minx)
+        accessors.AddDoubleValue(miny)
+        accessors.AddDoubleValue(minz)
+        accessors.EndArray()
+        accessors.SetMemberName("max")
+        accessors.BeginArray()
+        accessors.AddDoubleValue(maxx)
+        accessors.AddDoubleValue(maxy)
+        accessors.AddDoubleValue(maxz)
+        accessors.EndArray()
+        accessors.EndObject()
+        const before2 = accCount
+        accCount += 1
+        const nrmAcc = before2
+        accessors.BeginObject()
+        accessors.SetMemberName("bufferView")
+        accessors.AddIntValue(i64.From(nrmView))
+        accessors.SetMemberName("componentType")
+        accessors.AddIntValue(5126)
+        accessors.SetMemberName("count")
+        accessors.AddIntValue(i64.From(m.Vertices().Size()))
+        accessors.SetMemberName("type")
+        accessors.AddStringValue("VEC3")
+        accessors.EndObject()
+        var uvAcc = -1
+        if uvView >= 0 {
+            const before3 = accCount
+            accCount += 1
+            uvAcc = before3
+            accessors.BeginObject()
+            accessors.SetMemberName("bufferView")
+            accessors.AddIntValue(i64.From(uvView))
+            accessors.SetMemberName("componentType")
+            accessors.AddIntValue(5126)
+            accessors.SetMemberName("count")
+            accessors.AddIntValue(i64.From(m.Vertices().Size()))
+            accessors.SetMemberName("type")
+            accessors.AddStringValue("VEC2")
+            accessors.EndObject()
+        }
+        const before3 = accCount
+        accCount += 1
+        const idxAcc = before3
+        accessors.BeginObject()
+        accessors.SetMemberName("bufferView")
+        accessors.AddIntValue(i64.From(idxView))
+        accessors.SetMemberName("componentType")
+        accessors.AddIntValue(5125)
+        accessors.SetMemberName("count")
+        accessors.AddIntValue(i64.From(m.Triangles().Size()))
+        accessors.SetMemberName("type")
+        accessors.AddStringValue("SCALAR")
+        accessors.EndObject()
+        materials.BeginObject()
+        materials.SetMemberName("name")
+        materials.AddStringValue(m.Material() if m.Material() != "" else "material" + format.I32(index))
+        materials.SetMemberName("doubleSided")
+        materials.AddBooleanValue(m.DoubleSided())
+        materials.SetMemberName("pbrMetallicRoughness")
+        materials.BeginObject()
+        materials.SetMemberName("baseColorFactor")
+        materials.BeginArray()
+        materials.AddDoubleValue(m.Color().R)
+        materials.AddDoubleValue(m.Color().G)
+        materials.AddDoubleValue(m.Color().B)
+        materials.AddDoubleValue(m.Color().A)
+        materials.EndArray()
+        materials.SetMemberName("metallicFactor")
+        materials.AddDoubleValue(m.Metallic())
+        materials.SetMemberName("roughnessFactor")
+        materials.AddDoubleValue(m.Roughness())
+        materials.EndObject()
+        materials.EndObject()
+        meshJson.BeginObject()
+        meshJson.SetMemberName("name")
+        meshJson.AddStringValue(m.Name() if m.Name() != "" else "mesh" + format.I32(index))
+        meshJson.SetMemberName("primitives")
+        meshJson.BeginArray()
+        meshJson.BeginObject()
+        meshJson.SetMemberName("attributes")
+        meshJson.BeginObject()
+        meshJson.SetMemberName("POSITION")
+        meshJson.AddIntValue(i64.From(posAcc))
+        meshJson.SetMemberName("NORMAL")
+        meshJson.AddIntValue(i64.From(nrmAcc))
+        if uvAcc >= 0 {
+            meshJson.SetMemberName("TEXCOORD_0")
+            meshJson.AddIntValue(i64.From(uvAcc))
+        }
+        meshJson.EndObject()
+        meshJson.SetMemberName("indices")
+        meshJson.AddIntValue(i64.From(idxAcc))
+        meshJson.SetMemberName("material")
+        meshJson.AddIntValue(i64.From(index))
+        meshJson.SetMemberName("mode")
+        meshJson.AddIntValue(4)
+        meshJson.EndObject()
+        meshJson.EndArray()
+        meshJson.EndObject()
+        nodes.BeginObject()
+        nodes.SetMemberName("name")
+        nodes.AddStringValue(m.Name() if m.Name() != "" else "mesh" + format.I32(index))
+        nodes.SetMemberName("mesh")
+        nodes.AddIntValue(i64.From(index))
+        nodes.EndObject()
+        index += 1
+    }
+    views.EndArray()
+    accessors.EndArray()
+    meshJson.EndArray()
+    materials.EndArray()
+    nodes.EndArray()
+    const root = jsondoc.NewObject()
+    const asset = jsondoc.NewObject()
+    asset.SetStringMember("version", "2.0")
+    asset.SetStringMember("generator", "Singularity Atelier")
+    root.SetObjectMember("asset", asset)
+    root.SetIntMember("scene", 0)
+    const scenes = jsondoc.NewArray()
+    const sceneValue = jsondoc.NewObject()
+    const sceneNodes = jsondoc.NewArray()
+    for i in range(0, index, 1) {
+        sceneNodes.AddIntElement(i64.From(i))
+    }
+    sceneValue.SetArrayMember("nodes", sceneNodes)
+    scenes.AddObjectElement(sceneValue)
+    root.SetArrayMember("scenes", scenes)
+    root.SetMember("nodes", nodes.GetRoot())
+    root.SetMember("meshes", meshJson.GetRoot())
+    root.SetMember("materials", materials.GetRoot())
+    root.SetMember("accessors", accessors.GetRoot())
+    root.SetMember("bufferViews", views.GetRoot())
+    GltfPad(bin, 0)
+    const buffers = jsondoc.NewArray()
+    const buf = jsondoc.NewObject()
+    buf.SetIntMember("byteLength", i64.From(bin.Size()))
+    if !binary {
+        buf.SetStringMember("uri", "data:application/octet-stream;base64," + values.EncodeBase64(bin))
+    }
+    buffers.AddObjectElement(buf)
+    root.SetArrayMember("buffers", buffers)
+    const gen = jsondoc.NewGenerator()
+    const rn = jsondoc.NewNode(jsondoc.NodeType.Object)
+    rn.SetObject(root)
+    gen.SetRoot(rn)
+    gen.SetPretty(!binary)
+    const jsonValue = gen.ToData()
+    if !binary return values.OctetsOfText(jsonValue)
+    const jbytes = values.NewOctets(0)
+    jbytes.AddAll(values.OctetsOfText(jsonValue))
+    GltfPad(jbytes, 0x20)
+    const outBytes = values.NewOctets(0)
+    GltfPutU32(outBytes, GltfGlbMagic())
+    GltfPutU32(outBytes, 2)
+    GltfPutU32(outBytes, values.UintOfI32(12 + 8 + jbytes.Size() + 8 + bin.Size()))
+    GltfPutU32(outBytes, values.UintOfI32(jbytes.Size()))
+    GltfPutU32(outBytes, GltfChunkJson())
+    outBytes.AddAll(jbytes)
+    GltfPutU32(outBytes, values.UintOfI32(bin.Size()))
+    GltfPutU32(outBytes, GltfChunkBin())
+    outBytes.AddAll(bin)
+    return outBytes.Copy()
+}
+
+fn GltfSave(path String, meshes cells.List<Mesh>) Result<bool, values.Fault> {
+    const glb = strings.EndsWith(values.Down(path), ".glb")
+    const done = values.WriteFile(path, GltfWrite(meshes, glb, 0.001)) else fault { return .Err(fault) }
+    discard done
+    .Ok(true)
+}
+
+fn GltfLoad(path String) Result<cells.List<Mesh>, values.Fault> {
+    var data = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    data = got.Clone()
+    const got2 = GltfParse(data, .Some(values.DirectoryName(path)), 1000.0) else fault { return .Err(fault) }
+    return .Ok(got2.Clone())
+}
+
+fn GltfU32(d values.Octets, p i32) u32 {
+    if p < 0 || i64.From(p) + 4 > i64.From(d.Size()) return 0
+    return ((u32.From(d.At(p)) | (u32.From(d.At(p + 1)) << 8)) | (u32.From(d.At(p + 2)) << 16)) | (u32.From(d.At(p + 3)) << 24)
+}
+
+fn GltfParse(data values.Octets, baseDir Option<String>, scale f64) Result<cells.List<Mesh>, values.Fault> {
+    var jsonText Option<String> = .None
+    var glbBin = values.NoOctets()
+    if data.Size() >= 12 && GltfU32(data, 0) == GltfGlbMagic() {
+        const total = GltfU32(data, 8)
+        if total > values.UintOfI32(data.Size()) {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("The GLB file is truncated")))
+        }
+        var pos = 12
+        jsonText = .Some("")
+        while i64.From(pos) + 8 <= i64.From(total) {
+            const len = GltfU32(data, pos)
+            const typeValue = GltfU32(data, pos + 4)
+            const start = pos + 8
+            if i64.From(start) + i64.From(len) > i64.From(total) {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad GLB chunk")))
+            }
+            if typeValue == GltfChunkJson() {
+                const sb = cells.NewWriter()
+                sb.Append(cells.Substring(values.TextFrom(data, start), 0, values.IntOfI64(i64.From(len))))
+                jsonText = .Some(sb.Text())
+            } else {
+                if typeValue == GltfChunkBin() {
+                    glbBin = data.Slice(start, values.IntOfU32(values.AddU32(values.UintOfI32(start), len)))
+                }
+            }
+            pos = start + values.IntOfU32(len)
+        }
+    } else {
+        const sb = cells.NewWriter()
+        for b in data.Items() {
+            sb.Append(values.ByteText(b))
+        }
+        jsonText = .Some(sb.Text())
+    }
+    const parser = jsondoc.NewParser()
+    const got = parser.LoadFromData(cells.OrEmpty(jsonText)) else fault { return .Err(fault) }
+    const root = parser.GetRoot().GetObject()
+    const buffers = cells.Handles<values.Octets>()
+    if root.HasMember("buffers") {
+        for bn in root.GetArrayMember("buffers").GetElements().Items() {
+            const bo = bn.GetObject()
+            if bo.HasMember("uri") {
+                const uri = bo.GetStringMember("uri")
+                if strings.StartsWith(uri, "data:") {
+                    const comma = cells.IndexOf(uri, ",", 0)
+                    buffers.Add(values.DecodeBase64(cells.Substring(uri, comma + 1, -1)))
+                } else {
+                    var ext = values.NoOctets()
+                    const got2 = values.ReadFile(values.JoinPath([cells.Or(baseDir, "."), cells.OrEmpty(values.EitherText(platform.UriUnescape(uri, ""), .Some(strings.Copy(uri))))])) else fault { return .Err(fault) }
+                    ext = got2.Clone()
+                    buffers.Add(ext.Copy())
+                }
+            } else {
+                if !glbBin.IsNull() {
+                    buffers.Add(glbBin.Copy())
+                } else {
+                    return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("A buffer has no data")))
+                }
+            }
+        }
+    }
+    const views = root.GetArrayMember("bufferViews") if root.HasMember("bufferViews") else jsondoc.NewArray()
+    const accs = root.GetArrayMember("accessors") if root.HasMember("accessors") else jsondoc.NewArray()
+    const mats = root.GetArrayMember("materials") if root.HasMember("materials") else jsondoc.NewArray()
+    const result = cells.Handles<Mesh>()
+    if !root.HasMember("meshes") return .Ok(result)
+    const nodeScale = cells.IntMap<jsondoc.Object>(fn(value jsondoc.Object) jsondoc.Object { value.Clone() })
+    if root.HasMember("nodes") {
+        const nl = root.GetArrayMember("nodes")
+        var i = 0
+        while values.UintOfI32(i) < nl.GetLength() {
+            const no = nl.GetObjectElement(values.UintOfI32(i))
+            if no.HasMember("mesh") {
+                nodeScale.Set(values.IntOfI64(no.GetIntMember("mesh")), no.Clone())
+            }
+            i += 1
+        }
+    }
+    const ml = root.GetArrayMember("meshes")
+    var mi = 0
+    while values.UintOfI32(mi) < ml.GetLength() {
+        const mo = ml.GetObjectElement(values.UintOfI32(mi))
+        for pn in mo.GetArrayMember("primitives").GetElements().Items() {
+            const po = pn.GetObject()
+            if po.HasMember("mode") && po.GetIntMember("mode") != 4 continue
+            const attrs = po.GetObjectMember("attributes")
+            const m = NewMesh()
+            m.SetName(mo.GetStringMember("name") if mo.HasMember("name") else "mesh" + format.I32(mi))
+            const got2 = GltfReadFloats(accs, views, buffers, values.IntOfI64(attrs.GetIntMember("POSITION")), 3) else fault { return .Err(fault) }
+            const pos = got2.Clone()
+            var i = 0
+            while i + 2 < pos.Size() {
+                m.Vertices().Add(NewVec3(pos.At(i) * scale, pos.At(i + 1) * scale, pos.At(i + 2) * scale))
+                i += 3
+            }
+            if attrs.HasMember("NORMAL") {
+                const got3 = GltfReadFloats(accs, views, buffers, values.IntOfI64(attrs.GetIntMember("NORMAL")), 3) else fault { return .Err(fault) }
+                const nrm = got3.Clone()
+                var i2 = 0
+                while i2 + 2 < nrm.Size() {
+                    m.Normals().Add(NewVec3(nrm.At(i2), nrm.At(i2 + 1), nrm.At(i2 + 2)))
+                    i2 += 3
+                }
+            }
+            if attrs.HasMember("TEXCOORD_0") {
+                const got3 = GltfReadFloats(accs, views, buffers, values.IntOfI64(attrs.GetIntMember("TEXCOORD_0")), 2) else fault { return .Err(fault) }
+                const uv = got3.Clone()
+                for u in uv.Items() {
+                    m.Uvs().Add(u)
+                }
+            }
+            if po.HasMember("indices") {
+                const got3 = GltfReadInts(accs, views, buffers, values.IntOfI64(po.GetIntMember("indices"))) else fault { return .Err(fault) }
+                for i2 in got3.Items() {
+                    m.Triangles().Add(i2)
+                }
+            } else {
+                for i2 in range(0, m.Vertices().Size(), 1) {
+                    m.Triangles().Add(i2)
+                }
+            }
+            if po.HasMember("material") && po.GetIntMember("material") < i64.From(mats.GetLength()) {
+                const mat = mats.GetObjectElement(values.UintOfI64(po.GetIntMember("material")))
+                if mat.HasMember("name") {
+                    m.SetMaterial(mat.GetStringMember("name"))
+                }
+                if mat.HasMember("doubleSided") {
+                    m.SetDoubleSided(mat.GetBooleanMember("doubleSided"))
+                }
+                if mat.HasMember("pbrMetallicRoughness") {
+                    const pbr = mat.GetObjectMember("pbrMetallicRoughness")
+                    if pbr.HasMember("baseColorFactor") {
+                        const c = pbr.GetArrayMember("baseColorFactor")
+                        m.SetColor(NewRgba(c.GetDoubleElement(0), c.GetDoubleElement(1), c.GetDoubleElement(2), c.GetDoubleElement(3) if c.GetLength() > 3 else 1.0))
+                    }
+                    if pbr.HasMember("metallicFactor") {
+                        m.SetMetallic(pbr.GetDoubleMember("metallicFactor"))
+                    }
+                    if pbr.HasMember("roughnessFactor") {
+                        m.SetRoughness(pbr.GetDoubleMember("roughnessFactor"))
+                    }
+                }
+            }
+            if nodeScale.Has(mi) {
+                GltfApplyNode(m, values.ValueOr<jsondoc.Object>(nodeScale.Get(mi), jsondoc.NoObject()))
+            }
+            if m.Normals().Size() != m.Vertices().Size() {
+                m.ComputeNormals()
+            }
+            result.Add(m.Clone())
+        }
+        mi += 1
+    }
+    return .Ok(result)
+}
+
+fn GltfApplyNode(m Mesh, node jsondoc.Object) void {
+    var sx = 1.0
+    var sy = 1.0
+    var sz = 1.0
+    var tx = 0.0
+    var ty = 0.0
+    var tz = 0.0
+    var qx = 0.0
+    var qy = 0.0
+    var qz = 0.0
+    var qw = 1.0
+    if node.HasMember("scale") {
+        const a = node.GetArrayMember("scale")
+        sx = a.GetDoubleElement(0)
+        sy = a.GetDoubleElement(1)
+        sz = a.GetDoubleElement(2)
+    }
+    if node.HasMember("translation") {
+        const a = node.GetArrayMember("translation")
+        tx = a.GetDoubleElement(0) * 1000.0
+        ty = a.GetDoubleElement(1) * 1000.0
+        tz = a.GetDoubleElement(2) * 1000.0
+    }
+    if node.HasMember("rotation") {
+        const a = node.GetArrayMember("rotation")
+        qx = a.GetDoubleElement(0)
+        qy = a.GetDoubleElement(1)
+        qz = a.GetDoubleElement(2)
+        qw = a.GetDoubleElement(3)
+    }
+    if sx == 1.0 && sy == 1.0 && sz == 1.0 && tx == 0.0 && ty == 0.0 && tz == 0.0 && qw == 1.0 return
+    var i = 0
+    while i < m.Vertices().Size() {
+        var v Option<Vec3> = .Some(m.Vertices().At(i))
+        v = .Some(NewVec3(valueVec3(v).X * sx, valueVec3(v).Y * sy, valueVec3(v).Z * sz))
+        v = .Some(GltfRotate(valueVec3(v), qx, qy, qz, qw))
+        m.Vertices().Set(i, .Some(NewVec3(valueVec3(v).X + tx, valueVec3(v).Y + ty, valueVec3(v).Z + tz)))
+        i += 1
+    }
+    var i2 = 0
+    while i2 < m.Normals().Size() {
+        m.Normals().Set(i2, .Some(GltfRotate(m.Normals().At(i2), qx, qy, qz, qw)))
+        i2 += 1
+    }
+}
+
+fn GltfRotate(v Vec3, x f64, y f64, z f64, w f64) Vec3 {
+    const q = NewVec3(x, y, z)
+    const t = q.Cross(v).Scale(2.0)
+    return v.Add(t.Scale(w)).Add(q.Cross(t))
+}
+
+fn GltfViewData(views jsondoc.Array, buffers cells.List<values.Octets>, viewValue i32, &stride i32) Result<values.Octets, values.Fault> {
+    stride = 0
+    if viewValue < 0 || values.UintOfI32(viewValue) >= views.GetLength() {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF buffer view")))
+    }
+    const vo = views.GetObjectElement(values.UintOfI32(viewValue))
+    const buffer = vo.GetIntMember("buffer")
+    const off = vo.GetIntMember("byteOffset") if vo.HasMember("byteOffset") else 0
+    const len = vo.GetIntMember("byteLength")
+    const st = vo.GetIntMember("byteStride") if vo.HasMember("byteStride") else 0
+    if buffer < 0 || buffer >= i64.From(buffers.Size()) {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF buffer view")))
+    }
+    const all = buffers.At(values.IntOfI64(buffer))
+    if off < 0 || len < 0 || off + len > i64.From(all.Size()) || st < 0 || st > 252 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF buffer view")))
+    }
+    stride = values.IntOfI64(st)
+    return .Ok(all.Slice(values.IntOfI64(off), values.IntOfI64(off + len)))
+}
+
+fn GltfAccessor(accs jsondoc.Array, acc i32, &count i32) Result<jsondoc.Object, values.Fault> {
+    if acc < 0 || values.UintOfI32(acc) >= accs.GetLength() {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF accessor")))
+    }
+    const ao = accs.GetObjectElement(values.UintOfI32(acc))
+    const c = ao.GetIntMember("count")
+    if c < 0 || c > i64.From(1 << 26) {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF accessor")))
+    }
+    count = values.IntOfI64(c)
+    return .Ok(ao)
+}
+
+fn GltfReadFloats(accs jsondoc.Array, views jsondoc.Array, buffers cells.List<values.Octets>, acc i32, comps i32) Result<samples.Doubles, values.Fault> {
+    var count = 0
+    const got = GltfAccessor(accs, acc, &count) else fault { return .Err(fault) }
+    const ao = got.Clone()
+    if ao.GetIntMember("componentType") != 5126 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.UNSUPPORTED", i18n.Tr("Only float vertex data is supported")))
+    }
+    var stride = 0
+    const got2 = GltfViewData(views, buffers, values.IntOfI64(ao.GetIntMember("bufferView")), &stride) else fault { return .Err(fault) }
+    const d = got2.Clone()
+    const off = values.IntOfI64(ao.GetIntMember("byteOffset")) if ao.HasMember("byteOffset") else 0
+    if stride == 0 {
+        stride = comps * 4
+    }
+    if off < 0 || count > 0 && i64.From(off) + i64.From(count - 1) * i64.From(stride) + i64.From(comps * 4) > i64.From(d.Size()) {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF accessor")))
+    }
+    const r = samples.NewDoubles(count * comps)
+    for i in range(0, count, 1) {
+        for c in range(0, comps, 1) {
+            const p = off + i * stride + c * 4
+            const bits = GltfU32(d, p)
+            var f = 0.0
+            f = numeric.SingleOfBits(bits)
+            r.Set(i * comps + c, f)
+        }
+    }
+    return .Ok(r.Copy())
+}
+
+fn GltfReadInts(accs jsondoc.Array, views jsondoc.Array, buffers cells.List<values.Octets>, acc i32) Result<cells.List<i32>, values.Fault> {
+    var count = 0
+    const got = GltfAccessor(accs, acc, &count) else fault { return .Err(fault) }
+    const ao = got.Clone()
+    const typeValue = values.IntOfI64(ao.GetIntMember("componentType"))
+    var stride = 0
+    const got2 = GltfViewData(views, buffers, values.IntOfI64(ao.GetIntMember("bufferView")), &stride) else fault { return .Err(fault) }
+    const d = got2.Clone()
+    const off = values.IntOfI64(ao.GetIntMember("byteOffset")) if ao.HasMember("byteOffset") else 0
+    const size = 4 if typeValue == 5125 else (2 if typeValue == 5123 else 1)
+    if stride == 0 {
+        stride = size
+    }
+    if off < 0 || count > 0 && i64.From(off) + i64.From(count - 1) * i64.From(stride) + i64.From(size) > i64.From(d.Size()) {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.Tr("Bad glTF accessor")))
+    }
+    const r = values.IntsFilled(count, 0)
+    for i in range(0, count, 1) {
+        const p = off + i * stride
+        if size == 4 {
+            r.Set(i, values.IntOfU32(GltfU32(d, p)))
+        } else {
+            if size == 2 {
+                r.Set(i, i32.From(d.At(p)) | (i32.From(d.At(p + 1)) << 8))
+            } else {
+                r.Set(i, i32.From(d.At(p)))
+            }
+        }
+    }
+    return .Ok(r.Copy())
+}

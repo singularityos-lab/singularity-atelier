@@ -1,0 +1,630 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.samples
+import sinty.values
+import std.text as strings
+
+enum Continuity {
+    None
+    G0
+    G1
+    G2
+}
+
+methods Continuity {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            G0: 1
+            G1: 2
+            G2: 3
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            G0: {
+                return i18n.Tr("Touching (G0)")
+            }
+            G1: {
+                return i18n.Tr("Tangent (G1)")
+            }
+            G2: {
+                return i18n.Tr("Curvature Continuous (G2)")
+            }
+            _: {
+                return i18n.Tr("Not Connected")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ContinuityOf(value i32) Continuity {
+    if value == 1 return Continuity.G0
+    if value == 2 return Continuity.G1
+    if value == 3 return Continuity.G2
+    Continuity.None
+}
+
+struct nurbsCurveData {
+    degree i32
+    ctrl cells.List<Vec3>
+    weights cells.List<f64>
+    knots samples.Doubles
+}
+
+struct NurbsCurve implements cells.Handle<NurbsCurve> {
+    cell cells.Cell<nurbsCurveData>
+
+    fn Clone(self) NurbsCurve { NurbsCurve { cell = self.cell.Clone() } }
+
+    fn Same(self, other NurbsCurve) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Degree(self) i32 { cells.Read(self.cell, fn(data nurbsCurveData) i32 { data.degree }) }
+
+    fn SetDegree(self, value i32) void { self.cell.Edit(fn(&data nurbsCurveData) void capture(value) { data.degree = value }) }
+
+    fn Ctrl(self) cells.List<Vec3> { cells.Read(self.cell, fn(data nurbsCurveData) cells.List<Vec3> { data.ctrl.Clone() }) }
+
+    fn SetCtrl(self, value cells.List<Vec3>) void { self.cell.Edit(fn(&data nurbsCurveData) void capture(value) { data.ctrl = value.Clone() }) }
+
+    fn Weights(self) cells.List<f64> { cells.Read(self.cell, fn(data nurbsCurveData) cells.List<f64> { data.weights.Clone() }) }
+
+    fn SetWeights(self, value cells.List<f64>) void { self.cell.Edit(fn(&data nurbsCurveData) void capture(value) { data.weights = value.Clone() }) }
+
+    fn Knots(self) samples.Doubles { cells.Read(self.cell, fn(data nurbsCurveData) samples.Doubles { data.knots.Clone() }) }
+
+    fn SetKnots(self, value samples.Doubles) void { self.cell.Edit(fn(&data nurbsCurveData) void capture(value) { data.knots = value.Clone() }) }
+
+    fn ClampUniform(self) void {
+        const n = self.Ctrl().Size()
+        const m = n + self.Degree() + 1
+        self.SetKnots(samples.NewDoubles(m))
+        for i in range(0, m, 1) {
+            if i <= self.Degree() {
+                self.Knots().Set(i, 0.0)
+            } else {
+                if i >= n {
+                    self.Knots().Set(i, 1.0)
+                } else {
+                    self.Knots().Set(i, f64.From(i - self.Degree()) / f64.From(n - self.Degree()))
+                }
+            }
+        }
+    }
+
+    fn Span(self, t f64) i32 {
+        const n = self.Ctrl().Size() - 1
+        if t >= self.Knots().At(n + 1) return n
+        if t <= self.Knots().At(self.Degree()) return self.Degree()
+        var lo = self.Degree()
+        var hi = n + 1
+        var mid = (lo + hi) / 2
+        while t < self.Knots().At(mid) || t >= self.Knots().At(mid + 1) {
+            if t < self.Knots().At(mid) {
+                hi = mid
+            } else {
+                lo = mid
+            }
+            mid = (lo + hi) / 2
+        }
+        return mid
+    }
+
+    fn Eval(self, t f64) Vec3 {
+        var t2 = t
+        t2 = numeric.Clamp(t2, 0.0, 1.0)
+        const k = self.Span(t2)
+        const d = values.NewGrid<f64>(samples.NewDoubles(0), self.Degree() + 1, 4, 0.0)
+        var j = 0
+        while j <= self.Degree() {
+            const i = k - self.Degree() + j
+            const p Option<Vec3> = .Some(self.Ctrl().At(i))
+            const w = self.Weights().At(i)
+            d.Set(j, 0, valueVec3(p).X * w)
+            d.Set(j, 1, valueVec3(p).Y * w)
+            d.Set(j, 2, valueVec3(p).Z * w)
+            d.Set(j, 3, w)
+            j += 1
+        }
+        var r = 1
+        while r <= self.Degree() {
+            for j2 in range(self.Degree(), r - 1, -1) {
+                const i = k - self.Degree() + j2
+                const den = self.Knots().At(i + self.Degree() - r + 1) - self.Knots().At(i)
+                const a = 0.0 if numeric.Abs(den) < 1e-12 else (t2 - self.Knots().At(i)) / den
+                for c in range(0, 4, 1) {
+                    d.Set(j2, c, (1.0 - a) * d.At(j2 - 1, c) + a * d.At(j2, c))
+                }
+            }
+            r += 1
+        }
+        const wt = d.At(self.Degree(), 3)
+        return NewVec3(d.At(self.Degree(), 0) / wt, d.At(self.Degree(), 1) / wt, d.At(self.Degree(), 2) / wt)
+    }
+
+    fn Derivative(self, t f64, h f64) Vec3 {
+        const a = numeric.Clamp(t - h, 0.0, 1.0)
+        const b = numeric.Clamp(t + h, 0.0, 1.0)
+        return self.Eval(b).Sub(self.Eval(a)).Scale(1.0 / (b - a))
+    }
+
+    fn Curvature(self, t f64, h f64) f64 {
+        const a = numeric.Clamp(t - h, 0.0, 1.0)
+        const b = numeric.Clamp(t + h, 0.0, 1.0)
+        const m = (a + b) / 2.0
+        const p0 = self.Eval(a)
+        const p1 = self.Eval(m)
+        const p2 = self.Eval(b)
+        const la = p0.Distance(p1)
+        const lb = p1.Distance(p2)
+        const lc = p0.Distance(p2)
+        if la < 1e-12 || lb < 1e-12 || lc < 1e-12 return 0.0
+        const area = p1.Sub(p0).Cross(p2.Sub(p0)).Length() / 2.0
+        return 4.0 * area / (la * lb * lc)
+    }
+
+    fn Sample(self, n i32) cells.List<Vec3> {
+        const r = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        for i in range(0, n + 1, 1) {
+            r.Add(self.Eval(f64.From(i) / f64.From(n)))
+        }
+        return r
+    }
+
+    fn Length(self, n i32) f64 {
+        var l = 0.0
+        var prev = self.Eval(0.0)
+        for i in range(1, n + 1, 1) {
+            const p = self.Eval(f64.From(i) / f64.From(n))
+            l += p.Distance(prev)
+            prev = p
+        }
+        return l
+    }
+
+    fn Comb(self, n i32, scale f64) Mesh {
+        const m = NewMesh()
+        m.SetName("curvature comb")
+        for i in range(0, n + 1, 1) {
+            const t = f64.From(i) / f64.From(n)
+            const p = self.Eval(t)
+            const d = self.Derivative(t, 1e-4).Normalized()
+            const p2 = self.Eval(numeric.Clamp(t + 0.01, 0.0, 1.0))
+            const p0 = self.Eval(numeric.Clamp(t - 0.01, 0.0, 1.0))
+            const bend = p2.Add(p0).Scale(0.5).Sub(p)
+            var nrm = bend.Sub(d.Scale(bend.Dot(d)))
+            if nrm.Length() < 1e-12 {
+                nrm = NewVec3(0.0, 0.0, 0.0)
+            } else {
+                nrm = nrm.Normalized()
+            }
+            const k = self.Curvature(t, 1e-3)
+            m.Vertices().Add(p)
+            m.Vertices().Add(p.Sub(nrm.Scale(k * scale)))
+            m.AddLine(m.Vertices().Size() - 2, m.Vertices().Size() - 1)
+        }
+        return m
+    }
+}
+
+fn NoNurbsCurve() NurbsCurve { NurbsCurve { cell = cells.NullCell<nurbsCurveData>() } }
+
+fn nurbsCurveFields() nurbsCurveData {
+
+    nurbsCurveData {
+        degree = 0
+        ctrl = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        weights = cells.Reals()
+        knots = samples.NewDoubles(0)
+    }
+}
+
+fn freshNurbsCurve() NurbsCurve {
+
+    NurbsCurve { cell = cells.NewCell(nurbsCurveFields()) }
+}
+
+fn NewNurbsCurve(degree i32) NurbsCurve {
+    const made = freshNurbsCurve()
+    made.SetDegree(degree)
+    made
+}
+
+fn NurbsCurveThrough(pts cells.List<Vec3>, degree i32) NurbsCurve {
+    const c = NewNurbsCurve(numeric.MinInt(degree, pts.Size() - 1))
+    for p in pts.Items() {
+        c.Ctrl().Add(p)
+        c.Weights().Add(1.0)
+    }
+    c.ClampUniform()
+    return c
+}
+
+fn NurbsCurveCircle(center Vec3, r f64, u Vec3, v Vec3) NurbsCurve {
+    const c = NewNurbsCurve(2)
+    const w = numeric.Sqrt(0.5)
+    const pts = values.GridOf<f64>(cells.RealsOf([1.0, 0.0, 1.0, 1.0, 0.0, 1.0, -1.0, 1.0, -1.0, 0.0, -1.0, -1.0, 0.0, -1.0, 1.0, -1.0, 1.0, 0.0]), 2)
+    for i in range(0, 9, 1) {
+        c.Ctrl().Add(center.Add(u.Scale(pts.At(i, 0) * r)).Add(v.Scale(pts.At(i, 1) * r)))
+        c.Weights().Add(w if i % 2 == 1 else 1.0)
+    }
+    c.SetKnots(samples.DoublesOf([0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0, 1.0]))
+    return c
+}
+
+struct continuityCheckData {
+    made bool
+}
+
+struct ContinuityCheck implements cells.Handle<ContinuityCheck> {
+    cell cells.Cell<continuityCheckData>
+
+    fn Clone(self) ContinuityCheck { ContinuityCheck { cell = self.cell.Clone() } }
+
+    fn Same(self, other ContinuityCheck) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoContinuityCheck() ContinuityCheck { ContinuityCheck { cell = cells.NullCell<continuityCheckData>() } }
+
+fn continuityCheckFields() continuityCheckData {
+
+    continuityCheckData {
+        made = true
+    }
+}
+
+fn freshContinuityCheck() ContinuityCheck {
+
+    ContinuityCheck { cell = cells.NewCell(continuityCheckFields()) }
+}
+
+fn NewContinuityCheck() ContinuityCheck {
+    const made = freshContinuityCheck()
+    made
+}
+
+fn ContinuityCheckBetween(a NurbsCurve, b NurbsCurve, posTol f64, angTol f64, curvTol f64) Continuity {
+    const pa = a.Eval(1.0)
+    const pb = b.Eval(0.0)
+    if pa.Distance(pb) > posTol return Continuity.None
+    const ta = a.Derivative(1.0, 1e-4).Normalized()
+    const tb = b.Derivative(0.0, 1e-4).Normalized()
+    const ang = numeric.Acos(numeric.Clamp(ta.Dot(tb), -1.0, 1.0)) * 180.0 / numeric.Pi()
+    if ang > angTol return Continuity.G0
+    const ka = a.Curvature(1.0 - 1e-3, 1e-3)
+    const kb = b.Curvature(1e-3, 1e-3)
+    const refK = numeric.Max(numeric.Max(ka, kb), 1e-9)
+    if numeric.Abs(ka - kb) / refK > curvTol && numeric.Abs(ka - kb) > 1e-6 return Continuity.G1
+    return Continuity.G2
+}
+
+struct nurbsSurfaceData {
+    name String
+    degreeU i32
+    degreeV i32
+    countU i32
+    countV i32
+    ctrl cells.List<Vec3>
+    weights samples.Doubles
+    knotsU samples.Doubles
+    knotsV samples.Doubles
+}
+
+struct NurbsSurface implements cells.Handle<NurbsSurface> {
+    cell cells.Cell<nurbsSurfaceData>
+
+    fn Clone(self) NurbsSurface { NurbsSurface { cell = self.cell.Clone() } }
+
+    fn Same(self, other NurbsSurface) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data nurbsSurfaceData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data nurbsSurfaceData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn DegreeU(self) i32 { cells.Read(self.cell, fn(data nurbsSurfaceData) i32 { data.degreeU }) }
+
+    fn SetDegreeU(self, value i32) void { self.cell.Edit(fn(&data nurbsSurfaceData) void capture(value) { data.degreeU = value }) }
+
+    fn DegreeV(self) i32 { cells.Read(self.cell, fn(data nurbsSurfaceData) i32 { data.degreeV }) }
+
+    fn SetDegreeV(self, value i32) void { self.cell.Edit(fn(&data nurbsSurfaceData) void capture(value) { data.degreeV = value }) }
+
+    fn CountU(self) i32 { cells.Read(self.cell, fn(data nurbsSurfaceData) i32 { data.countU }) }
+
+    fn SetCountU(self, value i32) void { self.cell.Edit(fn(&data nurbsSurfaceData) void capture(value) { data.countU = value }) }
+
+    fn CountV(self) i32 { cells.Read(self.cell, fn(data nurbsSurfaceData) i32 { data.countV }) }
+
+    fn SetCountV(self, value i32) void { self.cell.Edit(fn(&data nurbsSurfaceData) void capture(value) { data.countV = value }) }
+
+    fn Ctrl(self) cells.List<Vec3> { cells.Read(self.cell, fn(data nurbsSurfaceData) cells.List<Vec3> { data.ctrl.Clone() }) }
+
+    fn SetCtrl(self, value cells.List<Vec3>) void { self.cell.Edit(fn(&data nurbsSurfaceData) void capture(value) { data.ctrl = value.Clone() }) }
+
+    fn Weights(self) samples.Doubles { cells.Read(self.cell, fn(data nurbsSurfaceData) samples.Doubles { data.weights.Clone() }) }
+
+    fn SetWeights(self, value samples.Doubles) void { self.cell.Edit(fn(&data nurbsSurfaceData) void capture(value) { data.weights = value.Clone() }) }
+
+    fn KnotsU(self) samples.Doubles { cells.Read(self.cell, fn(data nurbsSurfaceData) samples.Doubles { data.knotsU.Clone() }) }
+
+    fn SetKnotsU(self, value samples.Doubles) void { self.cell.Edit(fn(&data nurbsSurfaceData) void capture(value) { data.knotsU = value.Clone() }) }
+
+    fn KnotsV(self) samples.Doubles { cells.Read(self.cell, fn(data nurbsSurfaceData) samples.Doubles { data.knotsV.Clone() }) }
+
+    fn SetKnotsV(self, value samples.Doubles) void { self.cell.Edit(fn(&data nurbsSurfaceData) void capture(value) { data.knotsV = value.Clone() }) }
+
+    fn Point(self, i i32, j i32) Vec3 {
+        return self.Ctrl().At(i * self.CountV() + j)
+    }
+
+    fn Weight(self, i i32, j i32) f64 {
+        return self.Weights().At(i * self.CountV() + j)
+    }
+
+    fn SetPoint(self, i i32, j i32, p Vec3, w f64) void {
+        self.Ctrl().Set(i * self.CountV() + j, p)
+        self.Weights().Set(i * self.CountV() + j, w)
+    }
+
+    fn Eval(self, u f64, v f64) Vec3 {
+        var u2 = u
+        var v2 = v
+        u2 = numeric.Clamp(u2, self.KnotsU().At(self.DegreeU()), self.KnotsU().At(self.CountU()))
+        v2 = numeric.Clamp(v2, self.KnotsV().At(self.DegreeV()), self.KnotsV().At(self.CountV()))
+        const su = NurbsSurfaceFindSpan(self.KnotsU(), self.DegreeU(), self.CountU(), u2)
+        const sv = NurbsSurfaceFindSpan(self.KnotsV(), self.DegreeV(), self.CountV(), v2)
+        const bu = NurbsSurfaceBasis(self.KnotsU(), self.DegreeU(), su, u2)
+        const bv = NurbsSurfaceBasis(self.KnotsV(), self.DegreeV(), sv, v2)
+        var x = 0.0
+        var y = 0.0
+        var z = 0.0
+        var w = 0.0
+        var a = 0
+        while a <= self.DegreeU() {
+            const i = su - self.DegreeU() + a
+            var b = 0
+            while b <= self.DegreeV() {
+                const j = sv - self.DegreeV() + b
+                const f = bu.At(a) * bv.At(b) * self.Weight(i, j)
+                const p = self.Point(i, j)
+                x += p.X * f
+                y += p.Y * f
+                z += p.Z * f
+                w += f
+                b += 1
+            }
+            a += 1
+        }
+        return NewVec3(x / w, y / w, z / w)
+    }
+
+    fn IsRational(self) bool {
+        for w in self.Weights().Items() {
+            if numeric.Abs(w - 1.0) > 1e-12 return true
+        }
+        return false
+    }
+
+    fn ToMesh(self, stepsU i32, stepsV i32) Mesh {
+        const m = NewMesh()
+        m.SetName(self.Name() if self.Name() != "" else "surface")
+        const u0 = self.KnotsU().At(self.DegreeU())
+        const u1 = self.KnotsU().At(self.CountU())
+        const v0 = self.KnotsV().At(self.DegreeV())
+        const v1 = self.KnotsV().At(self.CountV())
+        for a in range(0, stepsU + 1, 1) {
+            for b in range(0, stepsV + 1, 1) {
+                const u = u0 + (u1 - u0) * f64.From(a) / f64.From(stepsU)
+                const v = v0 + (v1 - v0) * f64.From(b) / f64.From(stepsV)
+                discard m.AddVertex(self.Eval(u, v))
+                m.Uvs().Add(f64.From(a) / f64.From(stepsU))
+                m.Uvs().Add(f64.From(b) / f64.From(stepsV))
+            }
+        }
+        const row = stepsV + 1
+        for a in range(0, stepsU, 1) {
+            for b in range(0, stepsV, 1) {
+                const p0 = a * row + b
+                const p1 = (a + 1) * row + b
+                m.AddTriangle(p0, p1, p0 + 1)
+                m.AddTriangle(p0 + 1, p1, p1 + 1)
+            }
+        }
+        m.ComputeNormals()
+        return m
+    }
+}
+
+fn NoNurbsSurface() NurbsSurface { NurbsSurface { cell = cells.NullCell<nurbsSurfaceData>() } }
+
+fn nurbsSurfaceFields() nurbsSurfaceData {
+
+    nurbsSurfaceData {
+        name = ""
+        degreeU = 0
+        degreeV = 0
+        countU = 0
+        countV = 0
+        ctrl = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        weights = samples.NewDoubles(0)
+        knotsU = samples.NewDoubles(0)
+        knotsV = samples.NewDoubles(0)
+    }
+}
+
+fn freshNurbsSurface() NurbsSurface {
+
+    NurbsSurface { cell = cells.NewCell(nurbsSurfaceFields()) }
+}
+
+fn NewNurbsSurface(degreeU i32, degreeV i32, countU i32, countV i32) NurbsSurface {
+    const made = freshNurbsSurface()
+    made.SetDegreeU(degreeU)
+    made.SetDegreeV(degreeV)
+    made.SetCountU(countU)
+    made.SetCountV(countV)
+    const items = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    items.Resize(countU * countV, ZeroVec3())
+    made.SetCtrl(items.Clone())
+    made.SetWeights(samples.NewDoubles(countU * countV))
+    for i in range(0, made.Weights().Size(), 1) {
+        made.Weights().Set(i, 1.0)
+    }
+    made
+}
+
+fn NurbsSurfaceClampedKnots(count i32, degree i32) samples.Doubles {
+    const m = count + degree + 1
+    const k = samples.NewDoubles(m)
+    for i in range(0, m, 1) {
+        if i <= degree {
+            k.Set(i, 0.0)
+        } else {
+            if i >= count {
+                k.Set(i, 1.0)
+            } else {
+                k.Set(i, f64.From(i - degree) / f64.From(count - degree))
+            }
+        }
+    }
+    return k.Copy()
+}
+
+fn NurbsSurfaceFindSpan(knots samples.Doubles, degree i32, count i32, t f64) i32 {
+    const n = count - 1
+    if t >= knots.At(n + 1) return n
+    if t <= knots.At(degree) return degree
+    var lo = degree
+    var hi = n + 1
+    var mid = (lo + hi) / 2
+    while t < knots.At(mid) || t >= knots.At(mid + 1) {
+        if t < knots.At(mid) {
+            hi = mid
+        } else {
+            lo = mid
+        }
+        mid = (lo + hi) / 2
+    }
+    return mid
+}
+
+fn NurbsSurfaceBasis(knots samples.Doubles, degree i32, span i32, t f64) samples.Doubles {
+    const nb = samples.NewDoubles(degree + 1)
+    const left = samples.NewDoubles(degree + 1)
+    const right = samples.NewDoubles(degree + 1)
+    nb.Set(0, 1.0)
+    for j in range(1, degree + 1, 1) {
+        left.Set(j, t - knots.At(span + 1 - j))
+        right.Set(j, knots.At(span + j) - t)
+        var saved = 0.0
+        for r in range(0, j, 1) {
+            const den = right.At(r + 1) + left.At(j - r)
+            const tmp = 0.0 if numeric.Abs(den) < 1e-14 else nb.At(r) / den
+            nb.Set(r, saved + right.At(r + 1) * tmp)
+            saved = left.At(j - r) * tmp
+        }
+        nb.Set(j, saved)
+    }
+    return nb.Copy()
+}
+
+fn NurbsSurfaceRevolve(profile NurbsCurve) NurbsSurface {
+    const circle = NurbsCurveCircle(NewVec3(0.0, 0.0, 0.0), 1.0, NewVec3(1.0, 0.0, 0.0), NewVec3(0.0, 0.0, 1.0))
+    const nv = profile.Ctrl().Size()
+    const s = NewNurbsSurface(2, profile.Degree(), circle.Ctrl().Size(), nv)
+    s.SetKnotsU(circle.Knots().Copy())
+    s.SetKnotsV(profile.Knots().Copy())
+    var i = 0
+    while i < circle.Ctrl().Size() {
+        const c Option<Vec3> = .Some(circle.Ctrl().At(i))
+        for j in range(0, nv, 1) {
+            const p Option<Vec3> = .Some(profile.Ctrl().At(j))
+            const r = valueVec3(p).X
+            s.SetPoint(i, j, NewVec3(valueVec3(c).X * r, valueVec3(p).Y, valueVec3(c).Z * r), circle.Weights().At(i) * profile.Weights().At(j))
+        }
+        i += 1
+    }
+    s.SetName("revolve")
+    return s
+}
+
+fn NurbsSurfaceExtrude(profile NurbsCurve, offset Vec3) NurbsSurface {
+    const nu = profile.Ctrl().Size()
+    const s = NewNurbsSurface(profile.Degree(), 1, nu, 2)
+    s.SetKnotsU(profile.Knots().Copy())
+    s.SetKnotsV(samples.DoublesOf([0.0, 0.0, 1.0, 1.0]))
+    for i in range(0, nu, 1) {
+        s.SetPoint(i, 0, profile.Ctrl().At(i), profile.Weights().At(i))
+        s.SetPoint(i, 1, profile.Ctrl().At(i).Add(offset), profile.Weights().At(i))
+    }
+    s.SetName("extrude")
+    return s
+}
+
+fn NurbsSurfaceLoft(sections cells.List<NurbsCurve>) NurbsSurface {
+    if sections.Size() < 2 return NoNurbsSurface()
+    const nu = sections.At(0).Ctrl().Size()
+    const deg = sections.At(0).Degree()
+    for c in sections.Items() {
+        if c.Ctrl().Size() != nu || c.Degree() != deg return NoNurbsSurface()
+    }
+    const nv = sections.Size()
+    const dv = numeric.MinInt(3, nv - 1)
+    const s = NewNurbsSurface(deg, dv, nu, nv)
+    s.SetKnotsU(sections.At(0).Knots().Copy())
+    s.SetKnotsV(NurbsSurfaceClampedKnots(nv, dv))
+    for j in range(0, nv, 1) {
+        for i in range(0, nu, 1) {
+            s.SetPoint(i, j, sections.At(j).Ctrl().At(i), sections.At(j).Weights().At(i))
+        }
+    }
+    s.SetName("loft")
+    return s
+}
+
+fn NurbsSurfaceSweepCircle(path NurbsCurve, radius f64) NurbsSurface {
+    const circle = NurbsCurveCircle(NewVec3(0.0, 0.0, 0.0), radius, NewVec3(1.0, 0.0, 0.0), NewVec3(0.0, 1.0, 0.0))
+    const nv = path.Ctrl().Size()
+    const s = NewNurbsSurface(2, path.Degree(), circle.Ctrl().Size(), nv)
+    s.SetKnotsU(circle.Knots().Copy())
+    s.SetKnotsV(path.Knots().Copy())
+    const up = NewVec3(0.0, 1.0, 0.0)
+    for j in range(0, nv, 1) {
+        var t = path.Ctrl().At(j + 1).Sub(path.Ctrl().At(j)) if j + 1 < nv else path.Ctrl().At(j).Sub(path.Ctrl().At(j - 1))
+        if j > 0 && j + 1 < nv {
+            t = path.Ctrl().At(j + 1).Sub(path.Ctrl().At(j - 1))
+        }
+        t = t.Normalized()
+        var nrm = up.Sub(t.Scale(up.Dot(t)))
+        if nrm.Length() < 1e-6 {
+            nrm = t.AnyPerpendicular()
+        }
+        nrm = nrm.Normalized()
+        const bin = t.Cross(nrm).Normalized()
+        var i = 0
+        while i < circle.Ctrl().Size() {
+            const c Option<Vec3> = .Some(circle.Ctrl().At(i))
+            s.SetPoint(i, j, path.Ctrl().At(j).Add(bin.Scale(valueVec3(c).X)).Add(nrm.Scale(valueVec3(c).Y)), circle.Weights().At(i) * path.Weights().At(j))
+            i += 1
+        }
+    }
+    s.SetName("sweep")
+    return s
+}

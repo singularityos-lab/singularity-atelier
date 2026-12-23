@@ -1,0 +1,2469 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.jsondoc
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+struct nativeFormatData {
+    made bool
+}
+
+struct NativeFormat implements cells.Handle<NativeFormat> {
+    cell cells.Cell<nativeFormatData>
+
+    fn Clone(self) NativeFormat { NativeFormat { cell = self.cell.Clone() } }
+
+    fn Same(self, other NativeFormat) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoNativeFormat() NativeFormat { NativeFormat { cell = cells.NullCell<nativeFormatData>() } }
+
+fn nativeFormatFields() nativeFormatData {
+
+    nativeFormatData {
+        made = true
+    }
+}
+
+fn freshNativeFormat() NativeFormat {
+
+    NativeFormat { cell = cells.NewCell(nativeFormatFields()) }
+}
+
+fn NewNativeFormat() NativeFormat {
+    const made = freshNativeFormat()
+    made
+}
+
+fn NativeFormatMime() String { "application/x-atelier" }
+
+fn NativeFormatVersion() i32 { 1 }
+
+fn NativeFormatSave(p Project) Result<values.Octets, values.Fault> {
+    const zip = NewZipWriter()
+    const done = zip.AddText("mimetype", NativeFormatMime(), false) else fault { return .Err(fault) }
+    discard done
+    const done2 = zip.AddText("project.json", NativeFormatToJson(p), true) else fault { return .Err(fault) }
+    discard done2
+    for l in p.Sketch().AllLayers().Items() {
+        if l.Kind() == LayerKind.Image && !l.ImageData().IsNull() {
+            const done3 = zip.Add("sketch/images/" + l.IdValue() + ".png", l.ImageData(), false) else fault { return .Err(fault) }
+            discard done3
+        }
+    }
+    for sheet in p.Flats().Items() {
+        const done3 = zip.AddText("flats/" + sheet.IdValue() + ".svg", SvgExportFlatSheet(sheet, p.Colorway()), true) else fault { return .Err(fault) }
+        discard done3
+    }
+    var failure Option<values.Fault> = .None
+    while true {
+        const done3 = zip.AddText("pattern/pattern.svg", SvgExportPattern(p.Pattern(), p.Pattern().Evaluate(.None)), true) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done3
+        break
+    }
+    const done3 = zip.AddText("pattern/measurements.csv", TablesMeasurementsCsv(p.Pattern().Table()), true) else fault { return .Err(fault) }
+    discard done3
+    const done4 = zip.AddText("techpack/bom.csv", TablesBomCsv(p.Techpack(), p.Colorways()), true) else fault { return .Err(fault) }
+    discard done4
+    const done5 = zip.AddText("sketch/sketch.svg", SvgExportSketch(p.Sketch()), true) else fault { return .Err(fault) }
+    discard done5
+    return .Ok(zip.Finish())
+}
+
+fn NativeFormatSaveTo(p Project, path String) Result<bool, values.Fault> {
+    const got = NativeFormatSave(p) else fault { return .Err(fault) }
+    const data = got.Clone()
+    const done = values.WriteFile(path, data) else fault { return .Err(fault) }
+    discard done
+    .Ok(true)
+}
+
+fn NativeFormatLoad(path String) Result<Project, values.Fault> {
+    var data = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    data = got.Clone()
+    const got2 = NativeFormatLoadData(data) else fault { return .Err(fault) }
+    const p = got2.Clone()
+    p.SetPath(.Some(strings.Copy(path)))
+    p.SetTitle(NativeFormatTitleFromPath(path))
+    p.SetModified(false)
+    return .Ok(p)
+}
+
+fn NativeFormatTitleFromPath(path String) String {
+    const b = values.BaseName(path)
+    const dot = values.LastIndexOf(b, ".", 0)
+    return cells.Substring(b, 0, dot) if dot > 0 else strings.Copy(b)
+}
+
+fn NativeFormatLoadData(data values.Octets) Result<Project, values.Fault> {
+    const got = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got.Clone()
+    const got2 = zip.ReadText("project.json") else fault { return .Err(fault) }
+    const jsonValue = cells.CopyOption(got2)
+    if jsonValue.IsNone() {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The project file is damaged")))
+    }
+    const got3 = NativeFormatFromJson(cells.OrEmpty(jsonValue)) else fault { return .Err(fault) }
+    const p = got3.Clone()
+    for l in p.Sketch().AllLayers().Items() {
+        const name = "sketch/images/" + l.IdValue() + ".png"
+        if l.Kind() == LayerKind.Image && zip.Has(name) {
+            const got4 = zip.Read(name) else fault { return .Err(fault) }
+            l.SetImageData(got4.Copy())
+        }
+    }
+    return .Ok(p)
+}
+
+fn NativeFormatPts(b jsondoc.Builder, list cells.List<shapes.Point>) void {
+    b.BeginArray()
+    for q in list.Items() {
+        b.AddDoubleValue(NativeFormatRound(q.X))
+        b.AddDoubleValue(NativeFormatRound(q.Y))
+    }
+    b.EndArray()
+}
+
+fn NativeFormatSorted(keys cells.Set<String>) cells.List<String> {
+    const l = cells.Texts()
+    l.AddAll(keys.Keys())
+    l.Sort(strings.Compare)
+    return l
+}
+
+fn NativeFormatRound(v f64) f64 {
+    return numeric.Round(v * 1000.0) / 1000.0
+}
+
+fn NativeFormatReadPts(a jsondoc.Array) cells.List<shapes.Point> {
+    var r = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    if a.IsNull() return r.Copy()
+    var i u32 = 0
+    while values.AddU32(i, 1) < a.GetLength() {
+        r.Add(shapes.NewPoint(a.GetDoubleElement(i), a.GetDoubleElement(values.AddU32(i, 1))))
+        i = values.AddU32(i, 2)
+    }
+    return r.Copy()
+}
+
+fn NativeFormatS(o jsondoc.Object, k String, d String) String {
+    var chosen String = ""
+    if o.HasMember(k) && o.GetMember(k).GetNodeType() == jsondoc.NodeType.Value {
+        const found = o.GetStringMember(k)
+        chosen = strings.Copy(found) if !false else strings.Copy(d)
+    } else {
+        chosen = strings.Copy(d)
+    }
+    return strings.Copy(chosen)
+}
+
+fn NativeFormatN(o jsondoc.Object, k String, d f64) f64 {
+    if !o.HasMember(k) return d
+    const node = o.GetMember(k)
+    if node.GetNodeType() != jsondoc.NodeType.Value return d
+    if node.GetValueKind() == jsondoc.ValueKind.Int return values.RealOfI64(node.GetInt())
+    if node.GetValueKind() == jsondoc.ValueKind.Real return node.GetDouble()
+    return d
+}
+
+fn NativeFormatBo(o jsondoc.Object, k String, d bool) bool {
+    return o.GetBooleanMember(k) if o.HasMember(k) else d
+}
+
+fn NativeFormatArr(o jsondoc.Object, k String) jsondoc.Array {
+    return o.GetArrayMember(k) if o.HasMember(k) && o.GetMember(k).GetNodeType() == jsondoc.NodeType.Array else jsondoc.NoArray()
+}
+
+fn NativeFormatObj(o jsondoc.Object, k String) jsondoc.Object {
+    return o.GetObjectMember(k) if o.HasMember(k) && o.GetMember(k).GetNodeType() == jsondoc.NodeType.Object else jsondoc.NoObject()
+}
+
+fn NativeFormatToJson(p Project) String {
+    const b = jsondoc.NewBuilder()
+    b.BeginObject()
+    b.SetMemberName("format")
+    b.AddStringValue("atelier")
+    b.SetMemberName("version")
+    b.AddIntValue(i64.From(NativeFormatVersion()))
+    b.SetMemberName("title")
+    b.AddStringValue(p.Title())
+    b.SetMemberName("trade")
+    b.AddStringValue(p.Trade())
+    b.SetMemberName("slots")
+    b.BeginArray()
+    for sl in p.Slots().Items() {
+        b.AddStringValue(sl)
+    }
+    b.EndArray()
+    b.SetMemberName("active_colorway")
+    b.AddStringValue(p.ActiveColorway())
+    b.SetMemberName("colorways")
+    b.BeginArray()
+    for cw in p.Colorways().Items() {
+        b.BeginObject()
+        b.SetMemberName("name")
+        b.AddStringValue(cw.Name())
+        b.SetMemberName("colors")
+        b.BeginObject()
+        for ek in NativeFormatSorted(cw.Colors().Keys()).Items() {
+            const ev = values.ValueOr<ColorRef>(cw.Colors().Get(ek), NoColorRef())
+            b.SetMemberName(ek)
+            b.BeginObject()
+            b.SetMemberName("rgba")
+            b.AddStringValue(ev.Color().ToHex(true))
+            b.SetMemberName("name")
+            b.AddStringValue(ev.Name())
+            b.SetMemberName("code")
+            b.AddStringValue(ev.Code())
+            b.SetMemberName("book")
+            b.AddStringValue(ev.Book())
+            b.EndObject()
+        }
+        b.EndObject()
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("sketch")
+    NativeFormatWriteSketch(b, p.Sketch())
+    b.SetMemberName("pattern")
+    NativeFormatWritePattern(b, p.Pattern())
+    b.SetMemberName("flats")
+    b.BeginArray()
+    for sh in p.Flats().Items() {
+        NativeFormatWriteSheet(b, sh)
+    }
+    b.EndArray()
+    b.SetMemberName("techpack")
+    NativeFormatWriteTechpack(b, p.Techpack())
+    b.SetMemberName("garment")
+    NativeFormatWriteGarment(b, p.Garment())
+    b.SetMemberName("marker")
+    NativeFormatWriteMarker(b, p.Marker())
+    b.SetMemberName("product")
+    NativeFormatWriteProduct(b, p.Product())
+    b.EndObject()
+    const gen = jsondoc.NewGenerator()
+    gen.SetPretty(true)
+    discard gen.IsNull()
+    gen.SetRoot(b.GetRoot())
+    return gen.ToData()
+}
+
+fn NativeFormatFromJson(text String) Result<Project, values.Fault> {
+    const parser = jsondoc.NewParser()
+    const got = parser.LoadFromData(text) else fault { return .Err(fault) }
+    const root = parser.GetRoot()
+    if root.IsNull() || root.GetNodeType() != jsondoc.NodeType.Object {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The project file is damaged")))
+    }
+    const o = root.GetObject()
+    if NativeFormatS(o, "format", "") != "atelier" {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("This is not an Atelier project")))
+    }
+    const p = NewProject()
+    p.SetTitle(NativeFormatS(o, "title", ""))
+    p.SetTrade(NativeFormatS(o, "trade", "fashion"))
+    const sl = NativeFormatArr(o, "slots")
+    if !sl.IsNull() {
+        p.Slots().Clear()
+        for e in sl.GetElements().Items() {
+            p.Slots().Add(cells.OrEmpty(e.GetString()))
+        }
+    }
+    const cws = NativeFormatArr(o, "colorways")
+    if !cws.IsNull() {
+        p.Colorways().Clear()
+        for e in cws.GetElements().Items() {
+            const co = e.GetObject()
+            const cw = NewColorway(NativeFormatS(co, "name", ""))
+            const cols = NativeFormatObj(co, "colors")
+            if !cols.IsNull() {
+                for k in cols.GetMembers().Items() {
+                    const c = cols.GetObjectMember(k)
+                    const cr = NewColorRef(RgbaParse(.Some(NativeFormatS(c, "rgba", "")), NewRgba(0.0, 0.0, 0.0, 1.0)), NativeFormatS(c, "name", ""))
+                    cr.SetCode(NativeFormatS(c, "code", ""))
+                    cr.SetBook(NativeFormatS(c, "book", ""))
+                    cw.Colors().Set(strings.Copy(k), cr.Clone())
+                }
+            }
+            p.Colorways().Add(cw.Clone())
+        }
+    }
+    p.SetActiveColorway(NativeFormatS(o, "active_colorway", p.Colorways().At(0).Name() if p.Colorways().Size() > 0 else ""))
+    const so = NativeFormatObj(o, "sketch")
+    if !so.IsNull() {
+        p.SetSketch(NativeFormatReadSketch(so))
+    }
+    const po = NativeFormatObj(o, "pattern")
+    if !po.IsNull() {
+        p.SetPattern(NativeFormatReadPattern(po))
+    }
+    const fl = NativeFormatArr(o, "flats")
+    if !fl.IsNull() {
+        for e in fl.GetElements().Items() {
+            p.Flats().Add(NativeFormatReadSheet(e.GetObject()))
+        }
+    }
+    const tp = NativeFormatObj(o, "techpack")
+    if !tp.IsNull() {
+        p.SetTechpack(NativeFormatReadTechpack(tp))
+    }
+    const go = NativeFormatObj(o, "garment")
+    if !go.IsNull() {
+        p.SetGarment(NativeFormatReadGarment(go))
+    }
+    const mo = NativeFormatObj(o, "marker")
+    if !mo.IsNull() {
+        p.SetMarker(NativeFormatReadMarker(mo))
+    }
+    const pr = NativeFormatObj(o, "product")
+    if !pr.IsNull() {
+        const got2 = NativeFormatReadProduct(pr) else fault { return .Err(fault) }
+        p.SetProduct(got2.Clone())
+    }
+    return .Ok(p)
+}
+
+fn NativeFormatWriteSketch(b jsondoc.Builder, sk Sketch) void {
+    b.BeginObject()
+    b.SetMemberName("paper")
+    b.AddStringValue(sk.Paper().ToHex(false))
+    b.SetMemberName("record_timelapse")
+    b.AddBooleanValue(sk.RecordTimelapse())
+    b.SetMemberName("layers")
+    b.BeginArray()
+    for l in sk.Layers().Items() {
+        NativeFormatWriteLayer(b, l)
+    }
+    b.EndArray()
+    b.SetMemberName("brushes")
+    b.BeginArray()
+    for br in sk.Brushes().Items() {
+        b.BeginObject()
+        b.SetMemberName("id")
+        b.AddStringValue(br.IdValue())
+        b.SetMemberName("name")
+        b.AddStringValue(br.Name())
+        b.SetMemberName("kind")
+        b.AddStringValue(br.Kind().ToId())
+        b.SetMemberName("size")
+        b.AddDoubleValue(br.Size())
+        b.SetMemberName("min_size")
+        b.AddDoubleValue(br.MinSize())
+        b.SetMemberName("opacity")
+        b.AddDoubleValue(br.Opacity())
+        b.SetMemberName("hardness")
+        b.AddDoubleValue(br.Hardness())
+        b.SetMemberName("pressure_curve")
+        b.AddStringValue(br.PressureCurve().ToString())
+        b.SetMemberName("pressure_size")
+        b.AddBooleanValue(br.PressureSize())
+        b.SetMemberName("pressure_opacity")
+        b.AddBooleanValue(br.PressureOpacity())
+        b.SetMemberName("tilt_size")
+        b.AddDoubleValue(br.TiltSize())
+        b.SetMemberName("velocity_thin")
+        b.AddDoubleValue(br.VelocityThin())
+        b.SetMemberName("texture")
+        b.AddDoubleValue(br.Texture())
+        b.EndObject()
+    }
+    b.EndArray()
+    const g = sk.Guides()
+    b.SetMemberName("guides")
+    b.BeginObject()
+    b.SetMemberName("ruler")
+    b.AddBooleanValue(g.RulerOn())
+    b.SetMemberName("ruler_pts")
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Add(g.RulerA())
+    items.Add(g.RulerB())
+    NativeFormatPts(b, items)
+    b.SetMemberName("ellipse")
+    b.AddBooleanValue(g.EllipseOn())
+    b.SetMemberName("ellipse_geom")
+    b.BeginArray()
+    for v in samples.DoublesOf([g.EllipseCenter().X, g.EllipseCenter().Y, g.EllipseRx(), g.EllipseRy(), g.EllipseAngle()]).Items() {
+        b.AddDoubleValue(v)
+    }
+    b.EndArray()
+    b.SetMemberName("curve")
+    b.AddBooleanValue(g.CurveOn())
+    b.SetMemberName("curve_template")
+    b.AddStringValue(g.CurveTemplate())
+    b.SetMemberName("curve_geom")
+    b.BeginArray()
+    for v2 in samples.DoublesOf([g.CurvePos().X, g.CurvePos().Y, g.CurveScale(), g.CurveAngle()]).Items() {
+        b.AddDoubleValue(v2)
+    }
+    b.EndArray()
+    if !g.CustomCurve().IsNull() {
+        b.SetMemberName("custom_curve")
+        b.AddStringValue(g.CustomCurve().ToSvg(3))
+    }
+    b.SetMemberName("perspective")
+    b.AddIntValue(i64.From(g.Perspective()))
+    b.SetMemberName("vps")
+    const items2 = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items2.Add(g.Vp1())
+    items2.Add(g.Vp2())
+    items2.Add(g.Vp3())
+    NativeFormatPts(b, items2)
+    b.SetMemberName("symmetry")
+    b.AddStringValue(g.Symmetry().ToId())
+    b.SetMemberName("symmetry_center")
+    const items3 = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items3.Add(g.SymmetryCenter())
+    NativeFormatPts(b, items3)
+    b.SetMemberName("radial_count")
+    b.AddIntValue(i64.From(g.RadialCount()))
+    b.EndObject()
+    b.SetMemberName("timelapse")
+    b.BeginArray()
+    for ev in sk.Timelapse().Items() {
+        b.BeginArray()
+        b.AddStringValue(ev.Layer())
+        b.AddIntValue(i64.From(ev.StrokeIndex()))
+        b.AddDoubleValue(ev.Time())
+        b.EndArray()
+    }
+    b.EndArray()
+    b.EndObject()
+}
+
+fn NativeFormatWriteLayer(b jsondoc.Builder, l SketchLayer) void {
+    b.BeginObject()
+    b.SetMemberName("id")
+    b.AddStringValue(l.IdValue())
+    b.SetMemberName("name")
+    b.AddStringValue(l.Name())
+    b.SetMemberName("kind")
+    b.AddStringValue("image" if l.Kind() == LayerKind.Image else ("group" if l.Kind() == LayerKind.Group else ("underlay" if l.Kind() == LayerKind.Underlay else "strokes")))
+    b.SetMemberName("visible")
+    b.AddBooleanValue(l.Visible())
+    b.SetMemberName("locked")
+    b.AddBooleanValue(l.Locked())
+    b.SetMemberName("opacity")
+    b.AddDoubleValue(l.Opacity())
+    b.SetMemberName("blend")
+    b.AddStringValue(l.Blend())
+    if l.Kind() == LayerKind.Image {
+        const m = l.ImageMatrix()
+        b.SetMemberName("matrix")
+        b.BeginArray()
+        for v in samples.DoublesOf([m.Xx, m.Yx, m.Xy, m.Yy, m.X0, m.Y0]).Items() {
+            b.AddDoubleValue(v)
+        }
+        b.EndArray()
+        b.SetMemberName("image_name")
+        b.AddStringValue(l.ImageName())
+    }
+    if l.Kind() == LayerKind.Underlay {
+        b.SetMemberName("underlay")
+        b.AddStringValue(l.Underlay())
+        b.SetMemberName("params")
+        b.BeginObject()
+        for ek in NativeFormatSorted(l.UnderlayParams().Keys()).Items() {
+            b.SetMemberName(ek)
+            b.AddDoubleValue(values.ValueOr<f64>(l.UnderlayParams().Get(ek), values.Gap()))
+        }
+        b.EndObject()
+    }
+    b.SetMemberName("strokes")
+    b.BeginArray()
+    for st in l.Strokes().Items() {
+        b.BeginObject()
+        b.SetMemberName("brush")
+        b.AddStringValue(st.BrushId())
+        b.SetMemberName("kind")
+        b.AddStringValue(st.Kind().ToId())
+        b.SetMemberName("color")
+        b.AddStringValue(st.Color().ToHex(true))
+        b.SetMemberName("size")
+        b.AddDoubleValue(st.Size())
+        b.SetMemberName("min_size")
+        b.AddDoubleValue(st.MinSize())
+        b.SetMemberName("opacity")
+        b.AddDoubleValue(st.Opacity())
+        b.SetMemberName("hardness")
+        b.AddDoubleValue(st.Hardness())
+        b.SetMemberName("texture")
+        b.AddDoubleValue(st.Texture())
+        b.SetMemberName("curve")
+        b.AddStringValue(st.PressureCurve().ToString())
+        b.SetMemberName("pressure_size")
+        b.AddBooleanValue(st.PressureSize())
+        b.SetMemberName("pressure_opacity")
+        b.AddBooleanValue(st.PressureOpacity())
+        b.SetMemberName("tilt_size")
+        b.AddDoubleValue(st.TiltSize())
+        b.SetMemberName("velocity_thin")
+        b.AddDoubleValue(st.VelocityThin())
+        b.SetMemberName("smooth")
+        b.AddBooleanValue(st.SmoothCurve())
+        b.SetMemberName("samples")
+        b.BeginArray()
+        for sm in st.Samples().Items() {
+            b.AddDoubleValue(NativeFormatRound(sm.X))
+            b.AddDoubleValue(NativeFormatRound(sm.Y))
+            b.AddDoubleValue(NativeFormatRound(sm.Pressure))
+            b.AddDoubleValue(NativeFormatRound(sm.TiltX))
+            b.AddDoubleValue(NativeFormatRound(sm.TiltY))
+            b.AddDoubleValue(NativeFormatRound(sm.Time))
+        }
+        b.EndArray()
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("fills")
+    b.BeginArray()
+    for f in l.Fills().Items() {
+        b.BeginObject()
+        b.SetMemberName("path")
+        b.AddStringValue(f.Path().ToSvg(3))
+        b.SetMemberName("mode")
+        b.AddStringValue(f.Mode())
+        b.SetMemberName("color")
+        b.AddStringValue(f.Color().ToHex(true))
+        b.SetMemberName("color2")
+        b.AddStringValue(f.Color2().ToHex(true))
+        b.SetMemberName("geom")
+        b.BeginArray()
+        for v in samples.DoublesOf([f.X1(), f.Y1(), f.X2(), f.Y2(), f.Opacity()]).Items() {
+            b.AddDoubleValue(v)
+        }
+        b.EndArray()
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("children")
+    b.BeginArray()
+    for c in l.Children().Items() {
+        NativeFormatWriteLayer(b, c)
+    }
+    b.EndArray()
+    b.EndObject()
+}
+
+fn NativeFormatReadSketch(o jsondoc.Object) Sketch {
+    const sk = NewSketch()
+    sk.Layers().Clear()
+    sk.SetPaper(RgbaParse(.Some(NativeFormatS(o, "paper", "#ffffff")), NewRgba(0.0, 0.0, 0.0, 1.0)))
+    sk.SetRecordTimelapse(NativeFormatBo(o, "record_timelapse", true))
+    const la = NativeFormatArr(o, "layers")
+    if !la.IsNull() {
+        for e in la.GetElements().Items() {
+            sk.Layers().Add(NativeFormatReadLayer(e.GetObject()))
+        }
+    }
+    if sk.Layers().Size() == 0 {
+        sk.Layers().Add(NewSketchLayer(sk.NewId(), i18n.Tr("Layer 1"), LayerKind.Strokes))
+    }
+    const ba = NativeFormatArr(o, "brushes")
+    if !ba.IsNull() {
+        sk.Brushes().Clear()
+        for e in ba.GetElements().Items() {
+            const bo2 = e.GetObject()
+            const br = NewBrush(NativeFormatS(bo2, "id", ""), NativeFormatS(bo2, "name", ""), BrushKindFromId(.Some(NativeFormatS(bo2, "kind", ""))))
+            br.SetSize(NativeFormatN(bo2, "size", 2.0))
+            br.SetMinSize(NativeFormatN(bo2, "min_size", 0.2))
+            br.SetOpacity(NativeFormatN(bo2, "opacity", 1.0))
+            br.SetHardness(NativeFormatN(bo2, "hardness", 0.9))
+            br.SetPressureCurve(shapes.ResponseCurveParse(.Some(NativeFormatS(bo2, "pressure_curve", ""))))
+            br.SetPressureSize(NativeFormatBo(bo2, "pressure_size", true))
+            br.SetPressureOpacity(NativeFormatBo(bo2, "pressure_opacity", false))
+            br.SetTiltSize(NativeFormatN(bo2, "tilt_size", 0.0))
+            br.SetVelocityThin(NativeFormatN(bo2, "velocity_thin", 0.0))
+            br.SetTexture(NativeFormatN(bo2, "texture", 0.0))
+            sk.Brushes().Add(br.Clone())
+        }
+    }
+    const go = NativeFormatObj(o, "guides")
+    if !go.IsNull() {
+        const g = sk.Guides()
+        g.SetRulerOn(NativeFormatBo(go, "ruler", false))
+        const rp = NativeFormatReadPts(NativeFormatArr(go, "ruler_pts"))
+        if rp.Size() == 2 {
+            g.SetRulerA(rp.At(0))
+            g.SetRulerB(rp.At(1))
+        }
+        g.SetEllipseOn(NativeFormatBo(go, "ellipse", false))
+        const eg = NativeFormatArr(go, "ellipse_geom")
+        if !eg.IsNull() && eg.GetLength() == 5 {
+            g.SetEllipseCenter(shapes.NewPoint(eg.GetDoubleElement(0), eg.GetDoubleElement(1)))
+            g.SetEllipseRx(eg.GetDoubleElement(2))
+            g.SetEllipseRy(eg.GetDoubleElement(3))
+            g.SetEllipseAngle(eg.GetDoubleElement(4))
+        }
+        g.SetCurveOn(NativeFormatBo(go, "curve", false))
+        g.SetCurveTemplate(NativeFormatS(go, "curve_template", "french-1"))
+        const cg = NativeFormatArr(go, "curve_geom")
+        if !cg.IsNull() && cg.GetLength() == 4 {
+            g.SetCurvePos(shapes.NewPoint(cg.GetDoubleElement(0), cg.GetDoubleElement(1)))
+            g.SetCurveScale(cg.GetDoubleElement(2))
+            g.SetCurveAngle(cg.GetDoubleElement(3))
+        }
+        if go.HasMember("custom_curve") {
+            g.SetCustomCurve(shapes.PathDataParseSvg(NativeFormatS(go, "custom_curve", "")))
+        }
+        g.SetPerspective(values.IntOfF64(NativeFormatN(go, "perspective", 0.0)))
+        const vp = NativeFormatReadPts(NativeFormatArr(go, "vps"))
+        if vp.Size() == 3 {
+            g.SetVp1(vp.At(0))
+            g.SetVp2(vp.At(1))
+            g.SetVp3(vp.At(2))
+        }
+        g.SetSymmetry(SymmetryModeFromId(.Some(NativeFormatS(go, "symmetry", ""))))
+        const sc = NativeFormatReadPts(NativeFormatArr(go, "symmetry_center"))
+        if sc.Size() == 1 {
+            g.SetSymmetryCenter(sc.At(0))
+        }
+        g.SetRadialCount(values.IntOfF64(NativeFormatN(go, "radial_count", 6.0)))
+    }
+    const tl = NativeFormatArr(o, "timelapse")
+    if !tl.IsNull() {
+        for e in tl.GetElements().Items() {
+            const a = e.GetArray()
+            if a.GetLength() == 3 {
+                sk.Timelapse().Add(NewTimelapseEvent(a.GetStringElement(0), values.IntOfI64(a.GetIntElement(1)), a.GetDoubleElement(2)))
+            }
+        }
+    }
+    return sk
+}
+
+fn NativeFormatReadLayer(o jsondoc.Object) SketchLayer {
+    const kind = NativeFormatS(o, "kind", "strokes")
+    const l = NewSketchLayer(NativeFormatS(o, "id", ""), NativeFormatS(o, "name", ""), LayerKind.Image if kind == "image" else (LayerKind.Group if kind == "group" else (LayerKind.Underlay if kind == "underlay" else LayerKind.Strokes)))
+    l.SetVisible(NativeFormatBo(o, "visible", true))
+    l.SetLocked(NativeFormatBo(o, "locked", false))
+    l.SetOpacity(NativeFormatN(o, "opacity", 1.0))
+    l.SetBlend(NativeFormatS(o, "blend", "normal"))
+    const m = NativeFormatArr(o, "matrix")
+    if !m.IsNull() && m.GetLength() == 6 {
+        l.SetImageMatrix(sit.NewMatrix(m.GetDoubleElement(0), m.GetDoubleElement(1), m.GetDoubleElement(2), m.GetDoubleElement(3), m.GetDoubleElement(4), m.GetDoubleElement(5)))
+    }
+    l.SetImageName(NativeFormatS(o, "image_name", ""))
+    l.SetUnderlay(NativeFormatS(o, "underlay", ""))
+    const prm = NativeFormatObj(o, "params")
+    if !prm.IsNull() {
+        for k in prm.GetMembers().Items() {
+            l.UnderlayParams().Set(strings.Copy(k), prm.GetDoubleMember(k))
+        }
+    }
+    const sa = NativeFormatArr(o, "strokes")
+    if !sa.IsNull() {
+        for e in sa.GetElements().Items() {
+            const so = e.GetObject()
+            const st = NewStroke()
+            st.SetBrushId(NativeFormatS(so, "brush", "pencil"))
+            st.SetKind(BrushKindFromId(.Some(NativeFormatS(so, "kind", ""))))
+            st.SetColor(RgbaParse(.Some(NativeFormatS(so, "color", "")), NewRgba(0.0, 0.0, 0.0, 1.0)))
+            st.SetSize(NativeFormatN(so, "size", 2.0))
+            st.SetMinSize(NativeFormatN(so, "min_size", 0.2))
+            st.SetOpacity(NativeFormatN(so, "opacity", 1.0))
+            st.SetHardness(NativeFormatN(so, "hardness", 0.9))
+            st.SetTexture(NativeFormatN(so, "texture", 0.0))
+            st.SetPressureCurve(shapes.ResponseCurveParse(.Some(NativeFormatS(so, "curve", ""))))
+            st.SetPressureSize(NativeFormatBo(so, "pressure_size", true))
+            st.SetPressureOpacity(NativeFormatBo(so, "pressure_opacity", false))
+            st.SetTiltSize(NativeFormatN(so, "tilt_size", 0.0))
+            st.SetVelocityThin(NativeFormatN(so, "velocity_thin", 0.0))
+            st.SetSmoothCurve(NativeFormatBo(so, "smooth", true))
+            const smp = NativeFormatArr(so, "samples")
+            if !smp.IsNull() {
+                var i u32 = 0
+                while values.AddU32(i, 5) < smp.GetLength() {
+                    st.Samples().Add(shapes.NewStrokeSample(smp.GetDoubleElement(i), smp.GetDoubleElement(values.AddU32(i, 1)), smp.GetDoubleElement(values.AddU32(i, 2)), smp.GetDoubleElement(values.AddU32(i, 3)), smp.GetDoubleElement(values.AddU32(i, 4)), smp.GetDoubleElement(values.AddU32(i, 5))))
+                    i = values.AddU32(i, 6)
+                }
+            }
+            l.Strokes().Add(st.Clone())
+        }
+    }
+    const fa = NativeFormatArr(o, "fills")
+    if !fa.IsNull() {
+        for e in fa.GetElements().Items() {
+            const fo = e.GetObject()
+            const f = NewFillRegion()
+            f.SetPath(shapes.PathDataParseSvg(NativeFormatS(fo, "path", "")))
+            f.SetMode(NativeFormatS(fo, "mode", "solid"))
+            f.SetColor(RgbaParse(.Some(NativeFormatS(fo, "color", "")), NewRgba(0.0, 0.0, 0.0, 1.0)))
+            f.SetColor2(RgbaParse(.Some(NativeFormatS(fo, "color2", "")), NewRgba(0.0, 0.0, 0.0, 1.0)))
+            const g = NativeFormatArr(fo, "geom")
+            if !g.IsNull() && g.GetLength() == 5 {
+                f.SetX1(g.GetDoubleElement(0))
+                f.SetY1(g.GetDoubleElement(1))
+                f.SetX2(g.GetDoubleElement(2))
+                f.SetY2(g.GetDoubleElement(3))
+                f.SetOpacity(g.GetDoubleElement(4))
+            }
+            l.Fills().Add(f.Clone())
+        }
+    }
+    const ch = NativeFormatArr(o, "children")
+    if !ch.IsNull() {
+        for e in ch.GetElements().Items() {
+            l.Children().Add(NativeFormatReadLayer(e.GetObject()))
+        }
+    }
+    return l
+}
+
+fn NativeFormatWriteTable(b jsondoc.Builder, t MeasurementTable) void {
+    b.BeginObject()
+    b.SetMemberName("kind")
+    b.AddStringValue("individual" if t.Kind() == TableKind.Individual else "multisize")
+    b.SetMemberName("name")
+    b.AddStringValue(t.Name())
+    b.SetMemberName("unit")
+    b.AddStringValue(t.Unit())
+    b.SetMemberName("base_size")
+    b.AddStringValue(t.BaseSize())
+    b.SetMemberName("customer")
+    b.AddStringValue(t.Customer())
+    b.SetMemberName("gender")
+    b.AddStringValue(t.Gender())
+    b.SetMemberName("sizes")
+    b.BeginArray()
+    for sz in t.Sizes().Items() {
+        b.AddStringValue(sz)
+    }
+    b.EndArray()
+    b.SetMemberName("items")
+    b.BeginArray()
+    for m in t.Items().Items() {
+        b.BeginObject()
+        b.SetMemberName("name")
+        b.AddStringValue(m.Name())
+        b.SetMemberName("full_name")
+        b.AddStringValue(m.FullName())
+        b.SetMemberName("description")
+        b.AddStringValue(m.Description())
+        b.SetMemberName("formula")
+        b.AddStringValue(m.Formula())
+        b.SetMemberName("base")
+        b.AddDoubleValue(m.BaseValue())
+        b.SetMemberName("step")
+        b.AddDoubleValue(m.SizeStep())
+        b.SetMemberName("height_step")
+        b.AddDoubleValue(m.HeightStep())
+        b.SetMemberName("sizes")
+        b.BeginObject()
+        for ek in NativeFormatSorted(m.PerSize().Keys()).Items() {
+            b.SetMemberName(ek)
+            b.AddDoubleValue(values.ValueOr<f64>(m.PerSize().Get(ek), values.Gap()))
+        }
+        b.EndObject()
+        b.EndObject()
+    }
+    b.EndArray()
+    b.EndObject()
+}
+
+fn NativeFormatReadTable(o jsondoc.Object) MeasurementTable {
+    const t = NewMeasurementTable()
+    t.SetKind(TableKind.Individual if NativeFormatS(o, "kind", "") == "individual" else TableKind.Multisize)
+    t.SetName(NativeFormatS(o, "name", ""))
+    t.SetUnit(NativeFormatS(o, "unit", "cm"))
+    t.SetBaseSize(NativeFormatS(o, "base_size", ""))
+    t.SetCustomer(NativeFormatS(o, "customer", ""))
+    t.SetGender(NativeFormatS(o, "gender", ""))
+    const sz = NativeFormatArr(o, "sizes")
+    if !sz.IsNull() {
+        for e in sz.GetElements().Items() {
+            t.Sizes().Add(cells.OrEmpty(e.GetString()))
+        }
+    }
+    const it = NativeFormatArr(o, "items")
+    if !it.IsNull() {
+        for e in it.GetElements().Items() {
+            const mo = e.GetObject()
+            const m = NewMeasurement(NativeFormatS(mo, "name", ""), NativeFormatN(mo, "base", 0.0))
+            m.SetFullName(NativeFormatS(mo, "full_name", ""))
+            m.SetDescription(NativeFormatS(mo, "description", ""))
+            m.SetFormula(NativeFormatS(mo, "formula", ""))
+            m.SetSizeStep(NativeFormatN(mo, "step", 0.0))
+            m.SetHeightStep(NativeFormatN(mo, "height_step", 0.0))
+            const ps = NativeFormatObj(mo, "sizes")
+            if !ps.IsNull() {
+                for k in ps.GetMembers().Items() {
+                    m.PerSize().Set(strings.Copy(k), ps.GetDoubleMember(k))
+                }
+            }
+            t.Items().Add(m.Clone())
+        }
+    }
+    return t
+}
+
+fn NativeFormatWritePattern(b jsondoc.Builder, p Pattern) void {
+    b.BeginObject()
+    b.SetMemberName("unit")
+    b.AddStringValue(p.Unit())
+    b.SetMemberName("grading")
+    b.AddStringValue(p.Grading())
+    b.SetMemberName("active_size")
+    b.AddStringValue(p.ActiveSize())
+    b.SetMemberName("table")
+    NativeFormatWriteTable(b, p.Table())
+    b.SetMemberName("increments")
+    b.BeginArray()
+    for inc in p.Increments().Items() {
+        b.BeginObject()
+        b.SetMemberName("name")
+        b.AddStringValue(inc.Name())
+        b.SetMemberName("formula")
+        b.AddStringValue(inc.Formula())
+        b.SetMemberName("description")
+        b.AddStringValue(inc.Description())
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("points")
+    b.BeginArray()
+    for pt in p.Points().Items() {
+        b.BeginObject()
+        b.SetMemberName("id")
+        b.AddStringValue(pt.IdValue())
+        b.SetMemberName("name")
+        b.AddStringValue(pt.Name())
+        b.SetMemberName("kind")
+        b.AddStringValue(pt.Kind().ToId())
+        const keys = cells.TextsOf(["a", "b", "c", "d", "x", "y", "length", "angle"])
+        const vals = cells.TextsOf([pt.A(), pt.B(), pt.C(), pt.D(), pt.Fx(), pt.Fy(), pt.Flength(), pt.Fangle()])
+        for i in range(0, keys.Size(), 1) {
+            if vals.At(i) != "" && vals.At(i) != "0" {
+                b.SetMemberName(keys.At(i))
+                b.AddStringValue(vals.At(i))
+            }
+        }
+        if pt.Rule() != 0 {
+            b.SetMemberName("rule")
+            b.AddIntValue(i64.From(pt.Rule()))
+        }
+        if pt.Hidden() {
+            b.SetMemberName("hidden")
+            b.AddBooleanValue(true)
+        }
+        b.SetMemberName("label")
+        b.BeginArray()
+        b.AddDoubleValue(pt.LabelDx())
+        b.AddDoubleValue(pt.LabelDy())
+        b.EndArray()
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("curves")
+    b.BeginArray()
+    for c in p.Curves().Items() {
+        b.BeginObject()
+        b.SetMemberName("id")
+        b.AddStringValue(c.IdValue())
+        b.SetMemberName("name")
+        b.AddStringValue(c.Name())
+        b.SetMemberName("kind")
+        b.AddStringValue("line" if c.Kind() == CurveKind.Line else ("auto" if c.Kind() == CurveKind.Auto else ("segment" if c.Kind() == CurveKind.Segment else "path")))
+        if c.Parent() != "" {
+            b.SetMemberName("parent")
+            b.AddStringValue(c.Parent())
+        }
+        if c.TargetLength() != "" {
+            b.SetMemberName("target_length")
+            b.AddStringValue(c.TargetLength())
+        }
+        b.SetMemberName("tension")
+        b.AddStringValue(c.Tension())
+        b.SetMemberName("knots")
+        b.BeginArray()
+        for k in c.Knots().Items() {
+            b.BeginObject()
+            b.SetMemberName("point")
+            b.AddStringValue(k.Point())
+            if k.AngleIn() != "" {
+                b.SetMemberName("angle_in")
+                b.AddStringValue(k.AngleIn())
+            }
+            if k.LenIn() != "" {
+                b.SetMemberName("len_in")
+                b.AddStringValue(k.LenIn())
+            }
+            if k.AngleOut() != "" {
+                b.SetMemberName("angle_out")
+                b.AddStringValue(k.AngleOut())
+            }
+            if k.LenOut() != "" {
+                b.SetMemberName("len_out")
+                b.AddStringValue(k.LenOut())
+            }
+            b.EndObject()
+        }
+        b.EndArray()
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("pieces")
+    b.BeginArray()
+    for pc in p.Pieces().Items() {
+        NativeFormatWritePiece(b, pc)
+    }
+    b.EndArray()
+    b.SetMemberName("rules")
+    b.BeginArray()
+    for r in p.Rules().Rules().Items() {
+        b.BeginObject()
+        b.SetMemberName("number")
+        b.AddIntValue(i64.From(r.Number()))
+        b.SetMemberName("name")
+        b.AddStringValue(r.Name())
+        b.SetMemberName("steps")
+        b.BeginObject()
+        for ek in NativeFormatSorted(r.Steps().Keys()).Items() {
+            b.SetMemberName(ek)
+            const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items.Add(values.ValueOr<shapes.Point>(r.Steps().Get(ek), shapes.ZeroPoint()))
+            NativeFormatPts(b, items)
+        }
+        b.EndObject()
+        b.EndObject()
+    }
+    b.EndArray()
+    b.EndObject()
+}
+
+fn NativeFormatWriteFixed(b jsondoc.Builder, g FixedGeometry) void {
+    b.BeginObject()
+    b.SetMemberName("seam")
+    NativeFormatPts(b, g.Seam())
+    if g.Nodes().Size() > 0 {
+        b.SetMemberName("nodes")
+        NativeFormatPts(b, g.Nodes())
+        b.SetMemberName("smooth")
+        b.BeginArray()
+        for sm in g.Smooth().Items() {
+            b.AddBooleanValue(sm)
+        }
+        b.EndArray()
+    }
+    b.SetMemberName("cut")
+    NativeFormatPts(b, g.Cut())
+    b.SetMemberName("notches")
+    b.BeginArray()
+    for nn in g.Notches().Items() {
+        b.BeginArray()
+        b.AddDoubleValue(NativeFormatRound(nn.At().X))
+        b.AddDoubleValue(NativeFormatRound(nn.At().Y))
+        b.AddDoubleValue(NativeFormatRound(nn.Angle()))
+        b.AddStringValue(nn.Type())
+        b.AddDoubleValue(nn.Length())
+        b.EndArray()
+    }
+    b.EndArray()
+    b.SetMemberName("drills")
+    var dr = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    for d in g.Drills().Items() {
+        dr.Add(d)
+    }
+    NativeFormatPts(b, dr)
+    b.SetMemberName("internals")
+    b.BeginArray()
+    for il in g.Internals().Items() {
+        NativeFormatPts(b, il.Pts())
+    }
+    b.EndArray()
+    if g.HasGrain() {
+        b.SetMemberName("grain")
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(g.GrainA())
+        items.Add(g.GrainB())
+        NativeFormatPts(b, items)
+    }
+    b.EndObject()
+}
+
+fn NativeFormatReadFixed(o jsondoc.Object) FixedGeometry {
+    const g = NewFixedGeometry()
+    g.SetSeam(NativeFormatReadPts(NativeFormatArr(o, "seam")))
+    g.SetCut(NativeFormatReadPts(NativeFormatArr(o, "cut")))
+    g.SetNodes(NativeFormatReadPts(NativeFormatArr(o, "nodes")))
+    const sm = NativeFormatArr(o, "smooth")
+    if !sm.IsNull() && sm.GetLength() == values.UintOfI32(g.Nodes().Size()) {
+        g.SetSmooth(values.FlagsFilled(g.Nodes().Size(), false))
+        for i in range(0, g.Nodes().Size(), 1) {
+            g.Smooth().Set(i, sm.GetBooleanElement(values.UintOfI32(i)))
+        }
+    }
+    if g.Nodes().Size() >= 3 {
+        g.Rebuild()
+    }
+    const na = NativeFormatArr(o, "notches")
+    if !na.IsNull() {
+        for e in na.GetElements().Items() {
+            const a = e.GetArray()
+            g.Notches().Add(NewFixedNotch(shapes.NewPoint(a.GetDoubleElement(0), a.GetDoubleElement(1)), a.GetDoubleElement(2), a.GetStringElement(3), a.GetDoubleElement(4)))
+        }
+    }
+    for d in NativeFormatReadPts(NativeFormatArr(o, "drills")).Items() {
+        g.Drills().Add(d)
+    }
+    const ia = NativeFormatArr(o, "internals")
+    if !ia.IsNull() {
+        for e in ia.GetElements().Items() {
+            g.Internals().Add(NewPointList(NativeFormatReadPts(e.GetArray())))
+        }
+    }
+    const gr = NativeFormatReadPts(NativeFormatArr(o, "grain"))
+    if gr.Size() == 2 {
+        g.SetGrainA(gr.At(0))
+        g.SetGrainB(gr.At(1))
+        g.SetHasGrain(true)
+    }
+    return g
+}
+
+fn NativeFormatWritePiece(b jsondoc.Builder, pc Piece) void {
+    b.BeginObject()
+    b.SetMemberName("id")
+    b.AddStringValue(pc.IdValue())
+    b.SetMemberName("name")
+    b.AddStringValue(pc.Name())
+    b.SetMemberName("code")
+    b.AddStringValue(pc.Code())
+    b.SetMemberName("material")
+    b.AddStringValue(pc.Material())
+    b.SetMemberName("quantity")
+    b.AddIntValue(i64.From(pc.Quantity()))
+    b.SetMemberName("pair")
+    b.AddBooleanValue(pc.Pair())
+    b.SetMemberName("on_fold")
+    b.AddBooleanValue(pc.OnFold())
+    b.SetMemberName("fold_edge")
+    b.AddIntValue(i64.From(pc.FoldEdge()))
+    b.SetMemberName("seam_allowance")
+    b.AddStringValue(pc.SeamAllowance())
+    b.SetMemberName("built_in")
+    b.AddBooleanValue(pc.BuiltIn())
+    b.SetMemberName("grain")
+    b.BeginArray()
+    b.AddStringValue(pc.GrainA())
+    b.AddStringValue(pc.GrainB())
+    b.AddDoubleValue(pc.GrainAngle())
+    b.AddIntValue(i64.From(pc.GrainArrows()))
+    b.EndArray()
+    b.SetMemberName("label")
+    b.AddStringValue(pc.Label())
+    b.SetMemberName("place")
+    b.BeginArray()
+    b.AddDoubleValue(pc.PlaceX())
+    b.AddDoubleValue(pc.PlaceY())
+    b.AddDoubleValue(pc.Rotation())
+    b.AddBooleanValue(pc.Flipped())
+    b.EndArray()
+    b.SetMemberName("placement")
+    b.AddStringValue(pc.Placement())
+    b.SetMemberName("leather_turn")
+    b.AddStringValue(pc.LeatherTurn())
+    b.SetMemberName("leather_skive")
+    b.AddStringValue(pc.LeatherSkive())
+    b.SetMemberName("thickness")
+    b.AddDoubleValue(pc.Thickness())
+    b.SetMemberName("nodes")
+    b.BeginArray()
+    for nd in pc.Nodes().Items() {
+        b.BeginObject()
+        b.SetMemberName("ref")
+        b.AddStringValue(nd.RefId())
+        if nd.IsCurve() {
+            b.SetMemberName("curve")
+            b.AddBooleanValue(true)
+        }
+        if nd.Reverse() {
+            b.SetMemberName("reverse")
+            b.AddBooleanValue(true)
+        }
+        if nd.SaAfter() != "" {
+            b.SetMemberName("sa")
+            b.AddStringValue(nd.SaAfter())
+        }
+        if nd.Corner() != shapes.CornerStyle.Intersect {
+            b.SetMemberName("corner")
+            b.AddStringValue(nd.Corner().ToId())
+        }
+        if nd.Notch() {
+            b.SetMemberName("notch")
+            b.AddStringValue(nd.NotchType())
+        }
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("extra_notches")
+    b.BeginArray()
+    for xn in pc.ExtraNotches().Items() {
+        b.BeginArray()
+        b.AddIntValue(i64.From(xn.Edge()))
+        b.AddDoubleValue(xn.Distance())
+        b.AddStringValue(xn.Type())
+        b.EndArray()
+    }
+    b.EndArray()
+    b.SetMemberName("drills")
+    b.BeginArray()
+    for d in pc.Drills().Items() {
+        b.BeginArray()
+        b.AddStringValue(d.Point())
+        b.AddDoubleValue(d.Dx())
+        b.AddDoubleValue(d.Dy())
+        b.AddDoubleValue(d.Diameter())
+        b.EndArray()
+    }
+    b.EndArray()
+    b.SetMemberName("internals")
+    b.BeginArray()
+    for il in pc.Internals().Items() {
+        b.BeginObject()
+        b.SetMemberName("kind")
+        b.AddStringValue(il.Kind())
+        b.SetMemberName("refs")
+        b.BeginArray()
+        for r in il.Refs().Items() {
+            b.AddStringValue(r)
+        }
+        b.EndArray()
+        b.EndObject()
+    }
+    b.EndArray()
+    if !pc.Fixed().IsNull() {
+        b.SetMemberName("fixed")
+        NativeFormatWriteFixed(b, pc.Fixed())
+        b.SetMemberName("fixed_sizes")
+        b.BeginObject()
+        for ek in NativeFormatSorted(pc.FixedSizes().Keys()).Items() {
+            b.SetMemberName(ek)
+            NativeFormatWriteFixed(b, values.ValueOr<FixedGeometry>(pc.FixedSizes().Get(ek), NoFixedGeometry()))
+        }
+        b.EndObject()
+    }
+    b.EndObject()
+}
+
+fn NativeFormatReadPattern(o jsondoc.Object) Pattern {
+    const p = NewPattern()
+    p.SetUnit(NativeFormatS(o, "unit", "cm"))
+    p.SetGrading(NativeFormatS(o, "grading", "measurements"))
+    const to = NativeFormatObj(o, "table")
+    if !to.IsNull() {
+        p.SetTable(NativeFormatReadTable(to))
+    }
+    p.SetActiveSize(NativeFormatS(o, "active_size", p.Table().BaseSize()))
+    const inc = NativeFormatArr(o, "increments")
+    if !inc.IsNull() {
+        for e in inc.GetElements().Items() {
+            const io = e.GetObject()
+            const i = NewIncrement(NativeFormatS(io, "name", ""), NativeFormatS(io, "formula", ""))
+            i.SetDescription(NativeFormatS(io, "description", ""))
+            p.Increments().Add(i.Clone())
+        }
+    }
+    const pa = NativeFormatArr(o, "points")
+    if !pa.IsNull() {
+        for e in pa.GetElements().Items() {
+            const po = e.GetObject()
+            const pt = NewPatternPoint(NativeFormatS(po, "id", ""), NativeFormatS(po, "name", ""))
+            pt.SetKind(PointKindFromId(.Some(NativeFormatS(po, "kind", ""))))
+            pt.SetA(NativeFormatS(po, "a", ""))
+            pt.SetB(NativeFormatS(po, "b", ""))
+            pt.SetC(NativeFormatS(po, "c", ""))
+            pt.SetD(NativeFormatS(po, "d", ""))
+            pt.SetFx(NativeFormatS(po, "x", "0"))
+            pt.SetFy(NativeFormatS(po, "y", "0"))
+            pt.SetFlength(NativeFormatS(po, "length", "0"))
+            pt.SetFangle(NativeFormatS(po, "angle", "0"))
+            pt.SetRule(values.IntOfF64(NativeFormatN(po, "rule", 0.0)))
+            pt.SetHidden(NativeFormatBo(po, "hidden", false))
+            const lb = NativeFormatArr(po, "label")
+            if !lb.IsNull() && lb.GetLength() == 2 {
+                pt.SetLabelDx(lb.GetDoubleElement(0))
+                pt.SetLabelDy(lb.GetDoubleElement(1))
+            }
+            p.Points().Add(pt.Clone())
+            p.BumpIds(pt.IdValue())
+        }
+    }
+    const ca = NativeFormatArr(o, "curves")
+    if !ca.IsNull() {
+        for e in ca.GetElements().Items() {
+            const co = e.GetObject()
+            const c = NewPatternCurve(NativeFormatS(co, "id", ""), NativeFormatS(co, "name", ""))
+            const k = NativeFormatS(co, "kind", "path")
+            c.SetKind(CurveKind.Line if k == "line" else (CurveKind.Auto if k == "auto" else (CurveKind.Segment if k == "segment" else CurveKind.Path)))
+            c.SetParent(NativeFormatS(co, "parent", ""))
+            c.SetTargetLength(NativeFormatS(co, "target_length", ""))
+            c.SetTension(NativeFormatS(co, "tension", "1"))
+            const ka = NativeFormatArr(co, "knots")
+            if !ka.IsNull() {
+                for ke in ka.GetElements().Items() {
+                    const ko = ke.GetObject()
+                    const kn = NewCurveKnot(NativeFormatS(ko, "point", ""))
+                    kn.SetAngleIn(NativeFormatS(ko, "angle_in", ""))
+                    kn.SetLenIn(NativeFormatS(ko, "len_in", ""))
+                    kn.SetAngleOut(NativeFormatS(ko, "angle_out", ""))
+                    kn.SetLenOut(NativeFormatS(ko, "len_out", ""))
+                    c.Knots().Add(kn.Clone())
+                }
+            }
+            p.Curves().Add(c.Clone())
+            p.BumpIds(c.IdValue())
+        }
+    }
+    const pcs = NativeFormatArr(o, "pieces")
+    if !pcs.IsNull() {
+        for e in pcs.GetElements().Items() {
+            const pc = NativeFormatReadPiece(e.GetObject())
+            p.Pieces().Add(pc.Clone())
+            p.BumpIds(pc.IdValue())
+        }
+    }
+    const ra = NativeFormatArr(o, "rules")
+    if !ra.IsNull() {
+        for e in ra.GetElements().Items() {
+            const ro = e.GetObject()
+            const r = NewGradeRule(values.IntOfF64(NativeFormatN(ro, "number", 0.0)))
+            r.SetName(NativeFormatS(ro, "name", ""))
+            const st = NativeFormatObj(ro, "steps")
+            if !st.IsNull() {
+                for k in st.GetMembers().Items() {
+                    const q = NativeFormatReadPts(st.GetArrayMember(k))
+                    if q.Size() == 1 {
+                        r.Steps().Set(strings.Copy(k), q.At(0))
+                    }
+                }
+            }
+            p.Rules().Rules().Add(r.Clone())
+        }
+    }
+    return p
+}
+
+fn NativeFormatReadPiece(o jsondoc.Object) Piece {
+    const pc = NewPiece(NativeFormatS(o, "id", ""), NativeFormatS(o, "name", ""))
+    pc.SetCode(NativeFormatS(o, "code", ""))
+    pc.SetMaterial(NativeFormatS(o, "material", "fabric"))
+    pc.SetQuantity(values.IntOfF64(NativeFormatN(o, "quantity", 1.0)))
+    pc.SetPair(NativeFormatBo(o, "pair", false))
+    pc.SetOnFold(NativeFormatBo(o, "on_fold", false))
+    pc.SetFoldEdge(values.IntOfF64(NativeFormatN(o, "fold_edge", -1.0)))
+    pc.SetSeamAllowance(NativeFormatS(o, "seam_allowance", "1"))
+    pc.SetBuiltIn(NativeFormatBo(o, "built_in", false))
+    const g = NativeFormatArr(o, "grain")
+    if !g.IsNull() && g.GetLength() == 4 {
+        pc.SetGrainA(g.GetStringElement(0))
+        pc.SetGrainB(g.GetStringElement(1))
+        pc.SetGrainAngle(g.GetDoubleElement(2))
+        pc.SetGrainArrows(values.IntOfI64(g.GetIntElement(3)))
+    }
+    pc.SetLabel(NativeFormatS(o, "label", pc.Label()))
+    const pl = NativeFormatArr(o, "place")
+    if !pl.IsNull() && pl.GetLength() == 4 {
+        pc.SetPlaceX(pl.GetDoubleElement(0))
+        pc.SetPlaceY(pl.GetDoubleElement(1))
+        pc.SetRotation(pl.GetDoubleElement(2))
+        pc.SetFlipped(pl.GetBooleanElement(3))
+    }
+    pc.SetPlacement(NativeFormatS(o, "placement", "front"))
+    pc.SetLeatherTurn(NativeFormatS(o, "leather_turn", ""))
+    pc.SetLeatherSkive(NativeFormatS(o, "leather_skive", ""))
+    pc.SetThickness(NativeFormatN(o, "thickness", 0.0))
+    const na = NativeFormatArr(o, "nodes")
+    if !na.IsNull() {
+        for e in na.GetElements().Items() {
+            const no = e.GetObject()
+            const nd = NewPieceNode(NativeFormatS(no, "ref", ""), NativeFormatBo(no, "curve", false))
+            nd.SetReverse(NativeFormatBo(no, "reverse", false))
+            nd.SetSaAfter(NativeFormatS(no, "sa", ""))
+            nd.SetCorner(shapes.CornerStyleFromId(.Some(NativeFormatS(no, "corner", ""))))
+            if no.HasMember("notch") {
+                nd.SetNotch(true)
+                nd.SetNotchType(NativeFormatS(no, "notch", "slit"))
+            }
+            pc.Nodes().Add(nd.Clone())
+        }
+    }
+    const xa = NativeFormatArr(o, "extra_notches")
+    if !xa.IsNull() {
+        for e in xa.GetElements().Items() {
+            const a = e.GetArray()
+            const xn = NewExtraNotch(values.IntOfI64(a.GetIntElement(0)), a.GetDoubleElement(1))
+            xn.SetType(a.GetStringElement(2))
+            pc.ExtraNotches().Add(xn.Clone())
+        }
+    }
+    const da = NativeFormatArr(o, "drills")
+    if !da.IsNull() {
+        for e in da.GetElements().Items() {
+            const a = e.GetArray()
+            const d = NewDrillHole()
+            d.SetPoint(a.GetStringElement(0))
+            d.SetDx(a.GetDoubleElement(1))
+            d.SetDy(a.GetDoubleElement(2))
+            d.SetDiameter(a.GetDoubleElement(3))
+            pc.Drills().Add(d.Clone())
+        }
+    }
+    const ia = NativeFormatArr(o, "internals")
+    if !ia.IsNull() {
+        for e in ia.GetElements().Items() {
+            const io = e.GetObject()
+            const il = NewInternalLine()
+            il.SetKind(NativeFormatS(io, "kind", "line"))
+            const r = NativeFormatArr(io, "refs")
+            if !r.IsNull() {
+                for re in r.GetElements().Items() {
+                    il.Refs().Add(cells.OrEmpty(re.GetString()))
+                }
+            }
+            pc.Internals().Add(il.Clone())
+        }
+    }
+    const fo = NativeFormatObj(o, "fixed")
+    if !fo.IsNull() {
+        pc.SetFixed(NativeFormatReadFixed(fo))
+        const fs = NativeFormatObj(o, "fixed_sizes")
+        if !fs.IsNull() {
+            for k in fs.GetMembers().Items() {
+                pc.FixedSizes().Set(strings.Copy(k), NativeFormatReadFixed(fs.GetObjectMember(k)))
+            }
+        }
+    }
+    return pc
+}
+
+fn NativeFormatWriteSheet(b jsondoc.Builder, sh FlatSheet) void {
+    b.BeginObject()
+    b.SetMemberName("id")
+    b.AddStringValue(sh.IdValue())
+    b.SetMemberName("name")
+    b.AddStringValue(sh.Name())
+    b.SetMemberName("axis")
+    b.AddDoubleValue(sh.AxisX())
+    b.SetMemberName("scale_mm")
+    b.AddDoubleValue(sh.ScaleMm())
+    b.SetMemberName("items")
+    b.BeginArray()
+    for it in sh.Items().Items() {
+        b.BeginObject()
+        b.SetMemberName("id")
+        b.AddStringValue(it.IdValue())
+        var kind = "shape"
+        const subject = it.Kind()
+        match subject {
+            Trim: {
+                kind = "trim"
+            }
+            Dimension: {
+                kind = "dimension"
+            }
+            Callout: {
+                kind = "callout"
+            }
+            Text: {
+                kind = "text"
+            }
+            _: {
+            }
+        }
+        b.SetMemberName("kind")
+        b.AddStringValue(kind)
+        b.SetMemberName("name")
+        b.AddStringValue(it.Name())
+        if !it.Path().IsEmpty() {
+            b.SetMemberName("path")
+            b.AddStringValue(it.Path().ToSvg(3))
+        }
+        b.SetMemberName("mirror")
+        b.AddBooleanValue(it.Mirror())
+        b.SetMemberName("fill")
+        b.AddStringValue(it.FillSlot())
+        b.SetMemberName("line")
+        b.AddStringValue(it.LineSlot())
+        b.SetMemberName("line_width")
+        b.AddDoubleValue(it.LineWidth())
+        b.SetMemberName("dashed")
+        b.AddBooleanValue(it.Dashed())
+        b.SetMemberName("stitch")
+        b.BeginArray()
+        b.AddStringValue(it.Stitch().Kind().ToId())
+        b.AddDoubleValue(it.Stitch().Pitch())
+        b.AddDoubleValue(it.Stitch().Gap())
+        b.AddDoubleValue(it.Stitch().Offset())
+        b.AddDoubleValue(it.Stitch().Width())
+        b.AddStringValue(it.Stitch().ColorSlot())
+        b.EndArray()
+        b.SetMemberName("trim")
+        b.AddStringValue(it.Trim())
+        b.SetMemberName("asset")
+        b.AddStringValue(it.AssetId())
+        b.SetMemberName("at")
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(it.At())
+        items.Add(it.At2())
+        NativeFormatPts(b, items)
+        b.SetMemberName("size")
+        b.AddDoubleValue(it.Size())
+        b.SetMemberName("rotation")
+        b.AddDoubleValue(it.Rotation())
+        b.SetMemberName("offset")
+        b.AddDoubleValue(it.Offset())
+        b.SetMemberName("text")
+        b.AddStringValue(it.Text())
+        b.SetMemberName("number")
+        b.AddIntValue(i64.From(it.Number()))
+        b.SetMemberName("link")
+        b.AddStringValue(it.Link())
+        b.SetMemberName("fabric")
+        b.AddStringValue(it.FabricId())
+        b.SetMemberName("pattern_xf")
+        b.BeginArray()
+        b.AddDoubleValue(it.PatternScale())
+        b.AddDoubleValue(it.PatternAngle())
+        b.EndArray()
+        b.EndObject()
+    }
+    b.EndArray()
+    b.EndObject()
+}
+
+fn NativeFormatReadSheet(o jsondoc.Object) FlatSheet {
+    const sh = NewFlatSheet(NativeFormatS(o, "id", ""), NativeFormatS(o, "name", ""))
+    sh.SetAxisX(NativeFormatN(o, "axis", 400.0))
+    sh.SetScaleMm(NativeFormatN(o, "scale_mm", 1.0))
+    const ia = NativeFormatArr(o, "items")
+    if !ia.IsNull() {
+        for e in ia.GetElements().Items() {
+            const io = e.GetObject()
+            const kind = NativeFormatS(io, "kind", "shape")
+            var k = FlatItemKind.Shape
+            if kind == "trim" {
+                k = FlatItemKind.Trim
+            } else {
+                if kind == "dimension" {
+                    k = FlatItemKind.Dimension
+                } else {
+                    if kind == "callout" {
+                        k = FlatItemKind.Callout
+                    } else {
+                        if kind == "text" {
+                            k = FlatItemKind.Text
+                        }
+                    }
+                }
+            }
+            const it = NewFlatItem(NativeFormatS(io, "id", ""), k)
+            it.SetName(NativeFormatS(io, "name", ""))
+            if io.HasMember("path") {
+                it.SetPath(shapes.PathDataParseSvg(NativeFormatS(io, "path", "")))
+            }
+            it.SetMirror(NativeFormatBo(io, "mirror", false))
+            it.SetFillSlot(NativeFormatS(io, "fill", ""))
+            it.SetLineSlot(NativeFormatS(io, "line", "Outline"))
+            it.SetLineWidth(NativeFormatN(io, "line_width", 0.8))
+            it.SetDashed(NativeFormatBo(io, "dashed", false))
+            const st = NativeFormatArr(io, "stitch")
+            if !st.IsNull() && st.GetLength() == 6 {
+                it.Stitch().SetKind(StitchKindFromId(.Some(st.GetStringElement(0))))
+                it.Stitch().SetPitch(st.GetDoubleElement(1))
+                it.Stitch().SetGap(st.GetDoubleElement(2))
+                it.Stitch().SetOffset(st.GetDoubleElement(3))
+                it.Stitch().SetWidth(st.GetDoubleElement(4))
+                it.Stitch().SetColorSlot(st.GetStringElement(5))
+            }
+            it.SetTrim(NativeFormatS(io, "trim", "button"))
+            it.SetAssetId(NativeFormatS(io, "asset", ""))
+            const at = NativeFormatReadPts(NativeFormatArr(io, "at"))
+            if at.Size() == 2 {
+                it.SetAt(at.At(0))
+                it.SetAt2(at.At(1))
+            }
+            it.SetSize(NativeFormatN(io, "size", 12.0))
+            it.SetRotation(NativeFormatN(io, "rotation", 0.0))
+            it.SetOffset(NativeFormatN(io, "offset", 12.0))
+            it.SetText(NativeFormatS(io, "text", ""))
+            it.SetNumber(values.IntOfF64(NativeFormatN(io, "number", 0.0)))
+            it.SetLink(NativeFormatS(io, "link", ""))
+            it.SetFabricId(NativeFormatS(io, "fabric", ""))
+            const px = NativeFormatArr(io, "pattern_xf")
+            if !px.IsNull() && px.GetLength() == 2 {
+                it.SetPatternScale(px.GetDoubleElement(0))
+                it.SetPatternAngle(px.GetDoubleElement(1))
+            }
+            sh.Items().Add(it.Clone())
+        }
+    }
+    return sh
+}
+
+fn NativeFormatWriteTechpack(b jsondoc.Builder, t TechPack) void {
+    b.BeginObject()
+    const keys = cells.TextsOf(["style_number", "style_name", "season", "brand", "designer", "category", "status", "notes"])
+    const vals = cells.TextsOf([t.StyleNumber(), t.StyleName(), t.Season(), t.Brand(), t.Designer(), t.Category(), t.Status(), t.Notes()])
+    for i in range(0, keys.Size(), 1) {
+        b.SetMemberName(keys.At(i))
+        b.AddStringValue(vals.At(i))
+    }
+    b.SetMemberName("poms")
+    b.BeginArray()
+    for p in t.Poms().Items() {
+        b.BeginObject()
+        b.SetMemberName("code")
+        b.AddStringValue(p.Code())
+        b.SetMemberName("description")
+        b.AddStringValue(p.Description())
+        b.SetMemberName("method")
+        b.AddStringValue(p.Method())
+        b.SetMemberName("tol_plus")
+        b.AddDoubleValue(p.TolPlus())
+        b.SetMemberName("tol_minus")
+        b.AddDoubleValue(p.TolMinus())
+        b.SetMemberName("link")
+        b.AddStringValue(p.Link())
+        b.SetMemberName("values")
+        b.BeginObject()
+        for ek in NativeFormatSorted(p.Values().Keys()).Items() {
+            b.SetMemberName(ek)
+            b.AddDoubleValue(values.ValueOr<f64>(p.Values().Get(ek), values.Gap()))
+        }
+        b.EndObject()
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("bom")
+    b.BeginArray()
+    for it in t.Bom().Items() {
+        b.BeginObject()
+        b.SetMemberName("id")
+        b.AddStringValue(it.IdValue())
+        b.SetMemberName("category")
+        b.AddStringValue(it.Category())
+        b.SetMemberName("name")
+        b.AddStringValue(it.Name())
+        b.SetMemberName("code")
+        b.AddStringValue(it.Code())
+        b.SetMemberName("supplier")
+        b.AddStringValue(it.Supplier())
+        b.SetMemberName("asset")
+        b.AddStringValue(it.AssetId())
+        b.SetMemberName("placement")
+        b.AddStringValue(it.Placement())
+        b.SetMemberName("composition")
+        b.AddStringValue(it.Composition())
+        b.SetMemberName("quantity")
+        b.AddDoubleValue(it.Quantity())
+        b.SetMemberName("unit")
+        b.AddStringValue(it.Unit())
+        b.SetMemberName("from_marker")
+        b.AddBooleanValue(it.FromMarker())
+        b.SetMemberName("waste")
+        b.AddDoubleValue(it.Waste())
+        b.SetMemberName("unit_cost")
+        b.AddDoubleValue(it.UnitCost())
+        b.SetMemberName("currency")
+        b.AddStringValue(it.Currency())
+        b.SetMemberName("width_cm")
+        b.AddDoubleValue(it.WidthCm())
+        b.SetMemberName("colors")
+        b.BeginObject()
+        for ek in NativeFormatSorted(it.Colors().Keys()).Items() {
+            b.SetMemberName(ek)
+            b.AddStringValue(cells.OrEmpty(it.Colors().Get(ek)))
+        }
+        b.EndObject()
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("operations")
+    b.BeginArray()
+    for op in t.Operations().Items() {
+        b.BeginObject()
+        b.SetMemberName("seq")
+        b.AddIntValue(i64.From(op.Seq()))
+        b.SetMemberName("description")
+        b.AddStringValue(op.Description())
+        b.SetMemberName("stitch")
+        b.AddStringValue(op.Stitch())
+        b.SetMemberName("spi")
+        b.AddDoubleValue(op.Spi())
+        b.SetMemberName("machine")
+        b.AddStringValue(op.Machine())
+        b.SetMemberName("seam")
+        b.AddStringValue(op.Seam())
+        b.SetMemberName("callout")
+        b.AddIntValue(i64.From(op.Callout()))
+        b.SetMemberName("minutes")
+        b.AddDoubleValue(op.Minutes())
+        b.SetMemberName("notes")
+        b.AddStringValue(op.Notes())
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("revisions")
+    b.BeginArray()
+    for r in t.Revisions().Items() {
+        b.BeginObject()
+        b.SetMemberName("number")
+        b.AddIntValue(i64.From(r.Number()))
+        b.SetMemberName("date")
+        b.AddStringValue(r.Date())
+        b.SetMemberName("author")
+        b.AddStringValue(r.Author())
+        b.SetMemberName("note")
+        b.AddStringValue(r.Note())
+        b.SetMemberName("snapshot")
+        b.AddStringValue(r.Snapshot())
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("comments")
+    b.BeginArray()
+    for c in t.Comments().Items() {
+        NativeFormatWriteComment(b, c)
+    }
+    b.EndArray()
+    b.EndObject()
+}
+
+fn NativeFormatWriteComment(b jsondoc.Builder, c Comment) void {
+    b.BeginObject()
+    b.SetMemberName("id")
+    b.AddStringValue(c.IdValue())
+    b.SetMemberName("author")
+    b.AddStringValue(c.Author())
+    b.SetMemberName("date")
+    b.AddStringValue(c.Date())
+    b.SetMemberName("text")
+    b.AddStringValue(c.Text())
+    b.SetMemberName("sheet")
+    b.AddStringValue(c.Sheet())
+    b.SetMemberName("x")
+    b.AddDoubleValue(c.X())
+    b.SetMemberName("y")
+    b.AddDoubleValue(c.Y())
+    b.SetMemberName("resolved")
+    b.AddBooleanValue(c.Resolved())
+    b.SetMemberName("replies")
+    b.BeginArray()
+    for r in c.Replies().Items() {
+        NativeFormatWriteComment(b, r)
+    }
+    b.EndArray()
+    b.EndObject()
+}
+
+fn NativeFormatReadComment(o jsondoc.Object) Comment {
+    const c = NewComment(NativeFormatS(o, "id", ""), NativeFormatS(o, "text", ""))
+    c.SetAuthor(NativeFormatS(o, "author", ""))
+    c.SetDate(NativeFormatS(o, "date", c.Date()))
+    c.SetSheet(NativeFormatS(o, "sheet", ""))
+    c.SetX(NativeFormatN(o, "x", 0.0))
+    c.SetY(NativeFormatN(o, "y", 0.0))
+    c.SetResolved(NativeFormatBo(o, "resolved", false))
+    const r = NativeFormatArr(o, "replies")
+    if !r.IsNull() {
+        for e in r.GetElements().Items() {
+            c.Replies().Add(NativeFormatReadComment(e.GetObject()))
+        }
+    }
+    return c
+}
+
+fn NativeFormatReadTechpack(o jsondoc.Object) TechPack {
+    const t = NewTechPack()
+    t.SetStyleNumber(NativeFormatS(o, "style_number", ""))
+    t.SetStyleName(NativeFormatS(o, "style_name", ""))
+    t.SetSeason(NativeFormatS(o, "season", ""))
+    t.SetBrand(NativeFormatS(o, "brand", ""))
+    t.SetDesigner(NativeFormatS(o, "designer", ""))
+    t.SetCategory(NativeFormatS(o, "category", ""))
+    t.SetStatus(NativeFormatS(o, "status", "Development"))
+    t.SetNotes(NativeFormatS(o, "notes", ""))
+    const pa = NativeFormatArr(o, "poms")
+    if !pa.IsNull() {
+        for e in pa.GetElements().Items() {
+            const po = e.GetObject()
+            const p = NewPom(NativeFormatS(po, "code", ""), NativeFormatS(po, "description", ""))
+            p.SetMethod(NativeFormatS(po, "method", ""))
+            p.SetTolPlus(NativeFormatN(po, "tol_plus", 0.5))
+            p.SetTolMinus(NativeFormatN(po, "tol_minus", 0.5))
+            p.SetLink(NativeFormatS(po, "link", ""))
+            const v = NativeFormatObj(po, "values")
+            if !v.IsNull() {
+                for k in v.GetMembers().Items() {
+                    p.Values().Set(strings.Copy(k), v.GetDoubleMember(k))
+                }
+            }
+            t.Poms().Add(p.Clone())
+        }
+    }
+    const ba = NativeFormatArr(o, "bom")
+    if !ba.IsNull() {
+        for e in ba.GetElements().Items() {
+            const bo2 = e.GetObject()
+            const it = NewBomItem(NativeFormatS(bo2, "id", ""))
+            t.Bump(it.IdValue())
+            it.SetCategory(NativeFormatS(bo2, "category", "fabric"))
+            it.SetName(NativeFormatS(bo2, "name", ""))
+            it.SetCode(NativeFormatS(bo2, "code", ""))
+            it.SetSupplier(NativeFormatS(bo2, "supplier", ""))
+            it.SetAssetId(NativeFormatS(bo2, "asset", ""))
+            it.SetPlacement(NativeFormatS(bo2, "placement", ""))
+            it.SetComposition(NativeFormatS(bo2, "composition", ""))
+            it.SetQuantity(NativeFormatN(bo2, "quantity", 1.0))
+            it.SetUnit(NativeFormatS(bo2, "unit", "pcs"))
+            it.SetFromMarker(NativeFormatBo(bo2, "from_marker", false))
+            it.SetWaste(NativeFormatN(bo2, "waste", 0.0))
+            it.SetUnitCost(NativeFormatN(bo2, "unit_cost", 0.0))
+            it.SetCurrency(NativeFormatS(bo2, "currency", "EUR"))
+            it.SetWidthCm(NativeFormatN(bo2, "width_cm", 0.0))
+            const c = NativeFormatObj(bo2, "colors")
+            if !c.IsNull() {
+                for k in c.GetMembers().Items() {
+                    it.Colors().Set(strings.Copy(k), c.GetStringMember(k))
+                }
+            }
+            t.Bom().Add(it.Clone())
+        }
+    }
+    const oa = NativeFormatArr(o, "operations")
+    if !oa.IsNull() {
+        for e in oa.GetElements().Items() {
+            const oo = e.GetObject()
+            const op = NewOperation(values.IntOfF64(NativeFormatN(oo, "seq", 0.0)), NativeFormatS(oo, "description", ""))
+            op.SetStitch(NativeFormatS(oo, "stitch", ""))
+            op.SetSpi(NativeFormatN(oo, "spi", 10.0))
+            op.SetMachine(NativeFormatS(oo, "machine", ""))
+            op.SetSeam(NativeFormatS(oo, "seam", ""))
+            op.SetCallout(values.IntOfF64(NativeFormatN(oo, "callout", 0.0)))
+            op.SetMinutes(NativeFormatN(oo, "minutes", 0.0))
+            op.SetNotes(NativeFormatS(oo, "notes", ""))
+            t.Operations().Add(op.Clone())
+        }
+    }
+    const ra = NativeFormatArr(o, "revisions")
+    if !ra.IsNull() {
+        for e in ra.GetElements().Items() {
+            const ro = e.GetObject()
+            const r = NewRevision(values.IntOfF64(NativeFormatN(ro, "number", 0.0)), NativeFormatS(ro, "note", ""))
+            r.SetDate(NativeFormatS(ro, "date", r.Date()))
+            r.SetAuthor(NativeFormatS(ro, "author", ""))
+            r.SetSnapshot(NativeFormatS(ro, "snapshot", ""))
+            t.Revisions().Add(r.Clone())
+        }
+    }
+    const ca = NativeFormatArr(o, "comments")
+    if !ca.IsNull() {
+        for e in ca.GetElements().Items() {
+            const c = NativeFormatReadComment(e.GetObject())
+            t.Comments().Add(c.Clone())
+            t.Bump(c.IdValue())
+        }
+    }
+    return t
+}
+
+fn NativeFormatWriteGarment(b jsondoc.Builder, g GarmentSettings) void {
+    b.BeginObject()
+    b.SetMemberName("fabric")
+    b.AddStringValue(g.FabricPreset())
+    b.SetMemberName("pose")
+    b.AddStringValue(g.Pose())
+    b.SetMemberName("gender")
+    b.AddStringValue(g.AvatarGender())
+    b.SetMemberName("resolution")
+    b.AddIntValue(i64.From(g.Resolution()))
+    b.SetMemberName("environment")
+    b.AddStringValue(g.Environment())
+    b.SetMemberName("auto_sew")
+    b.AddBooleanValue(g.AutoSew())
+    b.SetMemberName("hair")
+    b.AddStringValue(g.AvatarHair())
+    b.SetMemberName("hair_color")
+    b.AddStringValue(g.AvatarHairColor())
+    b.SetMemberName("look")
+    b.BeginObject()
+    for lk in NativeFormatSorted(g.Look().Keys()).Items() {
+        b.SetMemberName(lk)
+        b.AddStringValue(cells.OrEmpty(g.Look().Get(lk)))
+    }
+    b.EndObject()
+    b.SetMemberName("avatar")
+    b.BeginObject()
+    for ak in NativeFormatSorted(g.Avatar().Keys()).Items() {
+        b.SetMemberName(ak)
+        b.AddDoubleValue(values.ValueOr<f64>(g.Avatar().Get(ak), values.Gap()))
+    }
+    b.EndObject()
+    b.SetMemberName("fabrics")
+    b.BeginArray()
+    for f in g.Fabrics().Items() {
+        b.BeginObject()
+        b.SetMemberName("id")
+        b.AddStringValue(f.IdValue())
+        b.SetMemberName("name")
+        b.AddStringValue(f.Name())
+        b.SetMemberName("preset")
+        b.AddStringValue(f.Preset())
+        b.SetMemberName("color")
+        b.AddStringValue(f.Color().ToHex(false))
+        b.SetMemberName("texture")
+        b.AddStringValue(f.Texture())
+        b.SetMemberName("texture_size")
+        b.AddDoubleValue(f.TextureSize())
+        b.SetMemberName("physics")
+        b.BeginArray()
+        const valuesValue = samples.DoublesOf([f.StretchWeft(), f.StretchWarp(), f.Shear(), f.BendWeft(), f.BendWarp(), f.Density(), f.Friction(), f.Thickness(), f.Damping(), f.ShrinkWeft(), f.ShrinkWarp()])
+        for v in valuesValue.Items() {
+            b.AddDoubleValue(v)
+        }
+        b.EndArray()
+        b.SetMemberName("surface")
+        b.BeginArray()
+        const look = samples.DoublesOf([f.Roughness(), f.Metallic(), f.Sheen(), f.Weave(), f.WeaveScale()])
+        for v2 in look.Items() {
+            b.AddDoubleValue(v2)
+        }
+        b.EndArray()
+        b.EndObject()
+    }
+    b.EndArray()
+    b.SetMemberName("piece_fabrics")
+    b.BeginObject()
+    for ek in NativeFormatSorted(g.PieceFabrics().Keys()).Items() {
+        b.SetMemberName(ek)
+        b.AddStringValue(cells.OrEmpty(g.PieceFabrics().Get(ek)))
+    }
+    b.EndObject()
+    b.SetMemberName("seams")
+    b.BeginArray()
+    for sp in g.Seams().Items() {
+        b.BeginArray()
+        b.AddStringValue(sp.PieceA())
+        b.AddIntValue(i64.From(sp.EdgeA()))
+        b.AddStringValue(sp.PieceB())
+        b.AddIntValue(i64.From(sp.EdgeB()))
+        b.AddBooleanValue(sp.ReverseB())
+        b.AddDoubleValue(sp.Ease())
+        b.AddDoubleValue(sp.A0())
+        b.AddDoubleValue(sp.A1())
+        b.AddDoubleValue(sp.B0())
+        b.AddDoubleValue(sp.B1())
+        b.AddIntValue(i64.From(sp.CopyA()))
+        b.AddIntValue(i64.From(sp.CopyB()))
+        b.EndArray()
+    }
+    b.EndArray()
+    b.EndObject()
+}
+
+fn NativeFormatReadGarment(o jsondoc.Object) GarmentSettings {
+    const g = NewGarmentSettings()
+    g.SetFabricPreset(NativeFormatS(o, "fabric", "cotton"))
+    g.SetPose(NativeFormatS(o, "pose", "a-pose"))
+    g.SetAvatarGender(NativeFormatS(o, "gender", ""))
+    g.SetResolution(values.IntOfF64(NativeFormatN(o, "resolution", 18.0)))
+    g.SetEnvironment(NativeFormatS(o, "environment", "studio"))
+    if o.HasMember("auto_sew") {
+        g.SetAutoSew(o.GetBooleanMember("auto_sew"))
+    }
+    g.SetAvatarHair(NativeFormatS(o, "hair", "auto"))
+    g.SetAvatarHairColor(NativeFormatS(o, "hair_color", "#33211a"))
+    const lo = NativeFormatObj(o, "look")
+    if !lo.IsNull() {
+        for k in lo.GetMembers().Items() {
+            g.Look().Set(strings.Copy(k), lo.GetStringMember(k))
+        }
+    }
+    const av = NativeFormatObj(o, "avatar")
+    if !av.IsNull() {
+        for k in av.GetMembers().Items() {
+            g.Avatar().Set(strings.Copy(k), av.GetDoubleMember(k))
+        }
+    }
+    const fa = NativeFormatArr(o, "fabrics")
+    if !fa.IsNull() {
+        for e in fa.GetElements().Items() {
+            const fo = e.GetObject()
+            const f = FabricPresetFind(.Some(NativeFormatS(fo, "preset", "cotton"))).Copy(NativeFormatS(fo, "id", ""), NativeFormatS(fo, "name", ""))
+            f.SetPreset(NativeFormatS(fo, "preset", "cotton"))
+            f.SetColor(RgbaParse(.Some(NativeFormatS(fo, "color", "#dddddd")), NewRgba(0.0, 0.0, 0.0, 1.0)))
+            f.SetTexture(NativeFormatS(fo, "texture", ""))
+            f.SetTextureSize(NativeFormatN(fo, "texture_size", 100.0))
+            const ph = NativeFormatArr(fo, "physics")
+            if !ph.IsNull() && ph.GetLength() >= 11 {
+                f.SetStretchWeft(ph.GetDoubleElement(0))
+                f.SetStretchWarp(ph.GetDoubleElement(1))
+                f.SetShear(ph.GetDoubleElement(2))
+                f.SetBendWeft(ph.GetDoubleElement(3))
+                f.SetBendWarp(ph.GetDoubleElement(4))
+                f.SetDensity(ph.GetDoubleElement(5))
+                f.SetFriction(ph.GetDoubleElement(6))
+                f.SetThickness(ph.GetDoubleElement(7))
+                f.SetDamping(ph.GetDoubleElement(8))
+                f.SetShrinkWeft(ph.GetDoubleElement(9))
+                f.SetShrinkWarp(ph.GetDoubleElement(10))
+            }
+            const su = NativeFormatArr(fo, "surface")
+            if !su.IsNull() && su.GetLength() >= 5 {
+                f.SetRoughness(su.GetDoubleElement(0))
+                f.SetMetallic(su.GetDoubleElement(1))
+                f.SetSheen(su.GetDoubleElement(2))
+                f.SetWeave(su.GetDoubleElement(3))
+                f.SetWeaveScale(su.GetDoubleElement(4))
+            }
+            g.Fabrics().Add(f.Clone())
+        }
+    }
+    const pf = NativeFormatObj(o, "piece_fabrics")
+    if !pf.IsNull() {
+        for k in pf.GetMembers().Items() {
+            g.PieceFabrics().Set(strings.Copy(k), pf.GetStringMember(k))
+        }
+    }
+    const sa = NativeFormatArr(o, "seams")
+    if !sa.IsNull() {
+        for e in sa.GetElements().Items() {
+            const a = e.GetArray()
+            const sp = NewSeamPair(a.GetStringElement(0), values.IntOfI64(a.GetIntElement(1)), a.GetStringElement(2), values.IntOfI64(a.GetIntElement(3)))
+            sp.SetReverseB(a.GetBooleanElement(4))
+            sp.SetEase(a.GetDoubleElement(5))
+            if a.GetLength() >= 10 {
+                sp.SetA0(a.GetDoubleElement(6))
+                sp.SetA1(a.GetDoubleElement(7))
+                sp.SetB0(a.GetDoubleElement(8))
+                sp.SetB1(a.GetDoubleElement(9))
+            }
+            if a.GetLength() >= 12 {
+                sp.SetCopyA(values.IntOfI64(a.GetIntElement(10)))
+                sp.SetCopyB(values.IntOfI64(a.GetIntElement(11)))
+            }
+            g.Seams().Add(sp.Clone())
+        }
+    }
+    return g
+}
+
+fn NativeFormatWriteMarker(b jsondoc.Builder, m MarkerSettings) void {
+    b.BeginObject()
+    b.SetMemberName("width")
+    b.AddDoubleValue(m.FabricWidth())
+    b.SetMemberName("spacing")
+    b.AddDoubleValue(m.Spacing())
+    b.SetMemberName("resolution")
+    b.AddDoubleValue(m.Resolution())
+    b.SetMemberName("rotations")
+    b.AddStringValue(m.Rotations())
+    b.SetMemberName("flip")
+    b.AddBooleanValue(m.AllowFlip())
+    b.SetMemberName("material")
+    b.AddStringValue(m.Material())
+    b.SetMemberName("ratio")
+    b.BeginObject()
+    for ek in NativeFormatSorted(m.Ratio().Keys()).Items() {
+        b.SetMemberName(ek)
+        b.AddIntValue(i64.From(values.ValueOr<i32>(m.Ratio().Get(ek), 0)))
+    }
+    b.EndObject()
+    b.EndObject()
+}
+
+fn NativeFormatReadMarker(o jsondoc.Object) MarkerSettings {
+    const m = NewMarkerSettings()
+    m.SetFabricWidth(NativeFormatN(o, "width", 1500.0))
+    m.SetSpacing(NativeFormatN(o, "spacing", 3.0))
+    m.SetResolution(NativeFormatN(o, "resolution", 5.0))
+    m.SetRotations(NativeFormatS(o, "rotations", "180"))
+    m.SetAllowFlip(NativeFormatBo(o, "flip", false))
+    m.SetMaterial(NativeFormatS(o, "material", "fabric"))
+    const r = NativeFormatObj(o, "ratio")
+    if !r.IsNull() {
+        for k in r.GetMembers().Items() {
+            m.Ratio().Set(strings.Copy(k), values.IntOfI64(r.GetIntMember(k)))
+        }
+    }
+    return m
+}
+
+fn NativeFormatAddVec3(b jsondoc.Builder, v Vec3) void {
+    b.AddDoubleValue(v.X)
+    b.AddDoubleValue(v.Y)
+    b.AddDoubleValue(v.Z)
+}
+
+fn NativeFormatWriteProduct(b jsondoc.Builder, pm ProductModel) void {
+    b.BeginObject()
+    b.SetMemberName("levels")
+    b.AddIntValue(i64.From(pm.Levels()))
+    b.SetMemberName("material")
+    b.AddStringValue(pm.Material())
+    b.SetMemberName("vehicle")
+    b.AddStringValue(pm.Vehicle())
+    b.SetMemberName("vertices")
+    b.BeginArray()
+    for v in pm.Cage().Vertices().Items() {
+        NativeFormatAddVec3(b, v)
+    }
+    b.EndArray()
+    b.SetMemberName("faces")
+    b.BeginArray()
+    for f in pm.Faces().Items() {
+        b.BeginArray()
+        for i in f.Items() {
+            b.AddIntValue(i64.From(i))
+        }
+        b.EndArray()
+    }
+    b.EndArray()
+    b.SetMemberName("creases")
+    b.BeginArray()
+    for c in NativeFormatSorted(pm.Creases()).Items() {
+        b.AddStringValue(c)
+    }
+    b.EndArray()
+    b.SetMemberName("sketches")
+    b.BeginArray()
+    for curve in pm.Sketches().Items() {
+        NativeFormatWritePlaneCurve(b, curve)
+    }
+    b.EndArray()
+    b.SetMemberName("surfaces")
+    b.BeginArray()
+    for mesh in pm.Surfaces().Items() {
+        NativeFormatWriteMesh(b, mesh)
+    }
+    b.EndArray()
+    b.SetMemberName("nurbs")
+    b.BeginArray()
+    for surface in pm.Nurbs().Items() {
+        NativeFormatWriteNurbsSurface(b, surface)
+    }
+    b.EndArray()
+    b.EndObject()
+}
+
+fn NativeFormatWritePlaneCurve(b jsondoc.Builder, curve PlaneCurve) void {
+    b.BeginObject()
+    b.SetMemberName("plane")
+    b.AddStringValue(curve.Plane())
+    b.SetMemberName("offset")
+    b.AddDoubleValue(curve.Offset())
+    b.SetMemberName("closed")
+    b.AddBooleanValue(curve.Closed())
+    b.SetMemberName("points")
+    b.BeginArray()
+    for v in curve.Points().Items() {
+        b.AddDoubleValue(v)
+    }
+    b.EndArray()
+    if !curve.Exact().IsNull() {
+        const c = curve.Exact()
+        b.SetMemberName("exact")
+        b.BeginObject()
+        b.SetMemberName("degree")
+        b.AddIntValue(i64.From(c.Degree()))
+        b.SetMemberName("ctrl")
+        b.BeginArray()
+        for p in c.Ctrl().Items() {
+            NativeFormatAddVec3(b, p)
+        }
+        b.EndArray()
+        b.SetMemberName("weights")
+        b.BeginArray()
+        for w in c.Weights().Items() {
+            b.AddDoubleValue(w)
+        }
+        b.EndArray()
+        b.SetMemberName("knots")
+        b.BeginArray()
+        for k in c.Knots().Items() {
+            b.AddDoubleValue(k)
+        }
+        b.EndArray()
+        b.EndObject()
+    }
+    b.EndObject()
+}
+
+fn NativeFormatWriteMesh(b jsondoc.Builder, mesh Mesh) void {
+    b.BeginObject()
+    b.SetMemberName("name")
+    b.AddStringValue(mesh.Name())
+    b.SetMemberName("vertices")
+    b.BeginArray()
+    for v in mesh.Vertices().Items() {
+        NativeFormatAddVec3(b, v)
+    }
+    b.EndArray()
+    b.SetMemberName("triangles")
+    b.BeginArray()
+    for i in mesh.Triangles().Items() {
+        b.AddIntValue(i64.From(i))
+    }
+    b.EndArray()
+    b.SetMemberName("normals")
+    b.BeginArray()
+    for v2 in mesh.Normals().Items() {
+        NativeFormatAddVec3(b, v2)
+    }
+    b.EndArray()
+    b.SetMemberName("uvs")
+    b.BeginArray()
+    for v3 in mesh.Uvs().Items() {
+        b.AddDoubleValue(v3)
+    }
+    b.EndArray()
+    b.SetMemberName("lines")
+    b.BeginArray()
+    for i2 in mesh.Lines().Items() {
+        b.AddIntValue(i64.From(i2))
+    }
+    b.EndArray()
+    b.SetMemberName("scalars")
+    b.BeginArray()
+    for v4 in mesh.Scalars().Items() {
+        b.AddDoubleValue(v4)
+    }
+    b.EndArray()
+    b.SetMemberName("color")
+    b.BeginArray()
+    for v5 in samples.DoublesOf([mesh.Color().R, mesh.Color().G, mesh.Color().B, mesh.Color().A]).Items() {
+        b.AddDoubleValue(v5)
+    }
+    b.EndArray()
+    b.SetMemberName("material")
+    b.AddStringValue(mesh.Material())
+    b.SetMemberName("roughness")
+    b.AddDoubleValue(mesh.Roughness())
+    b.SetMemberName("metallic")
+    b.AddDoubleValue(mesh.Metallic())
+    b.SetMemberName("visible")
+    b.AddBooleanValue(mesh.Visible())
+    b.SetMemberName("double_sided")
+    b.AddBooleanValue(mesh.DoubleSided())
+    b.EndObject()
+}
+
+fn NativeFormatWriteNurbsSurface(b jsondoc.Builder, surface NurbsSurface) void {
+    b.BeginObject()
+    b.SetMemberName("name")
+    b.AddStringValue(surface.Name())
+    b.SetMemberName("degree_u")
+    b.AddIntValue(i64.From(surface.DegreeU()))
+    b.SetMemberName("degree_v")
+    b.AddIntValue(i64.From(surface.DegreeV()))
+    b.SetMemberName("count_u")
+    b.AddIntValue(i64.From(surface.CountU()))
+    b.SetMemberName("count_v")
+    b.AddIntValue(i64.From(surface.CountV()))
+    b.SetMemberName("ctrl")
+    b.BeginArray()
+    for p in surface.Ctrl().Items() {
+        NativeFormatAddVec3(b, p)
+    }
+    b.EndArray()
+    b.SetMemberName("weights")
+    b.BeginArray()
+    for w in surface.Weights().Items() {
+        b.AddDoubleValue(w)
+    }
+    b.EndArray()
+    b.SetMemberName("knots_u")
+    b.BeginArray()
+    for k in surface.KnotsU().Items() {
+        b.AddDoubleValue(k)
+    }
+    b.EndArray()
+    b.SetMemberName("knots_v")
+    b.BeginArray()
+    for k2 in surface.KnotsV().Items() {
+        b.AddDoubleValue(k2)
+    }
+    b.EndArray()
+    b.EndObject()
+}
+
+fn NativeFormatDamagedProduct() values.Fault {
+    return values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The 3D product in this project is damaged"))
+}
+
+fn NativeFormatReadNumbers(o jsondoc.Object, key String) Result<samples.Doubles, values.Fault> {
+    const a = NativeFormatArr(o, key)
+    if a.IsNull() return .Ok(samples.NewDoubles(0))
+    const valuesValue = samples.NewDoubles(values.IntOfU32(a.GetLength()))
+    var i u32 = 0
+    while i < a.GetLength() {
+        const node = a.GetElement(i)
+        if node.GetNodeType() != jsondoc.NodeType.Value {
+            return .Err(NativeFormatDamagedProduct())
+        }
+        const typeValue = node.GetValueKind()
+        if typeValue.Same(jsondoc.ValueKind.Int) {
+            valuesValue.Set(values.IntOfU32(i), values.RealOfI64(node.GetInt()))
+        } else {
+            if typeValue.Same(jsondoc.ValueKind.Real) {
+                valuesValue.Set(values.IntOfU32(i), node.GetDouble())
+            } else {
+                return .Err(NativeFormatDamagedProduct())
+            }
+        }
+        if !numeric.IsFinite(valuesValue.At(values.IntOfU32(i))) {
+            return .Err(NativeFormatDamagedProduct())
+        }
+        i = values.AddU32(i, 1)
+    }
+    return .Ok(valuesValue.Copy())
+}
+
+fn NativeFormatReadVectors(o jsondoc.Object, key String) Result<cells.List<Vec3>, values.Fault> {
+    const got = NativeFormatReadNumbers(o, key) else fault { return .Err(fault) }
+    const valuesValue = got.Clone()
+    if valuesValue.Size() % 3 != 0 {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    const list = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    for i in range(0, valuesValue.Size(), 3) {
+        list.Add(NewVec3(valuesValue.At(i), valuesValue.At(i + 1), valuesValue.At(i + 2)))
+    }
+    return .Ok(list)
+}
+
+fn NativeFormatReadIndices(o jsondoc.Object, key String, group i32, limit i32) Result<cells.List<i32>, values.Fault> {
+    const got = NativeFormatReadNumbers(o, key) else fault { return .Err(fault) }
+    const valuesValue = got.Clone()
+    if valuesValue.Size() % group != 0 {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    const list = cells.Ints()
+    for v in valuesValue.Items() {
+        if v != numeric.Floor(v) || v < 0.0 || v >= f64.From(limit) {
+            return .Err(NativeFormatDamagedProduct())
+        }
+        list.Add(values.IntOfF64(v))
+    }
+    return .Ok(list)
+}
+
+fn NativeFormatReadWeights(o jsondoc.Object, count i32) Result<samples.Doubles, values.Fault> {
+    const got = NativeFormatReadNumbers(o, "weights") else fault { return .Err(fault) }
+    const weights = got.Clone()
+    if weights.Size() != count {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    for w in weights.Items() {
+        if w <= 0.0 {
+            return .Err(NativeFormatDamagedProduct())
+        }
+    }
+    return .Ok(weights.Copy())
+}
+
+fn NativeFormatReadKnots(o jsondoc.Object, key String, count i32, degree i32) Result<samples.Doubles, values.Fault> {
+    if NativeFormatArr(o, key).IsNull() return .Ok(NurbsSurfaceClampedKnots(count, degree))
+    const got = NativeFormatReadNumbers(o, key) else fault { return .Err(fault) }
+    const knots = got.Clone()
+    if knots.Size() != count + degree + 1 {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    for i in range(1, knots.Size(), 1) {
+        if knots.At(i) < knots.At(i - 1) {
+            return .Err(NativeFormatDamagedProduct())
+        }
+    }
+    if knots.At(degree) >= knots.At(count) {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    return .Ok(knots.Copy())
+}
+
+fn NativeFormatReadProduct(o jsondoc.Object) Result<ProductModel, values.Fault> {
+    const pm = NewProductModel()
+    pm.SetLevels(numeric.ClampInt(values.IntOfF64(NativeFormatN(o, "levels", 2.0)), 0, 4))
+    pm.SetMaterial(NativeFormatS(o, "material", "plastic"))
+    pm.SetVehicle(NativeFormatS(o, "vehicle", ""))
+    const got = NativeFormatReadVectors(o, "vertices") else fault { return .Err(fault) }
+    pm.Cage().Vertices().AddAll(got)
+    const fa = NativeFormatArr(o, "faces")
+    if !fa.IsNull() {
+        for e in fa.GetElements().Items() {
+            if e.GetNodeType() != jsondoc.NodeType.Array {
+                return .Err(NativeFormatDamagedProduct())
+            }
+            const f = cells.Ints()
+            for ie in e.GetArray().GetElements().Items() {
+                if ie.GetValueKind() != jsondoc.ValueKind.Int || ie.GetInt() < 0 || ie.GetInt() >= i64.From(pm.Cage().Vertices().Size()) {
+                    return .Err(NativeFormatDamagedProduct())
+                }
+                f.Add(values.IntOfI64(ie.GetInt()))
+            }
+            if f.Size() < 3 {
+                return .Err(NativeFormatDamagedProduct())
+            }
+            pm.Faces().Add(f.Clone())
+        }
+    }
+    const ca = NativeFormatArr(o, "creases")
+    if !ca.IsNull() {
+        for e in ca.GetElements().Items() {
+            discard pm.Creases().Add(cells.Or(e.GetString(), ""))
+        }
+    }
+    const sketches = NativeFormatArr(o, "sketches")
+    if !sketches.IsNull() {
+        for e in sketches.GetElements().Items() {
+            const got2 = NativeFormatReadPlaneCurve(e) else fault { return .Err(fault) }
+            pm.Sketches().Add(got2.Clone())
+        }
+    }
+    const surfaces = NativeFormatArr(o, "surfaces")
+    if !surfaces.IsNull() {
+        for e in surfaces.GetElements().Items() {
+            const got2 = NativeFormatReadMesh(e) else fault { return .Err(fault) }
+            pm.Surfaces().Add(got2.Clone())
+        }
+    }
+    const nurbs = NativeFormatArr(o, "nurbs")
+    if !nurbs.IsNull() {
+        for e in nurbs.GetElements().Items() {
+            const got2 = NativeFormatReadNurbsSurface(e) else fault { return .Err(fault) }
+            pm.Nurbs().Add(got2.Clone())
+        }
+    }
+    return .Ok(pm)
+}
+
+fn NativeFormatReadPlaneCurve(node jsondoc.Node) Result<PlaneCurve, values.Fault> {
+    if node.GetNodeType() != jsondoc.NodeType.Object {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    const o = node.GetObject()
+    const curve = NewPlaneCurve(NativeFormatS(o, "plane", "xy"), NativeFormatN(o, "offset", 0.0))
+    curve.SetClosed(NativeFormatBo(o, "closed", false))
+    const got = NativeFormatReadNumbers(o, "points") else fault { return .Err(fault) }
+    const points = got.Clone()
+    if points.Size() % 2 != 0 {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    for v in points.Items() {
+        curve.Points().Add(v)
+    }
+    const exact = NativeFormatObj(o, "exact")
+    if !exact.IsNull() {
+        const degree = values.IntOfF64(NativeFormatN(exact, "degree", 0.0))
+        const got2 = NativeFormatReadVectors(exact, "ctrl") else fault { return .Err(fault) }
+        const ctrl = got2.Clone()
+        if degree < 1 || ctrl.Size() <= degree {
+            return .Err(NativeFormatDamagedProduct())
+        }
+        const c = NewNurbsCurve(degree)
+        c.Ctrl().AddAll(ctrl)
+        const got3 = NativeFormatReadWeights(exact, ctrl.Size()) else fault { return .Err(fault) }
+        for w in got3.Items() {
+            c.Weights().Add(w)
+        }
+        const got4 = NativeFormatReadKnots(exact, "knots", ctrl.Size(), degree) else fault { return .Err(fault) }
+        c.SetKnots(got4.Clone())
+        curve.SetExact(c.Clone())
+    }
+    return .Ok(curve)
+}
+
+fn NativeFormatReadMesh(node jsondoc.Node) Result<Mesh, values.Fault> {
+    if node.GetNodeType() != jsondoc.NodeType.Object {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    const o = node.GetObject()
+    const mesh = NewMesh()
+    mesh.SetName(NativeFormatS(o, "name", ""))
+    const got = NativeFormatReadVectors(o, "vertices") else fault { return .Err(fault) }
+    mesh.Vertices().AddAll(got)
+    const count = mesh.Vertices().Size()
+    const got2 = NativeFormatReadIndices(o, "triangles", 3, count) else fault { return .Err(fault) }
+    mesh.Triangles().AddAll(got2)
+    const got3 = NativeFormatReadIndices(o, "lines", 2, count) else fault { return .Err(fault) }
+    mesh.Lines().AddAll(got3)
+    const got4 = NativeFormatReadVectors(o, "normals") else fault { return .Err(fault) }
+    mesh.Normals().AddAll(got4)
+    const got5 = NativeFormatReadNumbers(o, "uvs") else fault { return .Err(fault) }
+    for v in got5.Items() {
+        mesh.Uvs().Add(v)
+    }
+    const got6 = NativeFormatReadNumbers(o, "scalars") else fault { return .Err(fault) }
+    for v2 in got6.Items() {
+        mesh.Scalars().Add(v2)
+    }
+    if mesh.Normals().Size() != 0 && mesh.Normals().Size() != count {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    if mesh.Uvs().Size() != 0 && mesh.Uvs().Size() != count * 2 {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    if mesh.Scalars().Size() != 0 && mesh.Scalars().Size() != count {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    const got7 = NativeFormatReadNumbers(o, "color") else fault { return .Err(fault) }
+    const color = got7.Clone()
+    if color.Size() == 4 {
+        mesh.SetColor(NewRgba(color.At(0), color.At(1), color.At(2), color.At(3)))
+    } else {
+        if color.Size() != 0 {
+            return .Err(NativeFormatDamagedProduct())
+        }
+    }
+    mesh.SetMaterial(NativeFormatS(o, "material", ""))
+    mesh.SetRoughness(NativeFormatN(o, "roughness", 0.7))
+    mesh.SetMetallic(NativeFormatN(o, "metallic", 0.0))
+    mesh.SetVisible(NativeFormatBo(o, "visible", true))
+    mesh.SetDoubleSided(NativeFormatBo(o, "double_sided", true))
+    return .Ok(mesh)
+}
+
+fn NativeFormatReadNurbsSurface(node jsondoc.Node) Result<NurbsSurface, values.Fault> {
+    if node.GetNodeType() != jsondoc.NodeType.Object {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    const o = node.GetObject()
+    const du = values.IntOfF64(NativeFormatN(o, "degree_u", 0.0))
+    const dv = values.IntOfF64(NativeFormatN(o, "degree_v", 0.0))
+    const nu = values.IntOfF64(NativeFormatN(o, "count_u", 0.0))
+    const nv = values.IntOfF64(NativeFormatN(o, "count_v", 0.0))
+    if du < 1 || dv < 1 || nu <= du || nv <= dv {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    const got = NativeFormatReadVectors(o, "ctrl") else fault { return .Err(fault) }
+    const ctrl = got.Clone()
+    if ctrl.Size() != nu * nv {
+        return .Err(NativeFormatDamagedProduct())
+    }
+    const surface = NewNurbsSurface(du, dv, nu, nv)
+    surface.SetName(NativeFormatS(o, "name", ""))
+    for i in range(0, ctrl.Size(), 1) {
+        surface.Ctrl().Set(i, ctrl.At(i))
+    }
+    const got2 = NativeFormatReadWeights(o, ctrl.Size()) else fault { return .Err(fault) }
+    surface.SetWeights(got2.Clone())
+    const got3 = NativeFormatReadKnots(o, "knots_u", nu, du) else fault { return .Err(fault) }
+    surface.SetKnotsU(got3.Clone())
+    const got4 = NativeFormatReadKnots(o, "knots_v", nv, dv) else fault { return .Err(fault) }
+    surface.SetKnotsV(got4.Clone())
+    return .Ok(surface)
+}

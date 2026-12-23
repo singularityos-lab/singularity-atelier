@@ -1,0 +1,1124 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct curveEditorData {
+    curve shapes.ResponseCurve
+    drag i32
+    changedEvent cells.Signal<bool>
+}
+
+struct CurveEditor implements cells.Handle<CurveEditor> {
+    native Option<sit.DrawingArea>
+    cell cells.Cell<curveEditorData>
+
+    fn Clone(self) CurveEditor { CurveEditor { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other CurveEditor) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.DrawingArea { values.Must(self.native) }
+
+    fn Curve(self) shapes.ResponseCurve { cells.Read(self.cell, fn(data curveEditorData) shapes.ResponseCurve { data.curve.Clone() }) }
+
+    fn SetCurve(self, value shapes.ResponseCurve) void { self.cell.Edit(fn(&data curveEditorData) void capture(value) { data.curve = value.Clone() }) }
+
+    fn Drag(self) i32 { cells.Read(self.cell, fn(data curveEditorData) i32 { data.drag }) }
+
+    fn SetDrag(self, value i32) void { self.cell.Edit(fn(&data curveEditorData) void capture(value) { data.drag = value }) }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data curveEditorData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data curveEditorData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data curveEditorData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data curveEditorData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+    }
+}
+
+fn NoCurveEditor() CurveEditor { CurveEditor { native = .None cell = cells.NullCell<curveEditorData>() } }
+
+fn curveEditorFields() curveEditorData {
+
+    curveEditorData {
+        curve = shapes.NoResponseCurve()
+        drag = -1
+        changedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshCurveEditor() CurveEditor {
+    const base = sit.NewDrawingArea()
+    CurveEditor { native = .Some(base) cell = cells.NewCell(curveEditorFields()) }
+}
+
+fn NewCurveEditor(curve shapes.ResponseCurve) CurveEditor {
+    const made = freshCurveEditor()
+    made.SetCurve(curve.Clone())
+    made.base().SetSizeRequest(120, 120)
+    made.base().SetHalign(sit.Align.Center)
+    const owner = made.Clone()
+    made.base().SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($owner) {
+        cr.SetSourceRgba(0.5, 0.5, 0.5, 0.12)
+        cr.Rectangle(0.0, 0.0, f64.From(w), f64.From(h))
+        cr.Fill()
+        cr.SetSourceRgba(0.5, 0.5, 0.5, 0.35)
+        cr.SetLineWidth(1.0)
+        cr.MoveTo(0.0, f64.From(h))
+        cr.LineTo(f64.From(w), 0.0)
+        cr.Stroke()
+        cr.SetSourceRgba(0.2, 0.45, 0.9, 1.0)
+        cr.SetLineWidth(2.0)
+        for i in range(0, 40 + 1, 1) {
+            const x = f64.From(i) / 40.0
+            const y = owner.Curve().Map(x)
+            if i == 0 {
+                cr.MoveTo(x * f64.From(w), f64.From(h) - y * f64.From(h))
+            } else {
+                cr.LineTo(x * f64.From(w), f64.From(h) - y * f64.From(h))
+            }
+        }
+        cr.Stroke()
+        CurveEditorHandle(cr, owner.Curve().X1() * f64.From(w), f64.From(h) - owner.Curve().Y1() * f64.From(h))
+        CurveEditorHandle(cr, owner.Curve().X2() * f64.From(w), f64.From(h) - owner.Curve().Y2() * f64.From(h))
+    })
+    const g = sit.NewGestureDrag()
+    const owner2 = made.Clone()
+    discard g.OnDragBegin(fn(x f64, y f64) void capture($owner2) {
+        const w = owner2.base().GetWidth()
+        const h = owner2.base().GetHeight()
+        const d1 = numeric.Hypot(x - owner2.Curve().X1() * f64.From(w), y - (f64.From(h) - owner2.Curve().Y1() * f64.From(h)))
+        const d2 = numeric.Hypot(x - owner2.Curve().X2() * f64.From(w), y - (f64.From(h) - owner2.Curve().Y2() * f64.From(h)))
+        owner2.SetDrag(0 if d1 < d2 else 1)
+    })
+    const owner3 = made.Clone()
+    discard g.OnDragUpdate(fn(dx f64, dy f64) void capture(g, $owner3) {
+        var sx = 0.0
+        var sy = 0.0
+        const found = g.GetStartPoint()
+        match found {
+            Some(place): {
+                sx = place[0]
+                sy = place[1]
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        const w = owner3.base().GetWidth()
+        const h = owner3.base().GetHeight()
+        const x = numeric.Clamp((sx + dx) / f64.From(w), 0.0, 1.0)
+        const y = numeric.Clamp(1.0 - (sy + dy) / f64.From(h), 0.0, 1.0)
+        if owner3.Drag() == 0 {
+            owner3.Curve().SetX1(x)
+            owner3.Curve().SetY1(y)
+        } else {
+            owner3.Curve().SetX2(x)
+            owner3.Curve().SetY2(y)
+        }
+        owner3.base().QueueDraw()
+        owner3.EmitChanged()
+    })
+    made.base().AddController(g)
+    made
+}
+
+fn CurveEditorHandle(cr sit.Canvas, x f64, y f64) void {
+    cr.Arc(x, y, 5.0, 0.0, 2.0 * numeric.Pi())
+    cr.SetSourceRgba(1.0, 1.0, 1.0, 1.0)
+    cr.FillPreserve()
+    cr.SetSourceRgba(0.2, 0.45, 0.9, 1.0)
+    cr.Stroke()
+}
+
+struct sketchPanelData {
+    win AtelierWindow
+    canvas SketchCanvas
+    brushesGroup Option<sinty.PreferencesGroup>
+    layerList LayerList
+    selectionBox Option<sit.Box>
+    sizeSpin Option<sit.SpinButton>
+    opacitySpin Option<sit.SpinButton>
+    curveEditor CurveEditor
+    colorBtn Option<sinty.ColorPickerButton>
+    color2Btn Option<sinty.ColorPickerButton>
+    swatches Option<sit.Box>
+    syncing bool
+    collapsed cells.Set<String>
+    palette ToolPalette
+}
+
+struct SketchPanel implements cells.Handle<SketchPanel> {
+    base InspectorPanel
+    cell cells.Cell<sketchPanelData>
+
+    fn Clone(self) SketchPanel { SketchPanel { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other SketchPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Win(self) AtelierWindow { cells.Read(self.cell, fn(data sketchPanelData) AtelierWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value AtelierWindow) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Canvas(self) SketchCanvas { cells.Read(self.cell, fn(data sketchPanelData) SketchCanvas { data.canvas.Clone() }) }
+
+    fn SetCanvas(self, value SketchCanvas) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.canvas = value.Clone() }) }
+
+    fn BrushesGroup(self) sinty.PreferencesGroup { cells.Read(self.cell, fn(data sketchPanelData) sinty.PreferencesGroup { values.Must(data.brushesGroup) }) }
+
+    fn SetBrushesGroup(self, value sinty.PreferencesGroup) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.brushesGroup = .Some(value) }) }
+
+    fn LayerList(self) LayerList { cells.Read(self.cell, fn(data sketchPanelData) LayerList { data.layerList.Clone() }) }
+
+    fn SetLayerList(self, value LayerList) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.layerList = value.Clone() }) }
+
+    fn SelectionBox(self) sit.Box { cells.Read(self.cell, fn(data sketchPanelData) sit.Box { values.Must(data.selectionBox) }) }
+
+    fn SetSelectionBox(self, value sit.Box) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.selectionBox = .Some(value) }) }
+
+    fn SizeSpin(self) sit.SpinButton { cells.Read(self.cell, fn(data sketchPanelData) sit.SpinButton { values.Must(data.sizeSpin) }) }
+
+    fn SetSizeSpin(self, value sit.SpinButton) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.sizeSpin = .Some(value) }) }
+
+    fn OpacitySpin(self) sit.SpinButton { cells.Read(self.cell, fn(data sketchPanelData) sit.SpinButton { values.Must(data.opacitySpin) }) }
+
+    fn SetOpacitySpin(self, value sit.SpinButton) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.opacitySpin = .Some(value) }) }
+
+    fn CurveEditor(self) CurveEditor { cells.Read(self.cell, fn(data sketchPanelData) CurveEditor { data.curveEditor.Clone() }) }
+
+    fn SetCurveEditor(self, value CurveEditor) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.curveEditor = value.Clone() }) }
+
+    fn ColorBtn(self) sinty.ColorPickerButton { cells.Read(self.cell, fn(data sketchPanelData) sinty.ColorPickerButton { values.Must(data.colorBtn) }) }
+
+    fn SetColorBtn(self, value sinty.ColorPickerButton) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.colorBtn = .Some(value) }) }
+
+    fn Color2Btn(self) sinty.ColorPickerButton { cells.Read(self.cell, fn(data sketchPanelData) sinty.ColorPickerButton { values.Must(data.color2Btn) }) }
+
+    fn SetColor2Btn(self, value sinty.ColorPickerButton) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.color2Btn = .Some(value) }) }
+
+    fn Swatches(self) sit.Box { cells.Read(self.cell, fn(data sketchPanelData) sit.Box { values.Must(data.swatches) }) }
+
+    fn SetSwatches(self, value sit.Box) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.swatches = .Some(value) }) }
+
+    fn Syncing(self) bool { cells.Read(self.cell, fn(data sketchPanelData) bool { data.syncing }) }
+
+    fn SetSyncing(self, value bool) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.syncing = value }) }
+
+    fn Collapsed(self) cells.Set<String> { cells.Read(self.cell, fn(data sketchPanelData) cells.Set<String> { data.collapsed.Clone() }) }
+
+    fn SetCollapsed(self, value cells.Set<String>) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.collapsed = value.Clone() }) }
+
+    fn Palette(self) ToolPalette { cells.Read(self.cell, fn(data sketchPanelData) ToolPalette { data.palette.Clone() }) }
+
+    fn SetPalette(self, value ToolPalette) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.palette = value.Clone() }) }
+
+    fn Refresh(self) void {
+        self.FillBrushes()
+        self.FillLayers()
+        self.FillSwatches()
+        self.FillSelection()
+    }
+
+    fn SyncTool(self) void {
+        self.Palette().ApplyActive(self.Canvas().Tool())
+    }
+
+    fn Build(self) void {
+        self.SetPalette(NewToolPalette())
+        const list = values.GridOf<String>(cells.TextsOf(["brush", "atelier-brush-symbolic", i18n.Tr("Brush (B)"), "eraser", "atelier-eraser-symbolic", i18n.Tr("Eraser (E)"), "select", "atelier-lasso-symbolic", i18n.Tr("Select and Transform (V)"), "edit", "atelier-pen-symbolic", i18n.Tr("Edit Strokes"), "liquify", "atelier-transform-symbolic", i18n.Tr("Liquify"), "fill", "atelier-bucket-symbolic", i18n.Tr("Fill (G)"), "gradient", "atelier-fill-symbolic", i18n.Tr("Gradient"), "picker", "atelier-picker-symbolic", i18n.Tr("Pick Colour"), "guide", "atelier-ruler-symbolic", i18n.Tr("Move Guides"), "tape", "atelier-tape-symbolic", i18n.Tr("Tape Drawing")]), 3)
+        var i = 0
+        while i < list.Rows() {
+            discard self.Palette().AddTool(list.At(i, 0), list.At(i, 1), list.At(i, 2))
+            i += 1
+        }
+        self.Palette().ApplyActive(self.Canvas().Tool())
+        const owner = self.Clone()
+        discard self.Palette().OnToolSelected(fn(id String) void capture($owner) {
+            owner.Canvas().SetTool(strings.Copy(id))
+            owner.Canvas().base.base().QueueDraw()
+        })
+        const cg = sinty.NewPreferencesGroup(i18n.Tr("Colour"))
+        const crow = sinty.NewActionRow(i18n.Tr("Stroke and Fill"), "")
+        self.SetColorBtn(sinty.NewColorPickerButton(DialogsToGdk(self.Canvas().Color())))
+        self.ColorBtn().Button.SetValign(sit.Align.Center)
+        const owner2 = self.Clone()
+        discard self.ColorBtn().OnColorChanged(fn(c sinty.Color) void capture($owner2) {
+            if owner2.Syncing() return
+            owner2.Canvas().SetColor(DialogsFromGdk(c))
+            if owner2.Canvas().Selection().Size() > 0 {
+                owner2.Canvas().RecolorSelection(owner2.Canvas().Color())
+            }
+        })
+        crow.AddSuffix(self.ColorBtn().Button)
+        cg.AddRow(crow.AsWidget())
+        const crow2 = sinty.NewActionRow(i18n.Tr("Gradient End"), "")
+        self.SetColor2Btn(sinty.NewColorPickerButton(DialogsToGdk(self.Canvas().Color2())))
+        self.Color2Btn().Button.SetValign(sit.Align.Center)
+        const owner3 = self.Clone()
+        discard self.Color2Btn().OnColorChanged(fn(c sinty.Color) void capture($owner3) {
+            owner3.Canvas().SetColor2(DialogsFromGdk(c))
+        })
+        crow2.AddSuffix(self.Color2Btn().Button)
+        cg.AddRow(crow2.AsWidget())
+        const radial = DialogsSwitchRow(cg, i18n.Tr("Radial Gradient"), false, .None)
+        const owner4 = self.Clone()
+        discard radial.OnNotify("active", fn() void capture($owner4, radial) {
+            owner4.Canvas().SetRadialGradient(radial.GetActive())
+        })
+        self.SetSwatches(sit.NewBox(sit.Orientation.Horizontal, 6))
+        self.Swatches().SetMarginTop(10)
+        self.Swatches().SetMarginBottom(10)
+        self.Swatches().SetMarginStart(12)
+        self.Swatches().SetMarginEnd(12)
+        const swScroll = sit.NewScrolledWindow()
+        const policy = swScroll.GetPolicy()
+        swScroll.SetPolicy(policy.HscrollbarPolicy, sit.PolicyType.Never)
+        swScroll.SetChild(self.Swatches())
+        cg.AddRow(swScroll)
+        self.base.base().Append(cg.AsWidget())
+        self.SetBrushesGroup(sinty.NewPreferencesGroup(i18n.Tr("Brushes")))
+        self.base.base().Append(self.BrushesGroup().AsWidget())
+        const bg = sinty.NewPreferencesGroup(i18n.Tr("Stroke"))
+        self.SetSizeSpin(DialogsSpinRow(bg, i18n.Tr("Size"), 0.2, 400.0, 0.2, self.Canvas().Brush().Size(), 1, .None))
+        const owner5 = self.Clone()
+        discard self.SizeSpin().OnValueChanged(fn() void capture($owner5) {
+            owner5.Canvas().Brush().SetSize(owner5.SizeSpin().GetValue())
+            owner5.Canvas().Brush().SetMinSize(numeric.Min(owner5.Canvas().Brush().MinSize(), owner5.Canvas().Brush().Size()))
+        })
+        self.SetOpacitySpin(DialogsSpinRow(bg, i18n.Tr("Opacity"), 1.0, 100.0, 1.0, self.Canvas().Brush().Opacity() * 100.0, 0, .None))
+        const owner6 = self.Clone()
+        discard self.OpacitySpin().OnValueChanged(fn() void capture($owner6) {
+            owner6.Canvas().Brush().SetOpacity(owner6.OpacitySpin().GetValue() / 100.0)
+        })
+        const stab = DialogsSpinRow(bg, i18n.Tr("Stabilizer"), 0.0, 95.0, 5.0, self.Canvas().Stabilizer() * 100.0, 0, .None)
+        const owner7 = self.Clone()
+        discard stab.OnValueChanged(fn() void capture($owner7, stab) {
+            owner7.Canvas().SetStabilizer(stab.GetValue() / 100.0)
+        })
+        const hold = DialogsSwitchRow(bg, i18n.Tr("Hold to Straighten"), self.Canvas().HoldToShape(), .Some(i18n.Tr("Keep the pen still to get a line, arc or ellipse")))
+        const owner8 = self.Clone()
+        discard hold.OnNotify("active", fn() void capture($owner8, hold) {
+            owner8.Canvas().SetHoldToShape(hold.GetActive())
+        })
+        const pred = DialogsSwitchRow(bg, i18n.Tr("Predictive Stroke"), self.Canvas().Predictive(), .Some(i18n.Tr("Smooth curves when the pen is lifted")))
+        const owner9 = self.Clone()
+        discard pred.OnNotify("active", fn() void capture($owner9, pred) {
+            owner9.Canvas().SetPredictive(pred.GetActive())
+        })
+        const tilt = DialogsSpinRow(bg, i18n.Tr("Tilt Widens"), 0.0, 3.0, 0.1, self.Canvas().Brush().TiltSize(), 1, .None)
+        const owner10 = self.Clone()
+        discard tilt.OnValueChanged(fn() void capture($owner10, tilt) {
+            owner10.Canvas().Brush().SetTiltSize(tilt.GetValue())
+        })
+        const speed = DialogsSpinRow(bg, i18n.Tr("Speed Thins"), 0.0, 1.0, 0.05, self.Canvas().Brush().VelocityThin(), 2, .None)
+        const owner11 = self.Clone()
+        discard speed.OnValueChanged(fn() void capture($owner11, speed) {
+            owner11.Canvas().Brush().SetVelocityThin(speed.GetValue())
+        })
+        const curveRow = sinty.NewActionRow(i18n.Tr("Pressure Response"), i18n.Tr("Drag the two handles"))
+        self.SetCurveEditor(NewCurveEditor(self.Canvas().Brush().PressureCurve()))
+        self.CurveEditor().base().SetSizeRequest(96, 96)
+        self.CurveEditor().base().SetValign(sit.Align.Center)
+        const owner12 = self.Clone()
+        discard self.CurveEditor().OnChanged(fn() void capture($owner12) {
+            owner12.Canvas().Brush().SetPressureCurve(owner12.CurveEditor().Curve())
+        })
+        curveRow.AddSuffix(self.CurveEditor().base())
+        bg.AddRow(curveRow.AsWidget())
+        self.base.base().Append(bg.AsWidget())
+        const gg = sinty.NewPreferencesGroup(i18n.Tr("Guides"))
+        const g = self.Canvas().Project().Sketch().Guides()
+        const ruler = DialogsSwitchRow(gg, i18n.Tr("Ruler"), g.RulerOn(), .None)
+        const owner13 = self.Clone()
+        discard ruler.OnNotify("active", fn() void capture($owner13, ruler) {
+            owner13.Canvas().Project().Sketch().Guides().SetRulerOn(ruler.GetActive())
+            owner13.PlaceGuides()
+        })
+        const ell = DialogsSwitchRow(gg, i18n.Tr("Ellipse"), g.EllipseOn(), .None)
+        const owner14 = self.Clone()
+        discard ell.OnNotify("active", fn() void capture($owner14, ell) {
+            owner14.Canvas().Project().Sketch().Guides().SetEllipseOn(ell.GetActive())
+            owner14.PlaceGuides()
+        })
+        const curve = DialogsSwitchRow(gg, i18n.Tr("French Curve"), g.CurveOn(), .None)
+        const owner15 = self.Clone()
+        discard curve.OnNotify("active", fn() void capture($owner15, curve) {
+            owner15.Canvas().Project().Sketch().Guides().SetCurveOn(curve.GetActive())
+            owner15.PlaceGuides()
+        })
+        var labels = cells.Texts()
+        for id in Ids().Items() {
+            labels.Add(FrenchCurvesLabel(id))
+        }
+        const tmpl = DialogsChoiceRow(gg, i18n.Tr("Curve"), labels, 0)
+        const owner16 = self.Clone()
+        const tmpl2 = tmpl.Clone()
+        discard tmpl.OnNotify("selected", fn() void capture($owner16, $tmpl2) {
+            owner16.Canvas().Project().Sketch().Guides().SetCurveTemplate(Ids().At(values.IntOfU32(tmpl2.Selected())))
+            owner16.Canvas().base.base().QueueDraw()
+        })
+        const owner17 = self.Clone()
+        discard DialogsButtonRow(gg, i18n.Tr("Curve from Selection"), .Some(i18n.Tr("Use the selected stroke as a free-form guide")), i18n.Tr("Use"), NewConfirmedFunc(fn() void capture($owner17, curve) {
+            for st in owner17.Canvas().Selection().Keys().Items() {
+                const pd = shapes.NewPathData()
+                pd.AddPolygon(st.Centers(), false)
+                const gd = owner17.Canvas().Project().Sketch().Guides()
+                gd.SetCustomCurve(pd.Clone())
+                gd.SetCurveTemplate("custom")
+                gd.SetCurvePos(shapes.NewPoint(0.0, 0.0))
+                gd.SetCurveAngle(0.0)
+                gd.SetCurveScale(1.0)
+                gd.SetCurveOn(true)
+                curve.SetActive(true)
+                break
+            }
+            owner17.Canvas().base.base().QueueDraw()
+        }))
+        const persp = DialogsChoiceRow(gg, i18n.Tr("Perspective"), cells.TextsOf([i18n.Tr("Off"), i18n.Tr("1 Point"), i18n.Tr("2 Points"), i18n.Tr("3 Points")]), numeric.ClampInt(g.Perspective(), 0, 3))
+        const owner18 = self.Clone()
+        const persp2 = persp.Clone()
+        discard persp.OnNotify("selected", fn() void capture($owner18, $persp2) {
+            const gd = owner18.Canvas().Project().Sketch().Guides()
+            gd.SetPerspective(values.IntOfU32(persp2.Selected()))
+            const v = owner18.Canvas().base.VisibleDoc()
+            if gd.Perspective() == 1 {
+                gd.SetVp1(shapes.NewPoint(v.Cx(), v.Y + v.H * 0.4))
+            }
+            if gd.Perspective() >= 2 {
+                gd.SetVp1(shapes.NewPoint(v.X - v.W * 0.2, v.Y + v.H * 0.4))
+                gd.SetVp2(shapes.NewPoint(v.X2() + v.W * 0.2, v.Y + v.H * 0.4))
+            }
+            if gd.Perspective() == 3 {
+                gd.SetVp3(shapes.NewPoint(v.Cx(), v.Y2() + v.H * 1.5))
+            }
+            owner18.Canvas().base.base().QueueDraw()
+        })
+        const symIds = cells.TextsOf(["none", "vertical", "horizontal", "radial"])
+        var symSel = 0
+        for i2 in range(0, symIds.Size(), 1) {
+            if symIds.At(i2) == g.Symmetry().ToId() {
+                symSel = i2
+            }
+        }
+        const sym = DialogsChoiceRow(gg, i18n.Tr("Symmetry"), cells.TextsOf([i18n.Tr("Off"), i18n.Tr("Vertical"), i18n.Tr("Horizontal"), i18n.Tr("Radial")]), symSel)
+        const owner19 = self.Clone()
+        const symIds2 = symIds.Clone()
+        const sym2 = sym.Clone()
+        discard sym.OnNotify("selected", fn() void capture($owner19, $symIds2, $sym2) {
+            const gd = owner19.Canvas().Project().Sketch().Guides()
+            gd.SetSymmetry(SymmetryModeFromId(.Some(symIds2.At(values.IntOfU32(sym2.Selected())))))
+            const v = owner19.Canvas().base.VisibleDoc()
+            gd.SetSymmetryCenter(shapes.NewPoint(v.Cx(), v.Cy()))
+            owner19.Canvas().base.base().QueueDraw()
+        })
+        const rc = DialogsSpinRow(gg, i18n.Tr("Radial Copies"), 2.0, 24.0, 1.0, f64.From(g.RadialCount()), 0, .None)
+        const owner20 = self.Clone()
+        discard rc.OnValueChanged(fn() void capture($owner20, rc) {
+            owner20.Canvas().Project().Sketch().Guides().SetRadialCount(values.IntOfF64(rc.GetValue()))
+            owner20.Canvas().base.base().QueueDraw()
+        })
+        const snap = DialogsSwitchRow(gg, i18n.Tr("Snap Strokes to Guides"), g.SnapEnabled(), .None)
+        const owner21 = self.Clone()
+        discard snap.OnNotify("active", fn() void capture($owner21, snap) {
+            owner21.Canvas().Project().Sketch().Guides().SetSnapEnabled(snap.GetActive())
+        })
+        self.base.base().Append(gg.AsWidget())
+        self.SetSelectionBox(sit.NewBox(sit.Orientation.Vertical, 0))
+        self.base.base().Append(self.SelectionBox())
+        const lg = sinty.NewDescribedPreferencesGroup(i18n.Tr("Layers"), i18n.Tr("New strokes go on the active layer."))
+        self.SetLayerList(NewLayerList())
+        lg.AddRow(self.LayerList().base())
+        self.WireLayers()
+        self.base.base().Append(lg.AsWidget())
+        const tl = sinty.NewPreferencesGroup(i18n.Tr("Time-Lapse"))
+        const rec = DialogsSwitchRow(tl, i18n.Tr("Record Strokes"), self.Canvas().Project().Sketch().RecordTimelapse(), .None)
+        const owner22 = self.Clone()
+        discard rec.OnNotify("active", fn() void capture($owner22, rec) {
+            owner22.Canvas().Project().Sketch().SetRecordTimelapse(rec.GetActive())
+        })
+        const owner23 = self.Clone()
+        discard DialogsButtonRow(tl, i18n.Tr("Export Video"), .Some(i18n.Tr("Replays the drawing stroke by stroke")), i18n.Tr("Export"), NewConfirmedFunc(fn() void capture($owner23) {
+            owner23.Win().Export("timelapse")
+        }))
+        self.base.base().Append(tl.AsWidget())
+        self.Refresh()
+    }
+
+    fn AddMenu(self, anchor sit.WidgetRef) void {
+        const m = sinty.NewContextMenu(anchor)
+        const owner = self.Clone()
+        m.AddItem(i18n.Tr("New Layer"), "list-add-symbolic", fn() void capture($owner) {
+            owner.AddLayer()
+        })
+        const owner2 = self.Clone()
+        m.AddItem(i18n.Tr("New Group"), "atelier-group-symbolic", fn() void capture($owner2) {
+            owner2.Canvas().History().Checkpoint()
+            const sk = owner2.Canvas().Project().Sketch()
+            const gl = NewSketchLayer(sk.NewId(), i18n.Fill1(i18n.Tr("Group %d"), format.I32(sk.Layers().Size() + 1)), LayerKind.Group)
+            const child = NewSketchLayer(sk.NewId(), i18n.Fill1(i18n.Tr("Layer %d"), format.I32(sk.AllLayers().Size() + 1)), LayerKind.Strokes)
+            gl.Children().Add(child.Clone())
+            sk.Layers().Add(gl.Clone())
+            owner2.Canvas().SetLayer(child.Clone())
+            owner2.Canvas().Project().Touch("layers")
+            owner2.FillLayers()
+        })
+        m.AddSeparator()
+        const owner3 = self.Clone()
+        m.AddItem(i18n.Tr("Reference Image…"), "image-x-generic-symbolic", fn() void capture($owner3) {
+            owner3.Win().Import("image")
+        })
+        const vehicles = m.AddSubmenu(i18n.Tr("Vehicle Template"), "atelier-car-symbolic")
+        for k in VehicleTemplateKinds().Items() {
+            const kind = strings.Copy(k)
+            const owner4 = self.Clone()
+            const kind2 = strings.Copy(kind)
+            vehicles.AddItem(VehicleTemplateLabel(kind), "atelier-car-symbolic", fn() void capture($owner4, $kind2) {
+                owner4.Canvas().AddVehicleUnderlay(kind2)
+            })
+        }
+        discard vehicles.Popover.OnClosed(fn() void capture(vehicles) {
+            discard sit.AddIdle(200, fn() bool capture(vehicles) {
+                vehicles.Popover.Unparent()
+                return false
+            })
+        })
+        DialogsPopup(m)
+    }
+
+    fn PlaceGuides(self) void {
+        const g = self.Canvas().Project().Sketch().Guides()
+        const v = self.Canvas().base.VisibleDoc()
+        if g.RulerOn() && !v.Contains(g.RulerA().X, g.RulerA().Y) {
+            g.SetRulerA(shapes.NewPoint(v.X + v.W * 0.2, v.Cy()))
+            g.SetRulerB(shapes.NewPoint(v.X + v.W * 0.8, v.Cy()))
+        }
+        if g.EllipseOn() && !v.Contains(g.EllipseCenter().X, g.EllipseCenter().Y) {
+            g.SetEllipseCenter(shapes.NewPoint(v.Cx(), v.Cy()))
+            g.SetEllipseRx(v.W * 0.2)
+            g.SetEllipseRy(v.H * 0.12)
+        }
+        if g.CurveOn() && !v.Contains(g.CurvePos().X, g.CurvePos().Y) {
+            g.SetCurvePos(shapes.NewPoint(v.Cx(), v.Cy()))
+            g.SetCurveScale(v.W / 800.0)
+        }
+        if self.Canvas().Tool() == "brush" && (g.RulerOn() || g.EllipseOn() || g.CurveOn()) {
+            self.Win().base().AddToast(sinty.NewToast(i18n.Tr("Draw near a guide to follow it; use Move Guides to place it")))
+        }
+        self.Canvas().base.base().QueueDraw()
+    }
+
+    fn FillBrushes(self) void {
+        self.BrushesGroup().Clear()
+        for b in self.Canvas().Project().Sketch().Brushes().Items() {
+            if b.Kind() == BrushKind.Eraser continue
+            const row = sinty.NewActionRow(b.Name(), "")
+            const preview = sit.NewDrawingArea()
+            preview.SetSizeRequest(64, 22)
+            preview.SetValign(sit.Align.Center)
+            preview.SetMarginEnd(12)
+            const br = b.Clone()
+            const br2 = br.Clone()
+            preview.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($br2) {
+                const fg = a.GetColor()
+                const st = NewStrokeFromBrush(br2, NewRgba(fg.Red, fg.Green, fg.Blue, 1.0))
+                st.SetSize(numeric.Min(br2.Size(), 10.0))
+                st.SetMinSize(numeric.Min(br2.MinSize(), st.Size()))
+                for i in range(0, 24 + 1, 1) {
+                    const t = f64.From(i) / 24.0
+                    st.Samples().Add(shapes.NewStrokeSample(4.0 + t * f64.From(w - 8), f64.From(h) / 2.0 + numeric.Sin(t * numeric.Pi() * 2.0) * 5.0, numeric.Sin(t * numeric.Pi()), 0.0, 0.0, t))
+                }
+                SketchRendererDrawStroke(cr, st)
+            })
+            row.AddPrefix(preview)
+            if b.IdValue() == self.Canvas().Brush().IdValue() {
+                row.AddSuffix(sit.NewImageFromIconName("object-select-symbolic"))
+            }
+            const owner = self.Clone()
+            const br3 = br.Clone()
+            discard row.OnActivated(fn() void capture($owner, $br3) {
+                const found = owner.Canvas().Project().Sketch().FindBrush(br3.IdValue())
+                if found.IsNull() return
+                owner.Canvas().SetBrush(found.Copy())
+                owner.SizeSpin().SetValue(owner.Canvas().Brush().Size())
+                owner.OpacitySpin().SetValue(owner.Canvas().Brush().Opacity() * 100.0)
+                owner.CurveEditor().SetCurve(owner.Canvas().Brush().PressureCurve())
+                owner.CurveEditor().base().QueueDraw()
+                if owner.Canvas().Tool() != "brush" && owner.Canvas().Tool() != "tape" {
+                    owner.Canvas().SetTool("brush")
+                    owner.SyncTool()
+                }
+                const owner = owner.Clone()
+                discard sit.AddIdle(200, fn() bool capture($owner) {
+                    owner.FillBrushes()
+                    return false
+                })
+            })
+            self.BrushesGroup().AddRow(row.AsWidget())
+        }
+    }
+
+    fn FillSwatches(self) void {
+        DialogsClear(self.Swatches())
+        for slot in self.Canvas().Project().Slots().Items() {
+            const c = self.Canvas().Project().Colorway().Color(slot, NewRgba(0.5, 0.5, 0.5, 1.0))
+            const b = DialogsSwatch(c, slot)
+            const owner = self.Clone()
+            discard b.OnClicked(fn() void capture($owner, c) {
+                owner.Canvas().SetColor(c)
+                owner.ColorBtn().SetColor(DialogsToGdk(c))
+            })
+            self.Swatches().Append(b)
+        }
+        for a in unported(\"383\", "List wants kind String, query String").Items() {
+            const c = RgbaParse(.Some(unported(\"384\", "Field wants key String, fallback String")), NewRgba(0.0, 0.0, 0.0, 1.0))
+            const b = DialogsSwatch(c, a.Name())
+            const owner = self.Clone()
+            discard b.OnClicked(fn() void capture($owner, c) {
+                owner.Canvas().SetColor(c)
+                owner.ColorBtn().SetColor(DialogsToGdk(c))
+            })
+            self.Swatches().Append(b)
+        }
+    }
+
+    fn FillSelection(self) void {
+        DialogsClear(self.SelectionBox())
+        if self.Canvas().Selection().Size() == 0 return
+        const g = sinty.NewDescribedPreferencesGroup(i18n.Fill1(i18n.TrN("%d Stroke Selected", "%d Strokes Selected", self.Canvas().Selection().Size()), format.I32(self.Canvas().Selection().Size())), i18n.Tr("Drag inside to move, corners to scale, Ctrl and a corner to distort in perspective, the circle to rotate."))
+        const owner = self.Clone()
+        discard DialogsButtonRow(g, i18n.Tr("Smooth"), .Some(i18n.Tr("Evens out the selected strokes")), i18n.Tr("Smooth"), NewConfirmedFunc(fn() void capture($owner) {
+            owner.Canvas().SmoothSelection()
+        }))
+        const owner2 = self.Clone()
+        discard DialogsButtonRow(g, i18n.Tr("Apply Colour"), .Some(i18n.Tr("Uses the stroke colour above")), i18n.Tr("Apply"), NewConfirmedFunc(fn() void capture($owner2) {
+            owner2.Canvas().RecolorSelection(owner2.Canvas().Color())
+        }))
+        const del = sinty.NewActionRow(i18n.Tr("Delete"), i18n.Tr("Removes the selected strokes"))
+        const db = sit.NewButtonWithLabel(i18n.Tr("Delete"))
+        db.SetValign(sit.Align.Center)
+        db.AddCssClass("destructive-action")
+        const owner3 = self.Clone()
+        discard db.OnClicked(fn() void capture($owner3) {
+            owner3.Canvas().DeleteSelection()
+        })
+        del.AddSuffix(db)
+        g.AddRow(del.AsWidget())
+        self.SelectionBox().Append(g.AsWidget())
+    }
+
+    fn AddLayer(self) void {
+        self.Canvas().History().Checkpoint()
+        const sk = self.Canvas().Project().Sketch()
+        const l = NewSketchLayer(sk.NewId(), i18n.Fill1(i18n.Tr("Layer %d"), format.I32(sk.Layers().Size() + 1)), LayerKind.Strokes)
+        sk.Layers().Add(l.Clone())
+        self.Canvas().SetLayer(l.Clone())
+        self.Canvas().Project().Touch("layers")
+        self.FillLayers()
+    }
+
+    fn FillLayers(self) void {
+        const sk = self.Canvas().Project().Sketch()
+        const items = cells.Handles<LayerItem>()
+        for i in range(sk.Layers().Size() - 1, 0 - 1, -1) {
+            const top = sk.Layers().At(i)
+            items.Add(self.LayerItem(top, 0))
+            for k in range(top.Children().Size() - 1, 0 - 1, -1) {
+                items.Add(self.LayerItem(top.Children().At(k), 1))
+            }
+        }
+        self.LayerList().SetItems(items)
+    }
+
+    fn LayerItem(self, l SketchLayer, depth i32) LayerItem {
+        const it = NewLayerItem(l.IdValue(), l.Name())
+        it.SetDepth(depth)
+        it.SetVisible(l.Visible())
+        it.SetLocked(l.Locked())
+        it.SetExpandable(l.Kind() == LayerKind.Group)
+        it.SetExpanded(!self.Collapsed().Has(l.IdValue()))
+        it.SetActive(self.Canvas().Layer().Same(l))
+        const subject = l.Kind()
+        match subject {
+            Group: {
+                it.SetSubtitle(i18n.Fill1(i18n.TrN("%d layer", "%d layers", l.Children().Size()), format.I32(l.Children().Size())))
+            }
+            Image: {
+                it.SetSubtitle(i18n.Tr("Reference image"))
+            }
+            Underlay: {
+                it.SetSubtitle(i18n.Tr("Template"))
+            }
+            _: {
+                it.SetSubtitle(i18n.Fill1(i18n.TrN("%d stroke", "%d strokes", l.Strokes().Size()), format.I32(l.Strokes().Size())))
+            }
+        }
+        return it
+    }
+
+    fn WireLayers(self) void {
+        const sk = self.Canvas().Project().Sketch()
+        const owner = self.Clone()
+        discard self.LayerList().OnSelected(fn(id String) void capture($owner) {
+            const l = owner.Canvas().Project().Sketch().FindLayer(id)
+            if !l.IsNull() && l.Kind() != LayerKind.Group {
+                owner.Canvas().SetLayer(l.Clone())
+            }
+        })
+        const owner2 = self.Clone()
+        discard self.LayerList().OnVisibilityChanged(fn(id String, v bool) void capture($owner2) {
+            const l = owner2.Canvas().Project().Sketch().FindLayer(id)
+            if l.IsNull() return
+            l.SetVisible(v)
+            owner2.Canvas().base.base().QueueDraw()
+        })
+        const owner3 = self.Clone()
+        discard self.LayerList().OnLockChanged(fn(id String, v bool) void capture($owner3) {
+            const l = owner3.Canvas().Project().Sketch().FindLayer(id)
+            if !l.IsNull() {
+                l.SetLocked(v)
+            }
+        })
+        const owner4 = self.Clone()
+        discard self.LayerList().OnRenamed(fn(id String, name String) void capture($owner4) {
+            const l = owner4.Canvas().Project().Sketch().FindLayer(id)
+            if l.IsNull() return
+            owner4.Canvas().History().Checkpoint()
+            l.SetName(strings.Copy(name))
+            owner4.Canvas().Project().Touch("layers")
+            const owner4 = owner4.Clone()
+            discard sit.AddIdle(200, fn() bool capture($owner4) {
+                owner4.FillLayers()
+                return false
+            })
+        })
+        const owner5 = self.Clone()
+        discard self.LayerList().OnExpandedChanged(fn(id String, e bool) void capture($owner5) {
+            if e {
+                discard owner5.Collapsed().Remove(id)
+            } else {
+                discard owner5.Collapsed().Add(strings.Copy(id))
+            }
+            owner5.FillLayers()
+        })
+        const owner6 = self.Clone()
+        discard self.LayerList().OnOptions(fn(id String, anchor sit.WidgetRef) void capture($owner6) {
+            const l = owner6.Canvas().Project().Sketch().FindLayer(id)
+            if !l.IsNull() {
+                owner6.LayerMenu(anchor, l)
+            }
+        })
+        const owner7 = self.Clone()
+        discard self.LayerList().OnAddRequested(fn(anchor sit.WidgetRef) void capture($owner7) {
+            owner7.AddMenu(anchor)
+        })
+        const owner8 = self.Clone()
+        discard self.LayerList().OnDuplicateRequested(fn(id String) void capture($owner8) {
+            const l = owner8.Canvas().Project().Sketch().FindLayer(id)
+            if !l.IsNull() {
+                owner8.DuplicateLayer(l)
+            }
+        })
+        const owner9 = self.Clone()
+        discard self.LayerList().OnDeleteRequested(fn(id String) void capture($owner9) {
+            const l = owner9.Canvas().Project().Sketch().FindLayer(id)
+            if !l.IsNull() {
+                owner9.DeleteLayer(l)
+            }
+        })
+        const owner10 = self.Clone()
+        discard self.LayerList().OnRaiseRequested(fn(id String) void capture($owner10) {
+            const l = owner10.Canvas().Project().Sketch().FindLayer(id)
+            if !l.IsNull() {
+                owner10.MoveLayer(l, 1)
+            }
+        })
+        const owner11 = self.Clone()
+        discard self.LayerList().OnLowerRequested(fn(id String) void capture($owner11) {
+            const l = owner11.Canvas().Project().Sketch().FindLayer(id)
+            if !l.IsNull() {
+                owner11.MoveLayer(l, -1)
+            }
+        })
+        const owner12 = self.Clone()
+        const sk2 = sk.Clone()
+        discard self.LayerList().OnMoved(fn(src String, target String) void capture($owner12, $sk2) {
+            const l = owner12.Canvas().Project().Sketch().FindLayer(src)
+            const t = owner12.Canvas().Project().Sketch().FindLayer(target)
+            if l.IsNull() || t.IsNull() return
+            var from = sk2.Layers()
+            for top in sk2.Layers().Items() {
+                if top.Children().Contains(l) {
+                    from = top.Children()
+                }
+            }
+            var into = sk2.Layers()
+            for top2 in sk2.Layers().Items() {
+                if top2.Children().Contains(t) {
+                    into = top2.Children()
+                }
+            }
+            if l.Kind() == LayerKind.Group && !into.Same(sk2.Layers()) return
+            owner12.Canvas().History().Checkpoint()
+            discard from.Remove(l)
+            const idx = into.IndexOf(t)
+            into.Insert(into.Size() if idx < 0 else idx + 1, l.Clone())
+            owner12.Canvas().Project().Touch("layers")
+            owner12.FillLayers()
+            owner12.Canvas().base.base().QueueDraw()
+        })
+    }
+
+    fn DuplicateLayer(self, l SketchLayer) void {
+        const sk = self.Canvas().Project().Sketch()
+        self.Canvas().History().Checkpoint()
+        const d = NewSketchLayer(sk.NewId(), l.Name() + " " + i18n.Tr("Copy"), l.Kind())
+        for st in l.Strokes().Items() {
+            d.Strokes().Add(st.Copy())
+        }
+        for f in l.Fills().Items() {
+            d.Fills().Add(f.Copy())
+        }
+        d.SetImageData(l.ImageData())
+        d.SetImageMatrix(l.ImageMatrix())
+        d.SetUnderlay(l.Underlay())
+        const table = l.UnderlayParams()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            d.UnderlayParams().Set(strings.Copy(key), entry)
+        }
+        var list = sk.Layers()
+        for top in sk.Layers().Items() {
+            if top.Children().Contains(l) {
+                list = top.Children()
+            }
+        }
+        list.Insert(list.IndexOf(l) + 1, d.Clone())
+        self.Canvas().Project().Touch("layers")
+        self.FillLayers()
+        self.Canvas().base.base().QueueDraw()
+    }
+
+    fn DeleteLayer(self, l SketchLayer) void {
+        const sk = self.Canvas().Project().Sketch()
+        if sk.AllLayers().Size() <= 1 return
+        self.Canvas().History().Checkpoint()
+        discard sk.Layers().Remove(l)
+        for top in sk.Layers().Items() {
+            discard top.Children().Remove(l)
+        }
+        if self.Canvas().Layer().Same(l) {
+            self.Canvas().SetLayer(self.Canvas().FirstStrokeLayer())
+        }
+        self.Canvas().Project().Touch("layers")
+        self.FillLayers()
+        self.Canvas().base.base().QueueDraw()
+    }
+
+    fn LayerMenu(self, anchor sit.WidgetRef, l SketchLayer) void {
+        const sk = self.Canvas().Project().Sketch()
+        const m = sinty.NewContextMenu(anchor)
+        const owner = self.Clone()
+        const l2 = l.Clone()
+        m.AddItem(i18n.Tr("Rename"), "document-edit-symbolic", fn() void capture($owner, $l2) {
+            owner.RenameLayer(l2)
+        })
+        var parent = NoSketchLayer()
+        for top in sk.Layers().Items() {
+            if top.Children().Contains(l) {
+                parent = top.Clone()
+            }
+        }
+        if !parent.IsNull() {
+            const par = parent.Clone()
+            const owner2 = self.Clone()
+            const par2 = par.Clone()
+            const l3 = l.Clone()
+            const sk2 = sk.Clone()
+            m.AddItem(i18n.Tr("Move out of Group"), "go-previous-symbolic", fn() void capture($owner2, $par2, $l3, $sk2) {
+                owner2.Canvas().History().Checkpoint()
+                discard par2.Children().Remove(l3)
+                sk2.Layers().Insert(sk2.Layers().IndexOf(par2) + 1, l3.Clone())
+                owner2.Canvas().Project().Touch("layers")
+                owner2.FillLayers()
+            })
+        } else {
+            if l.Kind() != LayerKind.Group {
+                for top2 in sk.Layers().Items() {
+                    if top2.Kind() != LayerKind.Group continue
+                    const grp = top2.Clone()
+                    const owner2 = self.Clone()
+                    const sk2 = sk.Clone()
+                    const l3 = l.Clone()
+                    const grp2 = grp.Clone()
+                    m.AddItem(i18n.Fill1(i18n.Tr("Move into %s"), grp.Name()), "go-next-symbolic", fn() void capture($owner2, $sk2, $l3, $grp2) {
+                        owner2.Canvas().History().Checkpoint()
+                        discard sk2.Layers().Remove(l3)
+                        grp2.Children().Add(l3.Clone())
+                        owner2.Canvas().Project().Touch("layers")
+                        owner2.FillLayers()
+                    })
+                }
+            }
+        }
+        if l.Kind() == LayerKind.Underlay {
+            const owner2 = self.Clone()
+            const l3 = l.Clone()
+            m.AddItem(i18n.Tr("Proportions…"), "atelier-car-symbolic", fn() void capture($owner2, $l3) {
+                owner2.VehicleDialog(l3)
+            })
+        }
+        const owner2 = self.Clone()
+        const l3 = l.Clone()
+        m.AddItem(i18n.Tr("Move Up"), "go-up-symbolic", fn() void capture($owner2, $l3) {
+            owner2.MoveLayer(l3, 1)
+        })
+        const owner3 = self.Clone()
+        const l4 = l.Clone()
+        m.AddItem(i18n.Tr("Move Down"), "go-down-symbolic", fn() void capture($owner3, $l4) {
+            owner3.MoveLayer(l4, -1)
+        })
+        const owner4 = self.Clone()
+        const l5 = l.Clone()
+        m.AddItem(i18n.Tr("Duplicate"), "edit-copy-symbolic", fn() void capture($owner4, $l5) {
+            owner4.DuplicateLayer(l5)
+        })
+        const sk2 = sk.Clone()
+        const l6 = l.Clone()
+        const owner5 = self.Clone()
+        m.AddItem(i18n.Tr("Group with Layer Below"), "atelier-group-symbolic", fn() void capture($sk2, $l6, $owner5) {
+            const i = sk2.Layers().IndexOf(l6)
+            if i <= 0 return
+            owner5.Canvas().History().Checkpoint()
+            const below = sk2.Layers().At(i - 1)
+            var group = NoSketchLayer()
+            if below.Kind() == LayerKind.Group {
+                group = below.Clone()
+                discard sk2.Layers().Remove(l6)
+                group.Children().Add(l6.Clone())
+            } else {
+                group = NewSketchLayer(sk2.NewId(), i18n.Fill1(i18n.Tr("Group %d"), format.I32(sk2.Layers().Size())), LayerKind.Group)
+                discard sk2.Layers().Remove(l6)
+                discard sk2.Layers().Remove(below)
+                group.Children().Add(below.Clone())
+                group.Children().Add(l6.Clone())
+                sk2.Layers().Insert(i - 1, group.Clone())
+            }
+            owner5.Canvas().Project().Touch("layers")
+            owner5.FillLayers()
+            owner5.Canvas().base.base().QueueDraw()
+        })
+        if l.Kind() == LayerKind.Group {
+            const sk3 = sk.Clone()
+            const l7 = l.Clone()
+            const owner6 = self.Clone()
+            m.AddItem(i18n.Tr("Ungroup"), "atelier-group-symbolic", fn() void capture($sk3, $l7, $owner6) {
+                var i = sk3.Layers().IndexOf(l7)
+                if i < 0 return
+                owner6.Canvas().History().Checkpoint()
+                discard sk3.Layers().Remove(l7)
+                for c in l7.Children().Items() {
+                    const before = i
+                    i += 1
+                    sk3.Layers().Insert(before, c.Clone())
+                }
+                owner6.Canvas().Project().Touch("layers")
+                owner6.FillLayers()
+                owner6.Canvas().base.base().QueueDraw()
+            })
+        }
+        const sk3 = sk.Clone()
+        const l7 = l.Clone()
+        const owner6 = self.Clone()
+        m.AddItem(i18n.Tr("Merge Down"), "go-bottom-symbolic", fn() void capture($sk3, $l7, $owner6) {
+            const i = sk3.Layers().IndexOf(l7)
+            if i <= 0 return
+            const below = sk3.Layers().At(i - 1)
+            if below.Kind() != LayerKind.Strokes || l7.Kind() != LayerKind.Strokes return
+            owner6.Canvas().History().Checkpoint()
+            below.Strokes().AddAll(l7.Strokes())
+            below.Fills().AddAll(l7.Fills())
+            discard sk3.Layers().Remove(l7)
+            owner6.Canvas().SetLayer(below.Clone())
+            owner6.Canvas().Project().Touch("layers")
+            owner6.FillLayers()
+            owner6.Canvas().base.base().QueueDraw()
+        })
+        m.AddSeparator()
+        for op in cells.IntsOf([100, 75, 50, 25]).Items() {
+            const o = op
+            const l8 = l.Clone()
+            const owner7 = self.Clone()
+            m.AddItem(i18n.Fill1(i18n.Tr("Opacity %d%%"), format.I32(o)), "", fn() void capture($l8, o, $owner7) {
+                l8.SetOpacity(f64.From(o) / 100.0)
+                owner7.Canvas().base.base().QueueDraw()
+            })
+        }
+        m.AddSeparator()
+        const modes = cells.TextsOf(["normal", "multiply", "screen", "overlay", "darken", "lighten"])
+        const names = cells.TextsOf([i18n.Tr("Normal"), i18n.Tr("Multiply"), i18n.Tr("Screen"), i18n.Tr("Overlay"), i18n.Tr("Darken"), i18n.Tr("Lighten")])
+        for i in range(0, modes.Size(), 1) {
+            const md = modes.At(i)
+            const l8 = l.Clone()
+            const md2 = strings.Copy(md)
+            const owner7 = self.Clone()
+            m.AddItem(names.At(i), cells.OrEmpty(.Some("object-select-symbolic") if l.Blend() == md else .None), fn() void capture($l8, $md2, $owner7) {
+                l8.SetBlend(strings.Copy(md2))
+                owner7.Canvas().base.base().QueueDraw()
+            })
+        }
+        m.AddSeparator()
+        const owner7 = self.Clone()
+        const l8 = l.Clone()
+        m.AddStyledItem(i18n.Tr("Delete Layer"), "user-trash-symbolic", "destructive-action", fn() void capture($owner7, $l8) {
+            owner7.DeleteLayer(l8)
+        })
+        DialogsPopup(m)
+    }
+
+    fn MoveLayer(self, l SketchLayer, dir i32) void {
+        const sk = self.Canvas().Project().Sketch()
+        var list = sk.Layers()
+        for top in sk.Layers().Items() {
+            if top.Children().Contains(l) {
+                list = top.Children()
+            }
+        }
+        const i = list.IndexOf(l)
+        const j = i + dir
+        if i < 0 || j < 0 || j >= list.Size() return
+        self.Canvas().History().Checkpoint()
+        discard list.RemoveAt(i)
+        list.Insert(j, l.Clone())
+        self.Canvas().Project().Touch("layers")
+        self.FillLayers()
+        self.Canvas().base.base().QueueDraw()
+    }
+
+    fn VehicleDialog(self, l SketchLayer) void {
+        const t = VehicleTemplatePreset(cells.Substring(l.Underlay(), 8, -1) if strings.StartsWith(l.Underlay(), "vehicle:") else "sedan")
+        const keys = cells.TextsOf(["wheelbase", "length", "height", "wheel", "front_overhang", "ground"])
+        const labels = cells.TextsOf([i18n.Tr("Wheelbase"), i18n.Tr("Overall Length"), i18n.Tr("Height"), i18n.Tr("Wheel Diameter"), i18n.Tr("Front Overhang"), i18n.Tr("Ground Clearance")])
+        const defaults = samples.DoublesOf([t.Wheelbase(), t.Length(), t.Height(), t.Wheel(), t.FrontOverhang(), t.Ground()])
+        var body Option<sit.Box> = .None
+        const spins = cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false })
+        var result sit.Box = unported("", "no empty value for Sit.Box")
+        const owner = self.Clone()
+        const keys2 = keys.Clone()
+        const l2 = l.Clone()
+        const spins2 = spins.Clone()
+        const outcome = DialogsForm(self.Win().base().Window, i18n.Tr("Vehicle Proportions"), i18n.Tr("Apply"), &result, NewConfirmedFunc(fn() void capture($owner, $keys2, $l2, $spins2) {
+            owner.Canvas().History().Checkpoint()
+            for i in range(0, keys2.Size(), 1) {
+                l2.UnderlayParams().Set(keys2.At(i), spins2.At(i).GetValue())
+            }
+            owner.Canvas().Project().Touch("layers")
+            owner.Canvas().base.base().QueueDraw()
+        }))
+        body = .Some(result)
+        const dlg = outcome
+        const g = sinty.NewDescribedPreferencesGroup(i18n.Tr("Dimensions"), i18n.Tr("In millimetres"))
+        for i in range(0, keys.Size(), 1) {
+            spins.Add(DialogsSpinRow(g, labels.At(i), 50.0, 8000.0, 10.0, values.ValueOr<f64>(l.UnderlayParams().Get(keys.At(i)), values.Gap()) if l.UnderlayParams().Has(keys.At(i)) else defaults.At(i), 0, .None))
+        }
+        values.Must(body).Append(g.AsWidget())
+        dlg.OpenDialog()
+    }
+
+    fn RenameLayer(self, l SketchLayer) void {
+        var body Option<sit.Box> = .None
+        const e = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
+        var result sit.Box = unported("", "no empty value for Sit.Box")
+        const owner = self.Clone()
+        const l2 = l.Clone()
+        const e2 = e.Clone()
+        const outcome = DialogsForm(self.Win().base().Window, i18n.Tr("Rename Layer"), i18n.Tr("Rename"), &result, NewConfirmedFunc(fn() void capture($owner, $l2, $e2) {
+            owner.Canvas().History().Checkpoint()
+            l2.SetName(cells.Strip(values.Must(e2.Get()).GetText()) if cells.Strip(values.Must(e2.Get()).GetText()) != "" else l2.Name())
+            owner.FillLayers()
+        }))
+        body = .Some(result)
+        const dlg = outcome
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Layer"))
+        e.Set(.Some(DialogsEntryRow(g, i18n.Tr("Name"), l.Name(), .None)))
+        values.Must(body).Append(g.AsWidget())
+        dlg.OpenDialog()
+    }
+}
+
+fn NoSketchPanel() SketchPanel { SketchPanel { base = NoInspectorPanel() cell = cells.NullCell<sketchPanelData>() } }
+
+fn sketchPanelFields() sketchPanelData {
+
+    sketchPanelData {
+        win = NoAtelierWindow()
+        canvas = NoSketchCanvas()
+        brushesGroup = .None
+        layerList = NoLayerList()
+        selectionBox = .None
+        sizeSpin = .None
+        opacitySpin = .None
+        curveEditor = NoCurveEditor()
+        colorBtn = .None
+        color2Btn = .None
+        swatches = .None
+        syncing = false
+        collapsed = cells.TextSet()
+        palette = NoToolPalette()
+    }
+}
+
+fn freshSketchPanel() SketchPanel {
+    const cell0 = cells.NewCell(sketchPanelFields())
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    SketchPanel { base = InspectorPanel { native = .Some(base) cell = cells.NewCell(inspectorPanelFields()) sort = .SketchPanel(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewSketchPanel(win AtelierWindow, canvas SketchCanvas) SketchPanel {
+    const made = freshSketchPanel()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.base.base().AddCssClass("sx-inspector")
+    made.base.base().SetMarginBottom(12)
+    made.base.base().SetMarginEnd(6)
+    made.SetWin(win.Clone())
+    made.SetCanvas(canvas.Clone())
+    made.Build()
+    const owner = made.Clone()
+    discard canvas.OnSelectionChanged(fn() void capture($owner) {
+        owner.FillSelection()
+    })
+    const owner2 = made.Clone()
+    discard canvas.OnColorPicked(fn(c Rgba) void capture($owner2) {
+        owner2.SetSyncing(true)
+        owner2.ColorBtn().SetColor(DialogsToGdk(c))
+        owner2.SetSyncing(false)
+    })
+    const owner3 = made.Clone()
+    discard canvas.OnLayersChanged(fn() void capture($owner3) {
+        owner3.FillLayers()
+    })
+    const owner4 = made.Clone()
+    discard canvas.Project().OnChanged(fn(what String) void capture($owner4) {
+        if what == "sketch" {
+            owner4.FillLayers()
+        }
+    })
+    made
+}

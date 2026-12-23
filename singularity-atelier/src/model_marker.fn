@@ -1,0 +1,699 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+struct markerSettingsData {
+    fabricWidth f64
+    spacing f64
+    resolution f64
+    rotations String
+    allowFlip bool
+    ratio cells.Map<String, i32>
+    material String
+}
+
+struct MarkerSettings implements cells.Handle<MarkerSettings> {
+    cell cells.Cell<markerSettingsData>
+
+    fn Clone(self) MarkerSettings { MarkerSettings { cell = self.cell.Clone() } }
+
+    fn Same(self, other MarkerSettings) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn FabricWidth(self) f64 { cells.Read(self.cell, fn(data markerSettingsData) f64 { data.fabricWidth }) }
+
+    fn SetFabricWidth(self, value f64) void { self.cell.Edit(fn(&data markerSettingsData) void capture(value) { data.fabricWidth = value }) }
+
+    fn Spacing(self) f64 { cells.Read(self.cell, fn(data markerSettingsData) f64 { data.spacing }) }
+
+    fn SetSpacing(self, value f64) void { self.cell.Edit(fn(&data markerSettingsData) void capture(value) { data.spacing = value }) }
+
+    fn Resolution(self) f64 { cells.Read(self.cell, fn(data markerSettingsData) f64 { data.resolution }) }
+
+    fn SetResolution(self, value f64) void { self.cell.Edit(fn(&data markerSettingsData) void capture(value) { data.resolution = value }) }
+
+    fn Rotations(self) String { cells.Read(self.cell, fn(data markerSettingsData) String { strings.Copy(data.rotations) }) }
+
+    fn SetRotations(self, value String) void { self.cell.Edit(fn(&data markerSettingsData) void capture(value) { data.rotations = strings.Copy(value) }) }
+
+    fn AllowFlip(self) bool { cells.Read(self.cell, fn(data markerSettingsData) bool { data.allowFlip }) }
+
+    fn SetAllowFlip(self, value bool) void { self.cell.Edit(fn(&data markerSettingsData) void capture(value) { data.allowFlip = value }) }
+
+    fn Ratio(self) cells.Map<String, i32> { cells.Read(self.cell, fn(data markerSettingsData) cells.Map<String, i32> { data.ratio.Clone() }) }
+
+    fn SetRatio(self, value cells.Map<String, i32>) void { self.cell.Edit(fn(&data markerSettingsData) void capture(value) { data.ratio = value.Clone() }) }
+
+    fn Material(self) String { cells.Read(self.cell, fn(data markerSettingsData) String { strings.Copy(data.material) }) }
+
+    fn SetMaterial(self, value String) void { self.cell.Edit(fn(&data markerSettingsData) void capture(value) { data.material = strings.Copy(value) }) }
+}
+
+fn NoMarkerSettings() MarkerSettings { MarkerSettings { cell = cells.NullCell<markerSettingsData>() } }
+
+fn markerSettingsFields() markerSettingsData {
+
+    markerSettingsData {
+        fabricWidth = 1500.0
+        spacing = 3.0
+        resolution = 5.0
+        rotations = "180"
+        allowFlip = false
+        ratio = cells.TextMap<i32>(fn(value i32) i32 { value })
+        material = "fabric"
+    }
+}
+
+fn freshMarkerSettings() MarkerSettings {
+
+    MarkerSettings { cell = cells.NewCell(markerSettingsFields()) }
+}
+
+fn NewMarkerSettings() MarkerSettings {
+    const made = freshMarkerSettings()
+    made
+}
+
+struct markerPlacementData {
+    pieceId String
+    size String
+    outline cells.List<shapes.Point>
+    x f64
+    y f64
+    rotation f64
+    flipped bool
+    label String
+}
+
+struct MarkerPlacement implements cells.Handle<MarkerPlacement> {
+    cell cells.Cell<markerPlacementData>
+
+    fn Clone(self) MarkerPlacement { MarkerPlacement { cell = self.cell.Clone() } }
+
+    fn Same(self, other MarkerPlacement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn PieceId(self) String { cells.Read(self.cell, fn(data markerPlacementData) String { strings.Copy(data.pieceId) }) }
+
+    fn SetPieceId(self, value String) void { self.cell.Edit(fn(&data markerPlacementData) void capture(value) { data.pieceId = strings.Copy(value) }) }
+
+    fn Size(self) String { cells.Read(self.cell, fn(data markerPlacementData) String { strings.Copy(data.size) }) }
+
+    fn SetSize(self, value String) void { self.cell.Edit(fn(&data markerPlacementData) void capture(value) { data.size = strings.Copy(value) }) }
+
+    fn Outline(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data markerPlacementData) cells.List<shapes.Point> { data.outline.Clone() }) }
+
+    fn SetOutline(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data markerPlacementData) void capture(value) { data.outline = value.Clone() }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data markerPlacementData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data markerPlacementData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data markerPlacementData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data markerPlacementData) void capture(value) { data.y = value }) }
+
+    fn Rotation(self) f64 { cells.Read(self.cell, fn(data markerPlacementData) f64 { data.rotation }) }
+
+    fn SetRotation(self, value f64) void { self.cell.Edit(fn(&data markerPlacementData) void capture(value) { data.rotation = value }) }
+
+    fn Flipped(self) bool { cells.Read(self.cell, fn(data markerPlacementData) bool { data.flipped }) }
+
+    fn SetFlipped(self, value bool) void { self.cell.Edit(fn(&data markerPlacementData) void capture(value) { data.flipped = value }) }
+
+    fn Label(self) String { cells.Read(self.cell, fn(data markerPlacementData) String { strings.Copy(data.label) }) }
+
+    fn SetLabel(self, value String) void { self.cell.Edit(fn(&data markerPlacementData) void capture(value) { data.label = strings.Copy(value) }) }
+}
+
+fn NoMarkerPlacement() MarkerPlacement { MarkerPlacement { cell = cells.NullCell<markerPlacementData>() } }
+
+fn markerPlacementFields() markerPlacementData {
+
+    markerPlacementData {
+        pieceId = ""
+        size = ""
+        outline = cells.NullList<shapes.Point>()
+        x = 0.0
+        y = 0.0
+        rotation = 0.0
+        flipped = false
+        label = ""
+    }
+}
+
+fn freshMarkerPlacement() MarkerPlacement {
+
+    MarkerPlacement { cell = cells.NewCell(markerPlacementFields()) }
+}
+
+fn NewMarkerPlacement() MarkerPlacement {
+    const made = freshMarkerPlacement()
+    made
+}
+
+struct markerResultData {
+    placements cells.List<MarkerPlacement>
+    length f64
+    width f64
+    usedArea f64
+    unplaced i32
+}
+
+struct MarkerResult implements cells.Handle<MarkerResult> {
+    cell cells.Cell<markerResultData>
+
+    fn Clone(self) MarkerResult { MarkerResult { cell = self.cell.Clone() } }
+
+    fn Same(self, other MarkerResult) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Placements(self) cells.List<MarkerPlacement> { cells.Read(self.cell, fn(data markerResultData) cells.List<MarkerPlacement> { data.placements.Clone() }) }
+
+    fn SetPlacements(self, value cells.List<MarkerPlacement>) void { self.cell.Edit(fn(&data markerResultData) void capture(value) { data.placements = value.Clone() }) }
+
+    fn Length(self) f64 { cells.Read(self.cell, fn(data markerResultData) f64 { data.length }) }
+
+    fn SetLength(self, value f64) void { self.cell.Edit(fn(&data markerResultData) void capture(value) { data.length = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data markerResultData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data markerResultData) void capture(value) { data.width = value }) }
+
+    fn UsedArea(self) f64 { cells.Read(self.cell, fn(data markerResultData) f64 { data.usedArea }) }
+
+    fn SetUsedArea(self, value f64) void { self.cell.Edit(fn(&data markerResultData) void capture(value) { data.usedArea = value }) }
+
+    fn Unplaced(self) i32 { cells.Read(self.cell, fn(data markerResultData) i32 { data.unplaced }) }
+
+    fn SetUnplaced(self, value i32) void { self.cell.Edit(fn(&data markerResultData) void capture(value) { data.unplaced = value }) }
+
+    fn Efficiency(self) f64 {
+        if self.Length() <= 0.0 || self.Width() <= 0.0 return 0.0
+        return self.UsedArea() / (self.Length() * self.Width()) * 100.0
+    }
+
+    fn LengthM(self) f64 {
+        return self.Length() / 1000.0
+    }
+}
+
+fn NoMarkerResult() MarkerResult { MarkerResult { cell = cells.NullCell<markerResultData>() } }
+
+fn markerResultFields() markerResultData {
+
+    markerResultData {
+        placements = cells.Handles<MarkerPlacement>()
+        length = 0.0
+        width = 0.0
+        usedArea = 0.0
+        unplaced = 0
+    }
+}
+
+fn freshMarkerResult() MarkerResult {
+
+    MarkerResult { cell = cells.NewCell(markerResultFields()) }
+}
+
+fn NewMarkerResult() MarkerResult {
+    const made = freshMarkerResult()
+    made
+}
+
+struct itemData {
+    pieceId String
+    size String
+    label String
+    outline cells.List<shapes.Point>
+    area f64
+}
+
+struct Item implements cells.Handle<Item> {
+    cell cells.Cell<itemData>
+
+    fn Clone(self) Item { Item { cell = self.cell.Clone() } }
+
+    fn Same(self, other Item) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn PieceId(self) String { cells.Read(self.cell, fn(data itemData) String { strings.Copy(data.pieceId) }) }
+
+    fn SetPieceId(self, value String) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.pieceId = strings.Copy(value) }) }
+
+    fn Size(self) String { cells.Read(self.cell, fn(data itemData) String { strings.Copy(data.size) }) }
+
+    fn SetSize(self, value String) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.size = strings.Copy(value) }) }
+
+    fn Label(self) String { cells.Read(self.cell, fn(data itemData) String { strings.Copy(data.label) }) }
+
+    fn SetLabel(self, value String) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.label = strings.Copy(value) }) }
+
+    fn Outline(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data itemData) cells.List<shapes.Point> { data.outline.Clone() }) }
+
+    fn SetOutline(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.outline = value.Clone() }) }
+
+    fn Area(self) f64 { cells.Read(self.cell, fn(data itemData) f64 { data.area }) }
+
+    fn SetArea(self, value f64) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.area = value }) }
+}
+
+fn NoItem() Item { Item { cell = cells.NullCell<itemData>() } }
+
+fn itemFields() itemData {
+
+    itemData {
+        pieceId = ""
+        size = ""
+        label = ""
+        outline = cells.NullList<shapes.Point>()
+        area = 0.0
+    }
+}
+
+fn freshItem() Item {
+
+    Item { cell = cells.NewCell(itemFields()) }
+}
+
+fn NewItem() Item {
+    const made = freshItem()
+    made
+}
+
+struct gridData {
+    cols i32
+    rows i32
+    cells values.Octets
+}
+
+struct Grid implements cells.Handle<Grid> {
+    cell cells.Cell<gridData>
+
+    fn Clone(self) Grid { Grid { cell = self.cell.Clone() } }
+
+    fn Same(self, other Grid) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Cols(self) i32 { cells.Read(self.cell, fn(data gridData) i32 { data.cols }) }
+
+    fn SetCols(self, value i32) void { self.cell.Edit(fn(&data gridData) void capture(value) { data.cols = value }) }
+
+    fn Rows(self) i32 { cells.Read(self.cell, fn(data gridData) i32 { data.rows }) }
+
+    fn SetRows(self, value i32) void { self.cell.Edit(fn(&data gridData) void capture(value) { data.rows = value }) }
+
+    fn Cells(self) values.Octets { cells.Read(self.cell, fn(data gridData) values.Octets { data.cells.Clone() }) }
+
+    fn SetCells(self, value values.Octets) void { self.cell.Edit(fn(&data gridData) void capture(value) { data.cells = value.Clone() }) }
+
+    fn Get(self, c i32, r i32) bool {
+        if c < 0 || r < 0 || r >= self.Rows() return true
+        if c >= self.Cols() return false
+        return i32.From(self.Cells().At(r * self.Cols() + c)) != 0
+    }
+
+    fn Set(self, c i32, r i32) void {
+        if c < 0 || r < 0 || c >= self.Cols() || r >= self.Rows() return
+        self.Cells().Set(r * self.Cols() + c, 1)
+    }
+}
+
+fn NoGrid() Grid { Grid { cell = cells.NullCell<gridData>() } }
+
+fn gridFields() gridData {
+
+    gridData {
+        cols = 0
+        rows = 0
+        cells = values.NoOctets()
+    }
+}
+
+fn freshGrid() Grid {
+
+    Grid { cell = cells.NewCell(gridFields()) }
+}
+
+fn NewGrid(cols i32, rows i32) Grid {
+    const made = freshGrid()
+    made.SetCols(cols)
+    made.SetRows(rows)
+    made.SetCells(values.NewOctets(cols * rows))
+    made
+}
+
+struct markerData {
+    made bool
+}
+
+struct Marker implements cells.Handle<Marker> {
+    cell cells.Cell<markerData>
+
+    fn Clone(self) Marker { Marker { cell = self.cell.Clone() } }
+
+    fn Same(self, other Marker) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoMarker() Marker { Marker { cell = cells.NullCell<markerData>() } }
+
+fn markerFields() markerData {
+
+    markerData {
+        made = true
+    }
+}
+
+fn freshMarker() Marker {
+
+    Marker { cell = cells.NewCell(markerFields()) }
+}
+
+fn NewMarker() Marker {
+    const made = freshMarker()
+    made
+}
+
+fn MarkerCompute(pattern Pattern, s MarkerSettings) MarkerResult {
+    const items = cells.Handles<Item>()
+    const sizes = cells.Texts()
+    if s.Ratio().Size() == 0 {
+        sizes.Add(pattern.ActiveSize() if pattern.ActiveSize() != "" else pattern.Table().BaseSize())
+    } else {
+        const table = s.Ratio()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            var k = 0
+            while k < entry {
+                sizes.Add(strings.Copy(key))
+                k += 1
+            }
+        }
+    }
+    for size in sizes.Items() {
+        const res = pattern.Evaluate(.Some(strings.Copy(size)))
+        for g in res.Pieces().Items() {
+            if g.Cut().Size() < 3 continue
+            if s.Material() != "" && g.Piece().Material() != s.Material() continue
+            const count = numeric.MaxInt(1, g.Piece().Quantity()) * (1 if g.Piece().OnFold() else 1)
+            for q in range(0, count, 1) {
+                const it = NewItem()
+                it.SetPieceId(g.Piece().IdValue())
+                it.SetSize(strings.Copy(size))
+                it.SetLabel(g.Piece().Name() + " " + size)
+                var outline = g.Cut().Copy()
+                if g.Piece().OnFold() && g.Piece().FoldEdge() >= 0 {
+                    outline = MarkerUnfold(g)
+                }
+                if g.Piece().Pair() && q % 2 == 1 {
+                    outline = MarkerMirror(outline)
+                }
+                it.SetOutline(outline.Copy())
+                it.SetArea(numeric.Abs(shapes.SignedArea(outline)))
+                items.Add(it.Clone())
+            }
+        }
+    }
+    items.Sort(fn(a Item, b Item) i32 {
+        -1 if a.Area() > b.Area() else (1 if a.Area() < b.Area() else 0)
+    })
+    const result = NewMarkerResult()
+    result.SetWidth(s.FabricWidth())
+    const res = numeric.Max(1.0, s.Resolution())
+    const rows = values.IntOfF64(numeric.Floor(s.FabricWidth() / res))
+    var total = 0.0
+    for it in items.Items() {
+        total += it.Area()
+    }
+    const cols = numeric.MaxInt(64, values.IntOfF64(total / s.FabricWidth() / res * 3.0) + 64)
+    const grid = NewGrid(cols, rows)
+    var rots = samples.DoublesOf([0.0])
+    if s.Rotations() == "180" {
+        rots = samples.DoublesOf([0.0, 180.0])
+    } else {
+        if s.Rotations() == "90" {
+            rots = samples.DoublesOf([0.0, 90.0, 180.0, 270.0])
+        }
+    }
+    var maxX = 0.0
+    for it2 in items.Items() {
+        var placed = false
+        var bestC = 2147483647
+        var bestR = 0
+        var bestRot = 0.0
+        var bestPts = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        for rot in rots.Items() {
+            const pts = MarkerNormalize(MarkerRotate(it2.Outline(), rot), s.Spacing())
+            const mask = MarkerRasterize(pts, res, s.Spacing())
+            var mc = 0
+            var mr = 0
+            if MarkerFit(grid, mask, &mc, &mr) {
+                if mc < bestC || mc == bestC && mr < bestR {
+                    bestC = mc
+                    bestR = mr
+                    bestRot = rot
+                    bestPts = pts.Copy()
+                    placed = true
+                }
+            }
+        }
+        if !placed {
+            result.SetUnplaced(result.Unplaced() + 1)
+            continue
+        }
+        const m = MarkerRasterize(bestPts, res, s.Spacing())
+        MarkerStamp(grid, m, bestC, bestR)
+        const pl = NewMarkerPlacement()
+        pl.SetPieceId(it2.PieceId())
+        pl.SetSize(it2.Size())
+        pl.SetRotation(bestRot)
+        pl.SetLabel(it2.Label())
+        pl.SetX(f64.From(bestC) * res)
+        pl.SetY(f64.From(bestR) * res)
+        const items2 = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items2.Resize(bestPts.Size(), shapes.ZeroPoint())
+        const placedPts = items2.Clone()
+        for i in range(0, bestPts.Size(), 1) {
+            placedPts.Set(i, shapes.NewPoint(bestPts.At(i).X + pl.X(), bestPts.At(i).Y + pl.Y()))
+            maxX = numeric.Max(maxX, placedPts.At(i).X)
+        }
+        pl.SetOutline(placedPts.Copy())
+        result.Placements().Add(pl.Clone())
+        result.SetUsedArea(result.UsedArea() + it2.Area())
+    }
+    result.SetLength(maxX + s.Spacing())
+    return result
+}
+
+fn MarkerUnfold(g PieceGeometry) cells.List<shapes.Point> {
+    const e = g.Edges().At(g.Piece().FoldEdge()).Pts().Copy()
+    const a = e.At(0)
+    const b = e.At(e.Size() - 1)
+    const dx = b.X - a.X
+    const dy = b.Y - a.Y
+    const l2 = dx * dx + dy * dy
+    if l2 < 1e-9 return g.Cut().Copy()
+    var m = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    for p in g.Cut().Items() {
+        const t = ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / l2
+        const f = shapes.NewPoint(a.X + dx * t, a.Y + dy * t)
+        m.Add(shapes.NewPoint(2.0 * f.X - p.X, 2.0 * f.Y - p.Y))
+    }
+    const poly = shapes.NewPathData()
+    poly.AddPolygon(g.Cut(), true)
+    const other = shapes.NewPathData()
+    other.AddPolygon(shapes.Reversed(m), true)
+    const u = shapes.PathBooleanApply(poly, other, shapes.BoolOp.Union)
+    const flat = u.Flatten(0.5)
+    if flat.Size() == 0 return g.Cut().Copy()
+    var best = flat.At(0)
+    for pp in flat.Items() {
+        if numeric.Abs(pp.Area()) > numeric.Abs(best.Area()) {
+            best = pp.Clone()
+        }
+    }
+    return best.Pts().Copy()
+}
+
+fn MarkerMirror(pts cells.List<shapes.Point>) cells.List<shapes.Point> {
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Resize(pts.Size(), shapes.ZeroPoint())
+    const r = items.Clone()
+    for i in range(0, pts.Size(), 1) {
+        r.Set(i, shapes.NewPoint(-pts.At(i).X, pts.At(i).Y))
+    }
+    return r.Copy()
+}
+
+fn MarkerRotate(pts cells.List<shapes.Point>, deg f64) cells.List<shapes.Point> {
+    const a = deg * numeric.Pi() / 180.0
+    const c = numeric.Cos(a)
+    const s = numeric.Sin(a)
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Resize(pts.Size(), shapes.ZeroPoint())
+    const r = items.Clone()
+    for i in range(0, pts.Size(), 1) {
+        r.Set(i, shapes.NewPoint(pts.At(i).X * c - pts.At(i).Y * s, pts.At(i).X * s + pts.At(i).Y * c))
+    }
+    return r.Copy()
+}
+
+fn MarkerNormalize(pts cells.List<shapes.Point>, pad f64) cells.List<shapes.Point> {
+    var r = shapes.NewRectEmpty()
+    for p in pts.Items() {
+        r = r.Include(p.X, p.Y)
+    }
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Resize(pts.Size(), shapes.ZeroPoint())
+    const o = items.Clone()
+    for i in range(0, pts.Size(), 1) {
+        o.Set(i, shapes.NewPoint(pts.At(i).X - r.X + pad / 2.0, pts.At(i).Y - r.Y + pad / 2.0))
+    }
+    return o.Copy()
+}
+
+fn MarkerRasterize(pts cells.List<shapes.Point>, res f64, pad f64) Grid {
+    var r = shapes.NewRectEmpty()
+    for p in pts.Items() {
+        r = r.Include(p.X, p.Y)
+    }
+    const cols = values.IntOfF64(numeric.Ceil((r.X2() + pad / 2.0) / res)) + 1
+    const rows = values.IntOfF64(numeric.Ceil((r.Y2() + pad / 2.0) / res)) + 1
+    const surf = drawing.NewPictureOf(sit.SurfaceFormat.A8, cols, rows)
+    const cr = surf.Canvas()
+    cr.Scale(1.0 / res, 1.0 / res)
+    cr.MoveTo(pts.At(0).X, pts.At(0).Y)
+    for i in range(1, pts.Size(), 1) {
+        cr.LineTo(pts.At(i).X, pts.At(i).Y)
+    }
+    cr.ClosePath()
+    cr.SetLineWidth(pad + res)
+    cr.SetLineJoin(sit.LineJoin.Round)
+    cr.FillPreserve()
+    cr.Stroke()
+    const g = NewGrid(cols, rows)
+    const alpha = surf.Load()
+    for y in range(0, rows, 1) {
+        for x in range(0, cols, 1) {
+            if alpha.At(x, y) >> 24 > 20 {
+                g.Set(x, y)
+            }
+        }
+    }
+    return g
+}
+
+fn MarkerFit(grid Grid, mask Grid, &colValue i32, &row i32) bool {
+    colValue = 0
+    row = 0
+    if mask.Rows() > grid.Rows() return false
+    var filled = cells.Ints()
+    var y = 0
+    while y < mask.Rows() {
+        var x = 0
+        while x < mask.Cols() {
+            if i32.From(mask.Cells().At(y * mask.Cols() + x)) != 0 {
+                filled.Add(y * mask.Cols() + x)
+            }
+            x += 1
+        }
+        y += 1
+    }
+    if filled.Size() == 0 return true
+    var lastHit = 0
+    var c = 0
+    while c < grid.Cols() {
+        var r = 0
+        while r + mask.Rows() <= grid.Rows() {
+            const k = filled.At(lastHit)
+            if grid.Get(c + k % mask.Cols(), r + k / mask.Cols()) {
+                r += 1
+                continue
+            }
+            var ok = true
+            for i in range(0, filled.Size(), 1) {
+                const f = filled.At(i)
+                if grid.Get(c + f % mask.Cols(), r + f / mask.Cols()) {
+                    ok = false
+                    lastHit = i
+                    break
+                }
+            }
+            if ok {
+                colValue = c
+                row = r
+                return true
+            }
+            r += 1
+        }
+        c += 1
+    }
+    return false
+}
+
+fn MarkerStamp(grid Grid, mask Grid, colValue i32, row i32) void {
+    if colValue + mask.Cols() > grid.Cols() {
+        const bigger = values.NewOctets((colValue + mask.Cols() + 64) * grid.Rows())
+        const nc = colValue + mask.Cols() + 64
+        var r = 0
+        while r < grid.Rows() {
+            var c = 0
+            while c < grid.Cols() {
+                bigger.Set(r * nc + c, grid.Cells().At(r * grid.Cols() + c))
+                c += 1
+            }
+            r += 1
+        }
+        grid.SetCells(bigger.Copy())
+        grid.SetCols(nc)
+    }
+    var y = 0
+    while y < mask.Rows() {
+        var x = 0
+        while x < mask.Cols() {
+            if i32.From(mask.Cells().At(y * mask.Cols() + x)) != 0 {
+                grid.Set(colValue + x, row + y)
+            }
+            x += 1
+        }
+        y += 1
+    }
+}
+
+fn MarkerFabricConsumptionM(pattern Pattern, s MarkerSettings, garments i32) f64 {
+    const r = MarkerCompute(pattern, s)
+    var per = 0
+    for e in s.Ratio().Values().Items() {
+        per += e
+    }
+    if per == 0 {
+        per = 1
+    }
+    return r.LengthM() / numeric.Max(1.0, f64.From(per)) * f64.From(garments)
+}

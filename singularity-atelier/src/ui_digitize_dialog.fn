@@ -1,0 +1,310 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+struct digitizeDialogData {
+    win AtelierWindow
+    dig Digitizer
+    area Option<sit.DrawingArea>
+    hint Option<sinty.ActionRow>
+    outline cells.List<shapes.Point>
+    outlinePhoto cells.List<shapes.Point>
+    refW Option<sit.SpinButton>
+    refH Option<sit.SpinButton>
+    sa Option<sit.SpinButton>
+    name Option<sit.Entry>
+    add Option<sit.Button>
+    scale f64
+    ox f64
+    oy f64
+}
+
+struct DigitizeDialog implements cells.Handle<DigitizeDialog> {
+    native Option<sinty.AppDialog>
+    cell cells.Cell<digitizeDialogData>
+
+    fn Clone(self) DigitizeDialog { DigitizeDialog { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other DigitizeDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppDialog { values.Must(self.native) }
+
+    fn Win(self) AtelierWindow { cells.Read(self.cell, fn(data digitizeDialogData) AtelierWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value AtelierWindow) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Dig(self) Digitizer { cells.Read(self.cell, fn(data digitizeDialogData) Digitizer { data.dig.Clone() }) }
+
+    fn SetDig(self, value Digitizer) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.dig = value.Clone() }) }
+
+    fn Area(self) sit.DrawingArea { cells.Read(self.cell, fn(data digitizeDialogData) sit.DrawingArea { values.Must(data.area) }) }
+
+    fn SetArea(self, value sit.DrawingArea) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.area = .Some(value) }) }
+
+    fn Hint(self) sinty.ActionRow { cells.Read(self.cell, fn(data digitizeDialogData) sinty.ActionRow { values.Must(data.hint) }) }
+
+    fn SetHint(self, value sinty.ActionRow) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.hint = .Some(value) }) }
+
+    fn Outline(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data digitizeDialogData) cells.List<shapes.Point> { data.outline.Clone() }) }
+
+    fn SetOutline(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.outline = value.Clone() }) }
+
+    fn OutlinePhoto(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data digitizeDialogData) cells.List<shapes.Point> { data.outlinePhoto.Clone() }) }
+
+    fn SetOutlinePhoto(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.outlinePhoto = value.Clone() }) }
+
+    fn RefW(self) sit.SpinButton { cells.Read(self.cell, fn(data digitizeDialogData) sit.SpinButton { values.Must(data.refW) }) }
+
+    fn SetRefW(self, value sit.SpinButton) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.refW = .Some(value) }) }
+
+    fn RefH(self) sit.SpinButton { cells.Read(self.cell, fn(data digitizeDialogData) sit.SpinButton { values.Must(data.refH) }) }
+
+    fn SetRefH(self, value sit.SpinButton) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.refH = .Some(value) }) }
+
+    fn Sa(self) sit.SpinButton { cells.Read(self.cell, fn(data digitizeDialogData) sit.SpinButton { values.Must(data.sa) }) }
+
+    fn SetSa(self, value sit.SpinButton) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.sa = .Some(value) }) }
+
+    fn Name(self) sit.Entry { cells.Read(self.cell, fn(data digitizeDialogData) sit.Entry { values.Must(data.name) }) }
+
+    fn SetName(self, value sit.Entry) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.name = .Some(value) }) }
+
+    fn Add(self) sit.Button { cells.Read(self.cell, fn(data digitizeDialogData) sit.Button { values.Must(data.add) }) }
+
+    fn SetAdd(self, value sit.Button) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.add = .Some(value) }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data digitizeDialogData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.scale = value }) }
+
+    fn Ox(self) f64 { cells.Read(self.cell, fn(data digitizeDialogData) f64 { data.ox }) }
+
+    fn SetOx(self, value f64) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.ox = value }) }
+
+    fn Oy(self) f64 { cells.Read(self.cell, fn(data digitizeDialogData) f64 { data.oy }) }
+
+    fn SetOy(self, value f64) void { self.cell.Edit(fn(&data digitizeDialogData) void capture(value) { data.oy = value }) }
+
+    fn Update(self) void {
+        const n = self.Dig().Markers().Size()
+        self.Hint().SetTitle(i18n.Tr("Mark the Reference") if n < 4 else (i18n.Tr("Trace the Piece") if self.Outline().IsNull() else i18n.Tr("Piece Traced")))
+        if n < 4 {
+            self.Hint().SetSubtitle(i18n.Fill1(i18n.Tr("Click the %s corner of the reference rectangle."), (i18n.Tr("top left") if n == 0 else (i18n.Tr("top right") if n == 1 else (i18n.Tr("bottom right") if n == 2 else i18n.Tr("bottom left"))))))
+        } else {
+            if self.Outline().IsNull() {
+                self.Hint().SetSubtitle(i18n.Tr("Click inside the pattern piece to trace it."))
+            } else {
+                self.Hint().SetSubtitle(i18n.Fill2(i18n.Tr("%s by %s mm. Click another spot to trace again."), shapes.PathDataFmt(self.BoundsMm().W, 0), shapes.PathDataFmt(self.BoundsMm().H, 0)))
+            }
+        }
+        self.Add().SetSensitive(!self.Outline().IsNull())
+        self.Area().QueueDraw()
+    }
+
+    fn BoundsMm(self) shapes.Rect {
+        var r = shapes.NewRectEmpty()
+        if !self.Outline().IsNull() {
+            for p in self.Outline().Items() {
+                r = r.Include(p.X, p.Y)
+            }
+        }
+        return r
+    }
+
+    fn Draw(self, a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void {
+        const pw = f64.From(self.Dig().Photo().Width())
+        const ph = f64.From(self.Dig().Photo().Height())
+        self.SetScale(numeric.Min(f64.From(w) / pw, f64.From(h) / ph))
+        self.SetOx((f64.From(w) - pw * self.Scale()) / 2.0)
+        self.SetOy((f64.From(h) - ph * self.Scale()) / 2.0)
+        cr.Save()
+        cr.Translate(self.Ox(), self.Oy())
+        cr.Scale(self.Scale(), self.Scale())
+        cr.SetSourceSurface(self.Dig().Photo().Surface(), 0.0, 0.0)
+        cr.Paint()
+        cr.Restore()
+        cr.SetSourceRgba(0.1, 0.45, 0.9, 1.0)
+        cr.SetLineWidth(2.0)
+        for i in range(0, self.Dig().Markers().Size(), 1) {
+            const m = self.Dig().Markers().At(i)
+            cr.Arc(self.Ox() + m.X * self.Scale(), self.Oy() + m.Y * self.Scale(), 6.0, 0.0, 2.0 * numeric.Pi())
+            cr.Stroke()
+            if i > 0 {
+                const p = self.Dig().Markers().At(i - 1)
+                cr.MoveTo(self.Ox() + p.X * self.Scale(), self.Oy() + p.Y * self.Scale())
+                cr.LineTo(self.Ox() + m.X * self.Scale(), self.Oy() + m.Y * self.Scale())
+                cr.Stroke()
+            }
+        }
+        if self.OutlinePhoto().Size() > 2 {
+            cr.MoveTo(self.Ox() + self.OutlinePhoto().At(0).X * self.Scale(), self.Oy() + self.OutlinePhoto().At(0).Y * self.Scale())
+            for p in self.OutlinePhoto().Items() {
+                cr.LineTo(self.Ox() + p.X * self.Scale(), self.Oy() + p.Y * self.Scale())
+            }
+            cr.ClosePath()
+            cr.SetSourceRgba(0.95, 0.45, 0.1, 0.25)
+            cr.FillPreserve()
+            cr.SetSourceRgba(0.95, 0.45, 0.1, 1.0)
+            cr.SetLineWidth(2.0)
+            cr.Stroke()
+        }
+    }
+
+    fn Clicked(self, x f64, y f64) void {
+        const p = shapes.NewPoint((x - self.Ox()) / self.Scale(), (y - self.Oy()) / self.Scale())
+        if self.Dig().Markers().Size() < 4 {
+            var m = self.Dig().Markers().Copy()
+            m.Add(p)
+            self.Dig().SetMarkers(m.Copy())
+            self.Update()
+            return
+        }
+        self.Dig().SetRefWidth(self.RefW().GetValue())
+        self.Dig().SetRefHeight(self.RefH().GetValue())
+        var err Option<String> = .None
+        var result String = ""
+        const outcome = self.Dig().OutlineAt(self.Dig().PhotoToMm(p), &result)
+        err = .Some(strings.Copy(result))
+        self.SetOutline(outcome.Clone())
+        self.SetOutlinePhoto(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
+        if self.Outline().IsNull() {
+            self.Win().base().AddToast(sinty.NewToast(cells.OrEmpty(err)))
+        } else {
+            const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items.Add(shapes.NewPoint(0.0, 0.0))
+            items.Add(shapes.NewPoint(self.Dig().RefWidth(), 0.0))
+            items.Add(shapes.NewPoint(self.Dig().RefWidth(), self.Dig().RefHeight()))
+            items.Add(shapes.NewPoint(0.0, self.Dig().RefHeight()))
+            const inv = DigitizerHomography(items, self.Dig().Markers())
+            for q in self.Outline().Items() {
+                self.OutlinePhoto().Add(DigitizerApply(inv, q))
+            }
+        }
+        self.Update()
+    }
+
+    fn AddPiece(self) void {
+        if self.Outline().IsNull() || self.Win().Project().IsNull() return
+        self.Win().History().Checkpoint()
+        const pattern = self.Win().Project().Pattern()
+        const b = self.BoundsMm()
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Resize(self.Outline().Size(), shapes.ZeroPoint())
+        const shifted = items.Clone()
+        for i in range(0, self.Outline().Size(), 1) {
+            shifted.Set(i, shapes.NewPoint(self.Outline().At(i).X - b.X, self.Outline().At(i).Y - b.Y))
+        }
+        const pc = SolidFixedPiece(pattern, cells.Strip(self.Name().GetText()) if cells.Strip(self.Name().GetText()) != "" else i18n.Tr("Traced Piece"), shifted, self.Sa().GetValue())
+        const r0 = PatternRendererPiecesBounds(pattern.Evaluate(.None), true)
+        pc.SetPlaceX(0.0 if r0.IsEmpty() else r0.X2() + 50.0)
+        self.Win().Project().Touch("pattern")
+        self.Win().ShowWorkspace("pattern")
+        self.Win().RefreshAll()
+        self.base().CloseDialog()
+    }
+}
+
+fn NoDigitizeDialog() DigitizeDialog { DigitizeDialog { native = .None cell = cells.NullCell<digitizeDialogData>() } }
+
+fn digitizeDialogFields() digitizeDialogData {
+
+    digitizeDialogData {
+        win = NoAtelierWindow()
+        dig = NoDigitizer()
+        area = .None
+        hint = .None
+        outline = cells.NullList<shapes.Point>()
+        outlinePhoto = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        refW = .None
+        refH = .None
+        sa = .None
+        name = .None
+        add = .None
+        scale = 1.0
+        ox = 0.0
+        oy = 0.0
+    }
+}
+
+fn freshDigitizeDialog() DigitizeDialog {
+    const base = unported("ui_digitize_dialog.vala", "base widget Singularity.Widgets.AppDialog")
+    DigitizeDialog { native = .Some(base) cell = cells.NewCell(digitizeDialogFields()) }
+}
+
+fn NewDigitizeDialog(win AtelierWindow, photo drawing.Picture) DigitizeDialog {
+    const made = freshDigitizeDialog()
+    unported(\"24\", "base constructor")
+    made.SetWin(win.Clone())
+    made.SetDig(NewDigitizer(photo))
+    made.base().Window.SetTitle(i18n.Tr("Pattern from Photo"))
+    made.base().Window.SetTransientFor(win.Clone())
+    made.base().Window.SetDefaultSize(980, 720)
+    const box = sit.NewBox(sit.Orientation.Horizontal, 12)
+    box.SetMarginStart(18)
+    box.SetMarginEnd(18)
+    made.SetArea(sit.NewDrawingArea())
+    made.Area().SetHexpand(true)
+    made.Area().SetVexpand(true)
+    const owner = made.Clone()
+    made.Area().SetDrawFunc(fn(value1 sit.DrawingArea, value2 sit.Canvas, value3 i32, value4 i32) void capture($owner) { discard owner.Draw(value1, value2, value3, value4) })
+    const click = sit.NewGestureClick()
+    const owner2 = made.Clone()
+    discard click.OnPressed(fn(n i32, x f64, y f64) void capture($owner2) {
+        owner2.Clicked(x, y)
+    })
+    made.Area().AddController(click)
+    box.Append(made.Area())
+    const side = sit.NewBox(sit.Orientation.Vertical, 12)
+    side.SetSizeRequest(300, -1)
+    const sg = sinty.NewPreferencesGroup(i18n.Tr("Tracing"))
+    made.SetHint(sinty.NewActionRow(i18n.Tr("Mark the Reference"), ""))
+    const reset = sit.NewButtonWithLabel(i18n.Tr("Mark Again"))
+    reset.SetValign(sit.Align.Center)
+    const owner3 = made.Clone()
+    discard reset.OnClicked(fn() void capture($owner3) {
+        owner3.Dig().SetMarkers(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
+        owner3.SetOutline(cells.NullList<shapes.Point>())
+        owner3.Update()
+    })
+    made.Hint().AddSuffix(reset)
+    sg.AddRow(made.Hint().AsWidget())
+    side.Append(sg.AsWidget())
+    const g = sinty.NewDescribedPreferencesGroup(i18n.Tr("Reference"), i18n.Tr("A rectangle of known size in the photo, such as a sheet of paper or a cutting mat"))
+    made.SetRefW(DialogsSpinRow(g, i18n.Tr("Width"), 10.0, 3000.0, 1.0, 297.0, 0, .Some(i18n.Tr("Millimetres"))))
+    made.SetRefH(DialogsSpinRow(g, i18n.Tr("Height"), 10.0, 3000.0, 1.0, 210.0, 0, .Some(i18n.Tr("Millimetres"))))
+    side.Append(g.AsWidget())
+    const pg = sinty.NewPreferencesGroup(i18n.Tr("Piece"))
+    made.SetName(DialogsEntryRow(pg, i18n.Tr("Name"), i18n.Tr("Traced Piece"), .None))
+    made.SetSa(DialogsSpinRow(pg, i18n.Tr("Seam Allowance"), 0.0, 50.0, 0.5, 0.0, 1, .Some(i18n.Tr("Millimetres, zero when the paper includes it"))))
+    side.Append(pg.AsWidget())
+    box.Append(side)
+    made.base().Content.Append(box)
+    const bb = sit.NewBox(sit.Orientation.Horizontal, 8)
+    bb.SetHalign(sit.Align.End)
+    bb.SetMarginEnd(18)
+    bb.SetMarginBottom(18)
+    bb.SetMarginTop(8)
+    bb.Append(made.base().AddCancelButton(i18n.Tr("Cancel")))
+    made.SetAdd(sit.NewButtonWithLabel(i18n.Tr("Add Piece")))
+    made.Add().AddCssClass("suggested-action")
+    const owner4 = made.Clone()
+    discard made.Add().OnClicked(fn() void capture($owner4) {
+        owner4.AddPiece()
+    })
+    bb.Append(made.Add())
+    made.base().Content.Append(bb)
+    made.Update()
+    made
+}

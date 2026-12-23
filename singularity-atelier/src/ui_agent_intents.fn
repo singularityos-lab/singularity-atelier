@@ -1,0 +1,235 @@
+package main
+
+import sinty.cells
+import sinty.jsondoc
+import sit
+import std.text as strings
+
+struct atelierIntentsData {
+    made bool
+}
+
+struct AtelierIntents implements cells.Handle<AtelierIntents> {
+    cell cells.Cell<atelierIntentsData>
+
+    fn Clone(self) AtelierIntents { AtelierIntents { cell = self.cell.Clone() } }
+
+    fn Same(self, other AtelierIntents) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoAtelierIntents() AtelierIntents { AtelierIntents { cell = cells.NullCell<atelierIntentsData>() } }
+
+fn atelierIntentsFields() atelierIntentsData {
+
+    atelierIntentsData {
+        made = true
+    }
+}
+
+fn freshAtelierIntents() AtelierIntents {
+
+    AtelierIntents { cell = cells.NewCell(atelierIntentsFields()) }
+}
+
+fn NewAtelierIntents() AtelierIntents {
+    const made = freshAtelierIntents()
+    made
+}
+
+@threadlocal
+var atelierIntentsTradesKept cells.List<String> = cells.TextsOf(["fashion", "leather", "product", "automotive"])
+
+fn AtelierIntentsTrades() cells.List<String> { atelierIntentsTradesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var atelierIntentsWorkspacesKept cells.List<String> = cells.TextsOf(["sketch", "pattern", "flats", "techpack", "3d"])
+
+fn AtelierIntentsWorkspaces() cells.List<String> { atelierIntentsWorkspacesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var atelierIntentsExportsKept cells.List<String> = cells.TextsOf(["sketch-svg", "sketch-pdf", "ora", "aama", "astm", "seamly", "measurements", "hpgl", "pdf-large", "pdf-tiled", "pattern-svg", "flats-svg", "flats-pdf", "flats-image", "techpack-pdf", "odt", "xlsx", "ods", "bom-csv"])
+
+fn AtelierIntentsExports() cells.List<String> { atelierIntentsExportsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var atelierIntentsTechpackFieldsKept cells.List<String> = cells.TextsOf(["style_name", "season", "brand", "designer", "category", "status", "notes"])
+
+fn AtelierIntentsTechpackFields() cells.List<String> { atelierIntentsTechpackFieldsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn AtelierIntentsText(args jsondoc.Object, key String) String {
+    return args.GetStringMember(key) if args.HasMember(key) else ""
+}
+
+fn AtelierIntentsObj(o jsondoc.Object) jsondoc.Node {
+    const node = jsondoc.NewNode(jsondoc.NodeType.Object)
+    node.SetObject(o)
+    return node
+}
+
+fn AtelierIntentsList(valuesValue cells.List<String>) String {
+    const b = cells.NewWriterWith("[")
+    for i in range(0, valuesValue.Size(), 1) {
+        if i > 0 {
+            b.Append(",")
+        }
+        b.Append("\"")
+        b.Append(valuesValue.At(i))
+        b.Append("\"")
+    }
+    return unported(\"29\", "member GLib.StringBuilder.str of void")
+}
+
+fn AtelierIntentsWindow(app AtelierApp, needProject bool) AtelierWindow {
+    var found = AtelierWindowOf(app.base().Native.GetActiveWindow())
+    if found.IsNull() || found.IsEmpty() {
+        const found2 = app.base().Native.GetWindows()
+        const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value })
+        for at in range(0, found2.Len()) {
+            const taken = found2.At(at, fn(value sit.Window) sit.Window { value }) else { break }
+            each.Add(taken)
+        }
+        for w in each.Items() {
+            const aw = AtelierWindowOf(.Some(w))
+            if !aw.IsNull() && !aw.IsEmpty() {
+                found = aw.Clone()
+                break
+            }
+        }
+    }
+    if found.IsNull() {
+        found = NewAtelierWindow(app)
+    }
+    if needProject && found.IsEmpty() {
+        found.NewProject("fashion")
+    }
+    found.base().Present()
+    return found
+}
+
+fn AtelierIntentsTechpackField(t TechPack, name String) String {
+    if name == "style_name" return t.StyleName()
+    if name == "season" return t.Season()
+    if name == "brand" return t.Brand()
+    if name == "designer" return t.Designer()
+    if name == "category" return t.Category()
+    if name == "status" return t.Status()
+    return t.Notes()
+}
+
+fn AtelierIntentsSetTechpackField(t TechPack, name String, valueValue String) void {
+    if name == "style_name" {
+        t.SetStyleName(strings.Copy(valueValue))
+    }
+    if name == "season" {
+        t.SetSeason(strings.Copy(valueValue))
+    }
+    if name == "brand" {
+        t.SetBrand(strings.Copy(valueValue))
+    }
+    if name == "designer" {
+        t.SetDesigner(strings.Copy(valueValue))
+    }
+    if name == "category" {
+        t.SetCategory(strings.Copy(valueValue))
+    }
+    if name == "status" {
+        t.SetStatus(strings.Copy(valueValue))
+    }
+    if name != "style_name" && name != "season" && name != "brand" && name != "designer" && name != "category" && name != "status" {
+        t.SetNotes(strings.Copy(valueValue))
+    }
+}
+
+fn AtelierIntentsOutline(w AtelierWindow) jsondoc.Node {
+    const p = w.Project()
+    const o = jsondoc.NewObject()
+    o.SetStringMember("title", p.Title())
+    o.SetStringMember("trade", p.Trade())
+    o.SetStringMember("path", cells.Or(p.Path(), ""))
+    o.SetBooleanMember("modified", p.Modified())
+    const pieces = jsondoc.NewArray()
+    for piece in p.Pattern().Pieces().Items() {
+        const po = jsondoc.NewObject()
+        po.SetStringMember("id", piece.IdValue())
+        po.SetStringMember("name", piece.Name())
+        po.SetStringMember("code", piece.Code())
+        po.SetStringMember("material", piece.Material())
+        po.SetIntMember("quantity", i64.From(piece.Quantity()))
+        po.SetBooleanMember("pair", piece.Pair())
+        po.SetBooleanMember("on_fold", piece.OnFold())
+        pieces.AddObjectElement(po)
+    }
+    o.SetArrayMember("pieces", pieces)
+    const table = p.Pattern().Table()
+    const m = jsondoc.NewObject()
+    if !table.IsNull() {
+        m.SetStringMember("name", table.Name())
+        m.SetStringMember("unit", table.Unit())
+        const sizes = jsondoc.NewArray()
+        for s in table.Sizes().Items() {
+            sizes.AddStringElement(s)
+        }
+        m.SetArrayMember("sizes", sizes)
+        m.SetStringMember("base_size", table.BaseSize())
+        m.SetStringMember("active_size", p.Pattern().ActiveSize())
+        const items = jsondoc.NewArray()
+        for it in table.Items().Items() {
+            const io = jsondoc.NewObject()
+            io.SetStringMember("name", it.Name())
+            io.SetStringMember("full_name", it.FullName())
+            io.SetDoubleMember("base_value", it.BaseValue())
+            io.SetDoubleMember("size_step", it.SizeStep())
+            items.AddObjectElement(io)
+        }
+        m.SetArrayMember("items", items)
+    }
+    o.SetObjectMember("measurements", m)
+    const sheets = jsondoc.NewArray()
+    for s in p.Flats().Items() {
+        const so = jsondoc.NewObject()
+        so.SetStringMember("id", s.IdValue())
+        so.SetStringMember("name", s.Name())
+        so.SetIntMember("items", i64.From(s.Items().Size()))
+        sheets.AddObjectElement(so)
+    }
+    o.SetArrayMember("flats", sheets)
+    const colorways = jsondoc.NewArray()
+    for c in p.Colorways().Items() {
+        colorways.AddStringElement(c.Name())
+    }
+    o.SetArrayMember("colorways", colorways)
+    o.SetStringMember("active_colorway", p.ActiveColorway())
+    const t = jsondoc.NewObject()
+    for f in AtelierIntentsTechpackFields().Items() {
+        t.SetStringMember(f, AtelierIntentsTechpackField(p.Techpack(), f))
+    }
+    t.SetIntMember("materials", i64.From(p.Techpack().Bom().Size()))
+    t.SetIntMember("points_of_measure", i64.From(p.Techpack().Poms().Size()))
+    t.SetIntMember("operations", i64.From(p.Techpack().Operations().Size()))
+    o.SetObjectMember("techpack", t)
+    return AtelierIntentsObj(o)
+}
+
+fn AtelierIntentsSaved(w AtelierWindow) jsondoc.Node {
+    const o = jsondoc.NewObject()
+    o.SetStringMember("path", cells.Or(w.Project().Path(), ""))
+    o.SetStringMember("title", w.Project().Title())
+    return AtelierIntentsObj(o)
+}
+
+fn AtelierIntentsInstall(app AtelierApp) void {
+    const agent = unported(\"152\", "member Singularity.Application.agent of Singularity.Application")
+    unported(\"153\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported(\"157\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported(\"171\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported(\"186\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported(\"204\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported(\"218\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported(\"229\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported(\"246\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported(\"259\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+}

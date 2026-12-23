@@ -1,0 +1,288 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+
+struct patternTilerData {
+    area shapes.Rect
+    tileW f64
+    tileH f64
+    overlap f64
+    cols i32
+    rows i32
+}
+
+struct PatternTiler implements cells.Handle<PatternTiler> {
+    cell cells.Cell<patternTilerData>
+
+    fn Clone(self) PatternTiler { PatternTiler { cell = self.cell.Clone() } }
+
+    fn Same(self, other PatternTiler) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Area(self) shapes.Rect { cells.Read(self.cell, fn(data patternTilerData) shapes.Rect { data.area }) }
+
+    fn SetArea(self, value shapes.Rect) void { self.cell.Edit(fn(&data patternTilerData) void capture(value) { data.area = value }) }
+
+    fn TileW(self) f64 { cells.Read(self.cell, fn(data patternTilerData) f64 { data.tileW }) }
+
+    fn SetTileW(self, value f64) void { self.cell.Edit(fn(&data patternTilerData) void capture(value) { data.tileW = value }) }
+
+    fn TileH(self) f64 { cells.Read(self.cell, fn(data patternTilerData) f64 { data.tileH }) }
+
+    fn SetTileH(self, value f64) void { self.cell.Edit(fn(&data patternTilerData) void capture(value) { data.tileH = value }) }
+
+    fn Overlap(self) f64 { cells.Read(self.cell, fn(data patternTilerData) f64 { data.overlap }) }
+
+    fn SetOverlap(self, value f64) void { self.cell.Edit(fn(&data patternTilerData) void capture(value) { data.overlap = value }) }
+
+    fn Cols(self) i32 { cells.Read(self.cell, fn(data patternTilerData) i32 { data.cols }) }
+
+    fn SetCols(self, value i32) void { self.cell.Edit(fn(&data patternTilerData) void capture(value) { data.cols = value }) }
+
+    fn Rows(self) i32 { cells.Read(self.cell, fn(data patternTilerData) i32 { data.rows }) }
+
+    fn SetRows(self, value i32) void { self.cell.Edit(fn(&data patternTilerData) void capture(value) { data.rows = value }) }
+
+    fn Count(self) i32 {
+        return self.Cols() * self.Rows()
+    }
+
+    fn Tile(self, index i32) shapes.Rect {
+        const c = index % self.Cols()
+        const r = index / self.Cols()
+        return shapes.NewRect(self.Area().X + f64.From(c) * (self.TileW() - self.Overlap()), self.Area().Y + f64.From(r) * (self.TileH() - self.Overlap()), self.TileW(), self.TileH())
+    }
+}
+
+fn NoPatternTiler() PatternTiler { PatternTiler { cell = cells.NullCell<patternTilerData>() } }
+
+fn patternTilerFields() patternTilerData {
+
+    patternTilerData {
+        area = shapes.ZeroRect()
+        tileW = 0.0
+        tileH = 0.0
+        overlap = 0.0
+        cols = 0
+        rows = 0
+    }
+}
+
+fn freshPatternTiler() PatternTiler {
+
+    PatternTiler { cell = cells.NewCell(patternTilerFields()) }
+}
+
+fn NewPatternTiler(area shapes.Rect, contentWPt f64, contentHPt f64, overlapMm f64) PatternTiler {
+    const made = freshPatternTiler()
+    made.SetArea(area)
+    made.SetOverlap(overlapMm)
+    made.SetTileW(contentWPt / PatternTilerPtPerMm())
+    made.SetTileH(contentHPt / PatternTilerPtPerMm())
+    const stepW = numeric.Max(10.0, made.TileW() - made.Overlap())
+    const stepH = numeric.Max(10.0, made.TileH() - made.Overlap())
+    made.SetCols(numeric.MaxInt(1, values.IntOfF64(numeric.Ceil((area.W - made.Overlap()) / stepW))))
+    made.SetRows(numeric.MaxInt(1, values.IntOfF64(numeric.Ceil((area.H - made.Overlap()) / stepH))))
+    made
+}
+
+fn PatternTilerPtPerMm() f64 { 72.0 / 25.4 }
+
+fn PatternTilerLabel(colValue i32, row i32) String {
+    var letters = ""
+    var n = row
+    while true {
+        letters = values.ByteText(values.ByteOfI32(65 + n % 26)) + letters
+        n = n / 26 - 1
+        if !(n >= 0) break
+    }
+    return letters + format.I32(colValue + 1)
+}
+
+struct patternPrintData {
+    made bool
+}
+
+struct PatternPrint implements cells.Handle<PatternPrint> {
+    cell cells.Cell<patternPrintData>
+
+    fn Clone(self) PatternPrint { PatternPrint { cell = self.cell.Clone() } }
+
+    fn Same(self, other PatternPrint) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoPatternPrint() PatternPrint { PatternPrint { cell = cells.NullCell<patternPrintData>() } }
+
+fn patternPrintFields() patternPrintData {
+
+    patternPrintData {
+        made = true
+    }
+}
+
+fn freshPatternPrint() PatternPrint {
+
+    PatternPrint { cell = cells.NewCell(patternPrintFields()) }
+}
+
+fn NewPatternPrint() PatternPrint {
+    const made = freshPatternPrint()
+    made
+}
+
+fn PatternPrintPrintArea(r PatternResult, placed bool) shapes.Rect {
+    var b = PatternRendererPiecesBounds(r, placed)
+    if b.IsEmpty() {
+        b = shapes.NewRect(0.0, 0.0, 100.0, 100.0)
+    }
+    return b.Inflate(5.0)
+}
+
+fn PatternPrintDrawPieces(cr sit.Canvas, r PatternResult, placed bool, zoom f64) void {
+    const st = NewPatternStyle()
+    st.SetZoom(zoom)
+    st.SetPrintMode(true)
+    for g in r.Pieces().Items() {
+        PatternRendererDrawPiece(cr, g.Transformed(g.PlacementMatrix()) if placed else g.Clone(), st, r.Size(), false, .None)
+    }
+}
+
+fn PatternPrintDrawNest(cr sit.Canvas, p Pattern, bySize cells.Map<String, PatternResult>, zoom f64) void {
+    const st = NewPatternStyle()
+    st.SetZoom(zoom)
+    st.SetPrintMode(true)
+    const baseRes = values.ValueOr<PatternResult>(bySize.Get(p.Table().BaseSize()), NoPatternResult())
+    if baseRes.IsNull() return
+    for g in baseRes.Pieces().Items() {
+        cr.Save()
+        const m = g.PlacementMatrix()
+        cr.Transform(m)
+        PatternRendererDrawNest(cr, p, bySize, g.Piece().IdValue(), "grain", st)
+        cr.Restore()
+    }
+}
+
+fn PatternPrintDrawTile(cr sit.Canvas, t PatternTiler, index i32, x0 f64, y0 f64, marks bool, testSquare bool, r PatternResult, placed bool, nestPattern Pattern, nest cells.Map<String, PatternResult>) void {
+    const tile = t.Tile(index)
+    const k = PatternTilerPtPerMm()
+    cr.Save()
+    cr.Rectangle(x0, y0, tile.W * k, tile.H * k)
+    cr.Clip()
+    cr.Translate(x0, y0)
+    cr.Scale(k, k)
+    cr.Translate(-tile.X, -tile.Y)
+    if !nest.IsNull() && !nestPattern.IsNull() {
+        PatternPrintDrawNest(cr, nestPattern, nest, k)
+    } else {
+        PatternPrintDrawPieces(cr, r, placed, k)
+    }
+    cr.Restore()
+    if !marks return
+    const colValue = index % t.Cols()
+    const row = index / t.Cols()
+    cr.Save()
+    cr.SetSourceRgba(0.4, 0.4, 0.45, 1.0)
+    cr.SetLineWidth(0.4)
+    const ov = t.Overlap() * k
+    const w = tile.W * k
+    const h = tile.H * k
+    drawing.SetDash(cr, samples.DoublesOf([3.0, 3.0]), 0.0)
+    if colValue > 0 {
+        cr.MoveTo(x0 + ov, y0)
+        cr.LineTo(x0 + ov, y0 + h)
+    }
+    if row > 0 {
+        cr.MoveTo(x0, y0 + ov)
+        cr.LineTo(x0 + w, y0 + ov)
+    }
+    cr.Stroke()
+    cr.SetSolid()
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Add(shapes.NewPoint(x0 + ov / 2.0, y0 + ov / 2.0))
+    items.Add(shapes.NewPoint(x0 + w - ov / 2.0, y0 + ov / 2.0))
+    items.Add(shapes.NewPoint(x0 + ov / 2.0, y0 + h - ov / 2.0))
+    items.Add(shapes.NewPoint(x0 + w - ov / 2.0, y0 + h - ov / 2.0))
+    for p in items.Items() {
+        cr.Arc(p.X, p.Y, 4.0, 0.0, 2.0 * numeric.Pi())
+        cr.MoveTo(p.X - 6.0, p.Y)
+        cr.LineTo(p.X + 6.0, p.Y)
+        cr.MoveTo(p.X, p.Y - 6.0)
+        cr.LineTo(p.X, p.Y + 6.0)
+    }
+    cr.Stroke()
+    const lay = drawing.NewTextLayout(cr)
+    var fd = drawing.ParseFontSpec("Sans Bold")
+    fd.SetAbsoluteSize(f64.From(14 * 1024))
+    lay.SetFont(fd)
+    lay.SetText(PatternTilerLabel(colValue, row))
+    var lw = 0
+    var lh = 0
+    const size = lay.PixelSize()
+    lw = size.Width
+    lh = size.Height
+    cr.MoveTo(x0 + (w - f64.From(lw)) / 2.0, y0 + (h - f64.From(lh)) / 2.0)
+    cr.SetSourceRgba(0.5, 0.5, 0.55, 0.35)
+    lay.Show(cr)
+    fd = drawing.ParseFontSpec("Sans")
+    fd.SetAbsoluteSize(f64.From(7 * 1024))
+    lay.SetFont(fd)
+    lay.SetText(i18n.Fill(i18n.Tr("%s: page %d of %d, row %d, column %d"), values.TextList([PatternTilerLabel(colValue, row), format.I32(index + 1), format.I32(t.Count()), format.I32(row + 1), format.I32(colValue + 1)])))
+    cr.MoveTo(x0 + ov + 4.0, y0 + h - 12.0)
+    cr.SetSourceRgb(0.3, 0.3, 0.35)
+    lay.Show(cr)
+    if testSquare && index == 0 {
+        const sq = 50.0 * k
+        const sx = x0 + ov + 10.0
+        const sy = y0 + ov + 10.0
+        cr.Rectangle(sx, sy, sq, sq)
+        cr.SetLineWidth(0.8)
+        cr.SetSourceRgb(0.0, 0.0, 0.0)
+        cr.Stroke()
+        lay.SetText(i18n.Tr("50 mm test square"))
+        cr.MoveTo(sx + 3.0, sy + 3.0)
+        lay.Show(cr)
+    }
+    cr.Restore()
+}
+
+fn PatternPrintWriteLargePdf(r PatternResult, path String, placed bool, marginMm f64) void {
+    const area = PatternPrintPrintArea(r, placed)
+    const k = PatternTilerPtPerMm()
+    const surf = drawing.NewPdfPicture(path, (area.W + 2.0 * marginMm) * k, (area.H + 2.0 * marginMm) * k)
+    surf.Surface().SetMetadata(sit.PdfMetadata.Creator, "Atelier")
+    const cr = surf.Canvas()
+    cr.Scale(k, k)
+    cr.Translate(marginMm - area.X, marginMm - area.Y)
+    PatternPrintDrawPieces(cr, r, placed, k)
+    cr.ShowPage()
+    surf.Surface().Finish()
+}
+
+fn PatternPrintWriteTiledPdf(r PatternResult, path String, placed bool, pageWPt f64, pageHPt f64, marginPt f64, overlapMm f64) void {
+    const area = PatternPrintPrintArea(r, placed)
+    const t = NewPatternTiler(area, pageWPt - 2.0 * marginPt, pageHPt - 2.0 * marginPt, overlapMm)
+    const surf = drawing.NewPdfPicture(path, pageWPt, pageHPt)
+    const cr = surf.Canvas()
+    var i = 0
+    while i < t.Count() {
+        PatternPrintDrawTile(cr, t, i, marginPt, marginPt, true, true, r, placed, NoPattern(), cells.NullMap<String, PatternResult>())
+        cr.ShowPage()
+        i += 1
+    }
+    surf.Surface().Finish()
+}

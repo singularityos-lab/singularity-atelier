@@ -1,0 +1,1587 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct formulaSetData {
+    run fn(String) void
+}
+
+struct FormulaSet implements cells.Handle<FormulaSet> {
+    cell cells.Cell<formulaSetData>
+
+    fn Clone(self) FormulaSet { FormulaSet { cell = self.cell.Clone() } }
+
+    fn Same(self, other FormulaSet) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, text String) void { self.cell.With(fn(data formulaSetData) void capture(text) { runFormulaSet(data.run, text) }) }
+}
+
+fn NoFormulaSet() FormulaSet { FormulaSet { cell = cells.NullCell<formulaSetData>() } }
+
+fn NewFormulaSet($run fn(String) void) FormulaSet { FormulaSet { cell = cells.NewCell<formulaSetData>(formulaSetData { run = run }) } }
+
+fn runFormulaSet(call fn(String) void, text String) void { call(text) }
+
+struct patternPanelData {
+    win AtelierWindow
+    canvas PatternCanvas
+    actionBox Option<sit.Box>
+    inspector Option<sit.Box>
+    markerGroup Option<sinty.PreferencesGroup>
+    leatherBox Option<sit.Box>
+    incrementsGroup Option<sinty.PreferencesGroup>
+    seamsGroup Option<sinty.PreferencesGroup>
+    keepSeams Option<sit.Button>
+    building bool
+    palette ToolPalette
+    refreshedEvent cells.Signal<bool>
+}
+
+struct PatternPanel implements cells.Handle<PatternPanel> {
+    base InspectorPanel
+    cell cells.Cell<patternPanelData>
+
+    fn Clone(self) PatternPanel { PatternPanel { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other PatternPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Win(self) AtelierWindow { cells.Read(self.cell, fn(data patternPanelData) AtelierWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value AtelierWindow) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Canvas(self) PatternCanvas { cells.Read(self.cell, fn(data patternPanelData) PatternCanvas { data.canvas.Clone() }) }
+
+    fn SetCanvas(self, value PatternCanvas) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.canvas = value.Clone() }) }
+
+    fn ActionBox(self) sit.Box { cells.Read(self.cell, fn(data patternPanelData) sit.Box { values.Must(data.actionBox) }) }
+
+    fn SetActionBox(self, value sit.Box) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.actionBox = .Some(value) }) }
+
+    fn Inspector(self) sit.Box { cells.Read(self.cell, fn(data patternPanelData) sit.Box { values.Must(data.inspector) }) }
+
+    fn SetInspector(self, value sit.Box) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.inspector = .Some(value) }) }
+
+    fn MarkerGroup(self) sinty.PreferencesGroup { cells.Read(self.cell, fn(data patternPanelData) sinty.PreferencesGroup { values.Must(data.markerGroup) }) }
+
+    fn SetMarkerGroup(self, value sinty.PreferencesGroup) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.markerGroup = .Some(value) }) }
+
+    fn LeatherBox(self) sit.Box { cells.Read(self.cell, fn(data patternPanelData) sit.Box { values.Must(data.leatherBox) }) }
+
+    fn SetLeatherBox(self, value sit.Box) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.leatherBox = .Some(value) }) }
+
+    fn IncrementsGroup(self) sinty.PreferencesGroup { cells.Read(self.cell, fn(data patternPanelData) sinty.PreferencesGroup { values.Must(data.incrementsGroup) }) }
+
+    fn SetIncrementsGroup(self, value sinty.PreferencesGroup) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.incrementsGroup = .Some(value) }) }
+
+    fn SeamsGroup(self) sinty.PreferencesGroup { cells.Read(self.cell, fn(data patternPanelData) sinty.PreferencesGroup { values.Must(data.seamsGroup) }) }
+
+    fn SetSeamsGroup(self, value sinty.PreferencesGroup) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.seamsGroup = .Some(value) }) }
+
+    fn KeepSeams(self) sit.Button { cells.Read(self.cell, fn(data patternPanelData) sit.Button { values.Must(data.keepSeams) }) }
+
+    fn SetKeepSeams(self, value sit.Button) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.keepSeams = .Some(value) }) }
+
+    fn Building(self) bool { cells.Read(self.cell, fn(data patternPanelData) bool { data.building }) }
+
+    fn SetBuilding(self, value bool) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.building = value }) }
+
+    fn Palette(self) ToolPalette { cells.Read(self.cell, fn(data patternPanelData) ToolPalette { data.palette.Clone() }) }
+
+    fn SetPalette(self, value ToolPalette) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.palette = value.Clone() }) }
+
+    fn OnRefreshed(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data patternPanelData) cells.Signal<bool> { data.refreshedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitRefreshed(self) void { cells.Read(self.cell, fn(data patternPanelData) cells.Signal<bool> { data.refreshedEvent.Clone() }).Emit(true) }
+
+    fn ForgetRefreshed(self, id u64) void { cells.Read(self.cell, fn(data patternPanelData) cells.Signal<bool> { data.refreshedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data patternPanelData) cells.Signal<bool> { data.refreshedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Pattern(self) Pattern {
+        return self.Canvas().Project().Pattern()
+    }
+
+    fn Refresh(self) void {
+        self.SetBuilding(true)
+        self.FillInspector()
+        self.FillActions()
+        self.FillIncrements()
+        self.FillSeams()
+        self.FillMarker()
+        self.FillLeather()
+        self.SetBuilding(false)
+        self.EmitRefreshed()
+    }
+
+    fn SetSize(self, size String) void {
+        if self.Pattern().ActiveSize() == size return
+        self.Pattern().SetActiveSize(strings.Copy(size))
+        self.Canvas().Reevaluate()
+        self.FillInspector()
+    }
+
+    fn SetUnit(self, u String) void {
+        if u == self.Pattern().Unit() return
+        self.Win().base().AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Formulas keep their numbers; new values are read in %s"), u)))
+        self.Canvas().History().Checkpoint()
+        self.Pattern().SetUnit(strings.Copy(u))
+        self.Canvas().Project().Touch("pattern")
+    }
+
+    fn EditMeasurements(self) void {
+        const v = NewMeasurementsView(self.Win(), self.Canvas().Project(), self.Canvas().History())
+        const owner = self.Clone()
+        discard v.OnClosed(fn() void capture($owner) {
+            owner.Refresh()
+        })
+        v.base().OpenDialog()
+    }
+
+    fn SetGrading(self, n String) void {
+        if n == self.Pattern().Grading() return
+        self.Canvas().History().Checkpoint()
+        if n == "rules" && self.Pattern().Rules().Rules().Size() == 0 {
+            GradingDeriveRules(self.Pattern(), GradingNestByMeasurements(self.Pattern()))
+        }
+        self.Pattern().SetGrading(strings.Copy(n))
+        self.Canvas().Project().Touch("pattern")
+    }
+
+    fn DeriveRules(self) void {
+        self.Canvas().History().Checkpoint()
+        GradingDeriveRules(self.Pattern(), GradingNestByMeasurements(self.Pattern()))
+        self.Canvas().Project().Touch("pattern")
+        self.Win().base().AddToast(sinty.NewToast(i18n.Fill1(i18n.TrN("%d grade rule", "%d grade rules", self.Pattern().Rules().Rules().Size()), format.I32(self.Pattern().Rules().Rules().Size()))))
+    }
+
+    fn EditRules(self) void {
+        self.RulesDialog()
+    }
+
+    fn ApplyRuleProvider(self, provider Unported_AtelierPlugin_GradeRuleProvider) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            self.Canvas().History().Checkpoint()
+            AamaImportRules(unported(\"97\", "interface call AtelierPlugin.GradeRuleProvider.rules"), self.Pattern())
+            self.Canvas().Project().Touch("pattern")
+            self.Win().base().AddToast(sinty.NewToast(i18n.Fill1(i18n.TrN("%d grade rule", "%d grade rules", self.Pattern().Rules().Rules().Size()), format.I32(self.Pattern().Rules().Rules().Size()))))
+            break
+        }
+        match failure {
+            Some(e): {
+                self.Win().ShowError(i18n.Tr("Can't Apply the Rules"), e.Message)
+            }
+            None: {}
+        }
+    }
+
+    fn SetStackAnchor(self, anchor String) void {
+        self.Canvas().SetNestAnchor(strings.Copy(anchor))
+        self.Canvas().base.base().QueueDraw()
+    }
+
+    fn DevelopSolid(self, kind String) void {
+        self.SolidDialog(kind)
+    }
+
+    fn LayOut(self) void {
+        self.Canvas().ComputeMarker()
+        self.Canvas().SwitchMode("marker")
+    }
+
+    fn ApplyConsumption(self) void {
+        const m = self.Canvas().Project().Marker()
+        const per = MarkerFabricConsumptionM(self.Pattern(), m, 1)
+        var target = NoBomItem()
+        for b in self.Canvas().Project().Techpack().Bom().Items() {
+            if b.Category() == "fabric" && (target.IsNull() || b.FromMarker()) {
+                target = b.Clone()
+            }
+        }
+        if target.IsNull() {
+            self.Win().base().AddToast(sinty.NewToast(i18n.Tr("Add a fabric to the bill of materials first")))
+            return
+        }
+        self.Canvas().History().Checkpoint()
+        target.SetQuantity(numeric.Round(per * 1000.0) / 1000.0)
+        target.SetUnit("m")
+        target.SetFromMarker(true)
+        target.SetWidthCm(m.FabricWidth() / 10.0)
+        self.Canvas().Project().Touch("techpack")
+        self.Win().base().AddToast(sinty.NewToast(i18n.Fill2(i18n.Tr("%s: %s m per garment"), target.Name(), shapes.PathDataFmt(per, 3))))
+    }
+
+    fn Build(self) void {
+        self.SetPalette(NewToolPalette())
+        const list = values.GridOf<String>(cells.TextsOf(["select", "atelier-pointer-symbolic", i18n.Tr("Select and Move Points"), "point", "atelier-point-symbolic", i18n.Tr("New Point"), "curve", "atelier-curve-symbolic", i18n.Tr("New Curve"), "piece", "atelier-piece-symbolic", i18n.Tr("New Piece"), "notch", "atelier-notch-symbolic", i18n.Tr("Notch"), "drill", "atelier-drill-symbolic", i18n.Tr("Drill Hole"), "grain", "atelier-grainline-symbolic", i18n.Tr("Grain Line"), "dart", "atelier-dart-symbolic", i18n.Tr("Move Dart"), "pleat", "atelier-marker-layout-symbolic", i18n.Tr("Pleat"), "measure", "atelier-measure-symbolic", i18n.Tr("Measure")]), 3)
+        var i = 0
+        while i < list.Rows() {
+            discard self.Palette().AddTool(list.At(i, 0), list.At(i, 1), list.At(i, 2))
+            i += 1
+        }
+        self.Palette().ApplyActive(self.Canvas().Tool())
+        const owner = self.Clone()
+        discard self.Palette().OnToolSelected(fn(id String) void capture($owner) {
+            owner.Canvas().SetTool(strings.Copy(id))
+            if owner.Canvas().Mode() != "draft" {
+                owner.Canvas().SwitchMode("draft")
+            }
+            if id != "select" {
+                owner.Canvas().Selection().Clear()
+            }
+            owner.FillActions()
+        })
+        self.SetActionBox(sit.NewBox(sit.Orientation.Vertical, 0))
+        self.base.base().Append(self.ActionBox())
+        self.SetInspector(sit.NewBox(sit.Orientation.Vertical, 0))
+        self.base.base().Append(self.Inspector())
+        self.SetIncrementsGroup(sinty.NewDescribedPreferencesGroup(i18n.Tr("Variables"), i18n.Tr("Named values such as ease, used in formulas as #name.")))
+        const owner2 = self.Clone()
+        discard DialogsHeaderButton(self.IncrementsGroup(), i18n.Tr("Add"), NewConfirmedFunc(fn() void capture($owner2) {
+            owner2.Canvas().History().Checkpoint()
+            var n = owner2.Pattern().Increments().Size() + 1
+            while !owner2.FindInc("var" + format.I32(n)).IsNull() {
+                n += 1
+            }
+            owner2.Pattern().Increments().Add(NewIncrement("var" + format.I32(n), "0"))
+            owner2.Canvas().Project().Touch("pattern")
+            owner2.FillIncrements()
+        }), false)
+        self.base.base().Append(self.IncrementsGroup().AsWidget())
+        self.SetSeamsGroup(sinty.NewDescribedPreferencesGroup(i18n.Tr("Seams"), i18n.Tr("Matching edges between pieces, used for sewing in 3D and seam checks.")))
+        const owner3 = self.Clone()
+        self.SetKeepSeams(DialogsHeaderButton(self.SeamsGroup(), i18n.Tr("Keep"), NewConfirmedFunc(fn() void capture($owner3) {
+            const r = owner3.Canvas().Result()
+            if r.IsNull() return
+            owner3.Canvas().History().Checkpoint()
+            owner3.Canvas().Project().Garment().Seams().AddAll(SeamsGuessPairs(r, 3.0))
+            owner3.FillSeams()
+        }), false))
+        self.KeepSeams().SetTooltipText(i18n.Tr("Keep These Seams"))
+        self.base.base().Append(self.SeamsGroup().AsWidget())
+        self.SetMarkerGroup(sinty.NewPreferencesGroup(i18n.Tr("Marker and Consumption")))
+        self.base.base().Append(self.MarkerGroup().AsWidget())
+        self.SetLeatherBox(sit.NewBox(sit.Orientation.Vertical, 0))
+        self.base.base().Append(self.LeatherBox())
+        self.Refresh()
+    }
+
+    fn SyncTool(self) void {
+        self.Palette().ApplyActive(self.Canvas().Tool())
+        self.FillActions()
+    }
+
+    fn FindInc(self, name String) Increment {
+        for i in self.Pattern().Increments().Items() {
+            if i.Name() == name return i
+        }
+        return NoIncrement()
+    }
+
+    fn FillActions(self) void {
+        DialogsClear(self.ActionBox())
+        const sel = self.Canvas().Selection()
+        const toolIds = cells.TextsOf(["select", "point", "curve", "piece", "notch", "drill", "grain", "dart", "pleat", "measure"])
+        const toolTitles = cells.TextsOf([i18n.Tr("Select"), i18n.Tr("New Point"), i18n.Tr("New Curve"), i18n.Tr("New Piece"), i18n.Tr("Notch"), i18n.Tr("Drill Hole"), i18n.Tr("Grain Line"), i18n.Tr("Move Dart"), i18n.Tr("Pleat"), i18n.Tr("Measure")])
+        var toolTitle = toolTitles.At(0)
+        for i in range(0, toolIds.Size(), 1) {
+            if toolIds.At(i) == self.Canvas().Tool() {
+                toolTitle = toolTitles.At(i)
+            }
+        }
+        const tg = sinty.NewPreferencesGroup(toolTitle)
+        var hint = ""
+        var go Option<sit.Button> = .None
+        const subject = self.Canvas().Tool()
+        if subject == "curve" {
+            hint = i18n.Fill1(i18n.Tr("Selected %d points. Select at least two, in order."), format.I32(sel.Size()))
+            go = .Some(sit.NewButtonWithLabel(i18n.Tr("Create Curve")))
+            values.Must(go).SetSensitive(self.CountPoints() >= 2)
+            const sel2 = sel.Clone()
+            const owner = self.Clone()
+            discard values.Must(go).OnClicked(fn() void capture($sel2, $owner) {
+                var ids = cells.Texts()
+                for id in sel2.Items() {
+                    if !owner.Pattern().FindPoint(id).IsNull() {
+                        ids.Add(strings.Copy(id))
+                    }
+                }
+                owner.Canvas().History().Checkpoint()
+                const c = owner.Pattern().AddCurve(ids, CurveKind.Auto)
+                owner.Canvas().Selection().Clear()
+                owner.Canvas().Selection().Add(c.IdValue())
+                owner.Canvas().Project().Touch("pattern")
+                owner.Canvas().EmitSelectionChanged()
+            })
+        }
+        if subject == "piece" {
+            hint = i18n.Fill1(i18n.Tr("Selected %d points and curves. Go round the outline in order."), format.I32(sel.Size()))
+            go = .Some(sit.NewButtonWithLabel(i18n.Tr("Create Piece")))
+            values.Must(go).SetSensitive(sel.Size() >= 3 || sel.Size() >= 2 && self.CountPoints() < sel.Size())
+            const owner = self.Clone()
+            const sel2 = sel.Clone()
+            discard values.Must(go).OnClicked(fn() void capture($owner, $sel2) {
+                owner.Canvas().History().Checkpoint()
+                const pc = NewPiece(owner.Pattern().NewId("d"), i18n.Fill1(i18n.Tr("Piece %d"), format.I32(owner.Pattern().Pieces().Size() + 1)))
+                for id in sel2.Items() {
+                    pc.Nodes().Add(NewPieceNode(id, !owner.Pattern().FindCurve(id).IsNull()))
+                }
+                pc.SetSeamAllowance(shapes.PathDataFmt(f64.From(owner.Win().App().GetInt("default-seam-allowance", 10)) / owner.Pattern().UnitMm(), 3))
+                owner.Pattern().Pieces().Add(pc.Clone())
+                owner.Canvas().Selection().Clear()
+                owner.Canvas().SetSelectedPiece(.Some(pc.IdValue()))
+                owner.Canvas().Project().Touch("pattern")
+                owner.Canvas().EmitSelectionChanged()
+            })
+        }
+        if subject == "grain" {
+            hint = i18n.Tr("Select two points, then choose the piece.")
+            go = .Some(sit.NewButtonWithLabel(i18n.Tr("Set Grain Line")))
+            values.Must(go).SetSensitive(self.CountPoints() == 2 && !self.Canvas().SelectedPiece().IsNone())
+            const owner = self.Clone()
+            const sel2 = sel.Clone()
+            discard values.Must(go).OnClicked(fn() void capture($owner, $sel2) {
+                const pc = owner.Pattern().FindPiece(cells.OrEmpty(owner.Canvas().SelectedPiece()))
+                if pc.IsNull() return
+                owner.Canvas().History().Checkpoint()
+                pc.SetGrainA(sel2.At(0))
+                pc.SetGrainB(sel2.At(1))
+                owner.Canvas().Project().Touch("pattern")
+            })
+            if self.Canvas().SelectedPiece().IsNone() {
+                hint = i18n.Tr("Click inside a piece first, then Shift click two points.")
+            }
+        }
+        if subject == "dart" {
+            hint = i18n.Tr("Select the apex, the first leg, the second leg and the new position on the outline.")
+            go = .Some(sit.NewButtonWithLabel(i18n.Tr("Move Dart")))
+            values.Must(go).SetSensitive(self.CountPoints() == 4)
+            const owner = self.Clone()
+            const sel2 = sel.Clone()
+            discard values.Must(go).OnClicked(fn() void capture($owner, $sel2) {
+                var target = NoPiece()
+                for pc in owner.Pattern().Pieces().Items() {
+                    for nd in pc.Nodes().Items() {
+                        if strings.Equal(nd.RefId(), sel2.At(0)) {
+                            target = pc.Clone()
+                        }
+                    }
+                }
+                if target.IsNull() {
+                    owner.Win().base().AddToast(sinty.NewToast(i18n.Tr("The apex must be a point of a piece outline")))
+                    return
+                }
+                owner.Canvas().History().Checkpoint()
+                var failure Option<values.Fault> = .None
+                while true {
+                    const done = DartToolsTransfer(owner.Pattern(), target, sel2.At(0), sel2.At(1), sel2.At(2), sel2.At(3)) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                    owner.Canvas().Project().Touch("pattern")
+                    owner.Canvas().Selection().Clear()
+                    owner.Canvas().EmitSelectionChanged()
+                    break
+                }
+                match failure {
+                    Some(raised): {
+                        if raised.Matches("Singularity.Apps.Atelier.PatternOpError") {
+                            const e = raised.Clone()
+                            owner.Canvas().History().Undo()
+                            owner.Win().base().AddToast(sinty.NewToast(e.Message))
+                        } else {
+                        }
+                    }
+                    None: {}
+                }
+            })
+        }
+        if subject == "pleat" {
+            hint = i18n.Tr("Select two points on the outline where the pleat line starts and ends.")
+            const depth = DialogsSpinRow(tg, i18n.Tr("Depth"), 0.1, 30.0, 0.1, 2.0, 1, .Some(i18n.Fill1(i18n.Tr("In %s"), self.Pattern().Unit())))
+            const kind = DialogsChoiceRow(tg, i18n.Tr("Kind"), cells.TextsOf([i18n.Tr("Knife Pleat"), i18n.Tr("Box Pleat")]), 0)
+            go = .Some(sit.NewButtonWithLabel(i18n.Tr("Insert Pleat")))
+            values.Must(go).SetSensitive(self.CountPoints() == 2)
+            const owner = self.Clone()
+            const sel2 = sel.Clone()
+            const kind2 = kind.Clone()
+            discard values.Must(go).OnClicked(fn() void capture($owner, $sel2, depth, $kind2) {
+                var target = NoPiece()
+                for pc in owner.Pattern().Pieces().Items() {
+                    for nd in pc.Nodes().Items() {
+                        if strings.Equal(nd.RefId(), sel2.At(0)) {
+                            target = pc.Clone()
+                        }
+                    }
+                }
+                if target.IsNull() return
+                owner.Canvas().History().Checkpoint()
+                var failure Option<values.Fault> = .None
+                while true {
+                    const done = DartToolsInsertPleat(owner.Pattern(), target, sel2.At(0), sel2.At(1), shapes.PathDataFmt(depth.GetValue(), 3), "box" if kind2.Selected() == 1 else "knife", false) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                    const r = owner.Pattern().Evaluate(.None)
+                    const g0 = r.Piece(target.IdValue())
+                    if !g0.IsNull() && !owner.Canvas().Result().IsNull() {
+                        const before = owner.Canvas().Result().Piece(target.IdValue())
+                        if !before.IsNull() && g0.Area() < before.Area() {
+                            owner.Canvas().History().Undo()
+                            owner.Canvas().History().Checkpoint()
+                            target = owner.Pattern().FindPiece(target.IdValue())
+                            const done2 = DartToolsInsertPleat(owner.Pattern(), target, sel2.At(0), sel2.At(1), shapes.PathDataFmt(depth.GetValue(), 3), "box" if kind2.Selected() == 1 else "knife", true) else fault {
+                                failure = .Some(fault)
+                                break
+                            }
+                            discard done2
+                        }
+                    }
+                    owner.Canvas().Project().Touch("pattern")
+                    owner.Canvas().Selection().Clear()
+                    owner.Canvas().EmitSelectionChanged()
+                    break
+                }
+                match failure {
+                    Some(raised): {
+                        if raised.Matches("Singularity.Apps.Atelier.PatternOpError") {
+                            const e = raised.Clone()
+                            owner.Win().base().AddToast(sinty.NewToast(e.Message))
+                        } else {
+                        }
+                    }
+                    None: {}
+                }
+            })
+        }
+        if subject == "point" {
+            hint = i18n.Tr("Click on the canvas to place a point, or select existing points first to build from them.")
+        }
+        if subject == "notch" {
+            hint = i18n.Tr("Click a point of a piece to add or remove a notch there, or click an edge.")
+        }
+        if subject == "measure" {
+            hint = i18n.Tr("Drag between two points to measure.")
+        }
+        if subject != "curve" && subject != "piece" && subject != "grain" && subject != "dart" && subject != "pleat" && subject != "point" && subject != "notch" && subject != "measure" {
+            hint = i18n.Tr("Click to select, Shift to add, drag base points to move them.")
+        }
+        tg.SetDescription(hint)
+        if !go.IsNone() {
+            values.Must(go).AddCssClass("suggested-action")
+            values.Must(go).SetValign(sit.Align.Center)
+            tg.AddHeaderSuffix(values.Must(go))
+        }
+        self.ActionBox().Append(tg.AsWidget())
+    }
+
+    fn CountPoints(self) i32 {
+        var n = 0
+        for id in self.Canvas().Selection().Items() {
+            if !self.Pattern().FindPoint(id).IsNull() {
+                n += 1
+            }
+        }
+        return n
+    }
+
+    fn PointNames(self) cells.List<String> {
+        var n = cells.TextsOf([i18n.Tr("None")])
+        for p in self.Pattern().Points().Items() {
+            n.Add(p.Name())
+        }
+        return n.Copy()
+    }
+
+    fn CurveNames(self) cells.List<String> {
+        var n = cells.TextsOf([i18n.Tr("None")])
+        for c in self.Pattern().Curves().Items() {
+            n.Add(c.Name())
+        }
+        return n.Copy()
+    }
+
+    fn RefRow(self, g sinty.PreferencesGroup, title String, current String, curves bool) Choice {
+        const names = self.CurveNames() if curves else self.PointNames()
+        var sel = 0
+        var curName = ""
+        if curves {
+            const c = self.Pattern().FindCurve(current)
+            if !c.IsNull() {
+                curName = c.Name()
+            }
+        } else {
+            const p = self.Pattern().FindPoint(current)
+            if !p.IsNull() {
+                curName = p.Name()
+            }
+        }
+        for i in range(0, names.Size(), 1) {
+            if names.At(i) == curName && curName != "" {
+                sel = i
+            }
+        }
+        return DialogsChoiceRow(g, title, names, sel)
+    }
+
+    fn RefId(self, d Choice, curves bool) String {
+        if d.Selected() == 0 return ""
+        const i = values.IntOfU32(d.Selected()) - 1
+        if curves {
+            return self.Pattern().Curves().At(i).IdValue() if i < self.Pattern().Curves().Size() else ""
+        }
+        return self.Pattern().Points().At(i).IdValue() if i < self.Pattern().Points().Size() else ""
+    }
+
+    fn FormulaRow(self, g sinty.PreferencesGroup, title String, valueValue String, setter FormulaSet) sit.Entry {
+        const row = NewFieldRow(title)
+        row.base().SetText(valueValue)
+        const e = row.Field()
+        e.AddCssClass("atelier-value")
+        self.UpdateStatus(row.base().AsWidget(), e.GetText())
+        const owner = self.Clone()
+        const row2 = row.Clone()
+        discard e.OnChanged(fn() void capture($owner, $row2, e) {
+            owner.UpdateStatus(row2.base().AsWidget(), e.GetText())
+        })
+        const owner2 = self.Clone()
+        const setter2 = setter.Clone()
+        discard e.OnActivate(fn() void capture($owner2, e, $setter2) {
+            owner2.Canvas().History().Checkpoint()
+            setter2.Call(cells.Strip(e.GetText()))
+            owner2.Canvas().Project().Touch("pattern")
+        })
+        const focus = sit.NewEventControllerFocus()
+        const valueValue2 = strings.Copy(valueValue)
+        const owner3 = self.Clone()
+        const setter3 = setter.Clone()
+        discard focus.OnLeave(fn() void capture(e, $valueValue2, $owner3, $setter3) {
+            if strings.Equal(cells.Strip(e.GetText()), valueValue2) return
+            owner3.Canvas().History().Checkpoint()
+            setter3.Call(cells.Strip(e.GetText()))
+            owner3.Canvas().Project().Touch("pattern")
+        })
+        e.AddController(focus)
+        g.AddRow(row.base().AsWidget())
+        return e
+    }
+
+    fn UpdateStatus(self, row sinty.ActionRow, text String) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Pattern().EvalFormula(text, self.Pattern().ActiveSize() if self.Pattern().ActiveSize() != "" else self.Pattern().Table().BaseSize()) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const v = got
+            row.SetSubtitle("= " + shapes.PathDataFmt(v, 3))
+            row.Row.RemoveCssClass("atelier-formula-error")
+            break
+        }
+        match failure {
+            Some(raised): {
+                if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                    const e = raised.Clone()
+                    row.SetSubtitle(e.Message)
+                    row.Row.AddCssClass("atelier-formula-error")
+                } else {
+                }
+            }
+            None: {}
+        }
+    }
+
+    fn FillInspector(self) void {
+        DialogsClear(self.Inspector())
+        if self.Canvas().Selection().Size() == 1 {
+            const p = self.Pattern().FindPoint(self.Canvas().Selection().At(0))
+            if !p.IsNull() {
+                self.PointInspector(p)
+                return
+            }
+            const c = self.Pattern().FindCurve(self.Canvas().Selection().At(0))
+            if !c.IsNull() {
+                self.CurveInspector(c)
+                return
+            }
+        }
+        if !self.Canvas().SelectedPiece().IsNone() {
+            const pc = self.Pattern().FindPiece(cells.OrEmpty(self.Canvas().SelectedPiece()))
+            if !pc.IsNull() {
+                self.PieceInspector(pc)
+            }
+        }
+    }
+
+    fn PointInspector(self, p PatternPoint) void {
+        const g = sinty.NewDescribedPreferencesGroup(i18n.Fill1(i18n.Tr("Point %s"), p.Name()), p.Kind().Label())
+        const name = DialogsEntryRow(g, i18n.Tr("Name"), p.Name(), .None)
+        const p2 = p.Clone()
+        const owner = self.Clone()
+        discard name.OnActivate(fn() void capture(name, $p2, $owner) {
+            const n = cells.Strip(name.GetText())
+            if n == "" || strings.Equal(n, p2.Name()) || !owner.Pattern().PointByName(n).IsNull() return
+            owner.Canvas().History().Checkpoint()
+            p2.SetName(strings.Copy(n))
+            owner.Canvas().Project().Touch("pattern")
+        })
+        const items = cells.NewList<PointKind>(fn(value PointKind) PointKind { value }, fn(left PointKind, right PointKind) bool { left == right })
+        items.Add(PointKind.Base)
+        items.Add(PointKind.EndLine)
+        items.Add(PointKind.AlongLine)
+        items.Add(PointKind.Normal)
+        items.Add(PointKind.Midpoint)
+        items.Add(PointKind.Intersect)
+        items.Add(PointKind.AlongCurve)
+        items.Add(PointKind.Foot)
+        items.Add(PointKind.Rotate)
+        items.Add(PointKind.Offset)
+        items.Add(PointKind.Bisector)
+        items.Add(PointKind.CircleLine)
+        items.Add(PointKind.Xy)
+        items.Add(PointKind.LineAxis)
+        items.Add(PointKind.CurveAxis)
+        items.Add(PointKind.CircleContact)
+        const kinds = items.Clone()
+        var kl = cells.Texts()
+        var ksel = 0
+        for i in range(0, kinds.Size(), 1) {
+            kl.Add(kinds.At(i).Label())
+            if kinds.At(i) == p.Kind() {
+                ksel = i
+            }
+        }
+        const kd = DialogsChoiceRow(g, i18n.Tr("Construction"), kl, ksel)
+        const kinds2 = kinds.Clone()
+        const kd2 = kd.Clone()
+        const p3 = p.Clone()
+        const owner2 = self.Clone()
+        discard kd.OnNotify("selected", fn() void capture($kinds2, $kd2, $p3, $owner2) {
+            const k = kinds2.At(values.IntOfU32(kd2.Selected()))
+            if k == p3.Kind() return
+            owner2.Canvas().History().Checkpoint()
+            p3.SetKind(k)
+            owner2.Canvas().Project().Touch("pattern")
+            const owner2 = owner2.Clone()
+            discard sit.AddIdle(200, fn() bool capture($owner2) {
+                owner2.FillInspector()
+                return false
+            })
+        })
+        var labelsRef = cells.NullList<String>()
+        var curveRef = cells.NullList<bool>()
+        var labelsF = cells.NullList<String>()
+        self.Describe(p.Kind(), &labelsRef, &curveRef, &labelsF)
+        const refs = cells.TextsOf([p.A(), p.B(), p.C(), p.D()])
+        for i in range(0, labelsRef.Size(), 1) {
+            const idx = i
+            const isc = curveRef.At(i)
+            const d = self.RefRow(g, labelsRef.At(i), refs.At(i), isc)
+            const owner3 = self.Clone()
+            const d2 = d.Clone()
+            const p4 = p.Clone()
+            discard d.OnNotify("selected", fn() void capture($owner3, $d2, isc, $p4, idx) {
+                const id = owner3.RefId(d2, isc)
+                if strings.Equal(id, p4.IdValue()) return
+                owner3.Canvas().History().Checkpoint()
+                if idx == 0 {
+                    p4.SetA(strings.Copy(id))
+                }
+                if idx == 1 {
+                    p4.SetB(strings.Copy(id))
+                }
+                if idx == 2 {
+                    p4.SetC(strings.Copy(id))
+                }
+                if idx != 0 && idx != 1 && idx != 2 {
+                    p4.SetD(strings.Copy(id))
+                }
+                owner3.Canvas().Project().Touch("pattern")
+            })
+        }
+        for f in labelsF.Items() {
+            if f == "x" {
+                const p4 = p.Clone()
+                discard self.FormulaRow(g, i18n.Tr("X"), p.Fx(), NewFormulaSet(fn(t String) void capture($p4) {
+                    p4.SetFx(strings.Copy(t))
+                }))
+            }
+            if f == "y" {
+                const p4 = p.Clone()
+                discard self.FormulaRow(g, i18n.Tr("Y"), p.Fy(), NewFormulaSet(fn(t String) void capture($p4) {
+                    p4.SetFy(strings.Copy(t))
+                }))
+            }
+            if f == "length" {
+                const p4 = p.Clone()
+                discard self.FormulaRow(g, i18n.Tr("Length"), p.Flength(), NewFormulaSet(fn(t String) void capture($p4) {
+                    p4.SetFlength(strings.Copy(t))
+                }))
+            }
+            if f == "angle" {
+                const p4 = p.Clone()
+                discard self.FormulaRow(g, i18n.Tr("Angle"), p.Fangle(), NewFormulaSet(fn(t String) void capture($p4) {
+                    p4.SetFangle(strings.Copy(t))
+                }))
+            }
+        }
+        if !self.Canvas().Result().IsNull() && self.Canvas().Result().Errors().Has(p.IdValue()) {
+            const err = sinty.NewActionRow(i18n.Tr("Cannot Be Placed"), cells.OrEmpty(self.Canvas().Result().Errors().Get(p.IdValue())))
+            err.Row.AddCssClass("atelier-formula-error")
+            g.AddRow(err.AsWidget())
+        } else {
+            if !self.Canvas().Result().IsNull() && self.Canvas().Result().Points().Has(p.IdValue()) {
+                const at Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(self.Canvas().Result().Points().Get(p.IdValue()), shapes.ZeroPoint()))
+                const pos = sinty.NewActionRow(i18n.Tr("Position"), shapes.PathDataFmt(shapes.ValuePoint(at).X / self.Pattern().UnitMm(), 2) + ", " + shapes.PathDataFmt(shapes.ValuePoint(at).Y / self.Pattern().UnitMm(), 2) + " " + self.Pattern().Unit())
+                g.AddRow(pos.AsWidget())
+            }
+        }
+        const rule = DialogsSpinRow(g, i18n.Tr("Grade Rule"), 0.0, 999.0, 1.0, f64.From(p.Rule()), 0, .Some(i18n.Tr("Used when grading by rules")))
+        const p4 = p.Clone()
+        const owner3 = self.Clone()
+        discard rule.OnValueChanged(fn() void capture($p4, rule, $owner3) {
+            p4.SetRule(values.IntOfF64(rule.GetValue()))
+            owner3.Canvas().Project().Touch("pattern")
+        })
+        const hidden = DialogsSwitchRow(g, i18n.Tr("Hide in the Draft"), p.Hidden(), .None)
+        const p5 = p.Clone()
+        const owner4 = self.Clone()
+        discard hidden.OnNotify("active", fn() void capture($p5, hidden, $owner4) {
+            p5.SetHidden(hidden.GetActive())
+            owner4.Canvas().base.base().QueueDraw()
+        })
+        const deps = self.Pattern().DependentsOf(p.IdValue())
+        if deps.Size() > 0 {
+            g.SetDescription(p.Kind().Label() + ". " + i18n.Fill1(i18n.TrN("%d object depends on this point", "%d objects depend on this point", deps.Size()), format.I32(deps.Size())) + ".")
+        }
+        self.Inspector().Append(g.AsWidget())
+    }
+
+    fn Describe(self, k PointKind, &refs cells.List<String>, &curve cells.List<bool>, &formulas cells.List<String>) void {
+        match k {
+            EndLine: {
+                refs = cells.TextsOf([i18n.Tr("From")])
+                curve = values.FlagsOf([false])
+                formulas = cells.TextsOf(["length", "angle"])
+            }
+            AlongLine: {
+                refs = cells.TextsOf([i18n.Tr("From"), i18n.Tr("Towards")])
+                curve = values.FlagsOf([false, false])
+                formulas = cells.TextsOf(["length"])
+            }
+            Normal: {
+                refs = cells.TextsOf([i18n.Tr("From"), i18n.Tr("Line To")])
+                curve = values.FlagsOf([false, false])
+                formulas = cells.TextsOf(["length", "angle"])
+            }
+            Midpoint: {
+                refs = cells.TextsOf([i18n.Tr("First"), i18n.Tr("Second")])
+                curve = values.FlagsOf([false, false])
+                formulas = cells.Texts()
+            }
+            Intersect: {
+                refs = cells.TextsOf([i18n.Tr("Line 1 Start"), i18n.Tr("Line 1 End"), i18n.Tr("Line 2 Start"), i18n.Tr("Line 2 End")])
+                curve = values.FlagsOf([false, false, false, false])
+                formulas = cells.Texts()
+            }
+            AlongCurve: {
+                refs = cells.TextsOf([i18n.Tr("Curve")])
+                curve = values.FlagsOf([true])
+                formulas = cells.TextsOf(["length"])
+            }
+            Foot: {
+                refs = cells.TextsOf([i18n.Tr("Line Start"), i18n.Tr("Line End"), i18n.Tr("Point")])
+                curve = values.FlagsOf([false, false, false])
+                formulas = cells.Texts()
+            }
+            Rotate: {
+                refs = cells.TextsOf([i18n.Tr("Point"), i18n.Tr("Centre")])
+                curve = values.FlagsOf([false, false])
+                formulas = cells.TextsOf(["angle"])
+            }
+            Offset: {
+                refs = cells.TextsOf([i18n.Tr("From")])
+                curve = values.FlagsOf([false])
+                formulas = cells.TextsOf(["x", "y"])
+            }
+            Bisector: {
+                refs = cells.TextsOf([i18n.Tr("First"), i18n.Tr("Vertex"), i18n.Tr("Third")])
+                curve = values.FlagsOf([false, false, false])
+                formulas = cells.TextsOf(["length"])
+            }
+            CircleLine: {
+                refs = cells.TextsOf([i18n.Tr("Line Start"), i18n.Tr("Line End"), i18n.Tr("Centre")])
+                curve = values.FlagsOf([false, false, false])
+                formulas = cells.TextsOf(["length"])
+            }
+            Xy: {
+                refs = cells.TextsOf([i18n.Tr("X From"), i18n.Tr("Y From")])
+                curve = values.FlagsOf([false, false])
+                formulas = cells.Texts()
+            }
+            LineAxis: {
+                refs = cells.TextsOf([i18n.Tr("Line Start"), i18n.Tr("Line End"), i18n.Tr("Axis Through")])
+                curve = values.FlagsOf([false, false, false])
+                formulas = cells.TextsOf(["angle"])
+            }
+            CurveAxis: {
+                refs = cells.TextsOf([i18n.Tr("Axis Through"), i18n.Tr("Curve")])
+                curve = values.FlagsOf([false, true])
+                formulas = cells.TextsOf(["angle"])
+            }
+            CircleContact: {
+                refs = cells.TextsOf([i18n.Tr("Line Start"), i18n.Tr("Line End"), i18n.Tr("Centre")])
+                curve = values.FlagsOf([false, false, false])
+                formulas = cells.TextsOf(["length"])
+            }
+            _: {
+                refs = cells.Texts()
+                curve = cells.Flags()
+                formulas = cells.TextsOf(["x", "y"])
+            }
+        }
+    }
+
+    fn CurveInspector(self, c PatternCurve) void {
+        const g = sinty.NewPreferencesGroup(i18n.Fill1(i18n.Tr("Curve %s"), c.Name()))
+        const name = DialogsEntryRow(g, i18n.Tr("Name"), c.Name(), .None)
+        const owner = self.Clone()
+        const c2 = c.Clone()
+        discard name.OnActivate(fn() void capture(name, $owner, $c2) {
+            const n = cells.Strip(name.GetText())
+            if n == "" || !owner.Pattern().CurveByName(n).IsNull() return
+            owner.Canvas().History().Checkpoint()
+            c2.SetName(strings.Copy(n))
+            owner.Canvas().Project().Touch("pattern")
+        })
+        const kd = DialogsChoiceRow(g, i18n.Tr("Shape"), cells.TextsOf([i18n.Tr("Straight Lines"), i18n.Tr("Handles"), i18n.Tr("Smooth Through Points"), i18n.Tr("Part of a Curve")]), c.Kind().Value())
+        const owner2 = self.Clone()
+        const c3 = c.Clone()
+        const kd2 = kd.Clone()
+        discard kd.OnNotify("selected", fn() void capture($owner2, $c3, $kd2) {
+            owner2.Canvas().History().Checkpoint()
+            c3.SetKind(CurveKindOf(values.IntOfU32(kd2.Selected())))
+            owner2.Canvas().Project().Touch("pattern")
+            const owner2 = owner2.Clone()
+            discard sit.AddIdle(200, fn() bool capture($owner2) {
+                owner2.FillInspector()
+                return false
+            })
+        })
+        if c.Kind() == CurveKind.Auto {
+            const c4 = c.Clone()
+            discard self.FormulaRow(g, i18n.Tr("Tension"), c.Tension(), NewFormulaSet(fn(t String) void capture($c4) {
+                c4.SetTension(strings.Copy(t))
+            }))
+        }
+        if c.Kind() == CurveKind.Auto || c.Kind() == CurveKind.Path {
+            const c4 = c.Clone()
+            discard self.FormulaRow(g, i18n.Tr("Fixed Length"), c.TargetLength(), NewFormulaSet(fn(t String) void capture($c4) {
+                c4.SetTargetLength(strings.Copy(t))
+            }))
+        }
+        if !self.Canvas().Result().IsNull() && self.Canvas().Result().Curves().Has(c.IdValue()) {
+            var l = 0.0
+            for bz in values.ValueOr<cells.List<shapes.Bezier>>(self.Canvas().Result().Curves().Get(c.IdValue()), cells.NullList<shapes.Bezier>()).Items() {
+                l += bz.Length(0.01)
+            }
+            g.AddRow(sinty.NewActionRow(i18n.Tr("Length"), shapes.PathDataFmt(l / self.Pattern().UnitMm(), 2) + " " + self.Pattern().Unit()).AsWidget())
+        }
+        self.Inspector().Append(g.AsWidget())
+        if c.Kind() == CurveKind.Path {
+            var i = 0
+            while i < c.Knots().Size() {
+                const k = c.Knots().At(i)
+                const pt = self.Pattern().FindPoint(k.Point())
+                const kg = sinty.NewPreferencesGroup(i18n.Fill1(i18n.Tr("Through %s"), (pt.Name() if !pt.IsNull() else k.Point())))
+                if i > 0 {
+                    const k2 = k.Clone()
+                    discard self.FormulaRow(kg, i18n.Tr("Handle In Angle"), k.AngleIn(), NewFormulaSet(fn(t String) void capture($k2) {
+                        k2.SetAngleIn(strings.Copy(t))
+                    }))
+                    const k3 = k.Clone()
+                    discard self.FormulaRow(kg, i18n.Tr("Handle In Length"), k.LenIn(), NewFormulaSet(fn(t String) void capture($k3) {
+                        k3.SetLenIn(strings.Copy(t))
+                    }))
+                }
+                if i < c.Knots().Size() - 1 {
+                    const k2 = k.Clone()
+                    discard self.FormulaRow(kg, i18n.Tr("Handle Out Angle"), k.AngleOut(), NewFormulaSet(fn(t String) void capture($k2) {
+                        k2.SetAngleOut(strings.Copy(t))
+                    }))
+                    const k3 = k.Clone()
+                    discard self.FormulaRow(kg, i18n.Tr("Handle Out Length"), k.LenOut(), NewFormulaSet(fn(t String) void capture($k3) {
+                        k3.SetLenOut(strings.Copy(t))
+                    }))
+                }
+                self.Inspector().Append(kg.AsWidget())
+                i += 1
+            }
+        }
+    }
+
+    fn PieceInspector(self, pc Piece) void {
+        const g = sinty.NewPreferencesGroup(i18n.Fill1(i18n.Tr("Piece %s"), pc.Name()))
+        const name = DialogsEntryRow(g, i18n.Tr("Name"), pc.Name(), .None)
+        const pc2 = pc.Clone()
+        const owner = self.Clone()
+        discard name.OnChanged(fn() void capture($pc2, name, $owner) {
+            pc2.SetName(name.GetText())
+            owner.Canvas().base.base().QueueDraw()
+        })
+        const code = DialogsEntryRow(g, i18n.Tr("Code"), pc.Code(), .None)
+        const pc3 = pc.Clone()
+        discard code.OnChanged(fn() void capture($pc3, code) {
+            pc3.SetCode(code.GetText())
+        })
+        const mats = cells.TextsOf(["fabric", "lining", "interfacing", "leather", "reinforcement", "trim"])
+        const matl = cells.TextsOf([i18n.Tr("Fabric"), i18n.Tr("Lining"), i18n.Tr("Interfacing"), i18n.Tr("Leather"), i18n.Tr("Reinforcement"), i18n.Tr("Trim")])
+        var ms = 0
+        for i in range(0, mats.Size(), 1) {
+            if mats.At(i) == pc.Material() {
+                ms = i
+            }
+        }
+        const mat = DialogsChoiceRow(g, i18n.Tr("Material"), matl, ms)
+        const owner2 = self.Clone()
+        const pc4 = pc.Clone()
+        const mats2 = mats.Clone()
+        const mat2 = mat.Clone()
+        discard mat.OnNotify("selected", fn() void capture($owner2, $pc4, $mats2, $mat2) {
+            owner2.Canvas().History().Checkpoint()
+            pc4.SetMaterial(mats2.At(values.IntOfU32(mat2.Selected())))
+            owner2.Canvas().Project().Touch("pattern")
+        })
+        const qty = DialogsSpinRow(g, i18n.Tr("Cut Quantity"), 1.0, 99.0, 1.0, f64.From(pc.Quantity()), 0, .None)
+        const pc5 = pc.Clone()
+        const owner3 = self.Clone()
+        discard qty.OnValueChanged(fn() void capture($pc5, qty, $owner3) {
+            pc5.SetQuantity(values.IntOfF64(qty.GetValue()))
+            owner3.Canvas().Project().Touch("pattern")
+        })
+        const pair = DialogsSwitchRow(g, i18n.Tr("Cut in Pairs"), pc.Pair(), .Some(i18n.Tr("Mirrored left and right")))
+        const pc6 = pc.Clone()
+        const owner4 = self.Clone()
+        discard pair.OnNotify("active", fn() void capture($pc6, pair, $owner4) {
+            pc6.SetPair(pair.GetActive())
+            owner4.Canvas().Project().Touch("pattern")
+        })
+        const fold = DialogsSwitchRow(g, i18n.Tr("On Fold"), pc.OnFold(), .None)
+        const owner5 = self.Clone()
+        const pc7 = pc.Clone()
+        discard fold.OnNotify("active", fn() void capture($owner5, $pc7, fold) {
+            owner5.Canvas().History().Checkpoint()
+            pc7.SetOnFold(fold.GetActive())
+            if pc7.OnFold() && pc7.FoldEdge() < 0 {
+                pc7.SetFoldEdge(0)
+            }
+            owner5.Canvas().Project().Touch("pattern")
+        })
+        const fe = DialogsSpinRow(g, i18n.Tr("Fold Edge"), 0.0, 99.0, 1.0, f64.From(numeric.MaxInt(0, pc.FoldEdge())), 0, .None)
+        const pc8 = pc.Clone()
+        const owner6 = self.Clone()
+        discard fe.OnValueChanged(fn() void capture($pc8, fe, $owner6) {
+            pc8.SetFoldEdge(values.IntOfF64(fe.GetValue()))
+            owner6.Canvas().Project().Touch("pattern")
+        })
+        const pc9 = pc.Clone()
+        discard self.FormulaRow(g, i18n.Tr("Seam Allowance"), pc.SeamAllowance(), NewFormulaSet(fn(t String) void capture($pc9) {
+            pc9.SetSeamAllowance(strings.Copy(t))
+        }))
+        const builtin = DialogsSwitchRow(g, i18n.Tr("Allowance Included"), pc.BuiltIn(), .Some(i18n.Tr("The outline is already the cutting line")))
+        const owner7 = self.Clone()
+        const pc10 = pc.Clone()
+        discard builtin.OnNotify("active", fn() void capture($owner7, $pc10, builtin) {
+            owner7.Canvas().History().Checkpoint()
+            pc10.SetBuiltIn(builtin.GetActive())
+            owner7.Canvas().Project().Touch("pattern")
+        })
+        const places = cells.TextsOf(["front", "back", "sleeve", "left", "right"])
+        const placel = cells.TextsOf([i18n.Tr("Front"), i18n.Tr("Back"), i18n.Tr("Sleeve"), i18n.Tr("Left Side"), i18n.Tr("Right Side")])
+        var ps = 0
+        for i in range(0, places.Size(), 1) {
+            if places.At(i) == pc.Placement() {
+                ps = i
+            }
+        }
+        const place = DialogsChoiceRow(g, i18n.Tr("3D Placement"), placel, ps)
+        const pc11 = pc.Clone()
+        const places2 = places.Clone()
+        const place2 = place.Clone()
+        discard place.OnNotify("selected", fn() void capture($pc11, $places2, $place2) {
+            pc11.SetPlacement(places2.At(values.IntOfU32(place2.Selected())))
+        })
+        const ga = DialogsSpinRow(g, i18n.Tr("Grain Angle"), -180.0, 180.0, 5.0, pc.GrainAngle(), 0, .Some(i18n.Tr("When no grain points are set")))
+        const pc12 = pc.Clone()
+        const owner8 = self.Clone()
+        discard ga.OnValueChanged(fn() void capture($pc12, ga, $owner8) {
+            pc12.SetGrainAngle(ga.GetValue())
+            owner8.Canvas().Project().Touch("pattern")
+        })
+        const arrows = DialogsChoiceRow(g, i18n.Tr("Grain Arrows"), cells.TextsOf([i18n.Tr("Both Ends"), i18n.Tr("Top"), i18n.Tr("Bottom")]), pc.GrainArrows())
+        const pc13 = pc.Clone()
+        const arrows2 = arrows.Clone()
+        const owner9 = self.Clone()
+        discard arrows.OnNotify("selected", fn() void capture($pc13, $arrows2, $owner9) {
+            pc13.SetGrainArrows(values.IntOfU32(arrows2.Selected()))
+            owner9.Canvas().base.base().QueueDraw()
+        })
+        const label = DialogsEntryRow(g, i18n.Tr("Label"), values.Replaced(pc.Label(), "\n", " | "), .Some("{name} | {size} | {cut}"))
+        const pc14 = pc.Clone()
+        const owner10 = self.Clone()
+        discard label.OnActivate(fn() void capture($pc14, label, $owner10) {
+            pc14.SetLabel(values.Replaced(values.Replaced(label.GetText(), " | ", "\n"), "|", "\n"))
+            owner10.Canvas().base.base().QueueDraw()
+        })
+        self.Inspector().Append(g.AsWidget())
+        if pc.IsFixed() return
+        const ng = sinty.NewDescribedPreferencesGroup(i18n.Tr("Outline"), i18n.Tr("Allowance after each node, corner style and notches"))
+        var i = 0
+        while i < pc.Nodes().Size() {
+            const nd = pc.Nodes().At(i)
+            var labelText Option<String> = .None
+            if nd.IsCurve() {
+                const c = self.Pattern().FindCurve(nd.RefId())
+                labelText = .Some(c.Name()) if !c.IsNull() else .Some(nd.RefId())
+            } else {
+                const p = self.Pattern().FindPoint(nd.RefId())
+                labelText = .Some(p.Name()) if !p.IsNull() else .Some(nd.RefId())
+            }
+            var rowSub Option<String> = .None
+            if nd.SaAfter() != "" {
+                rowSub = .Some(i18n.Fill1(i18n.Tr("Allowance %s"), nd.SaAfter()))
+            }
+            const rowTitle = format.I32(i) + ". " + cells.OrEmpty(labelText)
+            const row = sinty.NewExpanderRow(rowTitle, cells.OrEmpty(rowSub), "")
+            const sa = sinty.NewEntryRow(i18n.Tr("Allowance After"), "")
+            sa.SetText(nd.SaAfter())
+            const nd2 = nd.Clone()
+            discard sa.OnChanged(fn() void capture($nd2, sa) {
+                nd2.SetSaAfter(cells.Strip(sa.Text()))
+            })
+            const owner11 = self.Clone()
+            discard sa.OnEntryActivated(fn() void capture($owner11) {
+                owner11.Canvas().Project().Touch("pattern")
+            })
+            row.AddRow(sa.AsWidget())
+            const corner = NewChoice(i18n.Tr("Corner"), cells.TextsOf([i18n.Tr("Intersect"), i18n.Tr("Square"), i18n.Tr("Bevel"), i18n.Tr("Round")]), nd.Corner().Value())
+            const owner12 = self.Clone()
+            const nd3 = nd.Clone()
+            const corner2 = corner.Clone()
+            discard corner.OnNotify("selected", fn() void capture($owner12, $nd3, $corner2) {
+                owner12.Canvas().History().Checkpoint()
+                nd3.SetCorner(shapes.CornerStyleOf(values.IntOfU32(corner2.Selected())))
+                owner12.Canvas().Project().Touch("pattern")
+            })
+            row.AddRow(corner.Row().AsWidget())
+            if !nd.IsCurve() {
+                const ids = cells.TextsOf(["", "slit", "t", "v", "castle", "check"])
+                var nsel = 0
+                if nd.Notch() {
+                    for k in range(1, ids.Size(), 1) {
+                        if ids.At(k) == nd.NotchType() {
+                            nsel = k
+                        }
+                    }
+                }
+                const notch = NewChoice(i18n.Tr("Notch"), cells.TextsOf([i18n.Tr("None"), i18n.Tr("Slit"), i18n.Tr("T"), i18n.Tr("V"), i18n.Tr("Castle"), i18n.Tr("Check")]), nsel)
+                const owner13 = self.Clone()
+                const nd4 = nd.Clone()
+                const notch2 = notch.Clone()
+                const ids2 = ids.Clone()
+                discard notch.OnNotify("selected", fn() void capture($owner13, $nd4, $notch2, $ids2) {
+                    owner13.Canvas().History().Checkpoint()
+                    nd4.SetNotch(notch2.Selected() > 0)
+                    if nd4.Notch() {
+                        nd4.SetNotchType(ids2.At(values.IntOfU32(notch2.Selected())))
+                    }
+                    owner13.Canvas().Project().Touch("pattern")
+                })
+                row.AddRow(notch.Row().AsWidget())
+            } else {
+                const rev = sinty.NewSwitchRow(i18n.Tr("Reverse"), "", nd.Reverse())
+                const nd4 = nd.Clone()
+                const owner13 = self.Clone()
+                discard rev.Switch.OnNotify("active", fn() void capture($nd4, rev, $owner13) {
+                    nd4.SetReverse(rev.Switch.GetActive())
+                    owner13.Canvas().Project().Touch("pattern")
+                })
+                row.AddRow(rev.AsWidget())
+            }
+            ng.AddRow(row.AsWidget())
+            i += 1
+        }
+        self.Inspector().Append(ng.AsWidget())
+    }
+
+    fn FillIncrements(self) void {
+        self.IncrementsGroup().Clear()
+        for inc in self.Pattern().Increments().Items() {
+            const i = inc.Clone()
+            const i2 = i.Clone()
+            discard self.FormulaRow(self.IncrementsGroup(), "#" + inc.Name(), inc.Formula(), NewFormulaSet(fn(t String) void capture($i2) {
+                i2.SetFormula(strings.Copy(t))
+            }))
+        }
+    }
+
+    fn FillSeams(self) void {
+        self.SeamsGroup().Clear()
+        const r = self.Canvas().Result()
+        self.KeepSeams().SetVisible(false)
+        if r.IsNull() return
+        const pairs = self.Canvas().Project().Garment().Seams() if self.Canvas().Project().Garment().Seams().Size() > 0 else SeamsGuessPairs(r, 3.0)
+        if pairs.Size() == 0 {
+            self.SeamsGroup().AddRow(sinty.NewActionRow(i18n.Tr("No Matching Seams"), i18n.Tr("No edges of the same length were found between pieces")).AsWidget())
+            return
+        }
+        self.KeepSeams().SetVisible(self.Canvas().Project().Garment().Seams().Size() == 0)
+        for pair in pairs.Items() {
+            const chk = SeamsWalk(r, pair)
+            if chk.IsNull() continue
+            const pa = self.Pattern().FindPiece(pair.PieceA())
+            const pb = self.Pattern().FindPiece(pair.PieceB())
+            const diff = chk.Difference() / self.Pattern().UnitMm()
+            const p2 = pair.Clone()
+            const owner = self.Clone()
+            const p22 = p2.Clone()
+            discard DialogsButtonRow(self.SeamsGroup(), (pa.Name() if !pa.IsNull() else "") + " " + format.I32(pair.EdgeA()) + ", " + (pb.Name() if !pb.IsNull() else "") + " " + format.I32(pair.EdgeB()), .Some(i18n.Fill(i18n.Tr("%s and %s %s, difference %s"), values.TextList([shapes.PathDataFmt(chk.LengthA() / self.Pattern().UnitMm(), 2), shapes.PathDataFmt(chk.LengthB() / self.Pattern().UnitMm(), 2), self.Pattern().Unit(), shapes.PathDataFmt(diff, 2)]))), i18n.Tr("Walk"), NewConfirmedFunc(fn() void capture($owner, $p22) {
+                owner.Canvas().StartWalk(p22)
+            }))
+        }
+    }
+
+    fn FillMarker(self) void {
+        const g = self.MarkerGroup()
+        g.Clear()
+        const m = self.Canvas().Project().Marker()
+        const width = DialogsSpinRow(g, i18n.Tr("Fabric Width"), 20.0, 400.0, 1.0, m.FabricWidth() / 10.0, 0, .Some(i18n.Tr("In centimetres")))
+        const m2 = m.Clone()
+        discard width.OnValueChanged(fn() void capture($m2, width) {
+            m2.SetFabricWidth(width.GetValue() * 10.0)
+        })
+        const rot = DialogsChoiceRow(g, i18n.Tr("Rotation"), cells.TextsOf([i18n.Tr("None"), i18n.Tr("Half Turn"), i18n.Tr("Quarter Turns")]), 0 if m.Rotations() == "0" else (2 if m.Rotations() == "90" else 1))
+        const m3 = m.Clone()
+        const rot2 = rot.Clone()
+        discard rot.OnNotify("selected", fn() void capture($m3, $rot2) {
+            m3.SetRotations("0" if rot2.Selected() == 0 else ("90" if rot2.Selected() == 2 else "180"))
+        })
+        const mat = DialogsChoiceRow(g, i18n.Tr("Material"), cells.TextsOf([i18n.Tr("Fabric"), i18n.Tr("Lining"), i18n.Tr("Leather"), i18n.Tr("All")]), 1 if m.Material() == "lining" else (2 if m.Material() == "leather" else (3 if m.Material() == "" else 0)))
+        const m4 = m.Clone()
+        const mat2 = mat.Clone()
+        discard mat.OnNotify("selected", fn() void capture($m4, $mat2) {
+            m4.SetMaterial("lining" if mat2.Selected() == 1 else ("leather" if mat2.Selected() == 2 else ("" if mat2.Selected() == 3 else "fabric")))
+        })
+        const ratio = sinty.NewExpanderRow(i18n.Tr("Size Ratio"), i18n.Tr("Garments of each size in the lay"), "")
+        for s in self.Pattern().AllSizes().Items() {
+            const size = strings.Copy(s)
+            const r = sinty.NewSpinRow(size, "", 0.0, 20.0, 1.0, f64.From(values.ValueOr<i32>(m.Ratio().Get(size), 0)) if m.Ratio().Has(size) else 0.0)
+            const m5 = m.Clone()
+            const size2 = strings.Copy(size)
+            discard r.Spin.OnValueChanged(fn() void capture(r, $m5, $size2) {
+                if values.IntOfF64(r.Spin.GetValue()) == 0 {
+                    discard m5.Ratio().Unset(size2)
+                } else {
+                    m5.Ratio().Set(strings.Copy(size2), values.IntOfF64(r.Spin.GetValue()))
+                }
+            })
+            ratio.AddRow(r.AsWidget())
+        }
+        g.AddRow(ratio.AsWidget())
+    }
+
+    fn FillLeather(self) void {
+        DialogsClear(self.LeatherBox())
+        if self.Canvas().SelectedPiece().IsNone() || self.Canvas().Result().IsNull() return
+        const pc = self.Pattern().FindPiece(cells.OrEmpty(self.Canvas().SelectedPiece()))
+        const geom = self.Canvas().Result().Piece(cells.OrEmpty(self.Canvas().SelectedPiece()))
+        if pc.IsNull() || geom.IsNull() return
+        const g = sinty.NewDescribedPreferencesGroup(i18n.Tr("Leather and Bags"), i18n.Fill1(i18n.Tr("For %s"), pc.Name()))
+        const th = DialogsSpinRow(g, i18n.Tr("Thickness"), 0.0, 10.0, 0.1, pc.Thickness(), 1, .Some(i18n.Tr("In millimetres")))
+        const pc2 = pc.Clone()
+        discard th.OnValueChanged(fn() void capture($pc2, th) {
+            pc2.SetThickness(th.GetValue())
+        })
+        const turn = DialogsSpinRow(g, i18n.Tr("Turned Edge"), 0.0, 30.0, 0.5, values.ParseReal(pc.LeatherTurn()) * self.Pattern().UnitMm() if pc.LeatherTurn() != "" else 12.0, 1, .Some(i18n.Tr("Width of the turn in millimetres, thickness is added")))
+        const apply = sinty.NewActionRow(i18n.Tr("Turn Allowance"), "")
+        const ab = sit.NewButtonWithLabel(i18n.Tr("Apply"))
+        ab.SetValign(sit.Align.Center)
+        const owner = self.Clone()
+        const pc3 = pc.Clone()
+        discard ab.OnClicked(fn() void capture($owner, $pc3, turn) {
+            owner.Canvas().History().Checkpoint()
+            LeatherApplyTurn(owner.Pattern(), pc3, shapes.PathDataFmt(turn.GetValue() / owner.Pattern().UnitMm(), 3))
+            owner.Canvas().Project().Touch("pattern")
+        })
+        apply.AddSuffix(ab)
+        g.AddRow(apply.AsWidget())
+        const skive = DialogsSpinRow(g, i18n.Tr("Skiving Width"), 0.0, 40.0, 0.5, values.ParseReal(pc.LeatherSkive()) * self.Pattern().UnitMm() if pc.LeatherSkive() != "" else 8.0, 1, .Some(i18n.Tr("Shown as an internal line, in millimetres")))
+        const pc4 = pc.Clone()
+        const owner2 = self.Clone()
+        discard skive.OnValueChanged(fn() void capture($pc4, skive, $owner2) {
+            pc4.SetLeatherSkive(shapes.PathDataFmt(skive.GetValue() / owner2.Pattern().UnitMm(), 3))
+        })
+        const reinf = sinty.NewActionRow(i18n.Tr("Reinforcement"), i18n.Tr("A smaller piece inside this one"))
+        const rb = sit.NewButtonWithLabel(i18n.Tr("Create"))
+        rb.SetValign(sit.Align.Center)
+        const owner3 = self.Clone()
+        const geom2 = geom.Clone()
+        discard rb.OnClicked(fn() void capture($owner3, $geom2) {
+            owner3.Canvas().History().Checkpoint()
+            discard LeatherReinforcement(owner3.Pattern(), geom2, 5.0, "reinforcement")
+            owner3.Canvas().Project().Touch("pattern")
+        })
+        reinf.AddSuffix(rb)
+        g.AddRow(reinf.AsWidget())
+        const lining = sinty.NewActionRow(i18n.Tr("Lining"), i18n.Tr("A lining piece with its own allowance"))
+        const lb = sit.NewButtonWithLabel(i18n.Tr("Create"))
+        lb.SetValign(sit.Align.Center)
+        const owner4 = self.Clone()
+        const geom3 = geom.Clone()
+        discard lb.OnClicked(fn() void capture($owner4, $geom3) {
+            owner4.Canvas().History().Checkpoint()
+            discard LeatherLining(owner4.Pattern(), geom3, 2.0)
+            owner4.Canvas().Project().Touch("pattern")
+        })
+        lining.AddSuffix(lb)
+        g.AddRow(lining.AsWidget())
+        self.LeatherBox().Append(g.AsWidget())
+    }
+
+    fn SolidDialog(self, kind String) void {
+        var body Option<sit.Box> = .None
+        const a = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
+        const b = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
+        const c = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
+        const sa = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
+        var result sit.Box = unported("", "no empty value for Sit.Box")
+        const owner = self.Clone()
+        const kind2 = strings.Copy(kind)
+        const a2 = a.Clone()
+        const b2 = b.Clone()
+        const sa2 = sa.Clone()
+        const c2 = c.Clone()
+        const outcome = DialogsForm(self.Win().base().Window, i18n.Tr("Develop a Solid"), i18n.Tr("Create Pieces"), &result, NewConfirmedFunc(fn() void capture($owner, $kind2, $a2, $b2, $sa2, $c2) {
+            owner.Canvas().History().Checkpoint()
+            const u = owner.Pattern().UnitMm()
+            var made = cells.NullList<Piece>()
+            if kind2 == "cylinder" {
+                made = SolidCylinder(owner.Pattern(), values.Must(a2.Get()).GetValue() * u, values.Must(b2.Get()).GetValue() * u, values.Must(sa2.Get()).GetValue() * u)
+            }
+            if kind2 == "cone" {
+                made = SolidTruncatedCone(owner.Pattern(), values.Must(a2.Get()).GetValue() * u, values.Must(b2.Get()).GetValue() * u, values.Must(c2.Get()).GetValue() * u, values.Must(sa2.Get()).GetValue() * u)
+            }
+            if kind2 != "cylinder" && kind2 != "cone" {
+                made = SolidBoxBag(owner.Pattern(), values.Must(a2.Get()).GetValue() * u, values.Must(b2.Get()).GetValue() * u, values.Must(c2.Get()).GetValue() * u, kind2, values.Must(sa2.Get()).GetValue() * u)
+            }
+            var x = 0.0
+            const r0 = PatternRendererPiecesBounds(owner.Canvas().Result(), true)
+            for pc in made.Items() {
+                pc.SetPlaceX((0.0 if r0.IsEmpty() else r0.X2() + 50.0) + x)
+                pc.SetMaterial("leather" if owner.Canvas().Project().Trade() == "leather" else "fabric")
+                const g0 = owner.Pattern().Evaluate(.None).Piece(pc.IdValue())
+                x += g0.Bounds().W + 30.0 if !g0.IsNull() else 300.0
+            }
+            owner.Canvas().Project().Touch("pattern")
+            owner.Canvas().SwitchMode("pieces")
+        }))
+        body = .Some(result)
+        const dlg = outcome
+        const g = sinty.NewDescribedPreferencesGroup(i18n.Tr("Dimensions"), i18n.Fill1(i18n.Tr("Sizes in %s"), self.Pattern().Unit()))
+        if kind == "cylinder" {
+            a.Set(.Some(DialogsSpinRow(g, i18n.Tr("Diameter"), 1.0, 500.0, 0.5, 30.0, 1, .None)))
+            b.Set(.Some(DialogsSpinRow(g, i18n.Tr("Length"), 1.0, 500.0, 0.5, 50.0, 1, .None)))
+        } else {
+            if kind == "cone" {
+                a.Set(.Some(DialogsSpinRow(g, i18n.Tr("Top Diameter"), 1.0, 500.0, 0.5, 30.0, 1, .None)))
+                b.Set(.Some(DialogsSpinRow(g, i18n.Tr("Bottom Diameter"), 1.0, 500.0, 0.5, 22.0, 1, .None)))
+                c.Set(.Some(DialogsSpinRow(g, i18n.Tr("Height"), 1.0, 500.0, 0.5, 28.0, 1, .None)))
+            } else {
+                a.Set(.Some(DialogsSpinRow(g, i18n.Tr("Width"), 1.0, 500.0, 0.5, 40.0, 1, .None)))
+                b.Set(.Some(DialogsSpinRow(g, i18n.Tr("Height"), 1.0, 500.0, 0.5, 35.0, 1, .None)))
+                c.Set(.Some(DialogsSpinRow(g, i18n.Tr("Depth"), 1.0, 500.0, 0.5, 12.0, 1, .None)))
+            }
+        }
+        sa.Set(.Some(DialogsSpinRow(g, i18n.Tr("Seam Allowance"), 0.0, 10.0, 0.1, 1.0, 1, .None)))
+        values.Must(body).Append(g.AsWidget())
+        dlg.OpenDialog()
+    }
+
+    fn NewPointDialog(self, x f64, y f64) void {
+        const sel = cells.Texts()
+        for id in self.Canvas().Selection().Items() {
+            if !self.Pattern().FindPoint(id).IsNull() {
+                sel.Add(strings.Copy(id))
+            }
+        }
+        var body Option<sit.Box> = .None
+        const kind = values.NewVar<Choice>(NoChoice(), fn(value Choice) Choice { value.Clone() })
+        const len = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
+        const ang = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
+        const kinds = values.NewVar<cells.List<PointKind>>(cells.NullList<PointKind>(), fn(value cells.List<PointKind>) cells.List<PointKind> { value.Clone() })
+        if sel.Size() == 0 {
+            const items = cells.NewList<PointKind>(fn(value PointKind) PointKind { value }, fn(left PointKind, right PointKind) bool { left == right })
+            items.Add(PointKind.Base)
+            kinds.Set(items.Clone())
+        } else {
+            if sel.Size() == 1 {
+                const items = cells.NewList<PointKind>(fn(value PointKind) PointKind { value }, fn(left PointKind, right PointKind) bool { left == right })
+                items.Add(PointKind.EndLine)
+                items.Add(PointKind.Offset)
+                kinds.Set(items.Clone())
+            } else {
+                if sel.Size() == 2 {
+                    const items = cells.NewList<PointKind>(fn(value PointKind) PointKind { value }, fn(left PointKind, right PointKind) bool { left == right })
+                    items.Add(PointKind.AlongLine)
+                    items.Add(PointKind.Midpoint)
+                    items.Add(PointKind.Normal)
+                    items.Add(PointKind.Xy)
+                    kinds.Set(items.Clone())
+                } else {
+                    if sel.Size() == 3 {
+                        const items = cells.NewList<PointKind>(fn(value PointKind) PointKind { value }, fn(left PointKind, right PointKind) bool { left == right })
+                        items.Add(PointKind.Foot)
+                        items.Add(PointKind.Bisector)
+                        items.Add(PointKind.CircleLine)
+                        kinds.Set(items.Clone())
+                    } else {
+                        const items = cells.NewList<PointKind>(fn(value PointKind) PointKind { value }, fn(left PointKind, right PointKind) bool { left == right })
+                        items.Add(PointKind.Intersect)
+                        kinds.Set(items.Clone())
+                    }
+                }
+            }
+        }
+        var result sit.Box = unported("", "no empty value for Sit.Box")
+        const kinds2 = kinds.Clone()
+        const kind2 = kind.Clone()
+        const owner = self.Clone()
+        const sel2 = sel.Clone()
+        const len2 = len.Clone()
+        const ang2 = ang.Clone()
+        const outcome = DialogsForm(self.Win().base().Window, i18n.Tr("New Point"), i18n.Tr("Create"), &result, NewConfirmedFunc(fn() void capture($kinds2, $kind2, $owner, $sel2, x, y, $len2, $ang2) {
+            const k = kinds2.Get().At(values.IntOfU32(kind2.Get().Selected()))
+            owner.Canvas().History().Checkpoint()
+            const p = owner.Pattern().AddPoint(k, .None)
+            const um = owner.Pattern().UnitMm()
+            if sel2.Size() > 0 {
+                p.SetA(sel2.At(0))
+            }
+            if sel2.Size() > 1 {
+                p.SetB(sel2.At(1))
+            }
+            if sel2.Size() > 2 {
+                p.SetC(sel2.At(2))
+            }
+            if sel2.Size() > 3 {
+                p.SetD(sel2.At(3))
+            }
+            match k {
+                Base: {
+                    p.SetFx(shapes.PathDataFmt(x / um, 2))
+                    p.SetFy(shapes.PathDataFmt(y / um, 2))
+                }
+                Offset: {
+                    p.SetFx(values.Must(len2.Get()).GetText() if values.Must(len2.Get()).GetText() != "" else "0")
+                    p.SetFy(values.Must(ang2.Get()).GetText() if values.Must(ang2.Get()).GetText() != "" else "0")
+                }
+                Foot: {
+                    p.SetA(sel2.At(1))
+                    p.SetB(sel2.At(2))
+                    p.SetC(sel2.At(0))
+                }
+                CircleLine: {
+                    p.SetA(sel2.At(1))
+                    p.SetB(sel2.At(2))
+                    p.SetC(sel2.At(0))
+                    p.SetFlength(values.Must(len2.Get()).GetText() if values.Must(len2.Get()).GetText() != "" else "10")
+                }
+                _: {
+                    p.SetFlength(values.Must(len2.Get()).GetText() if values.Must(len2.Get()).GetText() != "" else "10")
+                    p.SetFangle(values.Must(ang2.Get()).GetText() if values.Must(ang2.Get()).GetText() != "" else "0")
+                }
+            }
+            owner.Canvas().Selection().Clear()
+            owner.Canvas().Selection().Add(p.IdValue())
+            owner.Canvas().Project().Touch("pattern")
+            owner.Canvas().EmitSelectionChanged()
+        }))
+        body = .Some(result)
+        const dlg = outcome
+        var gdesc = i18n.Tr("A free point where you clicked")
+        if sel.Size() > 0 {
+            gdesc = i18n.Fill1(i18n.Tr("Built from %d selected points"), format.I32(sel.Size()))
+        }
+        const g = sinty.NewDescribedPreferencesGroup(i18n.Tr("Point"), gdesc)
+        var labels = cells.Texts()
+        for k in kinds.Get().Items() {
+            labels.Add(k.Label())
+        }
+        kind.Set(DialogsChoiceRow(g, i18n.Tr("Construction"), labels, 0))
+        len.Set(.Some(DialogsEntryRow(g, i18n.Tr("Length or X"), "", .Some(i18n.Tr("A number or a formula such as bust_circ / 4")))))
+        ang.Set(.Some(DialogsEntryRow(g, i18n.Tr("Angle or Y"), "", .Some(i18n.Tr("Degrees, 0 is right and 90 is up")))))
+        values.Must(body).Append(g.AsWidget())
+        dlg.OpenDialog()
+    }
+
+    fn RulesDialog(self) void {
+        const dlg = unported(\"909\", "NewAppDialog wants parent sit.IsWindow, title String, width i32, modal bool")
+        dlg.Window.SetTitle(i18n.Tr("Grade Rules"))
+        dlg.Window.SetTransientFor(self.Win())
+        dlg.Window.SetDefaultSize(720, 520)
+        const scroll = sit.NewScrolledWindow()
+        scroll.SetVexpand(true)
+        const grid = sit.NewGrid()
+        grid.SetRowSpacing(4)
+        grid.SetColumnSpacing(6)
+        grid.SetMarginStart(12)
+        grid.SetMarginEnd(12)
+        grid.SetMarginTop(8)
+        grid.SetMarginBottom(12)
+        const sizes = self.Pattern().Table().Sizes()
+        const head = sit.NewLabel(i18n.Tr("Rule"))
+        head.AddCssClass("heading")
+        grid.Attach(head, 0, 0, 1, 1)
+        for i in range(1, sizes.Size(), 1) {
+            const l = sit.NewLabel(i18n.Fill2(i18n.Tr("%s to %s"), sizes.At(i - 1), sizes.At(i)))
+            l.AddCssClass("heading")
+            grid.Attach(l, i, 0, 1, 1)
+        }
+        var row = 1
+        for r in self.Pattern().Rules().Rules().Items() {
+            const rl = sit.NewLabel(format.I32(r.Number()) + " " + r.Name())
+            rl.SetHalign(sit.Align.Start)
+            grid.Attach(rl, 0, row, 1, 1)
+            for i in range(1, sizes.Size(), 1) {
+                const st = r.Step(sizes.At(i))
+                const e = sit.NewEntry()
+                e.SetWidthChars(9)
+                e.SetText(shapes.PathDataFmt(st.X / self.Pattern().UnitMm(), 2) + ", " + shapes.PathDataFmt(-st.Y / self.Pattern().UnitMm(), 2))
+                const size = sizes.At(i)
+                const rule = r.Clone()
+                const rule2 = rule.Clone()
+                const size2 = strings.Copy(size)
+                const owner = self.Clone()
+                discard e.OnChanged(fn() void capture(e, $rule2, $size2, $owner) {
+                    const parts = cells.Split(e.GetText(), ",", 0)
+                    if parts.Size() != 2 return
+                    var dx = 0.0
+                    var dy = 0.0
+                    const okx = values.TryReal(cells.Strip(parts.At(0)), &dx)
+                    const oky = values.TryReal(cells.Strip(parts.At(1)), &dy)
+                    if okx && oky {
+                        rule2.SetStep(size2, dx * owner.Pattern().UnitMm(), -dy * owner.Pattern().UnitMm())
+                    }
+                })
+                grid.Attach(e, i, row, 1, 1)
+            }
+            row += 1
+        }
+        scroll.SetChild(grid)
+        const policy = scroll.GetPolicy()
+        scroll.SetPolicy(sit.PolicyType.Automatic, policy.VscrollbarPolicy)
+        scroll.SetMinContentHeight(300)
+        const group = sinty.NewDescribedPreferencesGroup(i18n.Tr("Increments"), i18n.Fill1(i18n.Tr("Each cell is the X, Y increment from the previous size, Y pointing up, in %s."), self.Pattern().Unit()))
+        group.Root.SetVexpand(true)
+        group.Root.SetMarginStart(18)
+        group.Root.SetMarginEnd(18)
+        group.AddRow(scroll)
+        dlg.Content.Append(group.AsWidget())
+        const bb = sit.NewBox(sit.Orientation.Horizontal, 8)
+        bb.SetHalign(sit.Align.End)
+        bb.SetMarginEnd(18)
+        bb.SetMarginBottom(18)
+        bb.SetMarginTop(8)
+        const done = sit.NewButtonWithLabel(i18n.Tr("Done"))
+        done.AddCssClass("suggested-action")
+        dlg.SetCancelButton(done)
+        const owner = self.Clone()
+        discard done.OnClicked(fn() void capture($owner, dlg) {
+            owner.Canvas().Project().Touch("pattern")
+            dlg.CloseDialog()
+        })
+        bb.Append(done)
+        dlg.Content.Append(bb)
+        self.Canvas().History().Checkpoint()
+        dlg.OpenDialog()
+    }
+}
+
+fn NoPatternPanel() PatternPanel { PatternPanel { base = NoInspectorPanel() cell = cells.NullCell<patternPanelData>() } }
+
+fn patternPanelFields() patternPanelData {
+
+    patternPanelData {
+        win = NoAtelierWindow()
+        canvas = NoPatternCanvas()
+        actionBox = .None
+        inspector = .None
+        markerGroup = .None
+        leatherBox = .None
+        incrementsGroup = .None
+        seamsGroup = .None
+        keepSeams = .None
+        building = false
+        palette = NoToolPalette()
+        refreshedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshPatternPanel() PatternPanel {
+    const cell0 = cells.NewCell(patternPanelFields())
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    PatternPanel { base = InspectorPanel { native = .Some(base) cell = cells.NewCell(inspectorPanelFields()) sort = .PatternPanel(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewPatternPanel(win AtelierWindow, canvas PatternCanvas) PatternPanel {
+    const made = freshPatternPanel()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.base.base().AddCssClass("sx-inspector")
+    made.base.base().SetMarginBottom(12)
+    made.base.base().SetMarginEnd(6)
+    made.SetWin(win.Clone())
+    made.SetCanvas(canvas.Clone())
+    made.Build()
+    const owner = made.Clone()
+    discard canvas.OnSelectionChanged(fn() void capture($owner) {
+        owner.FillInspector()
+        owner.FillActions()
+        owner.FillLeather()
+    })
+    const win2 = win.Clone()
+    discard canvas.OnMessage(fn(m String) void capture($win2) {
+        win2.base().AddToast(sinty.NewToast(m))
+    })
+    const owner2 = made.Clone()
+    discard canvas.OnRequestPoint(fn(x f64, y f64) void capture($owner2) {
+        owner2.NewPointDialog(x, y)
+    })
+    const owner3 = made.Clone()
+    discard canvas.OnEvaluated(fn() void capture($owner3) {
+        if !owner3.Building() {
+            owner3.FillSeams()
+        }
+    })
+    made
+}

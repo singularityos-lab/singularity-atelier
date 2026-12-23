@@ -1,0 +1,289 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import std.text as strings
+
+struct leatherData {
+    made bool
+}
+
+struct Leather implements cells.Handle<Leather> {
+    cell cells.Cell<leatherData>
+
+    fn Clone(self) Leather { Leather { cell = self.cell.Clone() } }
+
+    fn Same(self, other Leather) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoLeather() Leather { Leather { cell = cells.NullCell<leatherData>() } }
+
+fn leatherFields() leatherData {
+
+    leatherData {
+        made = true
+    }
+}
+
+fn freshLeather() Leather {
+
+    Leather { cell = cells.NewCell(leatherFields()) }
+}
+
+fn NewLeather() Leather {
+    const made = freshLeather()
+    made
+}
+
+fn LeatherTurnAllowance(turn f64, thickness f64) f64 {
+    return turn + thickness * 1.5
+}
+
+fn LeatherApplyTurn(pattern Pattern, piece Piece, turnFormula String) void {
+    piece.SetLeatherTurn(strings.Copy(turnFormula))
+    piece.SetBuiltIn(false)
+    const t = "(" + turnFormula + ") + " + shapes.PathDataFmt(piece.Thickness() * 1.5 / pattern.UnitMm(), 4) if piece.Thickness() > 0.0 else strings.Copy(turnFormula)
+    piece.SetSeamAllowance(strings.Copy(t))
+}
+
+fn LeatherInset(g PieceGeometry, margin f64) FixedGeometry {
+    const fg = NewFixedGeometry()
+    const edges = cells.Handles<shapes.OffsetEdge>()
+    for e in g.Edges().Items() {
+        edges.Add(shapes.NewOffsetEdge(e.Pts(), -margin))
+    }
+    fg.SetSeam(shapes.OffsetClosed(edges))
+    fg.SetCut(fg.Seam().Copy())
+    fg.SetGrainA(g.GrainA())
+    fg.SetGrainB(g.GrainB())
+    fg.SetHasGrain(g.HasGrain())
+    return fg
+}
+
+fn LeatherReinforcement(pattern Pattern, g PieceGeometry, margin f64, material String) Piece {
+    const p = NewPiece(pattern.NewId("d"), i18n.Fill1(i18n.Tr("%s Reinforcement"), g.Piece().Name()))
+    p.SetMaterial(strings.Copy(material))
+    p.SetQuantity(g.Piece().Quantity())
+    p.SetFixed(LeatherInset(g, margin))
+    p.SetBuiltIn(true)
+    pattern.Pieces().Add(p.Clone())
+    return p
+}
+
+fn LeatherLining(pattern Pattern, g PieceGeometry, ease f64) Piece {
+    const p = NewPiece(pattern.NewId("d"), i18n.Fill1(i18n.Tr("%s Lining"), g.Piece().Name()))
+    p.SetMaterial("lining")
+    p.SetQuantity(g.Piece().Quantity())
+    const fg = LeatherInset(g, ease)
+    const edges = cells.Handles<shapes.OffsetEdge>()
+    edges.Add(shapes.NewOffsetEdge(fg.Seam(), 10.0))
+    fg.SetCut(shapes.OffsetClosed(LeatherSplitEdges(fg.Seam(), 10.0)))
+    p.SetFixed(fg.Clone())
+    pattern.Pieces().Add(p.Clone())
+    return p
+}
+
+fn LeatherSplitEdges(ring cells.List<shapes.Point>, w f64) cells.List<shapes.OffsetEdge> {
+    const list = cells.Handles<shapes.OffsetEdge>()
+    for i in range(0, ring.Size(), 1) {
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(ring.At(i))
+        items.Add(ring.At((i + 1) % ring.Size()))
+        list.Add(shapes.NewOffsetEdge(items, w))
+    }
+    return list
+}
+
+fn LeatherSkiveLine(g PieceGeometry, width f64) cells.List<shapes.Point> {
+    if g.Cut().Size() < 3 return g.Cut().Copy()
+    return LeatherClose(shapes.OffsetClosed(LeatherSplitEdges(g.Cut(), -width)))
+}
+
+fn LeatherClose(ring cells.List<shapes.Point>) cells.List<shapes.Point> {
+    if ring.Size() == 0 return ring.Copy()
+    var r = ring.Copy()
+    r.Add(ring.At(0))
+    return r.Copy()
+}
+
+struct solidData {
+    made bool
+}
+
+struct Solid implements cells.Handle<Solid> {
+    cell cells.Cell<solidData>
+
+    fn Clone(self) Solid { Solid { cell = self.cell.Clone() } }
+
+    fn Same(self, other Solid) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSolid() Solid { Solid { cell = cells.NullCell<solidData>() } }
+
+fn solidFields() solidData {
+
+    solidData {
+        made = true
+    }
+}
+
+fn freshSolid() Solid {
+
+    Solid { cell = cells.NewCell(solidFields()) }
+}
+
+fn NewSolid() Solid {
+    const made = freshSolid()
+    made
+}
+
+fn SolidBoxBag(pattern Pattern, w f64, h f64, d f64, style String, sa f64) cells.List<Piece> {
+    const list = cells.Handles<Piece>()
+    if style == "boxed-corners" {
+        const cut = d / 2.0
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(shapes.NewPoint(0.0, 0.0))
+        items.Add(shapes.NewPoint(w + d, 0.0))
+        items.Add(shapes.NewPoint(w + d, h + cut))
+        items.Add(shapes.NewPoint(w + d - cut, h + cut))
+        items.Add(shapes.NewPoint(w + d - cut, h + cut + cut))
+        items.Add(shapes.NewPoint(cut, h + cut + cut))
+        items.Add(shapes.NewPoint(cut, h + cut))
+        items.Add(shapes.NewPoint(0.0, h + cut))
+        const body = SolidFixedPiece(pattern, i18n.Tr("Body"), items, sa)
+        body.SetQuantity(2)
+        list.Add(body.Clone())
+    } else {
+        if style == "two-piece" {
+            const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items.Add(shapes.NewPoint(0.0, 0.0))
+            items.Add(shapes.NewPoint(w, 0.0))
+            items.Add(shapes.NewPoint(w, 2.0 * h + d))
+            items.Add(shapes.NewPoint(0.0, 2.0 * h + d))
+            list.Add(SolidFixedPiece(pattern, i18n.Tr("Wrap Panel"), items, sa))
+            const items2 = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items2.Add(shapes.NewPoint(0.0, 0.0))
+            items2.Add(shapes.NewPoint(d, 0.0))
+            items2.Add(shapes.NewPoint(d, h))
+            items2.Add(shapes.NewPoint(0.0, h))
+            const side = SolidFixedPiece(pattern, i18n.Tr("Side Panel"), items2, sa)
+            side.SetQuantity(2)
+            list.Add(side.Clone())
+        } else {
+            const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items.Add(shapes.NewPoint(0.0, 0.0))
+            items.Add(shapes.NewPoint(w, 0.0))
+            items.Add(shapes.NewPoint(w, h))
+            items.Add(shapes.NewPoint(0.0, h))
+            const front = SolidFixedPiece(pattern, i18n.Tr("Front and Back"), items, sa)
+            front.SetQuantity(2)
+            list.Add(front.Clone())
+            const items2 = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items2.Add(shapes.NewPoint(0.0, 0.0))
+            items2.Add(shapes.NewPoint(d, 0.0))
+            items2.Add(shapes.NewPoint(d, 2.0 * h + w))
+            items2.Add(shapes.NewPoint(0.0, 2.0 * h + w))
+            list.Add(SolidFixedPiece(pattern, i18n.Tr("Gusset"), items2, sa))
+        }
+    }
+    return list
+}
+
+fn SolidCylinder(pattern Pattern, diameter f64, length f64, sa f64) cells.List<Piece> {
+    const list = cells.Handles<Piece>()
+    const circ = numeric.Pi() * diameter
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Add(shapes.NewPoint(0.0, 0.0))
+    items.Add(shapes.NewPoint(circ, 0.0))
+    items.Add(shapes.NewPoint(circ, length))
+    items.Add(shapes.NewPoint(0.0, length))
+    list.Add(SolidFixedPiece(pattern, i18n.Tr("Body"), items, sa))
+    var circle = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    for i in range(0, 96, 1) {
+        const a = 2.0 * numeric.Pi() * f64.From(i) / 96.0
+        circle.Add(shapes.NewPoint(diameter / 2.0 + diameter / 2.0 * numeric.Cos(a), diameter / 2.0 + diameter / 2.0 * numeric.Sin(a)))
+    }
+    const end = SolidFixedPiece(pattern, i18n.Tr("End Panel"), circle, sa)
+    end.SetQuantity(2)
+    list.Add(end.Clone())
+    return list
+}
+
+fn SolidTruncatedCone(pattern Pattern, topD f64, bottomD f64, height f64, sa f64) cells.List<Piece> {
+    const list = cells.Handles<Piece>()
+    const r1 = topD / 2.0
+    const r2 = bottomD / 2.0
+    const slant = numeric.Sqrt(height * height + (r1 - r2) * (r1 - r2))
+    var ring = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    if numeric.Abs(r1 - r2) < 1e-6 {
+        const circ = 2.0 * numeric.Pi() * r1
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(shapes.NewPoint(0.0, 0.0))
+        items.Add(shapes.NewPoint(circ, 0.0))
+        items.Add(shapes.NewPoint(circ, slant))
+        items.Add(shapes.NewPoint(0.0, slant))
+        ring = items.Clone()
+    } else {
+        const big = numeric.Max(r1, r2)
+        const small = numeric.Min(r1, r2)
+        const outer = slant * big / (big - small)
+        const inner = outer - slant
+        const theta = 2.0 * numeric.Pi() * big / outer
+        const steps = 96
+        for i in range(0, steps + 1, 1) {
+            const a = -numeric.Pi() / 2.0 - theta / 2.0 + theta * f64.From(i) / f64.From(steps)
+            ring.Add(shapes.NewPoint(outer * numeric.Cos(a), outer * numeric.Sin(a) + outer))
+        }
+        for i in range(steps, 0 - 1, -1) {
+            const a = -numeric.Pi() / 2.0 - theta / 2.0 + theta * f64.From(i) / f64.From(steps)
+            ring.Add(shapes.NewPoint(inner * numeric.Cos(a), inner * numeric.Sin(a) + outer))
+        }
+    }
+    list.Add(SolidFixedPiece(pattern, i18n.Tr("Body"), ring, sa))
+    var circle = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    const rb = r2
+    for i in range(0, 96, 1) {
+        const a = 2.0 * numeric.Pi() * f64.From(i) / 96.0
+        circle.Add(shapes.NewPoint(rb + rb * numeric.Cos(a), rb + rb * numeric.Sin(a)))
+    }
+    list.Add(SolidFixedPiece(pattern, i18n.Tr("Base"), circle, sa))
+    return list
+}
+
+fn SolidFixedPiece(pattern Pattern, name String, seam cells.List<shapes.Point>, sa f64) Piece {
+    const p = NewPiece(pattern.NewId("d"), name)
+    const fg = NewFixedGeometry()
+    fg.SetSeam(seam.Copy())
+    const edges = cells.Handles<shapes.OffsetEdge>()
+    for i in range(0, seam.Size(), 1) {
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(seam.At(i))
+        items.Add(seam.At((i + 1) % seam.Size()))
+        edges.Add(shapes.NewOffsetEdge(items, sa))
+    }
+    fg.SetCut(shapes.OffsetClosed(edges) if sa > 0.0 else seam.Copy())
+    var b = shapes.NewRectEmpty()
+    for q in seam.Items() {
+        b = b.Include(q.X, q.Y)
+    }
+    fg.SetGrainA(shapes.NewPoint(b.Cx(), b.Y + b.H * 0.2))
+    fg.SetGrainB(shapes.NewPoint(b.Cx(), b.Y + b.H * 0.8))
+    fg.SetHasGrain(true)
+    p.SetFixed(fg.Clone())
+    pattern.Pieces().Add(p.Clone())
+    return p
+}
+
+fn SolidAreaOf(ring cells.List<shapes.Point>) f64 {
+    return numeric.Abs(shapes.SignedArea(ring))
+}

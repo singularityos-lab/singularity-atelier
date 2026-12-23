@@ -1,0 +1,166 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.platform
+import sinty.values
+import sit
+import std.text as strings
+
+struct cloudFileFuncData {
+    run fn(platform.File) void
+}
+
+struct CloudFileFunc implements cells.Handle<CloudFileFunc> {
+    cell cells.Cell<cloudFileFuncData>
+
+    fn Clone(self) CloudFileFunc { CloudFileFunc { cell = self.cell.Clone() } }
+
+    fn Same(self, other CloudFileFunc) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, file platform.File) void { self.cell.With(fn(data cloudFileFuncData) void capture(file) { runCloudFileFunc(data.run, file) }) }
+}
+
+fn NoCloudFileFunc() CloudFileFunc { CloudFileFunc { cell = cells.NullCell<cloudFileFuncData>() } }
+
+fn NewCloudFileFunc($run fn(platform.File) void) CloudFileFunc { CloudFileFunc { cell = cells.NewCell<cloudFileFuncData>(cloudFileFuncData { run = run }) } }
+
+fn runCloudFileFunc(call fn(platform.File) void, file platform.File) void { call(file) }
+
+struct cloudActionsData {
+    made bool
+}
+
+struct CloudActions implements cells.Handle<CloudActions> {
+    cell cells.Cell<cloudActionsData>
+
+    fn Clone(self) CloudActions { CloudActions { cell = self.cell.Clone() } }
+
+    fn Same(self, other CloudActions) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoCloudActions() CloudActions { CloudActions { cell = cells.NullCell<cloudActionsData>() } }
+
+fn cloudActionsFields() cloudActionsData {
+
+    cloudActionsData {
+        made = true
+    }
+}
+
+fn freshCloudActions() CloudActions {
+
+    CloudActions { cell = cells.NewCell(cloudActionsFields()) }
+}
+
+fn NewCloudActions() CloudActions {
+    const made = freshCloudActions()
+    made
+}
+
+fn CloudActionsMimeTypes() cells.List<String> {
+    return cells.TextsOf(["application/x-atelier", "application/zip", "image/vnd.dxf", "application/x-seamly2d"])
+}
+
+fn CloudActionsOpen(window sit.Window, openFile CloudFileFunc) void {
+    const file = unported(\"16\", "function Singularity.Accounts.CloudFileDialog.open")
+    if !file.IsNone() {
+        openFile.Call(unported(\"17\", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?"))
+    }
+}
+
+fn CloudActionsSaveProject(window AtelierWindow) void {
+    if window.Project().IsNull() return
+    const name = (window.Project().Title() if window.Project().Title() != "" else i18n.Tr("Untitled")) + ".atelier"
+    const window2 = window.Clone()
+    const name2 = strings.Copy(name)
+    fibers.Start(fn() void capture($window2, $name2) {
+        CloudActionsSave(window2, name2)
+    })
+}
+
+fn CloudActionsSave(window AtelierWindow, name String) void {
+    var dir Option<String> = .None
+    var failure Option<values.Fault> = .None
+    while true {
+        dir = .Some(unported(\"29\", "function GLib.DirUtils.make_tmp"))
+        break
+    }
+    match failure {
+        Some(e): {
+            window.base().AddToast(sinty.NewToast(e.Message))
+            return
+        }
+        None: {}
+    }
+    const source = platform.FileForPath(values.JoinPath([cells.OrEmpty(dir), strings.Copy(name)]))
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const done = NativeFormatSaveTo(window.Project(), cells.OrEmpty(source.GetPath())) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        discard done
+        break
+    }
+    match failure2 {
+        Some(e): {
+            window.ShowError(i18n.Tr("Can't Save"), e.Message)
+        }
+        None: {}
+    }
+    var cloud Unported_Singularity_Accounts_CloudFile_ = .None
+    if source.QueryExists() {
+        cloud = unported(\"41\", "function Singularity.Accounts.CloudFileDialog.save")
+    }
+    discard values.RemoveFile(cells.OrEmpty(source.GetPath()))
+    discard values.RemoveFile(cells.OrEmpty(dir))
+    if cloud.IsNone() return
+    var failure3 Option<values.Fault> = .None
+    while true {
+        const done = window.WriteTo(cells.OrEmpty(unported(\"46\", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?").GetPath())) else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        discard done
+        break
+    }
+    window.base().AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Saved to %s"), CloudActionsAccountName(unported(\"49\", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?")))))
+}
+
+fn CloudActionsSyncBack(window sinty.AppWindow, file platform.File) void {
+    if unported(\"53\", "function Singularity.Accounts.CloudFile.for_local").IsNone() return
+    const file2 = file.Clone()
+    fibers.Start(fn() void capture(window, $file2) {
+        unported(\"54\", "function Singularity.Accounts.CloudFile.sync_back")
+        var failure Option<values.Fault> = .None
+        while true {
+            if  {
+                window.AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Saved to %s"), CloudActionsAccountName(file2))))
+            }
+            break
+        }
+        match failure {
+            Some(e): {
+                window.AddToast(sinty.NewToast(i18n.Fill2(i18n.Tr("Not saved to %s: %s"), CloudActionsAccountName(file2), e.Message)))
+            }
+            None: {}
+        }
+    })
+}
+
+fn CloudActionsAccountName(file platform.File) String {
+    const cloud = unported(\"64\", "function Singularity.Accounts.CloudFile.for_local")
+    const account = unported(\"65\", "function Singularity.Accounts.Manager.get_default").GetAccount(unported(\"65\", "member Singularity.Accounts.CloudFile.account_id of Singularity.Accounts.CloudFile?")) if !cloud.IsNone() else .None
+    return values.Must(account).DisplayName() if !account.IsNone() else i18n.Tr("Online Account")
+}

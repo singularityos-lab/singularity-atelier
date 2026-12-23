@@ -1,0 +1,3241 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.samples
+import sinty.scene
+import sinty.values
+import sit
+import std.text as strings
+
+struct bodyDimsData {
+    height f64
+    bust f64
+    waist f64
+    hip f64
+    neck f64
+    acrossBack f64
+    shoulder f64
+    arm f64
+    upperArm f64
+    wrist f64
+    inseam f64
+    thigh f64
+    knee f64
+    ankle f64
+    head f64
+    backWaist f64
+    waistHip f64
+    crotch f64
+    bustHeight f64
+}
+
+struct BodyDims implements cells.Handle<BodyDims> {
+    cell cells.Cell<bodyDimsData>
+
+    fn Clone(self) BodyDims { BodyDims { cell = self.cell.Clone() } }
+
+    fn Same(self, other BodyDims) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Height(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.height }) }
+
+    fn SetHeight(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.height = value }) }
+
+    fn Bust(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.bust }) }
+
+    fn SetBust(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.bust = value }) }
+
+    fn Waist(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.waist }) }
+
+    fn SetWaist(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.waist = value }) }
+
+    fn Hip(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.hip }) }
+
+    fn SetHip(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.hip = value }) }
+
+    fn Neck(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.neck }) }
+
+    fn SetNeck(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.neck = value }) }
+
+    fn AcrossBack(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.acrossBack }) }
+
+    fn SetAcrossBack(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.acrossBack = value }) }
+
+    fn Shoulder(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.shoulder }) }
+
+    fn SetShoulder(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.shoulder = value }) }
+
+    fn Arm(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.arm }) }
+
+    fn SetArm(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.arm = value }) }
+
+    fn UpperArm(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.upperArm }) }
+
+    fn SetUpperArm(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.upperArm = value }) }
+
+    fn Wrist(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.wrist }) }
+
+    fn SetWrist(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.wrist = value }) }
+
+    fn Inseam(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.inseam }) }
+
+    fn SetInseam(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.inseam = value }) }
+
+    fn Thigh(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.thigh }) }
+
+    fn SetThigh(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.thigh = value }) }
+
+    fn Knee(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.knee }) }
+
+    fn SetKnee(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.knee = value }) }
+
+    fn Ankle(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.ankle }) }
+
+    fn SetAnkle(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.ankle = value }) }
+
+    fn Head(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.head }) }
+
+    fn SetHead(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.head = value }) }
+
+    fn BackWaist(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.backWaist }) }
+
+    fn SetBackWaist(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.backWaist = value }) }
+
+    fn WaistHip(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.waistHip }) }
+
+    fn SetWaistHip(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.waistHip = value }) }
+
+    fn Crotch(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.crotch }) }
+
+    fn SetCrotch(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.crotch = value }) }
+
+    fn BustHeight(self) f64 { cells.Read(self.cell, fn(data bodyDimsData) f64 { data.bustHeight }) }
+
+    fn SetBustHeight(self, value f64) void { self.cell.Edit(fn(&data bodyDimsData) void capture(value) { data.bustHeight = value }) }
+
+    fn Field(self, name String) f64 {
+        if name == "height" return self.Height()
+        if name == "bust" return self.Bust()
+        if name == "waist" return self.Waist()
+        if name == "hip" return self.Hip()
+        if name == "neck" return self.Neck()
+        if name == "across_back" return self.AcrossBack()
+        if name == "arm" return self.Arm()
+        if name == "upper_arm" return self.UpperArm()
+        if name == "wrist" return self.Wrist()
+        if name == "inseam" return self.Inseam()
+        if name == "thigh" return self.Thigh()
+        if name == "knee" return self.Knee()
+        if name == "ankle" return self.Ankle()
+        if name == "back_waist" return self.BackWaist()
+        return 0.0
+    }
+
+    fn SetField(self, name String, v f64) void {
+        if name == "height" {
+            self.SetHeight(v)
+        }
+        if name == "bust" {
+            self.SetBust(v)
+        }
+        if name == "waist" {
+            self.SetWaist(v)
+        }
+        if name == "hip" {
+            self.SetHip(v)
+        }
+        if name == "neck" {
+            self.SetNeck(v)
+        }
+        if name == "across_back" {
+            self.SetAcrossBack(v)
+        }
+        if name == "arm" {
+            self.SetArm(v)
+        }
+        if name == "upper_arm" {
+            self.SetUpperArm(v)
+        }
+        if name == "wrist" {
+            self.SetWrist(v)
+        }
+        if name == "inseam" {
+            self.SetInseam(v)
+        }
+        if name == "thigh" {
+            self.SetThigh(v)
+        }
+        if name == "knee" {
+            self.SetKnee(v)
+        }
+        if name == "ankle" {
+            self.SetAnkle(v)
+        }
+        if name == "back_waist" {
+            self.SetBackWaist(v)
+        }
+    }
+
+    fn YNeck(self) f64 {
+        return self.Height() * 0.845
+    }
+
+    fn YShoulder(self) f64 {
+        return self.YNeck() - 45.0
+    }
+
+    fn YBust(self) f64 {
+        return numeric.Max(self.YWaist() + 60.0, self.YNeck() - self.BustHeight())
+    }
+
+    fn YWaist(self) f64 {
+        return self.YNeck() - self.BackWaist()
+    }
+
+    fn YHip(self) f64 {
+        return self.YWaist() - self.WaistHip()
+    }
+
+    fn YCrotch(self) f64 {
+        return numeric.Min(self.Inseam(), self.YHip() - 40.0)
+    }
+
+    fn YKnee(self) f64 {
+        return numeric.Min(self.Height() * 0.285, self.YCrotch() - 120.0)
+    }
+
+    fn YAnkle(self) f64 {
+        return self.Height() * 0.045
+    }
+}
+
+fn NoBodyDims() BodyDims { BodyDims { cell = cells.NullCell<bodyDimsData>() } }
+
+fn bodyDimsFields() bodyDimsData {
+
+    bodyDimsData {
+        height = 1680.0
+        bust = 880.0
+        waist = 700.0
+        hip = 960.0
+        neck = 350.0
+        acrossBack = 350.0
+        shoulder = 125.0
+        arm = 600.0
+        upperArm = 280.0
+        wrist = 160.0
+        inseam = 780.0
+        thigh = 560.0
+        knee = 370.0
+        ankle = 230.0
+        head = 560.0
+        backWaist = 410.0
+        waistHip = 200.0
+        crotch = 270.0
+        bustHeight = 260.0
+    }
+}
+
+fn freshBodyDims() BodyDims {
+
+    BodyDims { cell = cells.NewCell(bodyDimsFields()) }
+}
+
+fn NewBodyDims() BodyDims {
+    const made = freshBodyDims()
+    made
+}
+
+@threadlocal
+var bodyDimsFieldsKept cells.List<String> = cells.TextsOf(["height", "bust", "waist", "hip", "neck", "across_back", "arm", "upper_arm", "wrist", "inseam", "thigh", "knee", "ankle", "back_waist"])
+
+fn BodyDimsFields() cells.List<String> { bodyDimsFieldsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn BodyDimsFromTable(table MeasurementTable, size String) BodyDims {
+    const d = BodyDimsChild() if table.Gender() == "girl" || table.Gender() == "boy" else NewBodyDims()
+    if table.Gender() == "male" {
+        d.SetHeight(1800.0)
+        d.SetBust(1000.0)
+        d.SetWaist(880.0)
+        d.SetHip(1020.0)
+        d.SetNeck(400.0)
+        d.SetAcrossBack(400.0)
+        d.SetShoulder(150.0)
+        d.SetArm(640.0)
+        d.SetUpperArm(320.0)
+        d.SetWrist(180.0)
+        d.SetInseam(820.0)
+        d.SetThigh(580.0)
+        d.SetKnee(400.0)
+        d.SetAnkle(250.0)
+        d.SetHead(580.0)
+        d.SetBackWaist(460.0)
+        d.SetCrotch(270.0)
+        d.SetBustHeight(250.0)
+    }
+    d.SetHeight(BodyDimsGet(table, size, "height", d.Height()))
+    d.SetBust(BodyDimsGet(table, size, "bust_circ", d.Bust()))
+    d.SetWaist(BodyDimsGet(table, size, "waist_circ", d.Waist()))
+    d.SetHip(BodyDimsGet(table, size, "hip_circ", d.Hip()))
+    d.SetNeck(BodyDimsGet(table, size, "neck_circ", d.Neck()))
+    d.SetAcrossBack(BodyDimsGet(table, size, "across_back", d.AcrossBack()))
+    d.SetShoulder(BodyDimsGet(table, size, "shoulder_length", d.Shoulder()))
+    d.SetArm(BodyDimsGet(table, size, "arm_length", d.Arm()))
+    d.SetUpperArm(BodyDimsGet(table, size, "upper_arm_circ", d.UpperArm()))
+    d.SetWrist(BodyDimsGet(table, size, "wrist_circ", d.Wrist()))
+    d.SetInseam(BodyDimsGet(table, size, "inseam", d.Inseam()))
+    d.SetThigh(BodyDimsGet(table, size, "thigh_circ", d.Thigh()))
+    d.SetKnee(BodyDimsGet(table, size, "knee_circ", d.Knee()))
+    d.SetAnkle(BodyDimsGet(table, size, "ankle_circ", d.Ankle()))
+    d.SetHead(BodyDimsGet(table, size, "head_circ", d.Head()))
+    d.SetBackWaist(BodyDimsGet(table, size, "back_waist_length", d.BackWaist()))
+    d.SetWaistHip(BodyDimsGet(table, size, "waist_to_hip", d.WaistHip()))
+    d.SetCrotch(BodyDimsGet(table, size, "crotch_depth", d.Crotch()))
+    d.SetBustHeight(BodyDimsGet(table, size, "bust_height", d.BustHeight()))
+    return d
+}
+
+fn BodyDimsChild() BodyDims {
+    const d = NewBodyDims()
+    d.SetHeight(1280.0)
+    d.SetBust(640.0)
+    d.SetWaist(580.0)
+    d.SetHip(680.0)
+    d.SetNeck(280.0)
+    d.SetAcrossBack(270.0)
+    d.SetShoulder(95.0)
+    d.SetArm(440.0)
+    d.SetUpperArm(190.0)
+    d.SetWrist(130.0)
+    d.SetInseam(590.0)
+    d.SetThigh(380.0)
+    d.SetKnee(270.0)
+    d.SetAnkle(180.0)
+    d.SetHead(520.0)
+    d.SetBackWaist(300.0)
+    d.SetWaistHip(140.0)
+    d.SetCrotch(200.0)
+    d.SetBustHeight(180.0)
+    return d
+}
+
+fn BodyDimsFieldLabel(name String) String {
+    if name == "height" return i18n.Tr("Height")
+    if name == "bust" return i18n.Tr("Bust")
+    if name == "waist" return i18n.Tr("Waist")
+    if name == "hip" return i18n.Tr("Hips")
+    if name == "neck" return i18n.Tr("Neck")
+    if name == "across_back" return i18n.Tr("Across Back")
+    if name == "arm" return i18n.Tr("Arm Length")
+    if name == "upper_arm" return i18n.Tr("Upper Arm")
+    if name == "wrist" return i18n.Tr("Wrist")
+    if name == "inseam" return i18n.Tr("Inseam")
+    if name == "thigh" return i18n.Tr("Thigh")
+    if name == "knee" return i18n.Tr("Knee")
+    if name == "ankle" return i18n.Tr("Ankle")
+    return i18n.Tr("Back Length")
+}
+
+fn BodyDimsGet(t MeasurementTable, size String, name String, fallback f64) f64 {
+    var v = 0.0
+    if t.Lookup(name, .Some(strings.Copy(size)), &v) && v > 0.0 return v
+    return fallback
+}
+
+struct bodyDataData {
+    nv i32
+    nrender i32
+    triangles cells.List<u32>
+    boneNames cells.List<String>
+    boneParent cells.List<i32>
+    boneHead cells.List<i32>
+    boneTail cells.List<i32>
+    jointStart cells.List<i32>
+    jointVerts cells.List<i32>
+    skinBone values.Octets
+    skinWeight values.Octets
+    part values.Octets
+    denseAt cells.Map<String, i32>
+    dense samples.Singles
+    sparseAt cells.Map<String, i32>
+    sparseCount cells.List<i32>
+    sparseIndex cells.List<u16>
+    sparseDelta samples.Singles
+    sparseOffset cells.List<i32>
+    proxyNames cells.List<String>
+    proxyFirst cells.List<i32>
+    proxyCount cells.List<i32>
+    proxyTriFirst cells.List<i32>
+    proxyTriCount cells.List<i32>
+    proxyRef cells.List<i32>
+    proxyDen samples.Singles
+    proxyVert cells.List<i32>
+    proxyWeight samples.Singles
+    proxyTris cells.List<u32>
+    proxyHideFirst cells.List<i32>
+    proxyHideCount cells.List<i32>
+    proxyHide cells.List<i32>
+    brow samples.Singles
+    lips samples.Singles
+}
+
+struct BodyData implements cells.Handle<BodyData> {
+    cell cells.Cell<bodyDataData>
+
+    fn Clone(self) BodyData { BodyData { cell = self.cell.Clone() } }
+
+    fn Same(self, other BodyData) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Nv(self) i32 { cells.Read(self.cell, fn(data bodyDataData) i32 { data.nv }) }
+
+    fn SetNv(self, value i32) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.nv = value }) }
+
+    fn Nrender(self) i32 { cells.Read(self.cell, fn(data bodyDataData) i32 { data.nrender }) }
+
+    fn SetNrender(self, value i32) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.nrender = value }) }
+
+    fn Triangles(self) cells.List<u32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<u32> { data.triangles.Clone() }) }
+
+    fn SetTriangles(self, value cells.List<u32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.triangles = value.Clone() }) }
+
+    fn BoneNames(self) cells.List<String> { cells.Read(self.cell, fn(data bodyDataData) cells.List<String> { data.boneNames.Clone() }) }
+
+    fn SetBoneNames(self, value cells.List<String>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.boneNames = value.Clone() }) }
+
+    fn BoneParent(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.boneParent.Clone() }) }
+
+    fn SetBoneParent(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.boneParent = value.Clone() }) }
+
+    fn BoneHead(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.boneHead.Clone() }) }
+
+    fn SetBoneHead(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.boneHead = value.Clone() }) }
+
+    fn BoneTail(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.boneTail.Clone() }) }
+
+    fn SetBoneTail(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.boneTail = value.Clone() }) }
+
+    fn JointStart(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.jointStart.Clone() }) }
+
+    fn SetJointStart(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.jointStart = value.Clone() }) }
+
+    fn JointVerts(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.jointVerts.Clone() }) }
+
+    fn SetJointVerts(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.jointVerts = value.Clone() }) }
+
+    fn SkinBone(self) values.Octets { cells.Read(self.cell, fn(data bodyDataData) values.Octets { data.skinBone.Clone() }) }
+
+    fn SetSkinBone(self, value values.Octets) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.skinBone = value.Clone() }) }
+
+    fn SkinWeight(self) values.Octets { cells.Read(self.cell, fn(data bodyDataData) values.Octets { data.skinWeight.Clone() }) }
+
+    fn SetSkinWeight(self, value values.Octets) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.skinWeight = value.Clone() }) }
+
+    fn Part(self) values.Octets { cells.Read(self.cell, fn(data bodyDataData) values.Octets { data.part.Clone() }) }
+
+    fn SetPart(self, value values.Octets) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.part = value.Clone() }) }
+
+    fn DenseAt(self) cells.Map<String, i32> { cells.Read(self.cell, fn(data bodyDataData) cells.Map<String, i32> { data.denseAt.Clone() }) }
+
+    fn SetDenseAt(self, value cells.Map<String, i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.denseAt = value.Clone() }) }
+
+    fn Dense(self) samples.Singles { cells.Read(self.cell, fn(data bodyDataData) samples.Singles { data.dense.Clone() }) }
+
+    fn SetDense(self, value samples.Singles) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.dense = value.Clone() }) }
+
+    fn SparseAt(self) cells.Map<String, i32> { cells.Read(self.cell, fn(data bodyDataData) cells.Map<String, i32> { data.sparseAt.Clone() }) }
+
+    fn SetSparseAt(self, value cells.Map<String, i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.sparseAt = value.Clone() }) }
+
+    fn SparseCount(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.sparseCount.Clone() }) }
+
+    fn SetSparseCount(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.sparseCount = value.Clone() }) }
+
+    fn SparseIndex(self) cells.List<u16> { cells.Read(self.cell, fn(data bodyDataData) cells.List<u16> { data.sparseIndex.Clone() }) }
+
+    fn SetSparseIndex(self, value cells.List<u16>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.sparseIndex = value.Clone() }) }
+
+    fn SparseDelta(self) samples.Singles { cells.Read(self.cell, fn(data bodyDataData) samples.Singles { data.sparseDelta.Clone() }) }
+
+    fn SetSparseDelta(self, value samples.Singles) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.sparseDelta = value.Clone() }) }
+
+    fn SparseOffset(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.sparseOffset.Clone() }) }
+
+    fn SetSparseOffset(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.sparseOffset = value.Clone() }) }
+
+    fn ProxyNames(self) cells.List<String> { cells.Read(self.cell, fn(data bodyDataData) cells.List<String> { data.proxyNames.Clone() }) }
+
+    fn SetProxyNames(self, value cells.List<String>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyNames = value.Clone() }) }
+
+    fn ProxyFirst(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.proxyFirst.Clone() }) }
+
+    fn SetProxyFirst(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyFirst = value.Clone() }) }
+
+    fn ProxyCount(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.proxyCount.Clone() }) }
+
+    fn SetProxyCount(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyCount = value.Clone() }) }
+
+    fn ProxyTriFirst(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.proxyTriFirst.Clone() }) }
+
+    fn SetProxyTriFirst(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyTriFirst = value.Clone() }) }
+
+    fn ProxyTriCount(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.proxyTriCount.Clone() }) }
+
+    fn SetProxyTriCount(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyTriCount = value.Clone() }) }
+
+    fn ProxyRef(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.proxyRef.Clone() }) }
+
+    fn SetProxyRef(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyRef = value.Clone() }) }
+
+    fn ProxyDen(self) samples.Singles { cells.Read(self.cell, fn(data bodyDataData) samples.Singles { data.proxyDen.Clone() }) }
+
+    fn SetProxyDen(self, value samples.Singles) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyDen = value.Clone() }) }
+
+    fn ProxyVert(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.proxyVert.Clone() }) }
+
+    fn SetProxyVert(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyVert = value.Clone() }) }
+
+    fn ProxyWeight(self) samples.Singles { cells.Read(self.cell, fn(data bodyDataData) samples.Singles { data.proxyWeight.Clone() }) }
+
+    fn SetProxyWeight(self, value samples.Singles) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyWeight = value.Clone() }) }
+
+    fn ProxyTris(self) cells.List<u32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<u32> { data.proxyTris.Clone() }) }
+
+    fn SetProxyTris(self, value cells.List<u32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyTris = value.Clone() }) }
+
+    fn ProxyHideFirst(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.proxyHideFirst.Clone() }) }
+
+    fn SetProxyHideFirst(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyHideFirst = value.Clone() }) }
+
+    fn ProxyHideCount(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.proxyHideCount.Clone() }) }
+
+    fn SetProxyHideCount(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyHideCount = value.Clone() }) }
+
+    fn ProxyHide(self) cells.List<i32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<i32> { data.proxyHide.Clone() }) }
+
+    fn SetProxyHide(self, value cells.List<i32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.proxyHide = value.Clone() }) }
+
+    fn Brow(self) samples.Singles { cells.Read(self.cell, fn(data bodyDataData) samples.Singles { data.brow.Clone() }) }
+
+    fn SetBrow(self, value samples.Singles) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.brow = value.Clone() }) }
+
+    fn Lips(self) samples.Singles { cells.Read(self.cell, fn(data bodyDataData) samples.Singles { data.lips.Clone() }) }
+
+    fn SetLips(self, value samples.Singles) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.lips = value.Clone() }) }
+
+    fn Parse(self, d values.Octets) void {
+        var o = 4
+        if d.Size() < 40 || i32.From(d.At(0)) != 65 || i32.From(d.At(1)) != 84 || i32.From(d.At(2)) != 65 || i32.From(d.At(3)) != 86 return
+        const version = values.IntOfU32(BodyDataU32(d, &o))
+        self.SetNv(values.IntOfU32(BodyDataU32(d, &o)))
+        self.SetNrender(values.IntOfU32(BodyDataU32(d, &o)))
+        const nq = values.IntOfU32(BodyDataU32(d, &o))
+        const nb = values.IntOfU32(BodyDataU32(d, &o))
+        const nj = values.IntOfU32(BodyDataU32(d, &o))
+        const nd = values.IntOfU32(BodyDataU32(d, &o))
+        const ns = values.IntOfU32(BodyDataU32(d, &o))
+        const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        items.Resize(nq * 6, 0)
+        self.SetTriangles(items.Clone())
+        for q in range(0, nq, 1) {
+            const a = values.UintOfI32(BodyDataU16(d, &o))
+            const b = values.UintOfI32(BodyDataU16(d, &o))
+            const c = values.UintOfI32(BodyDataU16(d, &o))
+            const e = values.UintOfI32(BodyDataU16(d, &o))
+            self.Triangles().Set(q * 6, a)
+            self.Triangles().Set(q * 6 + 1, b)
+            self.Triangles().Set(q * 6 + 2, c)
+            self.Triangles().Set(q * 6 + 3, a)
+            self.Triangles().Set(q * 6 + 4, c)
+            self.Triangles().Set(q * 6 + 5, e)
+        }
+        self.SetBoneNames(values.TextsFilled(nb, ""))
+        self.SetBoneParent(values.IntsFilled(nb, 0))
+        self.SetBoneHead(values.IntsFilled(nb, 0))
+        self.SetBoneTail(values.IntsFilled(nb, 0))
+        for i in range(0, nb, 1) {
+            self.BoneNames().Set(i, BodyDataStr(d, &o))
+            self.BoneParent().Set(i, BodyDataI16(d, &o))
+            self.BoneHead().Set(i, BodyDataU16(d, &o))
+            self.BoneTail().Set(i, BodyDataU16(d, &o))
+        }
+        self.SetJointStart(values.IntsFilled(nj + 1, 0))
+        const jv = cells.Ints()
+        for i in range(0, nj, 1) {
+            self.JointStart().Set(i, jv.Size())
+            const before = o
+            o += 1
+            const n = i32.From(d.At(before))
+            for k in range(0, n, 1) {
+                jv.Add(BodyDataU16(d, &o))
+            }
+        }
+        self.JointStart().Set(nj, jv.Size())
+        self.SetJointVerts(values.IntsFilled(jv.Size(), 0))
+        for i in range(0, jv.Size(), 1) {
+            self.JointVerts().Set(i, jv.At(i))
+        }
+        self.SetSkinBone(d.Slice(o, o + self.Nv() * 4))
+        o += self.Nv() * 4
+        self.SetSkinWeight(d.Slice(o, o + self.Nv() * 4))
+        o += self.Nv() * 4
+        self.SetDense(samples.NewSingles(nd * self.Nv() * 3))
+        for i in range(0, nd, 1) {
+            const name = BodyDataStr(d, &o)
+            const before = o
+            o += 1
+            const absolute = i32.From(d.At(before)) == 1
+            const scale = BodyDataF32(d, &o)
+            const at = i * self.Nv() * 3
+            if absolute {
+                unported(\"308\", "function GLib.Memory.copy")
+                o += self.Nv() * 12
+            } else {
+                var k = 0
+                while k < self.Nv() * 3 {
+                    self.Dense().Set(at + k, values.Single(f64.From(BodyDataI16(d, &o)) * scale))
+                    k += 1
+                }
+            }
+            self.DenseAt().Set(strings.Copy(name), at)
+        }
+        self.SetSparseCount(values.IntsFilled(ns, 0))
+        self.SetSparseOffset(values.IntsFilled(ns, 0))
+        const idx = cells.Ints()
+        const del = cells.Reals()
+        for i in range(0, ns, 1) {
+            const name = BodyDataStr(d, &o)
+            const n = values.IntOfU32(BodyDataU32(d, &o))
+            const scale = BodyDataF32(d, &o)
+            self.SparseAt().Set(strings.Copy(name), i)
+            self.SparseCount().Set(i, n)
+            self.SparseOffset().Set(i, idx.Size())
+            for k in range(0, n, 1) {
+                idx.Add(BodyDataU16(d, &o))
+            }
+            for k in range(0, n * 3, 1) {
+                del.Add(values.Single(f64.From(BodyDataI16(d, &o)) * scale))
+            }
+        }
+        const items2 = cells.NewList<u16>(fn(value u16) u16 { value }, fn(left u16, right u16) bool { left == right })
+        items2.Resize(idx.Size(), 0)
+        self.SetSparseIndex(items2.Clone())
+        for i in range(0, idx.Size(), 1) {
+            self.SparseIndex().Set(i, values.UshortOfI32(idx.At(i)))
+        }
+        self.SetSparseDelta(samples.NewSingles(del.Size()))
+        for i in range(0, del.Size(), 1) {
+            self.SparseDelta().Set(i, del.At(i))
+        }
+        self.SetBrow(samples.NewSingles(self.Nv()))
+        var i = 0
+        while i < self.Nv() {
+            self.Brow().Set(i, -0.5)
+            i += 1
+        }
+        self.SetLips(samples.NewSingles(self.Nv()))
+        var i2 = 0
+        while i2 < self.Nv() {
+            self.Lips().Set(i2, -0.2199999988079071)
+            i2 += 1
+        }
+        if version >= 2 {
+            const np = values.IntOfU32(BodyDataU32(d, &o))
+            var lNames = cells.Texts()
+            var lFirst = cells.Ints()
+            var lCount = cells.Ints()
+            var lTriFirst = cells.Ints()
+            var lTriCount = cells.Ints()
+            var lRef = cells.Ints()
+            var lDen = samples.NewSingles(0)
+            var lHideFirst = cells.Ints()
+            var lHideCount = cells.Ints()
+            const hidden = cells.Ints()
+            const verts = cells.Ints()
+            const weights = cells.Reals()
+            const tris = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+            for i3 in range(0, np, 1) {
+                lNames.Add(BodyDataStr(d, &o))
+                const count = values.IntOfU32(BodyDataU32(d, &o))
+                const nt = values.IntOfU32(BodyDataU32(d, &o))
+                lFirst.Add(verts.Size() / 3)
+                lCount.Add(count)
+                lTriFirst.Add(tris.Size())
+                lTriCount.Add(nt * 3)
+                for a in range(0, 3, 1) {
+                    lRef.Add(BodyDataU16(d, &o))
+                    lRef.Add(BodyDataU16(d, &o))
+                    lDen.Add(BodyDataF32(d, &o))
+                }
+                for k in range(0, count, 1) {
+                    for q in range(0, 3, 1) {
+                        verts.Add(BodyDataU16(d, &o))
+                    }
+                    for q in range(0, 6, 1) {
+                        weights.Add(BodyDataF32(d, &o))
+                    }
+                }
+                for k in range(0, nt * 3, 1) {
+                    tris.Add(values.UintOfI32(BodyDataU16(d, &o)))
+                }
+                lHideFirst.Add(hidden.Size())
+                const gone = values.IntOfU32(BodyDataU32(d, &o)) if version >= 3 else 0
+                lHideCount.Add(gone)
+                for k in range(0, gone, 1) {
+                    hidden.Add(BodyDataU16(d, &o))
+                }
+            }
+            self.SetProxyHideFirst(lHideFirst.Copy())
+            self.SetProxyHideCount(lHideCount.Copy())
+            self.SetProxyHide(values.IntsFilled(hidden.Size(), 0))
+            for i3 in range(0, hidden.Size(), 1) {
+                self.ProxyHide().Set(i3, hidden.At(i3))
+            }
+            self.SetProxyNames(lNames.Copy())
+            self.SetProxyFirst(lFirst.Copy())
+            self.SetProxyCount(lCount.Copy())
+            self.SetProxyTriFirst(lTriFirst.Copy())
+            self.SetProxyTriCount(lTriCount.Copy())
+            self.SetProxyRef(lRef.Copy())
+            self.SetProxyDen(lDen.Copy())
+            self.SetProxyVert(values.IntsFilled(verts.Size(), 0))
+            for i3 in range(0, verts.Size(), 1) {
+                self.ProxyVert().Set(i3, verts.At(i3))
+            }
+            self.SetProxyWeight(samples.NewSingles(weights.Size()))
+            for i3 in range(0, weights.Size(), 1) {
+                self.ProxyWeight().Set(i3, weights.At(i3))
+            }
+            const items3 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+            items3.Resize(tris.Size(), 0)
+            self.SetProxyTris(items3.Clone())
+            for i3 in range(0, tris.Size(), 1) {
+                self.ProxyTris().Set(i3, tris.At(i3))
+            }
+            const nm = values.IntOfU32(BodyDataU32(d, &o))
+            for i3 in range(0, nm, 1) {
+                const at = BodyDataU16(d, &o)
+                if version >= 6 {
+                    const before = o
+                    o += 1
+                    self.Brow().Set(at, values.Single(values.Single(f64.From(d.At(before)) / 255.0) - 0.5))
+                } else {
+                    self.Brow().Set(at, 0.5)
+                }
+            }
+            if version >= 5 {
+                const nl = values.IntOfU32(BodyDataU32(d, &o))
+                for i3 in range(0, nl, 1) {
+                    const at = BodyDataU16(d, &o)
+                    const before = o
+                    o += 1
+                    self.Lips().Set(at, values.Single(values.Single(f64.From(d.At(before)) / 255.0) - 0.2199999988079071))
+                }
+            }
+        }
+        self.Classify()
+        self.Orient()
+    }
+
+    fn Orient(self) void {
+        if !self.DenseAt().Has("female") return
+        const at = values.ValueOr<i32>(self.DenseAt().Get("female"), 0)
+        var volume = 0.0
+        var t = 0
+        while t + 2 < self.Triangles().Size() {
+            const a = at + values.IntOfU32(self.Triangles().At(t)) * 3
+            const b = at + values.IntOfU32(self.Triangles().At(t + 1)) * 3
+            const c = at + values.IntOfU32(self.Triangles().At(t + 2)) * 3
+            volume += values.Single(values.Single(values.Single(self.Dense().At(a) * values.Single(values.Single(self.Dense().At(b + 1) * self.Dense().At(c + 2)) - values.Single(self.Dense().At(b + 2) * self.Dense().At(c + 1)))) - values.Single(self.Dense().At(a + 1) * values.Single(values.Single(self.Dense().At(b) * self.Dense().At(c + 2)) - values.Single(self.Dense().At(b + 2) * self.Dense().At(c))))) + values.Single(self.Dense().At(a + 2) * values.Single(values.Single(self.Dense().At(b) * self.Dense().At(c + 1)) - values.Single(self.Dense().At(b + 1) * self.Dense().At(c)))))
+            t += 3
+        }
+        if volume >= 0.0 return
+        var t2 = 0
+        while t2 + 2 < self.Triangles().Size() {
+            const k = self.Triangles().At(t2 + 1)
+            self.Triangles().Set(t2 + 1, self.Triangles().At(t2 + 2))
+            self.Triangles().Set(t2 + 2, k)
+            t2 += 3
+        }
+    }
+
+    fn Classify(self) void {
+        const nb = self.BoneNames().Size()
+        const bonePart = values.NewOctets(nb)
+        for i in range(0, nb, 1) {
+            const n = self.BoneNames().At(i)
+            var p = bonePart.At(self.BoneParent().At(i)) if self.BoneParent().At(i) >= 0 else BodyDataPartTorso()
+            if strings.StartsWith(n, "upperarm01") {
+                p = BodyDataPartArm()
+            } else {
+                if n == "upperleg01.L" {
+                    p = BodyDataPartLegL()
+                } else {
+                    if n == "upperleg01.R" {
+                        p = BodyDataPartLegR()
+                    } else {
+                        if n == "neck02" {
+                            p = BodyDataPartHead()
+                        }
+                    }
+                }
+            }
+            bonePart.Set(i, p)
+        }
+        self.SetPart(values.NewOctets(self.Nv()))
+        var v = 0
+        while v < self.Nv() {
+            self.Part().Set(v, bonePart.At(i32.From(self.SkinBone().At(v * 4))))
+            v += 1
+        }
+    }
+
+    fn Valid(self) bool {
+        return self.Nv() > 0
+    }
+
+    fn Bone(self, name String) i32 {
+        for i in range(0, self.BoneNames().Size(), 1) {
+            if self.BoneNames().At(i) == name return i
+        }
+        return -1
+    }
+
+    fn AddDense(self, pos samples.Singles, name String, w f64) void {
+        if w == 0.0 || !self.DenseAt().Has(name) return
+        const at = values.ValueOr<i32>(self.DenseAt().Get(name), 0)
+        const k = values.Single(w)
+        var i = 0
+        while i < self.Nv() * 3 {
+            pos.Set(i, values.Single(pos.At(i) + values.Single(self.Dense().At(at + i) * k)))
+            i += 1
+        }
+    }
+
+    fn AddSparse(self, pos samples.Singles, name String, w f64) void {
+        if w == 0.0 || !self.SparseAt().Has(name) return
+        const t = values.ValueOr<i32>(self.SparseAt().Get(name), 0)
+        const off = self.SparseOffset().At(t)
+        const k = values.Single(w)
+        var i = 0
+        while i < self.SparseCount().At(t) {
+            const v = i32.From(self.SparseIndex().At(off + i)) * 3
+            const s = (off + i) * 3
+            pos.Set(v, values.Single(pos.At(v) + values.Single(self.SparseDelta().At(s) * k)))
+            pos.Set(v + 1, values.Single(pos.At(v + 1) + values.Single(self.SparseDelta().At(s + 1) * k)))
+            pos.Set(v + 2, values.Single(pos.At(v + 2) + values.Single(self.SparseDelta().At(s + 2) * k)))
+            i += 1
+        }
+    }
+}
+
+fn NoBodyData() BodyData { BodyData { cell = cells.NullCell<bodyDataData>() } }
+
+fn bodyDataFields() bodyDataData {
+
+    bodyDataData {
+        nv = 0
+        nrender = 0
+        triangles = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        boneNames = cells.Texts()
+        boneParent = cells.Ints()
+        boneHead = cells.Ints()
+        boneTail = cells.Ints()
+        jointStart = cells.Ints()
+        jointVerts = cells.Ints()
+        skinBone = values.NewOctets(0)
+        skinWeight = values.NewOctets(0)
+        part = values.NewOctets(0)
+        denseAt = cells.TextMap<i32>(fn(value i32) i32 { value })
+        dense = samples.NewSingles(0)
+        sparseAt = cells.TextMap<i32>(fn(value i32) i32 { value })
+        sparseCount = cells.Ints()
+        sparseIndex = cells.NewList<u16>(fn(value u16) u16 { value }, fn(left u16, right u16) bool { left == right })
+        sparseDelta = samples.NewSingles(0)
+        sparseOffset = cells.Ints()
+        proxyNames = cells.Texts()
+        proxyFirst = cells.Ints()
+        proxyCount = cells.Ints()
+        proxyTriFirst = cells.Ints()
+        proxyTriCount = cells.Ints()
+        proxyRef = cells.Ints()
+        proxyDen = samples.NewSingles(0)
+        proxyVert = cells.Ints()
+        proxyWeight = samples.NewSingles(0)
+        proxyTris = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        proxyHideFirst = cells.Ints()
+        proxyHideCount = cells.Ints()
+        proxyHide = cells.Ints()
+        brow = samples.NewSingles(0)
+        lips = samples.NewSingles(0)
+    }
+}
+
+fn freshBodyData() BodyData {
+
+    BodyData { cell = cells.NewCell(bodyDataFields()) }
+}
+
+fn NewBodyData() BodyData {
+    const made = freshBodyData()
+    made
+}
+
+fn BodyDataPartTorso() u8 { 0 }
+
+fn BodyDataPartArm() u8 { 1 }
+
+fn BodyDataPartLegL() u8 { 2 }
+
+fn BodyDataPartLegR() u8 { 3 }
+
+fn BodyDataPartHead() u8 { 4 }
+
+@threadlocal
+var bodyDataInstanceKept BodyData = NoBodyData()
+
+fn BodyDataInstance() BodyData { bodyDataInstanceKept.With(fn(value BodyData) BodyData { value.Clone() }) }
+
+fn SetBodyDataInstance(fresh BodyData) void {
+    bodyDataInstanceKept.Edit(fn(&value BodyData) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn BodyDataGetDefault() BodyData {
+    if BodyDataInstance().IsNull() {
+        SetBodyDataInstance(NewBodyData())
+        var failure Option<values.Fault> = .None
+        while true {
+            const bytes = unported(\"207\", "function GLib.resources_lookup_data")
+            BodyDataInstance().Parse(bytes)
+            break
+        }
+        match failure {
+            Some(e): {
+                values.Warn("avatar data: " + e.Message)
+            }
+            None: {}
+        }
+    }
+    return BodyDataInstance()
+}
+
+fn BodyDataFromFile(path String) Result<BodyData, values.Fault> {
+    var raw = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    raw = got.Clone()
+    SetBodyDataInstance(NewBodyData())
+    BodyDataInstance().Parse(raw)
+    return .Ok(BodyDataInstance())
+}
+
+fn BodyDataU32(d values.Octets, &o i32) u32 {
+    const v = values.UintOfI32((i32.From(d.At(o)) | (i32.From(d.At(o + 1)) << 8)) | (i32.From(d.At(o + 2)) << 16)) | (u32.From(d.At(o + 3)) << 24)
+    o += 4
+    return v
+}
+
+fn BodyDataU16(d values.Octets, &o i32) i32 {
+    const v = i32.From(d.At(o)) | (i32.From(d.At(o + 1)) << 8)
+    o += 2
+    return v
+}
+
+fn BodyDataI16(d values.Octets, &o i32) i32 {
+    const v = BodyDataU16(d, &o)
+    return v - 65536 if v >= 32768 else v
+}
+
+fn BodyDataF32(d values.Octets, &o i32) f64 {
+    var v = 0.0
+    unported(\"243\", "function GLib.Memory.copy")
+    o += 4
+    return v
+}
+
+fn BodyDataStr(d values.Octets, &o i32) String {
+    const before = o
+    o += 1
+    const n = i32.From(d.At(before))
+    const sb = cells.NewWriter()
+    for i in range(0, n, 1) {
+        sb.Append(values.ByteText(d.At(o + i)))
+    }
+    o += n
+    return sb.Text()
+}
+
+struct bodyShapeData {
+    gender String
+    weight f64
+    muscle f64
+    stature f64
+    cup f64
+    scale f64
+    measure cells.Map<String, f64>
+}
+
+struct BodyShape implements cells.Handle<BodyShape> {
+    cell cells.Cell<bodyShapeData>
+
+    fn Clone(self) BodyShape { BodyShape { cell = self.cell.Clone() } }
+
+    fn Same(self, other BodyShape) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Gender(self) String { cells.Read(self.cell, fn(data bodyShapeData) String { strings.Copy(data.gender) }) }
+
+    fn SetGender(self, value String) void { self.cell.Edit(fn(&data bodyShapeData) void capture(value) { data.gender = strings.Copy(value) }) }
+
+    fn Weight(self) f64 { cells.Read(self.cell, fn(data bodyShapeData) f64 { data.weight }) }
+
+    fn SetWeight(self, value f64) void { self.cell.Edit(fn(&data bodyShapeData) void capture(value) { data.weight = value }) }
+
+    fn Muscle(self) f64 { cells.Read(self.cell, fn(data bodyShapeData) f64 { data.muscle }) }
+
+    fn SetMuscle(self, value f64) void { self.cell.Edit(fn(&data bodyShapeData) void capture(value) { data.muscle = value }) }
+
+    fn Stature(self) f64 { cells.Read(self.cell, fn(data bodyShapeData) f64 { data.stature }) }
+
+    fn SetStature(self, value f64) void { self.cell.Edit(fn(&data bodyShapeData) void capture(value) { data.stature = value }) }
+
+    fn Cup(self) f64 { cells.Read(self.cell, fn(data bodyShapeData) f64 { data.cup }) }
+
+    fn SetCup(self, value f64) void { self.cell.Edit(fn(&data bodyShapeData) void capture(value) { data.cup = value }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data bodyShapeData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data bodyShapeData) void capture(value) { data.scale = value }) }
+
+    fn Measure(self) cells.Map<String, f64> { cells.Read(self.cell, fn(data bodyShapeData) cells.Map<String, f64> { data.measure.Clone() }) }
+
+    fn SetMeasure(self, value cells.Map<String, f64>) void { self.cell.Edit(fn(&data bodyShapeData) void capture(value) { data.measure = value.Clone() }) }
+
+    fn GetMeasure(self, name String) f64 {
+        return values.ValueOr<f64>(self.Measure().Get(name), values.Gap()) if self.Measure().Has(name) else 0.0
+    }
+
+    fn Copy(self) BodyShape {
+        const s = NewBodyShape()
+        s.SetGender(self.Gender())
+        s.SetWeight(self.Weight())
+        s.SetMuscle(self.Muscle())
+        s.SetStature(self.Stature())
+        s.SetCup(self.Cup())
+        s.SetScale(self.Scale())
+        unported(\"502\", "call GLib.HashTable.foreach on GLib.HashTable<string,double?>")
+        return s
+    }
+
+    fn Key(self) String {
+        const sb = cells.NewWriter()
+        sb.Append(self.Gender() + " " + values.Fixed(self.Weight(), 4) + " " + values.Fixed(self.Muscle(), 4) + " " + values.Fixed(self.Stature(), 4) + " " + values.Fixed(self.Cup(), 4) + " " + values.Fixed(self.Scale(), 5))
+        for m in BodyShapeMeasures().Items() {
+            sb.Append(" " + values.Fixed(self.GetMeasure(m), 4))
+        }
+        return sb.Text()
+    }
+}
+
+fn NoBodyShape() BodyShape { BodyShape { cell = cells.NullCell<bodyShapeData>() } }
+
+fn bodyShapeFields() bodyShapeData {
+
+    bodyShapeData {
+        gender = "female"
+        weight = 0.0
+        muscle = 0.0
+        stature = 0.0
+        cup = 0.0
+        scale = 1.0
+        measure = cells.TextMap<f64>(fn(value f64) f64 { value })
+    }
+}
+
+fn freshBodyShape() BodyShape {
+
+    BodyShape { cell = cells.NewCell(bodyShapeFields()) }
+}
+
+fn NewBodyShape() BodyShape {
+    const made = freshBodyShape()
+    made
+}
+
+@threadlocal
+var bodyShapeMeasuresKept cells.List<String> = cells.TextsOf(["bust-circ", "underbust-circ", "waist-circ", "hips-circ", "neck-circ", "upperarm-circ", "wrist-circ", "thigh-circ", "knee-circ", "calf-circ", "ankle-circ", "shoulder-dist", "napetowaist-dist", "waisttohip-dist", "upperarm-length", "lowerarm-length", "upperleg-height", "lowerleg-height", "neck-height", "frontchest-dist"])
+
+fn BodyShapeMeasures() cells.List<String> { bodyShapeMeasuresKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+struct bodyPoseData {
+    id String
+    arm f64
+    armForward f64
+    elbow f64
+    leg f64
+}
+
+struct BodyPose implements cells.Handle<BodyPose> {
+    cell cells.Cell<bodyPoseData>
+
+    fn Clone(self) BodyPose { BodyPose { cell = self.cell.Clone() } }
+
+    fn Same(self, other BodyPose) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data bodyPoseData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data bodyPoseData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Arm(self) f64 { cells.Read(self.cell, fn(data bodyPoseData) f64 { data.arm }) }
+
+    fn SetArm(self, value f64) void { self.cell.Edit(fn(&data bodyPoseData) void capture(value) { data.arm = value }) }
+
+    fn ArmForward(self) f64 { cells.Read(self.cell, fn(data bodyPoseData) f64 { data.armForward }) }
+
+    fn SetArmForward(self, value f64) void { self.cell.Edit(fn(&data bodyPoseData) void capture(value) { data.armForward = value }) }
+
+    fn Elbow(self) f64 { cells.Read(self.cell, fn(data bodyPoseData) f64 { data.elbow }) }
+
+    fn SetElbow(self, value f64) void { self.cell.Edit(fn(&data bodyPoseData) void capture(value) { data.elbow = value }) }
+
+    fn Leg(self) f64 { cells.Read(self.cell, fn(data bodyPoseData) f64 { data.leg }) }
+
+    fn SetLeg(self, value f64) void { self.cell.Edit(fn(&data bodyPoseData) void capture(value) { data.leg = value }) }
+}
+
+fn NoBodyPose() BodyPose { BodyPose { cell = cells.NullCell<bodyPoseData>() } }
+
+fn bodyPoseFields() bodyPoseData {
+
+    bodyPoseData {
+        id = "a-pose"
+        arm = 42.0
+        armForward = 0.0
+        elbow = 6.0
+        leg = 6.0
+    }
+}
+
+fn freshBodyPose() BodyPose {
+
+    BodyPose { cell = cells.NewCell(bodyPoseFields()) }
+}
+
+fn NewBodyPose() BodyPose {
+    const made = freshBodyPose()
+    made
+}
+
+fn BodyPoseNamed(id String) BodyPose {
+    const p = NewBodyPose()
+    p.SetIdValue(strings.Copy(id))
+    const subject = strings.Copy(id)
+    if subject == "t-pose" {
+        p.SetArm(88.0)
+    }
+    if subject == "arms-down" {
+        p.SetArm(7.0)
+        p.SetElbow(4.0)
+        p.SetLeg(2.0)
+    }
+    if subject == "custom" {
+    }
+    if subject == "relaxed" {
+        p.SetArm(16.0)
+        p.SetElbow(10.0)
+        p.SetLeg(3.0)
+    }
+    if subject == "walk" {
+        p.SetArm(14.0)
+        p.SetArmForward(18.0)
+        p.SetElbow(18.0)
+        p.SetLeg(4.0)
+    }
+    if subject != "t-pose" && subject != "arms-down" && subject != "custom" && subject != "relaxed" && subject != "walk" {
+        p.SetIdValue("a-pose")
+    }
+    return p
+}
+
+fn BodyPoseIds() cells.List<String> {
+    return cells.TextsOf(["a-pose", "t-pose", "relaxed", "arms-down", "walk", "custom"])
+}
+
+fn BodyPoseLabel(id String) String {
+    if id == "t-pose" return i18n.Tr("T-Pose")
+    if id == "relaxed" return i18n.Tr("Relaxed")
+    if id == "arms-down" return i18n.Tr("Arms Down")
+    if id == "custom" return i18n.Tr("Custom")
+    if id == "walk" return i18n.Tr("Walking")
+    return i18n.Tr("A-Pose")
+}
+
+struct bodyLookData {
+    hair String
+    hairColor Rgba
+    skin Rgba
+    eyes Rgba
+    lips Rgba
+    underwear Rgba
+    shoes bool
+    shoesColor Rgba
+    hat bool
+    hatColor Rgba
+    gazeX f64
+    gazeY f64
+}
+
+struct BodyLook implements cells.Handle<BodyLook> {
+    cell cells.Cell<bodyLookData>
+
+    fn Clone(self) BodyLook { BodyLook { cell = self.cell.Clone() } }
+
+    fn Same(self, other BodyLook) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Hair(self) String { cells.Read(self.cell, fn(data bodyLookData) String { strings.Copy(data.hair) }) }
+
+    fn SetHair(self, value String) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.hair = strings.Copy(value) }) }
+
+    fn HairColor(self) Rgba { cells.Read(self.cell, fn(data bodyLookData) Rgba { data.hairColor }) }
+
+    fn SetHairColor(self, value Rgba) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.hairColor = value }) }
+
+    fn Skin(self) Rgba { cells.Read(self.cell, fn(data bodyLookData) Rgba { data.skin }) }
+
+    fn SetSkin(self, value Rgba) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.skin = value }) }
+
+    fn Eyes(self) Rgba { cells.Read(self.cell, fn(data bodyLookData) Rgba { data.eyes }) }
+
+    fn SetEyes(self, value Rgba) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.eyes = value }) }
+
+    fn Lips(self) Rgba { cells.Read(self.cell, fn(data bodyLookData) Rgba { data.lips }) }
+
+    fn SetLips(self, value Rgba) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.lips = value }) }
+
+    fn Underwear(self) Rgba { cells.Read(self.cell, fn(data bodyLookData) Rgba { data.underwear }) }
+
+    fn SetUnderwear(self, value Rgba) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.underwear = value }) }
+
+    fn Shoes(self) bool { cells.Read(self.cell, fn(data bodyLookData) bool { data.shoes }) }
+
+    fn SetShoes(self, value bool) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.shoes = value }) }
+
+    fn ShoesColor(self) Rgba { cells.Read(self.cell, fn(data bodyLookData) Rgba { data.shoesColor }) }
+
+    fn SetShoesColor(self, value Rgba) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.shoesColor = value }) }
+
+    fn Hat(self) bool { cells.Read(self.cell, fn(data bodyLookData) bool { data.hat }) }
+
+    fn SetHat(self, value bool) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.hat = value }) }
+
+    fn HatColor(self) Rgba { cells.Read(self.cell, fn(data bodyLookData) Rgba { data.hatColor }) }
+
+    fn SetHatColor(self, value Rgba) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.hatColor = value }) }
+
+    fn GazeX(self) f64 { cells.Read(self.cell, fn(data bodyLookData) f64 { data.gazeX }) }
+
+    fn SetGazeX(self, value f64) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.gazeX = value }) }
+
+    fn GazeY(self) f64 { cells.Read(self.cell, fn(data bodyLookData) f64 { data.gazeY }) }
+
+    fn SetGazeY(self, value f64) void { self.cell.Edit(fn(&data bodyLookData) void capture(value) { data.gazeY = value }) }
+}
+
+fn NoBodyLook() BodyLook { BodyLook { cell = cells.NullCell<bodyLookData>() } }
+
+fn bodyLookFields() bodyLookData {
+
+    bodyLookData {
+        hair = ""
+        hairColor = NewRgba(0.20, 0.13, 0.10, 1.0)
+        skin = NewRgba(0.80, 0.63, 0.54, 1.0)
+        eyes = NewRgba(0.30, 0.21, 0.14, 1.0)
+        lips = NewRgba(0.72, 0.42, 0.40, 1.0)
+        underwear = NewRgba(0.87, 0.86, 0.84, 1.0)
+        shoes = false
+        shoesColor = NewRgba(0.12, 0.11, 0.11, 1.0)
+        hat = false
+        hatColor = NewRgba(0.25, 0.22, 0.20, 1.0)
+        gazeX = 0.0
+        gazeY = 0.0
+    }
+}
+
+fn freshBodyLook() BodyLook {
+
+    BodyLook { cell = cells.NewCell(bodyLookFields()) }
+}
+
+fn NewBodyLook() BodyLook {
+    const made = freshBodyLook()
+    made
+}
+
+struct bodyMeasuresData {
+    height f64
+    bust f64
+    underbust f64
+    waist f64
+    hip f64
+    neck f64
+    upperArm f64
+    wrist f64
+    thigh f64
+    knee f64
+    calf f64
+    ankle f64
+    shoulderWidth f64
+    arm f64
+    inseam f64
+    backWaist f64
+    waistHip f64
+    yBust f64
+    yWaist f64
+    yHip f64
+    yCrotch f64
+    yNeck f64
+    yShoulder f64
+    yKnee f64
+    yAnkle f64
+}
+
+struct BodyMeasures implements cells.Handle<BodyMeasures> {
+    cell cells.Cell<bodyMeasuresData>
+
+    fn Clone(self) BodyMeasures { BodyMeasures { cell = self.cell.Clone() } }
+
+    fn Same(self, other BodyMeasures) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Height(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.height }) }
+
+    fn SetHeight(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.height = value }) }
+
+    fn Bust(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.bust }) }
+
+    fn SetBust(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.bust = value }) }
+
+    fn Underbust(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.underbust }) }
+
+    fn SetUnderbust(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.underbust = value }) }
+
+    fn Waist(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.waist }) }
+
+    fn SetWaist(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.waist = value }) }
+
+    fn Hip(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.hip }) }
+
+    fn SetHip(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.hip = value }) }
+
+    fn Neck(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.neck }) }
+
+    fn SetNeck(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.neck = value }) }
+
+    fn UpperArm(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.upperArm }) }
+
+    fn SetUpperArm(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.upperArm = value }) }
+
+    fn Wrist(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.wrist }) }
+
+    fn SetWrist(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.wrist = value }) }
+
+    fn Thigh(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.thigh }) }
+
+    fn SetThigh(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.thigh = value }) }
+
+    fn Knee(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.knee }) }
+
+    fn SetKnee(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.knee = value }) }
+
+    fn Calf(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.calf }) }
+
+    fn SetCalf(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.calf = value }) }
+
+    fn Ankle(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.ankle }) }
+
+    fn SetAnkle(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.ankle = value }) }
+
+    fn ShoulderWidth(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.shoulderWidth }) }
+
+    fn SetShoulderWidth(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.shoulderWidth = value }) }
+
+    fn Arm(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.arm }) }
+
+    fn SetArm(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.arm = value }) }
+
+    fn Inseam(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.inseam }) }
+
+    fn SetInseam(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.inseam = value }) }
+
+    fn BackWaist(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.backWaist }) }
+
+    fn SetBackWaist(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.backWaist = value }) }
+
+    fn WaistHip(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.waistHip }) }
+
+    fn SetWaistHip(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.waistHip = value }) }
+
+    fn YBust(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.yBust }) }
+
+    fn SetYBust(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.yBust = value }) }
+
+    fn YWaist(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.yWaist }) }
+
+    fn SetYWaist(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.yWaist = value }) }
+
+    fn YHip(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.yHip }) }
+
+    fn SetYHip(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.yHip = value }) }
+
+    fn YCrotch(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.yCrotch }) }
+
+    fn SetYCrotch(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.yCrotch = value }) }
+
+    fn YNeck(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.yNeck }) }
+
+    fn SetYNeck(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.yNeck = value }) }
+
+    fn YShoulder(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.yShoulder }) }
+
+    fn SetYShoulder(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.yShoulder = value }) }
+
+    fn YKnee(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.yKnee }) }
+
+    fn SetYKnee(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.yKnee = value }) }
+
+    fn YAnkle(self) f64 { cells.Read(self.cell, fn(data bodyMeasuresData) f64 { data.yAnkle }) }
+
+    fn SetYAnkle(self, value f64) void { self.cell.Edit(fn(&data bodyMeasuresData) void capture(value) { data.yAnkle = value }) }
+}
+
+fn NoBodyMeasures() BodyMeasures { BodyMeasures { cell = cells.NullCell<bodyMeasuresData>() } }
+
+fn bodyMeasuresFields() bodyMeasuresData {
+
+    bodyMeasuresData {
+        height = 0.0
+        bust = 0.0
+        underbust = 0.0
+        waist = 0.0
+        hip = 0.0
+        neck = 0.0
+        upperArm = 0.0
+        wrist = 0.0
+        thigh = 0.0
+        knee = 0.0
+        calf = 0.0
+        ankle = 0.0
+        shoulderWidth = 0.0
+        arm = 0.0
+        inseam = 0.0
+        backWaist = 0.0
+        waistHip = 0.0
+        yBust = 0.0
+        yWaist = 0.0
+        yHip = 0.0
+        yCrotch = 0.0
+        yNeck = 0.0
+        yShoulder = 0.0
+        yKnee = 0.0
+        yAnkle = 0.0
+    }
+}
+
+fn freshBodyMeasures() BodyMeasures {
+
+    BodyMeasures { cell = cells.NewCell(bodyMeasuresFields()) }
+}
+
+fn NewBodyMeasures() BodyMeasures {
+    const made = freshBodyMeasures()
+    made
+}
+
+struct cutData {
+    xs samples.Doubles
+    zs samples.Doubles
+    n i32
+}
+
+struct Cut implements cells.Handle<Cut> {
+    cell cells.Cell<cutData>
+
+    fn Clone(self) Cut { Cut { cell = self.cell.Clone() } }
+
+    fn Same(self, other Cut) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Xs(self) samples.Doubles { cells.Read(self.cell, fn(data cutData) samples.Doubles { data.xs.Clone() }) }
+
+    fn SetXs(self, value samples.Doubles) void { self.cell.Edit(fn(&data cutData) void capture(value) { data.xs = value.Clone() }) }
+
+    fn Zs(self) samples.Doubles { cells.Read(self.cell, fn(data cutData) samples.Doubles { data.zs.Clone() }) }
+
+    fn SetZs(self, value samples.Doubles) void { self.cell.Edit(fn(&data cutData) void capture(value) { data.zs = value.Clone() }) }
+
+    fn N(self) i32 { cells.Read(self.cell, fn(data cutData) i32 { data.n }) }
+
+    fn SetN(self, value i32) void { self.cell.Edit(fn(&data cutData) void capture(value) { data.n = value }) }
+
+    fn Push(self, x f64, z f64) void {
+        if self.N() == self.Xs().Size() {
+            self.Xs().Resize(self.N() * 2, 0.0)
+            self.Zs().Resize(self.N() * 2, 0.0)
+        }
+        self.Xs().Set(self.N(), x)
+        self.Zs().Set(self.N(), z)
+        self.SetN(self.N() + 1)
+    }
+}
+
+fn NoCut() Cut { Cut { cell = cells.NullCell<cutData>() } }
+
+fn cutFields() cutData {
+
+    cutData {
+        xs = samples.NewDoubles(256)
+        zs = samples.NewDoubles(256)
+        n = 0
+    }
+}
+
+fn freshCut() Cut {
+
+    Cut { cell = cells.NewCell(cutFields()) }
+}
+
+fn NewCut() Cut {
+    const made = freshCut()
+    made
+}
+
+struct bodyData {
+    shape BodyShape
+    pose BodyPose
+    rest samples.Singles
+    posed samples.Singles
+    joints samples.Singles
+    posedJoints samples.Singles
+    measures BodyMeasures
+    mesh scene.Mesh
+    look BodyLook
+    hair String
+    hairColor Rgba
+    imported bool
+    solidTriangles cells.List<u32>
+    solidVertices i32
+    extras cells.List<scene.Mesh>
+    data BodyData
+}
+
+struct Body implements cells.Handle<Body> {
+    cell cells.Cell<bodyData>
+
+    fn Clone(self) Body { Body { cell = self.cell.Clone() } }
+
+    fn Same(self, other Body) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Shape(self) BodyShape { cells.Read(self.cell, fn(data bodyData) BodyShape { data.shape.Clone() }) }
+
+    fn SetShape(self, value BodyShape) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.shape = value.Clone() }) }
+
+    fn Pose(self) BodyPose { cells.Read(self.cell, fn(data bodyData) BodyPose { data.pose.Clone() }) }
+
+    fn SetPose(self, value BodyPose) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.pose = value.Clone() }) }
+
+    fn Rest(self) samples.Singles { cells.Read(self.cell, fn(data bodyData) samples.Singles { data.rest.Clone() }) }
+
+    fn SetRest(self, value samples.Singles) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.rest = value.Clone() }) }
+
+    fn Posed(self) samples.Singles { cells.Read(self.cell, fn(data bodyData) samples.Singles { data.posed.Clone() }) }
+
+    fn SetPosed(self, value samples.Singles) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.posed = value.Clone() }) }
+
+    fn Joints(self) samples.Singles { cells.Read(self.cell, fn(data bodyData) samples.Singles { data.joints.Clone() }) }
+
+    fn SetJoints(self, value samples.Singles) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.joints = value.Clone() }) }
+
+    fn PosedJoints(self) samples.Singles { cells.Read(self.cell, fn(data bodyData) samples.Singles { data.posedJoints.Clone() }) }
+
+    fn SetPosedJoints(self, value samples.Singles) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.posedJoints = value.Clone() }) }
+
+    fn Measures(self) BodyMeasures { cells.Read(self.cell, fn(data bodyData) BodyMeasures { data.measures.Clone() }) }
+
+    fn SetMeasures(self, value BodyMeasures) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.measures = value.Clone() }) }
+
+    fn Mesh(self) scene.Mesh { cells.Read(self.cell, fn(data bodyData) scene.Mesh { data.mesh.Clone() }) }
+
+    fn SetMesh(self, value scene.Mesh) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.mesh = value.Clone() }) }
+
+    fn Look(self) BodyLook { cells.Read(self.cell, fn(data bodyData) BodyLook { data.look.Clone() }) }
+
+    fn SetLook(self, value BodyLook) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.look = value.Clone() }) }
+
+    fn Hair(self) String { cells.Read(self.cell, fn(data bodyData) String { strings.Copy(data.hair) }) }
+
+    fn SetHair(self, value String) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.hair = strings.Copy(value) }) }
+
+    fn HairColor(self) Rgba { cells.Read(self.cell, fn(data bodyData) Rgba { data.hairColor }) }
+
+    fn SetHairColor(self, value Rgba) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.hairColor = value }) }
+
+    fn Imported(self) bool { cells.Read(self.cell, fn(data bodyData) bool { data.imported }) }
+
+    fn SetImported(self, value bool) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.imported = value }) }
+
+    fn SolidTriangles(self) cells.List<u32> { cells.Read(self.cell, fn(data bodyData) cells.List<u32> { data.solidTriangles.Clone() }) }
+
+    fn SetSolidTriangles(self, value cells.List<u32>) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.solidTriangles = value.Clone() }) }
+
+    fn SolidVertices(self) i32 { cells.Read(self.cell, fn(data bodyData) i32 { data.solidVertices }) }
+
+    fn SetSolidVertices(self, value i32) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.solidVertices = value }) }
+
+    fn Extras(self) cells.List<scene.Mesh> { cells.Read(self.cell, fn(data bodyData) cells.List<scene.Mesh> { data.extras.Clone() }) }
+
+    fn SetExtras(self, value cells.List<scene.Mesh>) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.extras = value.Clone() }) }
+
+    fn Data(self) BodyData { cells.Read(self.cell, fn(data bodyData) BodyData { data.data.Clone() }) }
+
+    fn SetData(self, value BodyData) void { self.cell.Edit(fn(&data bodyData) void capture(value) { data.data = value.Clone() }) }
+
+    fn Joint(self, name String, tail bool, inPose bool) Vec3 {
+        const bi = self.Data().Bone(name)
+        if bi < 0 return Vec3Zero()
+        const j = (self.Data().BoneTail().At(bi) if tail else self.Data().BoneHead().At(bi)) * 3
+        const src = self.PosedJoints() if inPose else self.Joints()
+        return NewVec3(src.At(j), src.At(j + 1), src.At(j + 2))
+    }
+
+    fn Morph(self) void {
+        const nv = self.Data().Nv()
+        self.SetRest(samples.NewSingles(nv * 3))
+        if !self.Data().Valid() return
+        const g = self.Shape().Gender() if cells.TextsOf(["male", "girl", "boy"]).Contains(self.Shape().Gender()) else "female"
+        self.Data().AddDense(self.Rest(), g, 1.0)
+        var m0 = 0.0
+        var m1 = 0.0
+        var m2 = 0.0
+        var w0 = 0.0
+        var w1 = 0.0
+        var w2 = 0.0
+        BodyGrid(self.Shape().Muscle(), &m0, &m1, &m2)
+        BodyGrid(self.Shape().Weight(), &w0, &w1, &w2)
+        const mw = samples.DoublesOf([m0, m1, m2])
+        const ww = samples.DoublesOf([w0, w1, w2])
+        const mn = cells.TextsOf(["minmuscle", "averagemuscle", "maxmuscle"])
+        const wn = cells.TextsOf(["minweight", "averageweight", "maxweight"])
+        for i in range(0, 3, 1) {
+            for j in range(0, 3, 1) {
+                if i == 1 && j == 1 continue
+                self.Data().AddDense(self.Rest(), g + ":" + mn.At(i) + "-" + wn.At(j), mw.At(i) * ww.At(j))
+            }
+        }
+        self.Data().AddDense(self.Rest(), g + (":minheight" if self.Shape().Stature() < 0.0 else ":maxheight"), numeric.Clamp(numeric.Abs(self.Shape().Stature()), 0.0, 1.0))
+        if g == "female" {
+            self.Data().AddDense(self.Rest(), "female:mincup" if self.Shape().Cup() < 0.0 else "female:maxcup", numeric.Clamp(numeric.Abs(self.Shape().Cup()), 0.0, 1.5))
+        }
+        for name in BodyShapeMeasures().Items() {
+            const v = self.Shape().GetMeasure(name)
+            if v != 0.0 {
+                self.Data().AddSparse(self.Rest(), name + ("-decr" if v < 0.0 else "-incr"), numeric.Abs(v))
+            }
+        }
+        const s = values.Single(self.Shape().Scale())
+        var miny = values.Single(3.4028234663852886e38)
+        var i = 0
+        while i < self.Data().Nrender() {
+            if self.Rest().At(i * 3 + 1) < miny {
+                miny = self.Rest().At(i * 3 + 1)
+            }
+            i += 1
+        }
+        for i2 in range(0, nv, 1) {
+            self.Rest().Set(i2 * 3, values.Single(self.Rest().At(i2 * 3) * s))
+            self.Rest().Set(i2 * 3 + 1, values.Single(values.Single(self.Rest().At(i2 * 3 + 1) - miny) * s))
+            self.Rest().Set(i2 * 3 + 2, values.Single(self.Rest().At(i2 * 3 + 2) * s))
+        }
+        self.SetJoints(self.JointPositions(self.Rest()))
+    }
+
+    fn SmoothCover(self) void {
+        if self.Shape().Gender() != "female" return
+        const tri = self.Data().Triangles()
+        const n = self.Data().Nrender()
+        const front = self.Joint("spine02", false, false).Z + 45.0 * self.Shape().Scale()
+        const weight = samples.NewSingles(n)
+        for i in range(0, n, 1) {
+            if i32.From(self.Data().Part().At(i)) != i32.From(BodyDataPartTorso()) continue
+            const y = self.Rest().At(i * 3 + 1)
+            const band = numeric.Min(y - (self.Measures().YBust() - 75.0), self.Measures().YBust() + 55.0 - y) / 20.0
+            weight.Set(i, values.Single(numeric.Clamp(band, 0.0, 1.0) * numeric.Clamp((self.Rest().At(i * 3 + 2) - front) / 20.0, 0.0, 1.0)))
+        }
+        const sum = samples.NewSingles(n * 3)
+        const count = values.IntsFilled(n, 0)
+        for pass in range(0, 5, 1) {
+            unported(\"854\", "function GLib.Memory.set")
+            unported(\"855\", "function GLib.Memory.set")
+            var t = 0
+            while t + 2 < tri.Size() {
+                if weight.At(values.IntOfU32(tri.At(t))) == 0.0 && weight.At(values.IntOfU32(tri.At(t + 1))) == 0.0 && weight.At(values.IntOfU32(tri.At(t + 2))) == 0.0 {
+                    t += 3
+                    continue
+                }
+                for e in range(0, 3, 1) {
+                    const a = tri.At(t + e)
+                    const b = tri.At(t + (e + 1) % 3)
+                    sum.Set(values.IntOfU32(values.MulU32(a, 3)), values.Single(sum.At(values.IntOfU32(values.MulU32(a, 3))) + self.Rest().At(values.IntOfU32(values.MulU32(b, 3)))))
+                    sum.Set(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 1)), values.Single(sum.At(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 1))) + self.Rest().At(values.IntOfU32(values.AddU32(values.MulU32(b, 3), 1)))))
+                    sum.Set(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 2)), values.Single(sum.At(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 2))) + self.Rest().At(values.IntOfU32(values.AddU32(values.MulU32(b, 3), 2)))))
+                    count.Set(values.IntOfU32(a), count.At(values.IntOfU32(a)) + 1)
+                }
+                t += 3
+            }
+            for i in range(0, n, 1) {
+                if weight.At(i) == 0.0 || count.At(i) == 0 continue
+                const k = values.Single(weight.At(i) * 0.5)
+                for c in range(0, 3, 1) {
+                    self.Rest().Set(i * 3 + c, values.Single(self.Rest().At(i * 3 + c) + values.Single(values.Single(values.Single(sum.At(i * 3 + c) / f64.From(count.At(i))) - self.Rest().At(i * 3 + c)) * k)))
+                }
+            }
+        }
+    }
+
+    fn JointPositions(self, pos samples.Singles) samples.Singles {
+        const nj = self.Data().JointStart().Size() - 1
+        const outJ = samples.NewSingles(nj * 3)
+        for j in range(0, nj, 1) {
+            var x = 0.0
+            var y = 0.0
+            var z = 0.0
+            const a = self.Data().JointStart().At(j)
+            const b = self.Data().JointStart().At(j + 1)
+            for k in range(a, b, 1) {
+                const v = self.Data().JointVerts().At(k) * 3
+                x += pos.At(v)
+                y += pos.At(v + 1)
+                z += pos.At(v + 2)
+            }
+            const n = numeric.MaxInt(1, b - a)
+            outJ.Set(j * 3, values.Single(x / f64.From(n)))
+            outJ.Set(j * 3 + 1, values.Single(y / f64.From(n)))
+            outJ.Set(j * 3 + 2, values.Single(z / f64.From(n)))
+        }
+        return outJ.Copy()
+    }
+
+    fn ApplyPose(self) void {
+        const nv = self.Data().Nv()
+        const nb = self.Data().BoneNames().Size()
+        self.SetPosed(samples.NewSingles(nv * 3))
+        self.SetPosedJoints(samples.NewSingles(self.Joints().Size()))
+        if !self.Data().Valid() return
+        const local = values.NewGrid<f64>(samples.NewDoubles(0), nb, 12, 0.0)
+        const global = samples.NewDoubles(nb * 12)
+        const tmp = samples.NewDoubles(12)
+        const hasLocal = values.FlagsFilled(nb, false)
+        for side in range(0, 2, 1) {
+            const sfx = ".L" if side == 0 else ".R"
+            const sign = 1.0 if side == 0 else -1.0
+            const sh = self.Joint("upperarm01" + sfx, false, false)
+            const el = self.Joint("lowerarm01" + sfx, false, false)
+            const wr = self.Joint("wrist" + sfx, false, false)
+            const dir = wr.Sub(sh)
+            const restAngle = numeric.Atan2(numeric.Abs(dir.X), -dir.Y) * 180.0 / numeric.Pi()
+            const delta = (self.Pose().Arm() - restAngle) * numeric.Pi() / 180.0
+            self.SetLocal(local, hasLocal, "upperarm01" + sfx, sh, NewVec3(0.0, 0.0, 1.0), delta * 0.82 * sign)
+            self.SetLocal(local, hasLocal, "shoulder01" + sfx, self.Joint("shoulder01" + sfx, false, false), NewVec3(0.0, 0.0, 1.0), delta * 0.18 * sign)
+            if self.Pose().ArmForward() != 0.0 {
+                const f = self.Pose().ArmForward() * numeric.Pi() / 180.0 * f64.From(1 if side == 0 else -1)
+                const m2 = samples.NewDoubles(12)
+                BodyMatRotation(m2, sh, NewVec3(1.0, 0.0, 0.0), -f)
+                const bi = self.Data().Bone("upperarm01" + sfx)
+                const cur = BodyRow(local, bi)
+                BodyMatMul(cur, m2, cur)
+                BodyPutRow(local, bi, cur)
+            }
+            const upper = el.Sub(sh).Normalized()
+            const fore = wr.Sub(el).Normalized()
+            const hinge = upper.Cross(fore)
+            if hinge.Length() > 1e-6 {
+                const bend = numeric.Acos(numeric.Clamp(upper.Dot(fore), -1.0, 1.0))
+                self.SetLocal(local, hasLocal, "lowerarm01" + sfx, el, hinge.Normalized(), self.Pose().Elbow() * numeric.Pi() / 180.0 - bend)
+            }
+            const hip = self.Joint("upperleg01" + sfx, false, false)
+            const foot = self.Joint("foot" + sfx, false, false)
+            const ld = foot.Sub(hip)
+            const legRest = numeric.Atan2(numeric.Abs(ld.X), -ld.Y) * 180.0 / numeric.Pi()
+            const ldelta = (self.Pose().Leg() - legRest) * numeric.Pi() / 180.0
+            if self.Pose().IdValue() == "walk" {
+                const m2 = samples.NewDoubles(12)
+                BodyMatRotation(m2, hip, NewVec3(1.0, 0.0, 0.0), f64.From((-1 if side == 0 else 1) * 14) * numeric.Pi() / 180.0)
+                self.SetLocal(local, hasLocal, "upperleg01" + sfx, hip, NewVec3(0.0, 0.0, 1.0), ldelta * sign)
+                const bi = self.Data().Bone("upperleg01" + sfx)
+                const cur = BodyRow(local, bi)
+                BodyMatMul(cur, m2, cur)
+                BodyPutRow(local, bi, cur)
+            } else {
+                self.SetLocal(local, hasLocal, "upperleg01" + sfx, hip, NewVec3(0.0, 0.0, 1.0), ldelta * sign)
+            }
+        }
+        for b in range(0, nb, 1) {
+            var g = samples.NewDoubles(12)
+            if hasLocal.At(b) {
+                g = BodyRow(local, b)
+            } else {
+                BodyMatIdentity(g)
+            }
+            const p = self.Data().BoneParent().At(b)
+            if p >= 0 {
+                for k in range(0, 12, 1) {
+                    tmp.Set(k, global.At(p * 12 + k))
+                }
+                BodyMatMul(g, tmp, g)
+            }
+            for k in range(0, 12, 1) {
+                global.Set(b * 12 + k, g.At(k))
+            }
+        }
+        const sb = self.Data().SkinBone()
+        const sw = self.Data().SkinWeight()
+        for v in range(0, nv, 1) {
+            const x = self.Rest().At(v * 3)
+            const y = self.Rest().At(v * 3 + 1)
+            const z = self.Rest().At(v * 3 + 2)
+            var ox = 0.0
+            var oy = 0.0
+            var oz = 0.0
+            var total = 0.0
+            for k in range(0, 4, 1) {
+                const w8 = i32.From(sw.At(v * 4 + k))
+                if w8 == 0 continue
+                const w = f64.From(w8) / 255.0
+                const m = i32.From(sb.At(v * 4 + k)) * 12
+                ox += w * (global.At(m) * x + global.At(m + 1) * y + global.At(m + 2) * z + global.At(m + 3))
+                oy += w * (global.At(m + 4) * x + global.At(m + 5) * y + global.At(m + 6) * z + global.At(m + 7))
+                oz += w * (global.At(m + 8) * x + global.At(m + 9) * y + global.At(m + 10) * z + global.At(m + 11))
+                total += w
+            }
+            if total < 1e-6 {
+                ox = x
+                oy = y
+                oz = z
+                total = 1.0
+            }
+            self.Posed().Set(v * 3, values.Single(ox / total))
+            self.Posed().Set(v * 3 + 1, values.Single(oy / total))
+            self.Posed().Set(v * 3 + 2, values.Single(oz / total))
+        }
+        var miny = values.Single(3.4028234663852886e38)
+        var i = 0
+        while i < self.Data().Nrender() {
+            if self.Posed().At(i * 3 + 1) < miny {
+                miny = self.Posed().At(i * 3 + 1)
+            }
+            i += 1
+        }
+        for i2 in range(0, nv, 1) {
+            self.Posed().Set(i2 * 3 + 1, values.Single(self.Posed().At(i2 * 3 + 1) - miny))
+        }
+        self.SetPosedJoints(self.JointPositions(self.Posed()))
+    }
+
+    fn SetLocal(self, local values.Grid<f64>, has cells.List<bool>, bone String, pivot Vec3, axis Vec3, angle f64) void {
+        const bi = self.Data().Bone(bone)
+        if bi < 0 return
+        const m = samples.NewDoubles(12)
+        BodyMatRotation(m, pivot, axis, angle)
+        BodyPutRow(local, bi, m)
+        has.Set(bi, true)
+    }
+
+    fn Soften(self, pos samples.Singles, n i32) void {
+        const tri = self.Data().Triangles()
+        const sum = samples.NewSingles(n * 3)
+        const count = values.IntsFilled(n, 0)
+        const factors = samples.DoublesOf([0.5, -0.52, 0.5, -0.52])
+        for k in factors.Items() {
+            unported(\"1050\", "function GLib.Memory.set")
+            unported(\"1051\", "function GLib.Memory.set")
+            var t = 0
+            while t + 2 < tri.Size() {
+                for e in range(0, 3, 1) {
+                    const a = tri.At(t + e)
+                    const b = tri.At(t + (e + 1) % 3)
+                    sum.Set(values.IntOfU32(values.MulU32(a, 3)), values.Single(sum.At(values.IntOfU32(values.MulU32(a, 3))) + pos.At(values.IntOfU32(values.MulU32(b, 3)))))
+                    sum.Set(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 1)), values.Single(sum.At(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 1))) + pos.At(values.IntOfU32(values.AddU32(values.MulU32(b, 3), 1)))))
+                    sum.Set(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 2)), values.Single(sum.At(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 2))) + pos.At(values.IntOfU32(values.AddU32(values.MulU32(b, 3), 2)))))
+                    count.Set(values.IntOfU32(a), count.At(values.IntOfU32(a)) + 1)
+                }
+                t += 3
+            }
+            for i in range(0, n, 1) {
+                if count.At(i) == 0 || i32.From(self.Data().Part().At(i)) == i32.From(BodyDataPartHead()) || i32.From(self.Data().Part().At(i)) == i32.From(BodyDataPartArm()) continue
+                const f = values.Single(k)
+                for c in range(0, 3, 1) {
+                    pos.Set(i * 3 + c, values.Single(pos.At(i * 3 + c) + values.Single(values.Single(values.Single(sum.At(i * 3 + c) / f64.From(count.At(i))) - pos.At(i * 3 + c)) * f)))
+                }
+            }
+        }
+    }
+
+    fn MakeMesh(self) void {
+        self.SetMesh(scene.NewMesh())
+        self.Mesh().SetName("avatar")
+        const n = self.Data().Nrender()
+        self.Soften(self.Posed(), n)
+        if self.Look().GazeX() != 0.0 || self.Look().GazeY() != 0.0 {
+            self.TurnEyes(self.Data().Bone("eye.L"), self.Data().Bone("eye.R"))
+        }
+        self.Mesh().SetPositions(self.Posed().Slice(0, n * 3))
+        self.Mesh().SetTriangles(self.Data().Triangles().Copy())
+        self.Mesh().ComputeNormals()
+        self.Mesh().Material().SetColor(sit.Rgba { Red = values.Single(self.Look().Skin().R) Green = values.Single(self.Look().Skin().G) Blue = values.Single(self.Look().Skin().B) Alpha = 1.0 })
+        self.Mesh().Material().SetRoughness(0.62)
+        self.Mesh().Material().SetSheen(0.12)
+        self.SplitEyes()
+        self.Mesh().Material().SetDoubleSided(false)
+    }
+
+    fn Extent(self, y f64, &cx f64, &cz f64, &rx f64, &rz f64) void {
+        var x0 = numeric.Infinity()
+        var x1 = -numeric.Infinity()
+        var z0 = numeric.Infinity()
+        var z1 = -numeric.Infinity()
+        var i = 0
+        while i < self.Data().Nrender() {
+            if i32.From(self.Data().Part().At(i)) == i32.From(BodyDataPartArm()) || numeric.Abs(self.Posed().At(i * 3 + 1) - y) > 14.0 {
+                i += 1
+                continue
+            }
+            const x = self.Posed().At(i * 3)
+            const z = self.Posed().At(i * 3 + 2)
+            if x < x0 {
+                x0 = x
+            }
+            if x > x1 {
+                x1 = x
+            }
+            if z < z0 {
+                z0 = z
+            }
+            if z > z1 {
+                z1 = z
+            }
+            i += 1
+        }
+        if x0 > x1 {
+            cx = 0.0
+            cz = 0.0
+            rx = 150.0
+            rz = 110.0
+            return
+        }
+        cx = (x0 + x1) / 2.0
+        cz = (z0 + z1) / 2.0
+        rx = (x1 - x0) / 2.0
+        rz = (z1 - z0) / 2.0
+    }
+
+    fn SplitEyes(self) void {
+        self.SetExtras(cells.Handles<scene.Mesh>())
+        const left = self.Data().Bone("eye.L")
+        const right = self.Data().Bone("eye.R")
+        if left < 0 || right < 0 return
+        const tri = self.Data().Triangles()
+        const female = self.Shape().Gender() == "female" || self.Shape().Gender() == "girl"
+        const n0 = self.Data().Nrender()
+        const low = samples.NewSingles(n0)
+        const high = samples.NewSingles(n0)
+        for i in range(0, n0, 1) {
+            const y = self.Rest().At(i * 3 + 1)
+            const where = self.Data().Part().At(i)
+            const limb = i32.From(where) == i32.From(BodyDataPartArm()) || i32.From(where) == i32.From(BodyDataPartHead())
+            low.Set(i, -20.0 if limb else values.Single(numeric.Min(y - (self.Measures().YCrotch() - 30.0), self.Measures().YHip() + 85.0 - y)))
+            high.Set(i, -20.0 if !female || i32.From(where) != i32.From(BodyDataPartTorso()) else values.Single(numeric.Min(y - (self.Measures().YBust() - 80.0), self.Measures().YBust() + 62.0 - y)))
+        }
+        self.SetSolidTriangles(self.Data().Triangles().Copy())
+        self.SetSolidVertices(n0)
+        const grown = NewGrow(self.Mesh().Positions())
+        const gone = values.FlagsFilled(n0, false)
+        for worn in cells.TextsOf(["shoes01" if self.Look().Shoes() else "", "fedora01" if self.Look().Hat() else ""]).Items() {
+            for q in range(0, self.Data().ProxyNames().Size(), 1) {
+                if worn == "" || self.Data().ProxyNames().At(q) != worn continue
+                var k = 0
+                while k < self.Data().ProxyHideCount().At(q) {
+                    gone.Set(self.Data().ProxyHide().At(self.Data().ProxyHideFirst().At(q) + k), true)
+                    k += 1
+                }
+            }
+        }
+        const young = self.Shape().Gender() == "girl" || self.Shape().Gender() == "boy"
+        const thin = 0.09000000357627869 if young else (0.05999999865889549 if self.Shape().Gender() == "female" else 0.0)
+        const brow = samples.NewSingles(self.Data().Brow().Size())
+        for i in range(0, brow.Size(), 1) {
+            brow.Set(i, values.Single(self.Data().Brow().At(i) - thin))
+        }
+        const lip = 0.4 if young else 1.0
+        var mouth = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        var wear = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        var skin = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        var brows = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        var white = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        var iris = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        var pupil = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        const items = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        items.Resize(2, ZeroVec3())
+        const centre = items.Clone()
+        const seen = values.IntsFilled(2, 0)
+        var i = 0
+        while i < self.Data().Nrender() {
+            const b = i32.From(self.Data().SkinBone().At(i * 4))
+            const e = 0 if b == left else (1 if b == right else -1)
+            if e < 0 || i32.From(self.Data().SkinWeight().At(i * 4)) < 250 {
+                i += 1
+                continue
+            }
+            centre.Set(e, centre.At(e).Add(NewVec3(self.Posed().At(i * 3), self.Posed().At(i * 3 + 1), self.Posed().At(i * 3 + 2))))
+            seen.Set(e, seen.At(e) + 1)
+            i += 1
+        }
+        for e in range(0, 2, 1) {
+            if seen.At(e) > 0 {
+                centre.Set(e, centre.At(e).Scale(1.0 / f64.From(seen.At(e))))
+            }
+        }
+        const axis = NewVec3(0.0, 0.0, 1.0).RotateX(-self.Look().GazeY() * numeric.Pi() / 180.0).RotateY(self.Look().GazeX() * numeric.Pi() / 180.0)
+        var t = 0
+        while t + 2 < tri.Size() {
+            const b = i32.From(self.Data().SkinBone().At(values.IntOfU32(values.MulU32(tri.At(t), 4))))
+            const e = 0 if b == left else (1 if b == right else -1)
+            if e < 0 || i32.From(self.Data().SkinWeight().At(values.IntOfU32(values.MulU32(tri.At(t), 4)))) < 250 || seen.At(e) == 0 {
+                if gone.At(values.IntOfU32(tri.At(t))) && gone.At(values.IntOfU32(tri.At(t + 1))) && gone.At(values.IntOfU32(tri.At(t + 2))) {
+                    t += 3
+                    continue
+                }
+                if self.Data().Brow().At(values.IntOfU32(tri.At(t))) > 0.0 || self.Data().Brow().At(values.IntOfU32(tri.At(t + 1))) > 0.0 || self.Data().Brow().At(values.IntOfU32(tri.At(t + 2))) > 0.0 {
+                    const dark = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                    const bare = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                    const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                    items2.Add(tri.At(t))
+                    items2.Add(tri.At(t + 1))
+                    items2.Add(tri.At(t + 2))
+                    grown.Clip(items2, brow, dark, bare)
+                    for q in range(0, dark.Size(), 1) {
+                        brows.Add(dark.At(q))
+                    }
+                    for q in range(0, bare.Size(), 1) {
+                        skin.Add(bare.At(q))
+                    }
+                    t += 3
+                    continue
+                }
+                if self.Data().Lips().At(values.IntOfU32(tri.At(t))) > 0.0 || self.Data().Lips().At(values.IntOfU32(tri.At(t + 1))) > 0.0 || self.Data().Lips().At(values.IntOfU32(tri.At(t + 2))) > 0.0 {
+                    const red = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                    const plain = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                    const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                    items2.Add(tri.At(t))
+                    items2.Add(tri.At(t + 1))
+                    items2.Add(tri.At(t + 2))
+                    grown.Clip(items2, self.Data().Lips(), red, plain)
+                    for q in range(0, red.Size(), 1) {
+                        mouth.Add(red.At(q))
+                    }
+                    for q in range(0, plain.Size(), 1) {
+                        skin.Add(plain.At(q))
+                    }
+                    t += 3
+                    continue
+                }
+                const inside = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                const outside = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                const restIn = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                const restOut = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                items2.Add(tri.At(t))
+                items2.Add(tri.At(t + 1))
+                items2.Add(tri.At(t + 2))
+                grown.Clip(items2, low, inside, outside)
+                for q in range(0, inside.Size(), 1) {
+                    wear.Add(inside.At(q))
+                }
+                var q = 0
+                while q + 2 < outside.Size() {
+                    const items3 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+                    items3.Add(outside.At(q))
+                    items3.Add(outside.At(q + 1))
+                    items3.Add(outside.At(q + 2))
+                    grown.Clip(items3, high, restIn, restOut)
+                    q += 3
+                }
+                for q2 in range(0, restIn.Size(), 1) {
+                    wear.Add(restIn.At(q2))
+                }
+                for q2 in range(0, restOut.Size(), 1) {
+                    skin.Add(restOut.At(q2))
+                }
+                t += 3
+                continue
+            }
+            var far = 0.0
+            for k in range(0, 3, 1) {
+                const v = tri.At(t + k)
+                const dir = NewVec3(self.Posed().At(values.IntOfU32(values.MulU32(v, 3))), self.Posed().At(values.IntOfU32(values.AddU32(values.MulU32(v, 3), 1))), self.Posed().At(values.IntOfU32(values.AddU32(values.MulU32(v, 3), 2)))).Sub(centre.At(e)).Normalized()
+                far = numeric.Max(far, numeric.Acos(numeric.Clamp(dir.Dot(axis), -1.0, 1.0)))
+            }
+            for k in range(0, 3, 1) {
+                if far < 0.2 {
+                    pupil.Add(tri.At(t + k))
+                } else {
+                    if far < 0.56 {
+                        iris.Add(tri.At(t + k))
+                    } else {
+                        white.Add(tri.At(t + k))
+                    }
+                }
+            }
+            t += 3
+        }
+        self.Mesh().SetPositions(grown.Positions())
+        self.Mesh().SetTriangles(skin.Copy())
+        var all = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        for v in skin.Items() {
+            all.Add(v)
+        }
+        for v2 in wear.Items() {
+            all.Add(v2)
+        }
+        for v3 in brows.Items() {
+            all.Add(v3)
+        }
+        for v4 in mouth.Items() {
+            all.Add(v4)
+        }
+        for v5 in white.Items() {
+            all.Add(v5)
+        }
+        for v6 in iris.Items() {
+            all.Add(v6)
+        }
+        for v7 in pupil.Items() {
+            all.Add(v7)
+        }
+        self.Mesh().SetTriangles(all.Copy())
+        self.Mesh().ComputeNormals()
+        self.Mesh().SetTriangles(skin.Copy())
+        self.Extras().Add(self.Part(white, 0.9300000071525574, 0.9200000166893005, 0.8999999761581421, 0.25))
+        self.Extras().Add(self.Part(iris, values.Single(self.Look().Eyes().R), values.Single(self.Look().Eyes().G), values.Single(self.Look().Eyes().B), 0.2))
+        self.Extras().Add(self.Part(mouth, values.Single(self.Look().Skin().R + (self.Look().Lips().R - self.Look().Skin().R) * lip), values.Single(self.Look().Skin().G + (self.Look().Lips().G - self.Look().Skin().G) * lip), values.Single(self.Look().Skin().B + (self.Look().Lips().B - self.Look().Skin().B) * lip), 0.45))
+        self.Extras().Add(self.Part(pupil, 0.029999999329447746, 0.029999999329447746, 0.029999999329447746, 0.15))
+        const wearMesh = self.Part(wear, values.Single(self.Look().Underwear().R), values.Single(self.Look().Underwear().G), values.Single(self.Look().Underwear().B), 0.85)
+        wearMesh.SetPickable(true)
+        self.Extras().Add(wearMesh.Clone())
+        const browMesh = self.Part(brows, values.Single(self.HairColor().R * 0.85), values.Single(self.HairColor().G * 0.85), values.Single(self.HairColor().B * 0.85), 0.8)
+        self.Extras().Add(browMesh.Clone())
+        self.AddProxy(self.Hair(), self.HairColor(), 0.55, 0.5)
+        if self.Look().Shoes() {
+            self.AddProxy("shoes01", self.Look().ShoesColor(), 0.45, 0.1)
+        }
+        if self.Look().Hat() {
+            self.AddProxy("fedora01", self.Look().HatColor(), 0.8, 0.2)
+        }
+    }
+
+    fn TurnEyes(self, left i32, right i32) void {
+        const bones = cells.IntsOf([left, right])
+        for bone in bones.Items() {
+            var cx = 0.0
+            var cy = 0.0
+            var cz = 0.0
+            var count = 0
+            var i = 0
+            while i < self.Data().Nrender() {
+                if i32.From(self.Data().SkinBone().At(i * 4)) != bone || i32.From(self.Data().SkinWeight().At(i * 4)) < 250 {
+                    i += 1
+                    continue
+                }
+                cx += self.Posed().At(i * 3)
+                cy += self.Posed().At(i * 3 + 1)
+                cz += self.Posed().At(i * 3 + 2)
+                count += 1
+                i += 1
+            }
+            if count == 0 continue
+            const centre = NewVec3(cx / f64.From(count), cy / f64.From(count), cz / f64.From(count))
+            const yaw = self.Look().GazeX() * numeric.Pi() / 180.0
+            const pitch = -self.Look().GazeY() * numeric.Pi() / 180.0
+            var i2 = 0
+            while i2 < self.Data().Nrender() {
+                if i32.From(self.Data().SkinBone().At(i2 * 4)) != bone || i32.From(self.Data().SkinWeight().At(i2 * 4)) < 250 {
+                    i2 += 1
+                    continue
+                }
+                const v = NewVec3(self.Posed().At(i2 * 3), self.Posed().At(i2 * 3 + 1), self.Posed().At(i2 * 3 + 2)).Sub(centre).RotateX(pitch).RotateY(yaw).Add(centre)
+                self.Posed().Set(i2 * 3, values.Single(v.X))
+                self.Posed().Set(i2 * 3 + 1, values.Single(v.Y))
+                self.Posed().Set(i2 * 3 + 2, values.Single(v.Z))
+                i2 += 1
+            }
+        }
+    }
+
+    fn Tape(self, at Vec3, &ring cells.List<Vec3>) f64 {
+        ring = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        const n = self.Data().Nrender()
+        var nearest = -1
+        var best = numeric.Infinity()
+        for i in range(0, n, 1) {
+            const d = NewVec3(self.Posed().At(i * 3), self.Posed().At(i * 3 + 1), self.Posed().At(i * 3 + 2)).Distance(at)
+            if d < best {
+                best = d
+                nearest = i
+            }
+        }
+        if nearest < 0 return 0.0
+        const where = self.Data().Part().At(nearest)
+        const limb = i32.From(where) != i32.From(BodyDataPartTorso()) && i32.From(where) != i32.From(BodyDataPartHead())
+        const side = 1.0 if at.X >= 0.0 else -1.0
+        const tri = self.Data().Triangles()
+        var xs = samples.NewDoubles(0)
+        var zs = samples.NewDoubles(0)
+        const fy = values.Single(at.Y)
+        var t = 0
+        while t + 2 < tri.Size() {
+            const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+            items.Add(tri.At(t))
+            items.Add(tri.At(t + 1))
+            items.Add(tri.At(t + 2))
+            const v = items.Clone()
+            const same = i32.From(self.Data().Part().At(values.IntOfU32(v.At(0)))) == i32.From(where) && self.Posed().At(values.IntOfU32(values.MulU32(v.At(0), 3))) * side >= 0.0 if limb else i32.From(self.Data().Part().At(values.IntOfU32(v.At(0)))) != i32.From(BodyDataPartArm())
+            if !same {
+                t += 3
+                continue
+            }
+            for e in range(0, 3, 1) {
+                const p = v.At(e)
+                const q = v.At((e + 1) % 3)
+                const py = self.Posed().At(values.IntOfU32(values.AddU32(values.MulU32(p, 3), 1)))
+                const qy = self.Posed().At(values.IntOfU32(values.AddU32(values.MulU32(q, 3), 1)))
+                if values.Single(values.Single(py - fy) * values.Single(qy - fy)) >= 0.0 continue
+                const k = values.Single(values.Single(fy - py) / values.Single(qy - py))
+                xs.Add(values.Single(self.Posed().At(values.IntOfU32(values.MulU32(p, 3))) + values.Single(values.Single(self.Posed().At(values.IntOfU32(values.MulU32(q, 3))) - self.Posed().At(values.IntOfU32(values.MulU32(p, 3)))) * k)))
+                zs.Add(values.Single(self.Posed().At(values.IntOfU32(values.AddU32(values.MulU32(p, 3), 2))) + values.Single(values.Single(self.Posed().At(values.IntOfU32(values.AddU32(values.MulU32(q, 3), 2))) - self.Posed().At(values.IntOfU32(values.AddU32(values.MulU32(p, 3), 2)))) * k)))
+            }
+            t += 3
+        }
+        const count = xs.Size()
+        if count < 3 return 0.0
+        var mx = 0.0
+        var mz = 0.0
+        for i in range(0, count, 1) {
+            mx += xs.At(i)
+            mz += zs.At(i)
+        }
+        mx = mx / f64.From(count)
+        mz = mz / f64.From(count)
+        var loop = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        for s in range(0, 72, 1) {
+            const a = 2.0 * numeric.Pi() * f64.From(s) / 72.0
+            var far = 0.0
+            const dx = numeric.Cos(a)
+            const dz = numeric.Sin(a)
+            for i in range(0, count, 1) {
+                const along = (xs.At(i) - mx) * dx + (zs.At(i) - mz) * dz
+                const across = numeric.Abs((xs.At(i) - mx) * dz - (zs.At(i) - mz) * dx)
+                if across < 12.0 && along > far {
+                    far = along
+                }
+            }
+            loop.Add(NewVec3(mx + dx * far, at.Y, mz + dz * far))
+        }
+        ring = loop.Copy()
+        return BodyHullPerimeter(xs, zs)
+    }
+
+    fn AddProxy(self, wanted String, color Rgba, roughness f64, sheen f64) void {
+        var index = -1
+        for i in range(0, self.Data().ProxyNames().Size(), 1) {
+            if self.Data().ProxyNames().At(i) == wanted {
+                index = i
+            }
+        }
+        if index < 0 return
+        const count = self.Data().ProxyCount().At(index)
+        const first = self.Data().ProxyFirst().At(index)
+        const factor = samples.NewDoubles(3)
+        for a in range(0, 3, 1) {
+            const ra = self.Data().ProxyRef().At((index * 3 + a) * 2)
+            const rb = self.Data().ProxyRef().At((index * 3 + a) * 2 + 1)
+            const den = self.Data().ProxyDen().At(index * 3 + a)
+            factor.Set(a, values.Single(numeric.Abs(values.Single(self.Rest().At(ra * 3 + a) - self.Rest().At(rb * 3 + a))) / den) if den > 0.0 else 100.0 * self.Shape().Scale())
+        }
+        const m = scene.NewMesh()
+        m.SetName(strings.Copy(wanted))
+        m.SetPositions(samples.NewSingles(count * 3))
+        for k in range(0, count, 1) {
+            const v = (first + k) * 3
+            const w = (first + k) * 6
+            for a in range(0, 3, 1) {
+                var at = 0.0
+                for q in range(0, 3, 1) {
+                    at += values.Single(self.Posed().At(self.Data().ProxyVert().At(v + q) * 3 + a) * self.Data().ProxyWeight().At(w + q))
+                }
+                m.Positions().Set(k * 3 + a, values.Single(at + self.Data().ProxyWeight().At(w + 3 + a) * factor.At(a)))
+            }
+        }
+        m.SetTriangles(self.Data().ProxyTris().Slice(self.Data().ProxyTriFirst().At(index), self.Data().ProxyTriFirst().At(index) + self.Data().ProxyTriCount().At(index)))
+        m.ComputeNormals()
+        m.SetPickable(false)
+        m.Material().SetColor(sit.Rgba { Red = values.Single(color.R) Green = values.Single(color.G) Blue = values.Single(color.B) Alpha = 1.0 })
+        m.Material().SetRoughness(roughness)
+        m.Material().SetSheen(sheen)
+        m.Material().SetDoubleSided(true)
+        self.Extras().Add(m.Clone())
+    }
+
+    fn Part(self, triangles cells.List<u32>, r f64, g f64, b f64, roughness f64) scene.Mesh {
+        const m = scene.NewMesh()
+        m.SetPositions(self.Mesh().Positions().Copy())
+        m.SetNormals(self.Mesh().Normals().Copy())
+        m.SetTriangles(triangles.Copy())
+        m.SetPickable(false)
+        m.Material().SetColor(sit.Rgba { Red = r Green = g Blue = b Alpha = 1.0 })
+        m.Material().SetRoughness(roughness)
+        m.Material().SetDoubleSided(false)
+        m.Material().SetCastShadow(false)
+        return m
+    }
+
+    fn Girth(self, pos samples.Singles, y f64, mask i32) f64 {
+        const cut = NewCut()
+        self.Slice(pos, y, mask, cut)
+        return BodyHullPerimeter(cut.Xs().Slice(0, cut.N()), cut.Zs().Slice(0, cut.N()))
+    }
+
+    fn Slice(self, pos samples.Singles, y f64, mask i32, cut Cut) void {
+        const tri = self.Data().Triangles()
+        const part = self.Data().Part()
+        const fy = values.Single(y)
+        var t = 0
+        while t + 2 < tri.Size() {
+            const a = tri.At(t)
+            const b = tri.At(t + 1)
+            const c = tri.At(t + 2)
+            const ya = pos.At(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 1)))
+            const yb = pos.At(values.IntOfU32(values.AddU32(values.MulU32(b, 3), 1)))
+            const yc = pos.At(values.IntOfU32(values.AddU32(values.MulU32(c, 3), 1)))
+            if ya < fy && yb < fy && yc < fy || ya > fy && yb > fy && yc > fy {
+                t += 3
+                continue
+            }
+            if (values.ShlI32(1, i32.From(part.At(values.IntOfU32(a)))) & mask) == 0 || (values.ShlI32(1, i32.From(part.At(values.IntOfU32(b)))) & mask) == 0 || (values.ShlI32(1, i32.From(part.At(values.IntOfU32(c)))) & mask) == 0 {
+                t += 3
+                continue
+            }
+            const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+            items.Add(a)
+            items.Add(b)
+            items.Add(c)
+            const v = items.Clone()
+            for e in range(0, 3, 1) {
+                const p = v.At(e)
+                const q = v.At((e + 1) % 3)
+                const py = pos.At(values.IntOfU32(values.AddU32(values.MulU32(p, 3), 1)))
+                const qy = pos.At(values.IntOfU32(values.AddU32(values.MulU32(q, 3), 1)))
+                if values.Single(values.Single(py - fy) * values.Single(qy - fy)) >= 0.0 continue
+                const k = values.Single(values.Single(fy - py) / values.Single(qy - py))
+                cut.Push(values.Single(pos.At(values.IntOfU32(values.MulU32(p, 3))) + values.Single(values.Single(pos.At(values.IntOfU32(values.MulU32(q, 3))) - pos.At(values.IntOfU32(values.MulU32(p, 3)))) * k)), values.Single(pos.At(values.IntOfU32(values.AddU32(values.MulU32(p, 3), 2))) + values.Single(values.Single(pos.At(values.IntOfU32(values.AddU32(values.MulU32(q, 3), 2))) - pos.At(values.IntOfU32(values.AddU32(values.MulU32(p, 3), 2)))) * k)))
+            }
+            t += 3
+        }
+    }
+
+    fn CrotchHeight(self) f64 {
+        const tri = self.Data().Triangles()
+        var best = numeric.Infinity()
+        const limit = self.Joints().At(self.Data().BoneHead().At(self.Data().Bone("spine05")) * 3 + 1)
+        var t = 0
+        while t + 2 < tri.Size() {
+            const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+            items.Add(tri.At(t))
+            items.Add(tri.At(t + 1))
+            items.Add(tri.At(t + 2))
+            const v = items.Clone()
+            if i32.From(self.Data().Part().At(values.IntOfU32(v.At(0)))) == i32.From(BodyDataPartArm()) || i32.From(self.Data().Part().At(values.IntOfU32(v.At(0)))) == i32.From(BodyDataPartHead()) {
+                t += 3
+                continue
+            }
+            for e in range(0, 3, 1) {
+                const p = v.At(e)
+                const q = v.At((e + 1) % 3)
+                const px = self.Rest().At(values.IntOfU32(values.MulU32(p, 3)))
+                const qx = self.Rest().At(values.IntOfU32(values.MulU32(q, 3)))
+                if values.Single(px * qx) > 0.0 continue
+                const k = values.Single(px / values.Single(px - qx)) if numeric.Abs(values.Single(px - qx)) > 1e-9 else 0.0
+                const y = self.Rest().At(values.IntOfU32(values.AddU32(values.MulU32(p, 3), 1))) + values.Single(self.Rest().At(values.IntOfU32(values.AddU32(values.MulU32(q, 3), 1))) - self.Rest().At(values.IntOfU32(values.AddU32(values.MulU32(p, 3), 1)))) * k
+                if y < limit + 200.0 && y < best {
+                    best = y
+                }
+            }
+            t += 3
+        }
+        return 0.0 if best == numeric.Infinity() else best
+    }
+
+    fn Measure(self) BodyMeasures {
+        const m = NewBodyMeasures()
+        if !self.Data().Valid() return m
+        var top = 0.0
+        var i = 0
+        while i < self.Data().Nrender() {
+            if self.Rest().At(i * 3 + 1) > top {
+                top = self.Rest().At(i * 3 + 1)
+            }
+            i += 1
+        }
+        m.SetHeight(top)
+        const torso = ((values.ShlI32(1, i32.From(BodyDataPartTorso())) | values.ShlI32(1, i32.From(BodyDataPartLegL()))) | values.ShlI32(1, i32.From(BodyDataPartLegR()))) | values.ShlI32(1, i32.From(BodyDataPartHead()))
+        const shL = self.Joint("upperarm01.L", false, false)
+        const shR = self.Joint("upperarm01.R", false, false)
+        const neck = self.Joint("neck01", false, false)
+        m.SetYNeck(neck.Y)
+        m.SetYShoulder((shL.Y + shR.Y) / 2.0)
+        m.SetYCrotch(self.CrotchHeight())
+        m.SetInseam(m.YCrotch())
+        const armPit = m.YShoulder() - 0.05 * m.Height()
+        const span = armPit - m.YCrotch()
+        var best = 0.0
+        var y = m.YCrotch() + span * 0.55
+        while y <= armPit {
+            const g = self.Girth(self.Rest(), y, torso)
+            if g > best {
+                best = g
+                m.SetYBust(y)
+            }
+            y = y + 5.0
+        }
+        m.SetBust(best)
+        best = numeric.Infinity()
+        var y2 = m.YCrotch() + span * 0.30
+        while y2 <= m.YBust() - span * 0.10 {
+            const g = self.Girth(self.Rest(), y2, torso)
+            if g < best {
+                best = g
+                m.SetYWaist(y2)
+            }
+            y2 = y2 + 5.0
+        }
+        m.SetWaist(best)
+        m.SetUnderbust(self.Girth(self.Rest(), m.YBust() - (m.YBust() - m.YWaist()) * 0.42, torso))
+        best = 0.0
+        var y3 = m.YCrotch() + 10.0
+        while y3 <= m.YWaist() - span * 0.08 {
+            const g = self.Girth(self.Rest(), y3, torso)
+            if g > best {
+                best = g
+                m.SetYHip(y3)
+            }
+            y3 = y3 + 5.0
+        }
+        m.SetHip(best)
+        m.SetBackWaist(m.YNeck() - m.YWaist())
+        m.SetWaistHip(m.YWaist() - m.YHip())
+        const n2 = self.Joint("neck02", false, false)
+        m.SetNeck(self.Girth(self.Rest(), (neck.Y + n2.Y) / 2.0 + 10.0, torso))
+        const leg = values.ShlI32(1, i32.From(BodyDataPartLegL()))
+        m.SetThigh(self.Girth(self.Rest(), m.YCrotch() - 30.0, leg))
+        const knee = self.Joint("lowerleg01.L", false, false)
+        const ankle = self.Joint("foot.L", false, false)
+        m.SetYKnee(knee.Y)
+        m.SetYAnkle(ankle.Y)
+        m.SetKnee(self.Girth(self.Rest(), knee.Y, leg))
+        best = 0.0
+        var y4 = ankle.Y + (knee.Y - ankle.Y) * 0.45
+        while y4 < knee.Y - 20.0 {
+            best = numeric.Max(best, self.Girth(self.Rest(), y4, leg))
+            y4 = y4 + 8.0
+        }
+        m.SetCalf(best)
+        best = numeric.Infinity()
+        var y5 = ankle.Y + 15.0
+        while y5 < ankle.Y + (knee.Y - ankle.Y) * 0.3 {
+            const g = self.Girth(self.Rest(), y5, leg)
+            if g > 0.0 {
+                best = numeric.Min(best, g)
+            }
+            y5 = y5 + 6.0
+        }
+        m.SetAnkle(0.0 if best == numeric.Infinity() else best)
+        const el = self.Joint("lowerarm01.L", false, false)
+        const wr = self.Joint("wrist.L", false, false)
+        m.SetArm(shL.Distance(el) + el.Distance(wr) + 0.027 * m.Height())
+        m.SetShoulderWidth(shL.Distance(shR))
+        m.SetUpperArm(self.LimbGirth(shL.Lerp(el, 0.45), el.Sub(shL)))
+        m.SetWrist(self.LimbGirth(wr.Lerp(el, 0.06), wr.Sub(el)))
+        return m
+    }
+
+    fn LimbGirth(self, at Vec3, axis Vec3) f64 {
+        const n = axis.Normalized()
+        const u = n.AnyPerpendicular()
+        const w = n.Cross(u).Normalized()
+        const tri = self.Data().Triangles()
+        var xs = samples.NewDoubles(0)
+        var zs = samples.NewDoubles(0)
+        var t = 0
+        while t + 2 < tri.Size() {
+            const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+            items.Add(tri.At(t))
+            items.Add(tri.At(t + 1))
+            items.Add(tri.At(t + 2))
+            const v = items.Clone()
+            if i32.From(self.Data().Part().At(values.IntOfU32(v.At(0)))) != i32.From(BodyDataPartArm()) || self.Rest().At(values.IntOfU32(values.MulU32(v.At(0), 3))) < 0.0 {
+                t += 3
+                continue
+            }
+            for e in range(0, 3, 1) {
+                const p = v.At(e)
+                const q = v.At((e + 1) % 3)
+                const a = NewVec3(self.Rest().At(values.IntOfU32(values.MulU32(p, 3))), self.Rest().At(values.IntOfU32(values.AddU32(values.MulU32(p, 3), 1))), self.Rest().At(values.IntOfU32(values.AddU32(values.MulU32(p, 3), 2)))).Sub(at)
+                const b = NewVec3(self.Rest().At(values.IntOfU32(values.MulU32(q, 3))), self.Rest().At(values.IntOfU32(values.AddU32(values.MulU32(q, 3), 1))), self.Rest().At(values.IntOfU32(values.AddU32(values.MulU32(q, 3), 2)))).Sub(at)
+                const da = a.Dot(n)
+                const db = b.Dot(n)
+                if da * db >= 0.0 continue
+                const c = a.Lerp(b, da / (da - db))
+                if c.Length() > 200.0 continue
+                xs.Add(c.Dot(u))
+                zs.Add(c.Dot(w))
+            }
+            t += 3
+        }
+        return BodyHullPerimeter(xs, zs)
+    }
+}
+
+fn NoBody() Body { Body { cell = cells.NullCell<bodyData>() } }
+
+fn bodyFields() bodyData {
+
+    bodyData {
+        shape = NoBodyShape()
+        pose = NoBodyPose()
+        rest = samples.NewSingles(0)
+        posed = samples.NewSingles(0)
+        joints = samples.NewSingles(0)
+        posedJoints = samples.NewSingles(0)
+        measures = NoBodyMeasures()
+        mesh = scene.NoMesh()
+        look = NewBodyLook()
+        hair = ""
+        hairColor = NewRgba(0.20, 0.13, 0.10, 1.0)
+        imported = false
+        solidTriangles = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        solidVertices = 0
+        extras = cells.Handles<scene.Mesh>()
+        data = NoBodyData()
+    }
+}
+
+fn freshBody() Body {
+
+    Body { cell = cells.NewCell(bodyFields()) }
+}
+
+fn NewBody() Body {
+    const made = freshBody()
+    made
+}
+
+fn BodyBuild(shape BodyShape, pose BodyPose, look BodyLook) Body {
+    const b = NewBody()
+    const found = look.Clone()
+    b.SetLook(found.Clone() if !found.IsNull() else NewBodyLook())
+    b.SetHair(b.Look().Hair())
+    b.SetHairColor(b.Look().HairColor())
+    b.SetData(BodyDataGetDefault())
+    b.SetShape(shape.Clone())
+    b.SetPose(pose.Clone())
+    b.Morph()
+    b.SetMeasures(b.Measure())
+    b.SmoothCover()
+    b.ApplyPose()
+    b.MakeMesh()
+    return b
+}
+
+fn BodyDepthAt(p samples.Singles, y f64, &z0 f64, &z1 f64) bool {
+    z0 = numeric.Infinity()
+    z1 = -numeric.Infinity()
+    for i in range(0, p.Size(), 3) {
+        if numeric.Abs(p.At(i)) > 60.0 || numeric.Abs(p.At(i + 1) - y) > 14.0 continue
+        z0 = numeric.Min(z0, p.At(i + 2))
+        z1 = numeric.Max(z1, p.At(i + 2))
+    }
+    return z1 - z0 > 40.0
+}
+
+fn BodyLimbEnds(p samples.Singles, height f64, &hx f64, &hy f64, &hz f64, &fx f64) bool {
+    hx = 0.0
+    hy = 0.0
+    hz = 0.0
+    fx = 0.0
+    var reach = 0.0
+    for i in range(0, p.Size(), 3) {
+        reach = numeric.Max(reach, numeric.Abs(p.At(i)))
+    }
+    var hn = 0
+    var fnValue = 0
+    for i in range(0, p.Size(), 3) {
+        const ax = numeric.Abs(p.At(i))
+        if ax > reach * 0.9 {
+            hx += ax
+            hy += p.At(i + 1)
+            hz += p.At(i + 2)
+            hn += 1
+        }
+        if p.At(i + 1) < height * 0.05 {
+            fx += ax
+            fnValue += 1
+        }
+    }
+    if hn == 0 || fnValue == 0 return false
+    hx = hx / f64.From(hn)
+    hy = hy / f64.From(hn)
+    hz = hz / f64.From(hn)
+    fx = fx / f64.From(fnValue)
+    return true
+}
+
+fn BodyForkLevel(p samples.Singles, height f64) f64 {
+    var level = height
+    for i in range(0, p.Size(), 3) {
+        if numeric.Abs(p.At(i)) < 12.0 && p.At(i + 1) > height * 0.3 && p.At(i + 1) < level {
+            level = p.At(i + 1)
+        }
+    }
+    return level
+}
+
+fn BodyNeckLevel(p samples.Singles, height f64) f64 {
+    var best = height * 0.86
+    var least = numeric.Infinity()
+    var y = height * 0.78
+    while y < height * 0.93 {
+        var reach = 0.0
+        var n = 0
+        for i in range(0, p.Size(), 3) {
+            if numeric.Abs(p.At(i + 1) - y) > 6.0 continue
+            reach = numeric.Max(reach, numeric.Abs(p.At(i)))
+            n += 1
+        }
+        if n > 3 && reach < least {
+            least = reach
+            best = y
+        }
+        y = y + 6.0
+    }
+    return best
+}
+
+fn BodyAdopt(source cells.List<Mesh>, gender String) Result<Body, values.Fault> {
+    var lo = NewVec3(numeric.Infinity(), numeric.Infinity(), numeric.Infinity())
+    var hi = NewVec3(-numeric.Infinity(), -numeric.Infinity(), -numeric.Infinity())
+    var total = 0
+    for m in source.Items() {
+        for v in m.Vertices().Items() {
+            lo = NewVec3(numeric.Min(lo.X, v.X), numeric.Min(lo.Y, v.Y), numeric.Min(lo.Z, v.Z))
+            hi = NewVec3(numeric.Max(hi.X, v.X), numeric.Max(hi.Y, v.Y), numeric.Max(hi.Z, v.Z))
+            total += 1
+        }
+    }
+    if total < 100 {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The file has no body mesh")))
+    }
+    const zUp = hi.Z - lo.Z > (hi.Y - lo.Y) * 1.3
+    const tall = hi.Z - lo.Z if zUp else hi.Y - lo.Y
+    const unit = 1000.0 if tall < 3.0 else f64.From(10 if tall < 300.0 else 1)
+    const height = tall * unit
+    if height < 500.0 || height > 2600.0 {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Fill1(i18n.Tr("The body would be %.0f cm tall"), values.Fixed(height / 10.0, 0))))
+    }
+    const kid = height < 1500.0
+    const dims = BodyDimsChild() if kid else NewBodyDims()
+    const k = height / dims.Height()
+    for f in BodyDimsFields().Items() {
+        dims.SetField(f, dims.Field(f) * k)
+    }
+    var shape = BodyFitFit(dims, ("boy" if gender == "male" || gender == "boy" else "girl") if kid else ("male" if gender == "male" else "female"), 0.0, 0.45)
+    const cx = (lo.X + hi.X) / 2.0
+    const cz = (lo.Y + hi.Y) / 2.0 if zUp else (lo.Z + hi.Z) / 2.0
+    var pos = samples.NewSingles(0)
+    var tris = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+    for m2 in source.Items() {
+        const first = values.UintOfI32(pos.Size() / 3)
+        for v in m2.Vertices().Items() {
+            pos.Add(values.Single((v.X - cx) * unit))
+            pos.Add(values.Single(((v.Z if zUp else v.Y) - (lo.Z if zUp else lo.Y)) * unit))
+            pos.Add(values.Single(((-v.Y if zUp else v.Z) - (-cz if zUp else cz)) * unit))
+        }
+        for i in m2.Triangles().Items() {
+            tris.Add(values.AddU32(first, values.UintOfI32(i)))
+        }
+    }
+    var hx = 0.0
+    var hy = 0.0
+    var hz = 0.0
+    var fx = 0.0
+    const limbs = BodyLimbEnds(pos, height, &hx, &hy, &hz, &fx)
+    const pose = BodyPoseNamed("custom")
+    var b = BodyBuild(shape, pose, NoBodyLook())
+    const crotch = BodyForkLevel(pos, height)
+    for round in range(0, 3, 1) {
+        const m3 = b.Measures()
+        if crotch < height * 0.6 {
+            dims.SetInseam(dims.Inseam() + (crotch - BodyForkLevel(b.Mesh().Positions(), height)))
+        }
+        var z0 = 0.0
+        var z1 = 0.0
+        var w0 = 0.0
+        var w1 = 0.0
+        const fields = cells.TextsOf(["bust", "waist", "hip"])
+        const levels = samples.DoublesOf([m3.YBust(), m3.YWaist(), m3.YHip()])
+        for at in range(0, 3, 1) {
+            const theirs = BodyDepthAt(pos, levels.At(at), &z0, &z1)
+            const ours = BodyDepthAt(b.Mesh().Positions(), levels.At(at), &w0, &w1)
+            if !theirs || !ours continue
+            dims.SetField(fields.At(at), dims.Field(fields.At(at)) * numeric.Clamp((z1 - z0) / (w1 - w0), 0.85, 1.18))
+        }
+        shape = BodyFitFit(dims, shape.Gender(), 0.0, 0.45)
+        b = BodyBuild(shape, pose, NoBodyLook())
+        if !limbs continue
+        for pass in range(0, 2, 1) {
+            var ix = 0.0
+            var iy = 0.0
+            var iz = 0.0
+            var jx = 0.0
+            discard BodyLimbEnds(b.Mesh().Positions(), height, &ix, &iy, &iz, &jx)
+            const sh = b.Joint("upperarm01.L", false, true)
+            const hip = b.Joint("upperleg01.L", false, true)
+            const sx = numeric.Abs(sh.X)
+            const px = numeric.Abs(hip.X)
+            const have = numeric.Atan2(ix - sx, sh.Y - iy)
+            const want = numeric.Atan2(hx - sx, sh.Y - hy)
+            const haveLeg = numeric.Atan2(jx - px, hip.Y)
+            const wantLeg = numeric.Atan2(fx - px, hip.Y)
+            pose.SetArm(numeric.Clamp(pose.Arm() + (want - have) * 180.0 / numeric.Pi(), 0.0, 150.0))
+            pose.SetLeg(numeric.Clamp(pose.Leg() + (wantLeg - haveLeg) * 180.0 / numeric.Pi(), 0.0, 35.0))
+            if pass == 0 && round == 0 {
+                const probe = BodyPoseNamed("custom")
+                probe.SetArm(pose.Arm())
+                probe.SetLeg(pose.Leg())
+                probe.SetArmForward(20.0)
+                var tx = 0.0
+                var ty = 0.0
+                var tz = 0.0
+                var ux = 0.0
+                discard BodyLimbEnds(BodyBuild(shape, probe, NoBodyLook()).Mesh().Positions(), height, &tx, &ty, &tz, &ux)
+                const per = (tz - iz) / 20.0
+                if numeric.Abs(per) > 0.5 {
+                    pose.SetArmForward(numeric.Clamp((hz - iz) / per, -40.0, 80.0))
+                }
+            }
+            b = BodyBuild(shape, pose, NoBodyLook())
+        }
+    }
+    var a0 = 0.0
+    var a1 = 0.0
+    var c0 = 0.0
+    var c1 = 0.0
+    const theirsOk = BodyDepthAt(pos, b.Measures().YWaist(), &a0, &a1)
+    const oursOk = BodyDepthAt(b.Mesh().Positions(), b.Measures().YWaist(), &c0, &c1)
+    if theirsOk && oursOk {
+        const shift = values.Single((c0 + c1 - a0 - a1) / 2.0)
+        for i in range(2, pos.Size(), 3) {
+            pos.Set(i, values.Single(pos.At(i) + shift))
+        }
+    }
+    const narrow = BodyNeckLevel(pos, height)
+    const inner = BodyNeckLevel(b.Mesh().Positions(), height)
+    b.Measures().SetYNeck(b.Measures().YNeck() + (narrow - inner))
+    const mesh = scene.NewMesh()
+    mesh.SetName("avatar")
+    mesh.SetPositions(pos.Copy())
+    mesh.SetTriangles(tris.Copy())
+    mesh.ComputeNormals()
+    mesh.Material().SetColor(b.Mesh().Material().Color())
+    mesh.Material().SetRoughness(0.62)
+    b.SetMesh(mesh.Clone())
+    b.SetExtras(cells.Handles<scene.Mesh>())
+    b.SetSolidTriangles(tris.Copy())
+    b.SetSolidVertices(pos.Size() / 3)
+    b.SetImported(true)
+    return .Ok(b)
+}
+
+fn BodyGrid(v f64, &lo f64, &mid f64, &hi f64) void {
+    var v2 = v
+    v2 = numeric.Clamp(v2, -1.0, 1.0)
+    lo = numeric.Max(0.0, -v2)
+    hi = numeric.Max(0.0, v2)
+    mid = 1.0 - numeric.Abs(v2)
+}
+
+fn BodyMatIdentity(m samples.Doubles) void {
+    for i in range(0, 12, 1) {
+        m.Set(i, 0.0)
+    }
+    m.Set(10, 1.0)
+    m.Set(5, m.At(10))
+    m.Set(0, m.At(5))
+}
+
+fn BodyMatRotation(m samples.Doubles, pivot Vec3, axis Vec3, angle f64) void {
+    const a = axis.Normalized()
+    const c = numeric.Cos(angle)
+    const s = numeric.Sin(angle)
+    const t = 1.0 - c
+    m.Set(0, t * a.X * a.X + c)
+    m.Set(1, t * a.X * a.Y - s * a.Z)
+    m.Set(2, t * a.X * a.Z + s * a.Y)
+    m.Set(4, t * a.X * a.Y + s * a.Z)
+    m.Set(5, t * a.Y * a.Y + c)
+    m.Set(6, t * a.Y * a.Z - s * a.X)
+    m.Set(8, t * a.X * a.Z - s * a.Y)
+    m.Set(9, t * a.Y * a.Z + s * a.X)
+    m.Set(10, t * a.Z * a.Z + c)
+    m.Set(3, pivot.X - (m.At(0) * pivot.X + m.At(1) * pivot.Y + m.At(2) * pivot.Z))
+    m.Set(7, pivot.Y - (m.At(4) * pivot.X + m.At(5) * pivot.Y + m.At(6) * pivot.Z))
+    m.Set(11, pivot.Z - (m.At(8) * pivot.X + m.At(9) * pivot.Y + m.At(10) * pivot.Z))
+}
+
+fn BodyMatMul(o samples.Doubles, a samples.Doubles, b samples.Doubles) void {
+    const r = samples.NewDoubles(12)
+    for i in range(0, 3, 1) {
+        for j in range(0, 4, 1) {
+            r.Set(i * 4 + j, a.At(i * 4) * b.At(j) + a.At(i * 4 + 1) * b.At(4 + j) + a.At(i * 4 + 2) * b.At(8 + j) + (a.At(i * 4 + 3) if j == 3 else 0.0))
+        }
+    }
+    for i in range(0, 12, 1) {
+        o.Set(i, r.At(i))
+    }
+}
+
+fn BodyMatApply(m samples.Doubles, p Vec3) Vec3 {
+    return NewVec3(m.At(0) * p.X + m.At(1) * p.Y + m.At(2) * p.Z + m.At(3), m.At(4) * p.X + m.At(5) * p.Y + m.At(6) * p.Z + m.At(7), m.At(8) * p.X + m.At(9) * p.Y + m.At(10) * p.Z + m.At(11))
+}
+
+fn BodyRow(local values.Grid<f64>, b i32) samples.Doubles {
+    const r = samples.NewDoubles(12)
+    for k in range(0, 12, 1) {
+        r.Set(k, local.At(b, k))
+    }
+    return r.Copy()
+}
+
+fn BodyPutRow(local values.Grid<f64>, b i32, r samples.Doubles) void {
+    for k in range(0, 12, 1) {
+        local.Set(b, k, r.At(k))
+    }
+}
+
+fn BodyHairStyles() cells.List<String> {
+    var names = cells.Texts()
+    for n in BodyDataGetDefault().ProxyNames().Items() {
+        if !strings.StartsWith(n, "shoes") && !strings.StartsWith(n, "fedora") {
+            names.Add(strings.Copy(n))
+        }
+    }
+    return names.Copy()
+}
+
+fn BodyHullPerimeter(xs samples.Doubles, zs samples.Doubles) f64 {
+    const n = xs.Size()
+    if n < 3 return 0.0
+    const order = values.IntsFilled(n, 0)
+    for i in range(0, n, 1) {
+        order.Set(i, i)
+    }
+    var gap = n / 2
+    while gap > 0 {
+        for i in range(gap, n, 1) {
+            const v = order.At(i)
+            var j = i
+            while j >= gap && xs.At(order.At(j - gap)) > xs.At(v) {
+                order.Set(j, order.At(j - gap))
+                j -= gap
+            }
+            order.Set(j, v)
+        }
+        gap /= 2
+    }
+    const hull = values.IntsFilled(2 * n + 2, 0)
+    var k = 0
+    for pass in range(0, 2, 1) {
+        const start = k
+        for s in range(0, n, 1) {
+            const i = order.At(s if pass == 0 else n - 1 - s)
+            while k >= start + 2 {
+                const a = hull.At(k - 2)
+                const b = hull.At(k - 1)
+                const cr = (xs.At(b) - xs.At(a)) * (zs.At(i) - zs.At(a)) - (zs.At(b) - zs.At(a)) * (xs.At(i) - xs.At(a))
+                if cr <= 0.0 {
+                    k -= 1
+                } else {
+                    break
+                }
+            }
+            const before = k
+            k += 1
+            hull.Set(before, i)
+        }
+        k -= 1
+    }
+    var per = 0.0
+    for i in range(0, k, 1) {
+        const a = hull.At(i)
+        const b = hull.At((i + 1) % k)
+        per += numeric.Hypot(xs.At(b) - xs.At(a), zs.At(b) - zs.At(a))
+    }
+    return per
+}
+
+fn BodyRestMeasures(shape BodyShape) BodyMeasures {
+    const b = NewBody()
+    b.SetData(BodyDataGetDefault())
+    b.SetShape(shape.Clone())
+    b.Morph()
+    return b.Measure()
+}
+
+struct growData {
+    pos samples.Singles
+    used i32
+    made cells.Map<i64, u32>
+}
+
+struct Grow implements cells.Handle<Grow> {
+    cell cells.Cell<growData>
+
+    fn Clone(self) Grow { Grow { cell = self.cell.Clone() } }
+
+    fn Same(self, other Grow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pos(self) samples.Singles { cells.Read(self.cell, fn(data growData) samples.Singles { data.pos.Clone() }) }
+
+    fn SetPos(self, value samples.Singles) void { self.cell.Edit(fn(&data growData) void capture(value) { data.pos = value.Clone() }) }
+
+    fn Used(self) i32 { cells.Read(self.cell, fn(data growData) i32 { data.used }) }
+
+    fn SetUsed(self, value i32) void { self.cell.Edit(fn(&data growData) void capture(value) { data.used = value }) }
+
+    fn Made(self) cells.Map<i64, u32> { cells.Read(self.cell, fn(data growData) cells.Map<i64, u32> { data.made.Clone() }) }
+
+    fn SetMade(self, value cells.Map<i64, u32>) void { self.cell.Edit(fn(&data growData) void capture(value) { data.made = value.Clone() }) }
+
+    fn Positions(self) samples.Singles {
+        return self.Pos().Slice(0, self.Used())
+    }
+
+    fn Cut(self, a u32, b u32, fa f64, fb f64) u32 {
+        const key = values.ShlI64(i64.From(a), 32) | i64.From(b) if a < b else values.ShlI64(i64.From(b), 32) | i64.From(a)
+        if self.Made().Has(key) return values.ValueOr<u32>(self.Made().Get(key), 0)
+        const t = values.Single(fa / values.Single(fa - fb))
+        if self.Used() + 3 > self.Pos().Size() {
+            self.Pos().Resize(self.Pos().Size() + 3072, 0.0)
+        }
+        for c in range(0, 3, 1) {
+            self.Pos().Set(self.Used() + c, values.Single(self.Pos().At(values.IntOfU32(values.AddU32(values.MulU32(a, 3), values.UintOfI32(c)))) + values.Single(values.Single(self.Pos().At(values.IntOfU32(values.AddU32(values.MulU32(b, 3), values.UintOfI32(c)))) - self.Pos().At(values.IntOfU32(values.AddU32(values.MulU32(a, 3), values.UintOfI32(c))))) * t)))
+        }
+        const id = values.UintOfI32(self.Used() / 3)
+        self.SetUsed(self.Used() + 3)
+        self.Made().Set(key, id)
+        return id
+    }
+
+    fn Clip(self, t cells.List<u32>, f samples.Singles, inside cells.List<u32>, outside cells.List<u32>) void {
+        const v = samples.SinglesOf([GrowValue(f, t.At(0)), GrowValue(f, t.At(1)), GrowValue(f, t.At(2))])
+        var positive = 0
+        for i in range(0, 3, 1) {
+            if v.At(i) > 0.0 {
+                positive += 1
+            }
+        }
+        if positive == 3 || positive == 0 {
+            for i in range(0, 3, 1) {
+                if positive == 3 {
+                    inside.Add(t.At(i))
+                } else {
+                    outside.Add(t.At(i))
+                }
+            }
+            return
+        }
+        const loneIn = positive == 1
+        var k = 0
+        for i in range(0, 3, 1) {
+            if v.At(i) > 0.0 == loneIn {
+                k = i
+            }
+        }
+        const a = t.At(k)
+        const b = t.At((k + 1) % 3)
+        const c = t.At((k + 2) % 3)
+        const ab = self.Cut(a, b, v.At(k), v.At((k + 1) % 3))
+        const ac = self.Cut(a, c, v.At(k), v.At((k + 2) % 3))
+        const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        items.Add(a)
+        items.Add(ab)
+        items.Add(ac)
+        const tip = items.Clone()
+        const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        items2.Add(ab)
+        items2.Add(b)
+        items2.Add(c)
+        items2.Add(ab)
+        items2.Add(c)
+        items2.Add(ac)
+        const quad = items2.Clone()
+        for q in tip.Items() {
+            if loneIn {
+                inside.Add(q)
+            } else {
+                outside.Add(q)
+            }
+        }
+        for q2 in quad.Items() {
+            if loneIn {
+                outside.Add(q2)
+            } else {
+                inside.Add(q2)
+            }
+        }
+    }
+}
+
+fn NoGrow() Grow { Grow { cell = cells.NullCell<growData>() } }
+
+fn growFields() growData {
+
+    growData {
+        pos = samples.NoSingles()
+        used = 0
+        made = cells.LongMap<u32>(fn(value u32) u32 { value })
+    }
+}
+
+fn freshGrow() Grow {
+
+    Grow { cell = cells.NewCell(growFields()) }
+}
+
+fn NewGrow(start samples.Singles) Grow {
+    const made = freshGrow()
+    made.SetPos(start.Copy())
+    made.SetUsed(start.Size())
+    made
+}
+
+fn GrowValue(f samples.Singles, v u32) f64 {
+    return f.At(values.IntOfU32(v)) if v < values.UintOfI32(f.Size()) else 0.0
+}
+
+struct probeData {
+    run fn(BodyMeasures) f64
+}
+
+struct Probe implements cells.Handle<Probe> {
+    cell cells.Cell<probeData>
+
+    fn Clone(self) Probe { Probe { cell = self.cell.Clone() } }
+
+    fn Same(self, other Probe) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, m BodyMeasures) f64 { cells.Read(self.cell, fn(data probeData) f64 capture(m) { runProbe(data.run, m) }) }
+}
+
+fn NoProbe() Probe { Probe { cell = cells.NullCell<probeData>() } }
+
+fn NewProbe($run fn(BodyMeasures) f64) Probe { Probe { cell = cells.NewCell<probeData>(probeData { run = run }) } }
+
+fn runProbe(call fn(BodyMeasures) f64, m BodyMeasures) f64 { call(m) }
+
+struct bodyFitData {
+    made bool
+}
+
+struct BodyFit implements cells.Handle<BodyFit> {
+    cell cells.Cell<bodyFitData>
+
+    fn Clone(self) BodyFit { BodyFit { cell = self.cell.Clone() } }
+
+    fn Same(self, other BodyFit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoBodyFit() BodyFit { BodyFit { cell = cells.NullCell<bodyFitData>() } }
+
+fn bodyFitFields() bodyFitData {
+
+    bodyFitData {
+        made = true
+    }
+}
+
+fn freshBodyFit() BodyFit {
+
+    BodyFit { cell = cells.NewCell(bodyFitFields()) }
+}
+
+fn NewBodyFit() BodyFit {
+    const made = freshBodyFit()
+    made
+}
+
+fn BodyFitParam(s BodyShape, name String) f64 {
+    return s.Cup() if name == "cup" else s.GetMeasure(name)
+}
+
+fn BodyFitSetParam(s BodyShape, name String, v f64) void {
+    if name == "cup" {
+        s.SetCup(v)
+    } else {
+        s.Measure().Set(strings.Copy(name), v)
+    }
+}
+
+fn BodyFitSolve(s BodyShape, names cells.List<String>, target f64, probe Probe, lo f64, hi f64) void {
+    const m = BodyRestMeasures(s)
+    const cur = probe.Call(m)
+    if numeric.Abs(cur - target) < 1.0 return
+    const p = BodyFitParam(s, names.At(0))
+    const step = 0.25 if p < hi - 0.25 else -0.25
+    for n in names.Items() {
+        BodyFitSetParam(s, n, p + step)
+    }
+    const slope = (probe.Call(BodyRestMeasures(s)) - cur) / step
+    if numeric.Abs(slope) < 1e-6 {
+        for n2 in names.Items() {
+            BodyFitSetParam(s, n2, p)
+        }
+        return
+    }
+    const next = numeric.Clamp(p + (target - cur) / slope, lo, hi)
+    for n2 in names.Items() {
+        BodyFitSetParam(s, n2, next)
+    }
+}
+
+fn BodyFitFit(d BodyDims, gender String, muscle f64, cup f64) BodyShape {
+    const s = NewBodyShape()
+    s.SetGender(strings.Copy(gender) if cells.TextsOf(["male", "girl", "boy"]).Contains(gender) else "female")
+    if !BodyDataGetDefault().Valid() return s
+    s.SetMuscle(muscle)
+    if s.Gender() == "female" {
+        s.SetCup(cup)
+    }
+    var m = BodyRestMeasures(s)
+    s.SetScale(d.Height() / numeric.Max(1.0, m.Height()))
+    const target = d.Waist() + d.Hip()
+    var w0 = 0.0
+    var f0 = BodyFitLow2(BodyRestMeasures(s)) - target
+    var w1 = -0.3 if f0 > 0.0 else 0.3
+    var i = 0
+    while i < 6 && numeric.Abs(f0) > 4.0 {
+        s.SetWeight(w1)
+        const f1 = BodyFitLow2(BodyRestMeasures(s)) - target
+        if numeric.Abs(f1 - f0) < 1e-6 break
+        const w2 = numeric.Clamp(w1 - f1 * (w1 - w0) / (f1 - f0), -1.0, 1.0)
+        w0 = w1
+        f0 = f1
+        w1 = w2
+        if numeric.Abs(w1 - w0) < 1e-4 break
+        i += 1
+    }
+    s.SetWeight(w1)
+    for sweep in range(0, 3, 1) {
+        m = BodyRestMeasures(s)
+        s.SetScale(s.Scale() * (d.Height() / numeric.Max(1.0, m.Height())))
+        BodyFitSolve(s, cells.TextsOf(["hips-circ"]), d.Hip(), NewProbe(fn(q BodyMeasures) f64 {
+            q.Hip()
+        }), -0.6, 0.6)
+        BodyFitSolve(s, cells.TextsOf(["waist-circ"]), d.Waist(), NewProbe(fn(q BodyMeasures) f64 {
+            q.Waist()
+        }), -0.6, 0.6)
+        BodyFitSolve(s, cells.TextsOf(["bust-circ"]), d.Bust(), NewProbe(fn(q BodyMeasures) f64 {
+            q.Bust()
+        }), -0.5, 0.5)
+        BodyFitSolve(s, cells.TextsOf(["upperleg-height", "lowerleg-height"]), d.Inseam(), NewProbe(fn(q BodyMeasures) f64 {
+            q.Inseam()
+        }), -0.5, 0.5)
+        BodyFitSolve(s, cells.TextsOf(["upperarm-length", "lowerarm-length"]), d.Arm(), NewProbe(fn(q BodyMeasures) f64 {
+            q.Arm()
+        }), -0.5, 0.5)
+        BodyFitSolve(s, cells.TextsOf(["shoulder-dist"]), d.AcrossBack() * 1.02, NewProbe(fn(q BodyMeasures) f64 {
+            q.ShoulderWidth()
+        }), -0.5, 0.5)
+        BodyFitSolve(s, cells.TextsOf(["neck-circ"]), d.Neck(), NewProbe(fn(q BodyMeasures) f64 {
+            q.Neck()
+        }), -0.5, 0.5)
+        BodyFitSolve(s, cells.TextsOf(["upperarm-circ"]), d.UpperArm(), NewProbe(fn(q BodyMeasures) f64 {
+            q.UpperArm()
+        }), -0.5, 0.5)
+        BodyFitSolve(s, cells.TextsOf(["wrist-circ"]), d.Wrist(), NewProbe(fn(q BodyMeasures) f64 {
+            q.Wrist()
+        }), -0.5, 0.5)
+        BodyFitSolve(s, cells.TextsOf(["thigh-circ"]), d.Thigh(), NewProbe(fn(q BodyMeasures) f64 {
+            q.Thigh()
+        }), -0.5, 0.5)
+        BodyFitSolve(s, cells.TextsOf(["knee-circ"]), d.Knee(), NewProbe(fn(q BodyMeasures) f64 {
+            q.Knee()
+        }), -0.5, 0.5)
+        BodyFitSolve(s, cells.TextsOf(["ankle-circ"]), d.Ankle(), NewProbe(fn(q BodyMeasures) f64 {
+            q.Ankle()
+        }), -0.5, 0.5)
+    }
+    m = BodyRestMeasures(s)
+    s.SetScale(s.Scale() * (d.Height() / numeric.Max(1.0, m.Height())))
+    return s
+}
+
+fn BodyFitLow2(m BodyMeasures) f64 {
+    return m.Waist() + m.Hip()
+}

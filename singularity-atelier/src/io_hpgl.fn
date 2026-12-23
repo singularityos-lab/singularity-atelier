@@ -1,0 +1,251 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import std.format
+
+struct optionsData {
+    cutLine bool
+    seamLine bool
+    labels bool
+    internals bool
+    paperWidthMm f64
+    gap f64
+}
+
+struct Options implements cells.Handle<Options> {
+    cell cells.Cell<optionsData>
+
+    fn Clone(self) Options { Options { cell = self.cell.Clone() } }
+
+    fn Same(self, other Options) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn CutLine(self) bool { cells.Read(self.cell, fn(data optionsData) bool { data.cutLine }) }
+
+    fn SetCutLine(self, value bool) void { self.cell.Edit(fn(&data optionsData) void capture(value) { data.cutLine = value }) }
+
+    fn SeamLine(self) bool { cells.Read(self.cell, fn(data optionsData) bool { data.seamLine }) }
+
+    fn SetSeamLine(self, value bool) void { self.cell.Edit(fn(&data optionsData) void capture(value) { data.seamLine = value }) }
+
+    fn Labels(self) bool { cells.Read(self.cell, fn(data optionsData) bool { data.labels }) }
+
+    fn SetLabels(self, value bool) void { self.cell.Edit(fn(&data optionsData) void capture(value) { data.labels = value }) }
+
+    fn Internals(self) bool { cells.Read(self.cell, fn(data optionsData) bool { data.internals }) }
+
+    fn SetInternals(self, value bool) void { self.cell.Edit(fn(&data optionsData) void capture(value) { data.internals = value }) }
+
+    fn PaperWidthMm(self) f64 { cells.Read(self.cell, fn(data optionsData) f64 { data.paperWidthMm }) }
+
+    fn SetPaperWidthMm(self, value f64) void { self.cell.Edit(fn(&data optionsData) void capture(value) { data.paperWidthMm = value }) }
+
+    fn Gap(self) f64 { cells.Read(self.cell, fn(data optionsData) f64 { data.gap }) }
+
+    fn SetGap(self, value f64) void { self.cell.Edit(fn(&data optionsData) void capture(value) { data.gap = value }) }
+}
+
+fn NoOptions() Options { Options { cell = cells.NullCell<optionsData>() } }
+
+fn optionsFields() optionsData {
+
+    optionsData {
+        cutLine = true
+        seamLine = true
+        labels = true
+        internals = true
+        paperWidthMm = 914.0
+        gap = 20.0
+    }
+}
+
+fn freshOptions() Options {
+
+    Options { cell = cells.NewCell(optionsFields()) }
+}
+
+fn NewOptions() Options {
+    const made = freshOptions()
+    made
+}
+
+struct hpglData {
+    made bool
+}
+
+struct Hpgl implements cells.Handle<Hpgl> {
+    cell cells.Cell<hpglData>
+
+    fn Clone(self) Hpgl { Hpgl { cell = self.cell.Clone() } }
+
+    fn Same(self, other Hpgl) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoHpgl() Hpgl { Hpgl { cell = cells.NullCell<hpglData>() } }
+
+fn hpglFields() hpglData {
+
+    hpglData {
+        made = true
+    }
+}
+
+fn freshHpgl() Hpgl {
+
+    Hpgl { cell = cells.NewCell(hpglFields()) }
+}
+
+fn NewHpgl() Hpgl {
+    const made = freshHpgl()
+    made
+}
+
+fn HpglUnitsPerMm() f64 { 40.0 }
+
+fn HpglCoord(v f64) String {
+    return format.I32(values.IntOfF64(numeric.Round(v * HpglUnitsPerMm())))
+}
+
+fn HpglPath(sb cells.Writer, pts cells.List<shapes.Point>, closed bool, ox f64, oy f64) void {
+    if pts.Size() < 2 return
+    sb.Append("PU" + HpglCoord(pts.At(0).X + ox) + "," + HpglCoord(oy - pts.At(0).Y) + ";")
+    const parts = cells.Texts()
+    for i in range(1, pts.Size(), 1) {
+        parts.Add(HpglCoord(pts.At(i).X + ox) + "," + HpglCoord(oy - pts.At(i).Y))
+    }
+    if closed {
+        parts.Add(HpglCoord(pts.At(0).X + ox) + "," + HpglCoord(oy - pts.At(0).Y))
+    }
+    sb.Append("PD" + cells.Join(",", parts.Copy()) + ";\n")
+}
+
+fn HpglExport(result PatternResult, o Options) String {
+    const sb = cells.NewWriter()
+    sb.Append("IN;\nSP1;\nDI1,0;\nSI0.25,0.35;\n")
+    var x = o.Gap()
+    var y = o.Gap()
+    var rowH = 0.0
+    for g in result.Pieces().Items() {
+        const outline = g.Cut() if g.Cut().Size() > 0 else g.Seam()
+        if outline.Size() < 3 continue
+        const b = g.Bounds()
+        if y + b.H > o.PaperWidthMm() && y > o.Gap() {
+            y = o.Gap()
+            x += rowH + o.Gap()
+            rowH = 0.0
+        }
+        const ox = x - b.X
+        const oy = y + b.H + b.Y
+        if o.CutLine() {
+            HpglPath(sb, outline, true, ox, oy)
+        }
+        if o.SeamLine() && g.Seam().Size() > 2 && g.Cut().Size() > 0 && !g.Piece().BuiltIn() {
+            sb.Append("SP2;\n")
+            HpglPath(sb, g.Seam(), true, ox, oy)
+            sb.Append("SP1;\n")
+        }
+        for n in g.Notches().Items() {
+            const a = n.CutAt()
+            const e = shapes.NewPoint(a.X + numeric.Cos(n.Angle()) * n.Length(), a.Y + numeric.Sin(n.Angle()) * n.Length())
+            const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items.Add(a)
+            items.Add(e)
+            HpglPath(sb, items, false, ox, oy)
+        }
+        if o.Internals() {
+            for il in g.Internals().Items() {
+                HpglPath(sb, il.Pts(), false, ox, oy)
+            }
+            if g.HasGrain() {
+                const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+                items.Add(g.GrainA())
+                items.Add(g.GrainB())
+                HpglPath(sb, items, false, ox, oy)
+            }
+            for d in g.Drills().Items() {
+                const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+                items.Add(shapes.NewPoint(d.X - 2.0, d.Y - 2.0))
+                items.Add(shapes.NewPoint(d.X + 2.0, d.Y + 2.0))
+                HpglPath(sb, items, false, ox, oy)
+                const items2 = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+                items2.Add(shapes.NewPoint(d.X - 2.0, d.Y + 2.0))
+                items2.Add(shapes.NewPoint(d.X + 2.0, d.Y - 2.0))
+                HpglPath(sb, items2, false, ox, oy)
+            }
+        }
+        if o.Labels() {
+            const c = g.Center()
+            sb.Append("PU" + HpglCoord(c.X + ox - 20.0) + "," + HpglCoord(oy - c.Y) + ";LB" + HpglClean(g.Piece().Name()) + " " + HpglClean(result.Size()) + cells.CharText(3) + ";\n")
+        }
+        y += b.H + o.Gap()
+        rowH = numeric.Max(rowH, b.W)
+    }
+    sb.Append("PU0,0;SP0;\n")
+    return sb.Text()
+}
+
+fn HpglClean(s String) String {
+    const sb = cells.NewWriter()
+    var c u32 = 0
+    var i = 0
+    while cells.NextChar(s, &i, &c) {
+        if c < 32 || c > 126 || c == 59 continue
+        sb.AppendChar(c)
+    }
+    return sb.Text()
+}
+
+fn HpglParsePaths(text String, &labels cells.List<String>) cells.List<PointList> {
+    const paths = cells.Handles<PointList>()
+    labels = cells.Texts()
+    var cur = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    var px = 0.0
+    var py = 0.0
+    for raw in cells.Split(values.Replaced(text, "\n", ""), ";", 0).Items() {
+        const cmd = cells.Strip(raw)
+        if cells.Length(cmd) < 2 continue
+        const op = cells.Substring(cmd, 0, 2)
+        const args = cells.Substring(cmd, 2, -1)
+        if op == "LB" {
+            labels.Add(values.Replaced(args, values.ByteText(3), ""))
+            continue
+        }
+        if op != "PU" && op != "PD" continue
+        const nums = cells.Split(args, ",", 0)
+        if op == "PU" {
+            if cur.Size() > 1 {
+                paths.Add(NewPointList(cur))
+            }
+            cur = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            var i = 0
+            while i + 1 < nums.Size() {
+                px = values.ParseReal(nums.At(i)) / HpglUnitsPerMm()
+                py = values.ParseReal(nums.At(i + 1)) / HpglUnitsPerMm()
+                i += 2
+            }
+            cur.Add(shapes.NewPoint(px, py))
+        } else {
+            var i = 0
+            while i + 1 < nums.Size() {
+                px = values.ParseReal(nums.At(i)) / HpglUnitsPerMm()
+                py = values.ParseReal(nums.At(i + 1)) / HpglUnitsPerMm()
+                cur.Add(shapes.NewPoint(px, py))
+                i += 2
+            }
+        }
+    }
+    if cur.Size() > 1 {
+        paths.Add(NewPointList(cur))
+    }
+    return paths
+}

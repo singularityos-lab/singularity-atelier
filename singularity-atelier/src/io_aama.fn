@@ -1,0 +1,533 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.platform
+import sinty.shapes
+import sinty.values
+import std.format
+import std.text as strings
+
+enum DxfFlavor {
+    Aama
+    Astm
+}
+
+methods DxfFlavor {
+    fn Value(self) i32 {
+        match self {
+            Aama: 0
+            Astm: 1
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn DxfFlavorOf(value i32) DxfFlavor {
+    if value == 1 return DxfFlavor.Astm
+    DxfFlavor.Aama
+}
+
+struct aamaExportOptionsData {
+    flavor DxfFlavor
+    allSizes bool
+    metric bool
+    style String
+    author String
+}
+
+struct AamaExportOptions implements cells.Handle<AamaExportOptions> {
+    cell cells.Cell<aamaExportOptionsData>
+
+    fn Clone(self) AamaExportOptions { AamaExportOptions { cell = self.cell.Clone() } }
+
+    fn Same(self, other AamaExportOptions) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Flavor(self) DxfFlavor { cells.Read(self.cell, fn(data aamaExportOptionsData) DxfFlavor { data.flavor }) }
+
+    fn SetFlavor(self, value DxfFlavor) void { self.cell.Edit(fn(&data aamaExportOptionsData) void capture(value) { data.flavor = value }) }
+
+    fn AllSizes(self) bool { cells.Read(self.cell, fn(data aamaExportOptionsData) bool { data.allSizes }) }
+
+    fn SetAllSizes(self, value bool) void { self.cell.Edit(fn(&data aamaExportOptionsData) void capture(value) { data.allSizes = value }) }
+
+    fn Metric(self) bool { cells.Read(self.cell, fn(data aamaExportOptionsData) bool { data.metric }) }
+
+    fn SetMetric(self, value bool) void { self.cell.Edit(fn(&data aamaExportOptionsData) void capture(value) { data.metric = value }) }
+
+    fn Style(self) String { cells.Read(self.cell, fn(data aamaExportOptionsData) String { strings.Copy(data.style) }) }
+
+    fn SetStyle(self, value String) void { self.cell.Edit(fn(&data aamaExportOptionsData) void capture(value) { data.style = strings.Copy(value) }) }
+
+    fn Author(self) String { cells.Read(self.cell, fn(data aamaExportOptionsData) String { strings.Copy(data.author) }) }
+
+    fn SetAuthor(self, value String) void { self.cell.Edit(fn(&data aamaExportOptionsData) void capture(value) { data.author = strings.Copy(value) }) }
+}
+
+fn NoAamaExportOptions() AamaExportOptions { AamaExportOptions { cell = cells.NullCell<aamaExportOptionsData>() } }
+
+fn aamaExportOptionsFields() aamaExportOptionsData {
+
+    aamaExportOptionsData {
+        flavor = DxfFlavor.Aama
+        allSizes = true
+        metric = true
+        style = ""
+        author = "Atelier"
+    }
+}
+
+fn freshAamaExportOptions() AamaExportOptions {
+
+    AamaExportOptions { cell = cells.NewCell(aamaExportOptionsFields()) }
+}
+
+fn NewAamaExportOptions() AamaExportOptions {
+    const made = freshAamaExportOptions()
+    made
+}
+
+struct aamaData {
+    made bool
+}
+
+struct Aama implements cells.Handle<Aama> {
+    cell cells.Cell<aamaData>
+
+    fn Clone(self) Aama { Aama { cell = self.cell.Clone() } }
+
+    fn Same(self, other Aama) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoAama() Aama { Aama { cell = cells.NullCell<aamaData>() } }
+
+fn aamaFields() aamaData {
+
+    aamaData {
+        made = true
+    }
+}
+
+fn freshAama() Aama {
+
+    Aama { cell = cells.NewCell(aamaFields()) }
+}
+
+fn NewAama() Aama {
+    const made = freshAama()
+    made
+}
+
+fn AamaFlip(p shapes.Point, k f64) shapes.Point {
+    return shapes.NewPoint(p.X / k, -p.Y / k)
+}
+
+fn AamaFlipAll(pts cells.List<shapes.Point>, k f64) cells.List<shapes.Point> {
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Resize(pts.Size(), shapes.ZeroPoint())
+    const r = items.Clone()
+    for i in range(0, pts.Size(), 1) {
+        r.Set(i, AamaFlip(pts.At(i), k))
+    }
+    return r.Copy()
+}
+
+fn AamaNotchLayer(typeValue String, flavor DxfFlavor) String {
+    if flavor == DxfFlavor.Aama return "4"
+    if typeValue == "t" return "80"
+    if typeValue == "castle" return "81"
+    if typeValue == "check" return "82"
+    if typeValue == "u" return "83"
+    return "4"
+}
+
+fn AamaNotchType(layer String) String {
+    if layer == "80" return "t"
+    if layer == "81" return "castle"
+    if layer == "82" return "check"
+    if layer == "83" return "u"
+    return "slit"
+}
+
+fn AamaBlockName(g PieceGeometry, size String, graded bool) String {
+    const baseName = values.Replaced(values.Up(g.Piece().Name()), " ", "_")
+    return baseName + "-" + size if graded else strings.Copy(baseName)
+}
+
+fn AamaExport(pattern Pattern, opts AamaExportOptions) String {
+    const k = 1.0 if opts.Metric() else 25.4
+    const sizes = cells.Texts()
+    if opts.AllSizes() {
+        sizes.AddAll(pattern.AllSizes())
+    } else {
+        sizes.Add(pattern.ActiveSize() if pattern.ActiveSize() != "" else pattern.Table().BaseSize())
+    }
+    const graded = sizes.Size() > 1
+    const results = cells.Handles<PatternResult>()
+    for sz in sizes.Items() {
+        results.Add(pattern.Evaluate(.Some(strings.Copy(sz))))
+    }
+    const w = NewDxfWriter()
+    const hdr = cells.TextTable()
+    hdr.Set("$INSUNITS", "4" if opts.Metric() else "1")
+    hdr.Set("$MEASUREMENT", "1" if opts.Metric() else "0")
+    w.Header(hdr)
+    w.Tables(cells.TextsOf(["0", "1", "2", "3", "4", "7", "8", "13", "14", "15", "80", "81", "82", "83"]))
+    w.BeginSection("BLOCKS")
+    const names = cells.Texts()
+    for si in range(0, sizes.Size(), 1) {
+        const res = results.At(si)
+        for g in res.Pieces().Items() {
+            if g.Cut().Size() < 3 continue
+            const name = AamaBlockName(g, sizes.At(si), graded)
+            names.Add(strings.Copy(name))
+            w.BeginBlock(name)
+            const cut = AamaFlipAll(g.Cut(), k)
+            w.Polyline("1", cut, true)
+            for p in cut.Items() {
+                w.Point("2", p, 0.0)
+            }
+            if g.Seam().Size() > 2 && !g.Piece().BuiltIn() {
+                w.Polyline("14", AamaFlipAll(g.Seam(), k), true)
+            }
+            for n in g.Notches().Items() {
+                const at = AamaFlip(n.CutAt(), k)
+                const ang = -n.Angle() * 180.0 / numeric.Pi()
+                if opts.Flavor() == DxfFlavor.Aama {
+                    const len = n.Length() / k
+                    const end = shapes.NewPoint(at.X + len * numeric.Cos(-n.Angle()), at.Y + len * numeric.Sin(-n.Angle()))
+                    w.Line("4", at, end)
+                } else {
+                    w.Point(AamaNotchLayer(n.Type(), opts.Flavor()), at, ang)
+                }
+            }
+            if g.HasGrain() {
+                w.Line("7", AamaFlip(g.GrainA(), k), AamaFlip(g.GrainB(), k))
+            }
+            for d in g.Drills().Items() {
+                w.Point("13", AamaFlip(d, k), 0.0)
+            }
+            for il in g.Internals().Items() {
+                w.Polyline("8", AamaFlipAll(il.Pts(), k), false)
+            }
+            const c = AamaFlip(g.Center(), k)
+            w.Text("1", c, "Piece Name: " + g.Piece().Name(), 2.5)
+            w.Text("1", shapes.NewPoint(c.X, c.Y - 5.0), "Size: " + sizes.At(si), 2.5)
+            w.Text("1", shapes.NewPoint(c.X, c.Y - 10.0), "Quantity: " + format.I32(g.Piece().Quantity()), 2.5)
+            if g.Piece().Material() != "" {
+                w.Text("1", shapes.NewPoint(c.X, c.Y - 15.0), "Category: " + g.Piece().Material(), 2.5)
+            }
+            if g.Piece().Code() != "" {
+                w.Text("1", shapes.NewPoint(c.X, c.Y - 20.0), "Annotation: " + g.Piece().Code(), 2.5)
+            }
+            if g.Piece().Pair() {
+                w.Text("1", shapes.NewPoint(c.X, c.Y - 25.0), "Mirror: Y", 2.5)
+            }
+            if g.Piece().OnFold() {
+                w.Text("1", shapes.NewPoint(c.X, c.Y - 30.0), "Fold: " + format.I32(g.Piece().FoldEdge()), 2.5)
+            }
+            w.EndBlock()
+        }
+    }
+    w.EndSection()
+    w.BeginSection("ENTITIES")
+    w.Text("0", shapes.NewPoint(0.0, 0.0), "Style Name: " + (opts.Style() if opts.Style() != "" else "Atelier"), 2.5)
+    w.Text("0", shapes.NewPoint(0.0, -5.0), "Creation Date: " + platform.DateTimeNowLocal().Format("%Y-%m-%d"), 2.5)
+    w.Text("0", shapes.NewPoint(0.0, -10.0), "Author: " + opts.Author(), 2.5)
+    w.Text("0", shapes.NewPoint(0.0, -15.0), "Units: " + ("METRIC" if opts.Metric() else "ENGLISH"), 2.5)
+    if opts.Flavor() == DxfFlavor.Astm {
+        w.Text("0", shapes.NewPoint(0.0, -20.0), "Sample Size: " + pattern.Table().BaseSize(), 2.5)
+        w.Text("0", shapes.NewPoint(0.0, -25.0), "Grade Rule Table: " + (pattern.Table().Name() if pattern.Table().Name() != "" else "Atelier"), 2.5)
+        w.Text("0", shapes.NewPoint(0.0, -30.0), "Number of Sizes: " + format.I32(sizes.Size()), 2.5)
+    }
+    for n in names.Items() {
+        w.Insert(n)
+    }
+    w.EndSection()
+    return w.Finish()
+}
+
+fn AamaExportRules(pattern Pattern, metric bool) String {
+    const sb = cells.NewWriter()
+    const k = 1.0 if metric else 25.4
+    sb.Append("ASTM/D6673/RUL\n")
+    sb.Append("AUTHOR: Atelier\n")
+    sb.Append("PRODUCT: Atelier\n")
+    sb.Append("VERSION: 1\n")
+    sb.Append("CREATION DATE: " + platform.DateTimeNowLocal().Format("%Y-%m-%d") + "\n")
+    sb.Append("UNITS: " + ("METRIC" if metric else "ENGLISH") + "\n")
+    sb.Append("GRADE RULE TABLE: " + (pattern.Table().Name() if pattern.Table().Name() != "" else "Atelier") + "\n")
+    sb.Append("NUMBER OF SIZES: " + format.I32(pattern.Table().Sizes().Size()) + "\n")
+    sb.Append("SIZE LIST: " + cells.Join(" ", pattern.Table().Sizes().Copy()) + "\n")
+    sb.Append("SAMPLE SIZE: " + pattern.Table().BaseSize() + "\n")
+    for r in pattern.Rules().Rules().Items() {
+        sb.Append("RULE: DELTA " + format.I32(r.Number()) + "\n")
+        const parts = cells.Texts()
+        for sz in pattern.Table().Sizes().Items() {
+            const st = r.Step(sz)
+            parts.Add(shapes.PathDataFmt(st.X / k, 4) + "," + shapes.PathDataFmt(-st.Y / k, 4))
+        }
+        sb.Append(cells.Join(" ", parts.Copy()))
+        sb.Append("\n")
+    }
+    sb.Append("END\n")
+    return sb.Text()
+}
+
+fn AamaImportRules(text String, pattern Pattern) void {
+    var metric = true
+    var current = NoGradeRule()
+    const sizes = cells.Texts()
+    for raw in cells.Split(text, "\n", 0).Items() {
+        const line = cells.Strip(raw)
+        if strings.StartsWith(line, "UNITS:") {
+            metric = values.Up(cells.Strip(cells.Substring(line, 6, -1))) != "ENGLISH"
+        } else {
+            if strings.StartsWith(line, "SIZE LIST:") {
+                for s in platform.RegexSplitSimple("\\s+", cells.Strip(cells.Substring(line, 10, -1)), 0).Items() {
+                    if s != "" {
+                        sizes.Add(strings.Copy(s))
+                    }
+                }
+            } else {
+                if strings.StartsWith(line, "RULE: DELTA") {
+                    current = pattern.Rules().Ensure(numeric.ParseInt(cells.Strip(cells.Substring(line, 11, -1))))
+                } else {
+                    if !current.IsNull() && line != "" && line != "END" {
+                        const parts = platform.RegexSplitSimple("\\s+", line, 0)
+                        const k = 1.0 if metric else 25.4
+                        var i = 0
+                        while i < parts.Size() && i < sizes.Size() {
+                            const xy = cells.Split(parts.At(i), ",", 0)
+                            if xy.Size() == 2 {
+                                current.SetStep(sizes.At(i), values.ParseReal(xy.At(0)) * k, -values.ParseReal(xy.At(1)) * k)
+                            }
+                            i += 1
+                        }
+                        current = NoGradeRule()
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn AamaImport(text String, &units String) Result<cells.List<Piece>, values.Fault> {
+    const got = DxfDocumentParse(text) else fault { return .Err(fault) }
+    const doc = got.Clone()
+    units = "METRIC"
+    for e in doc.Entities().Items() {
+        if e.Type() == "TEXT" && strings.StartsWith(values.Up(e.Text()), "UNITS:") {
+            units = values.Up(cells.Strip(cells.Substring(e.Text(), 6, -1)))
+        }
+    }
+    for b in doc.Blocks().Items() {
+        for e2 in b.Entities().Items() {
+            if e2.Type() == "TEXT" && strings.StartsWith(values.Up(e2.Text()), "UNITS:") {
+                units = values.Up(cells.Strip(cells.Substring(e2.Text(), 6, -1)))
+            }
+        }
+    }
+    if doc.Header().Has("$INSUNITS") && cells.IsText(doc.Header().Get("$INSUNITS"), "1") && units == "METRIC" {
+        units = "ENGLISH"
+    }
+    const k = 25.4 if units == "ENGLISH" else 1.0
+    const byName = cells.TextMap<Piece>(fn(value Piece) Piece { value.Clone() })
+    const order = cells.Handles<Piece>()
+    const usedBlocks = cells.TextSet()
+    for e2 in doc.Entities().Items() {
+        if e2.Type() == "INSERT" {
+            discard usedBlocks.Add(e2.Block())
+        }
+    }
+    var counter = 1
+    for b2 in doc.Blocks().Items() {
+        if strings.StartsWith(b2.Name(), "*") continue
+        if usedBlocks.Size() > 0 && !usedBlocks.Has(b2.Name()) continue
+        var pname = b2.Name()
+        var size = ""
+        var qty = 1
+        var material = ""
+        var code = ""
+        var mirror = false
+        var fold = -1
+        const fg = NewFixedGeometry()
+        var boundary = cells.NullList<shapes.Point>()
+        var sew = cells.NullList<shapes.Point>()
+        for e3 in b2.Entities().Items() {
+            const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items.Resize(e3.Points().Size(), shapes.ZeroPoint())
+            const pts = items.Clone()
+            for i in range(0, e3.Points().Size(), 1) {
+                pts.Set(i, shapes.NewPoint(e3.Points().At(i).X * k, -e3.Points().At(i).Y * k))
+            }
+            const subject = e3.Layer()
+            if subject == "1" {
+                if (e3.Type() == "POLYLINE" || e3.Type() == "LWPOLYLINE") && pts.Size() > 2 {
+                    if boundary.IsNull() || SolidAreaOf(pts) > SolidAreaOf(boundary) {
+                        boundary = AamaStripClosing(pts)
+                    }
+                } else {
+                    if e3.Type() == "TEXT" {
+                        const t = e3.Text()
+                        const up = values.Up(t)
+                        if strings.StartsWith(up, "PIECE NAME:") {
+                            pname = cells.Strip(cells.Substring(t, 11, -1))
+                        } else {
+                            if strings.StartsWith(up, "SIZE:") {
+                                size = cells.Strip(cells.Substring(t, 5, -1))
+                            } else {
+                                if strings.StartsWith(up, "QUANTITY:") {
+                                    qty = numeric.ParseInt(cells.Strip(cells.Substring(t, 9, -1)))
+                                } else {
+                                    if strings.StartsWith(up, "CATEGORY:") {
+                                        material = cells.Strip(cells.Substring(t, 9, -1))
+                                    } else {
+                                        if strings.StartsWith(up, "ANNOTATION:") {
+                                            code = cells.Strip(cells.Substring(t, 11, -1))
+                                        } else {
+                                            if strings.StartsWith(up, "MIRROR:") {
+                                                mirror = strings.StartsWith(values.Up(cells.Strip(cells.Substring(t, 7, -1))), "Y")
+                                            } else {
+                                                if strings.StartsWith(up, "FOLD:") {
+                                                    fold = numeric.ParseInt(cells.Strip(cells.Substring(t, 5, -1)))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if subject == "14" {
+                if pts.Size() > 2 {
+                    sew = AamaStripClosing(pts)
+                }
+            }
+            if subject == "4" || subject == "80" || subject == "81" || subject == "82" || subject == "83" {
+                if e3.Type() == "POINT" && pts.Size() > 0 {
+                    fg.Notches().Add(NewFixedNotch(pts.At(0), -e3.Angle() * numeric.Pi() / 180.0, AamaNotchType(e3.Layer()), 6.0))
+                } else {
+                    if e3.Type() == "LINE" && pts.Size() == 2 {
+                        const ang = numeric.Atan2(pts.At(1).Y - pts.At(0).Y, pts.At(1).X - pts.At(0).X)
+                        fg.Notches().Add(NewFixedNotch(pts.At(0), ang, "slit", pts.At(0).Distance(pts.At(1))))
+                    }
+                }
+            }
+            if subject == "7" {
+                if pts.Size() >= 2 {
+                    fg.SetGrainA(pts.At(0))
+                    fg.SetGrainB(pts.At(pts.Size() - 1))
+                    fg.SetHasGrain(true)
+                }
+            }
+            if subject == "13" {
+                if pts.Size() > 0 {
+                    fg.Drills().Add(pts.At(0))
+                }
+            }
+            if subject == "8" || subject == "86" {
+                if pts.Size() > 1 {
+                    fg.Internals().Add(NewPointList(pts))
+                }
+            }
+        }
+        if boundary.IsNull() continue
+        fg.SetCut(boundary.Copy())
+        const found = sew.Clone()
+        fg.SetSeam(found.Clone() if !found.IsNull() else boundary.Clone())
+        var key = strings.Copy(pname)
+        if size != "" && strings.EndsWith(pname, "-" + size) == false && strings.EndsWith(b2.Name(), "-" + size) {
+            key = strings.Copy(pname)
+        }
+        var piece = NoPiece()
+        if byName.Has(key) {
+            piece = values.ValueOr<Piece>(byName.Get(key), NoPiece())
+        } else {
+            const before = counter
+            counter += 1
+            piece = NewPiece("d" + format.I32(before), pname)
+            piece.SetQuantity(qty)
+            piece.SetMaterial(strings.Copy(material) if material != "" else "fabric")
+            piece.SetCode(strings.Copy(code))
+            piece.SetPair(mirror)
+            piece.SetOnFold(fold >= 0)
+            piece.SetFoldEdge(fold)
+            piece.SetBuiltIn(sew.IsNull())
+            piece.SetFixed(fg.Clone())
+            byName.Set(strings.Copy(key), piece.Clone())
+            order.Add(piece.Clone())
+        }
+        if size != "" {
+            piece.FixedSizes().Set(strings.Copy(size), fg.Clone())
+        } else {
+            piece.SetFixed(fg.Clone())
+        }
+    }
+    return .Ok(order)
+}
+
+fn AamaStripClosing(pts cells.List<shapes.Point>) cells.List<shapes.Point> {
+    if pts.Size() > 1 && pts.At(0).Distance(pts.At(pts.Size() - 1)) < 1e-6 return pts.Slice(0, pts.Size() - 1)
+    return pts.Copy()
+}
+
+fn AamaImportInto(text String, project Project, replaceValue bool) Result<bool, values.Fault> {
+    var units Option<String> = .None
+    var result String = ""
+    const got = AamaImport(text, &result) else fault { return .Err(fault) }
+    units = .Some(strings.Copy(result))
+    const pieces = got.Clone()
+    if replaceValue {
+        project.SetPattern(NewPattern())
+        project.Pattern().Points().Clear()
+    }
+    const sizes = cells.Texts()
+    for p in pieces.Items() {
+        for s in p.FixedSizes().Keys().Items() {
+            if !sizes.Contains(s) {
+                sizes.Add(strings.Copy(s))
+            }
+        }
+        p.SetIdValue(project.Pattern().NewId("d"))
+        project.Pattern().Pieces().Add(p.Clone())
+    }
+    if sizes.Size() > 0 {
+        sizes.Sort(fn(a String, b String) i32 {
+            var x = 0.0
+            var y = 0.0
+            var ok = values.TryReal(a, &x)
+            ok = values.TryReal(b, &y) && ok
+            if ok {
+                return -1 if x < y else (1 if x > y else 0)
+            }
+            return strings.Compare(strings.Copy(a), strings.Copy(b))
+        })
+        const t = project.Pattern().Table()
+        for s in sizes.Items() {
+            if !t.Sizes().Contains(s) {
+                t.Sizes().Add(strings.Copy(s))
+            }
+        }
+        if !t.Sizes().Contains(t.BaseSize()) {
+            t.SetBaseSize(sizes.At(sizes.Size() / 2))
+        }
+        project.Pattern().SetActiveSize(t.BaseSize())
+        for p2 in pieces.Items() {
+            if p2.FixedSizes().Has(t.BaseSize()) {
+                p2.SetFixed(values.ValueOr<FixedGeometry>(p2.FixedSizes().Get(t.BaseSize()), NoFixedGeometry()))
+            }
+        }
+    }
+    .Ok(true)
+}

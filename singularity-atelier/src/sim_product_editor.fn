@@ -1,0 +1,374 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.samples
+import sinty.values
+import std.text as strings
+
+struct productEditorData {
+    project Project
+    history History
+    stroke PlaneCurve
+    strokeSnapshot Option<String>
+}
+
+struct ProductEditor implements cells.Handle<ProductEditor> {
+    cell cells.Cell<productEditorData>
+
+    fn Clone(self) ProductEditor { ProductEditor { cell = self.cell.Clone() } }
+
+    fn Same(self, other ProductEditor) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Project(self) Project { cells.Read(self.cell, fn(data productEditorData) Project { data.project.Clone() }) }
+
+    fn SetProject(self, value Project) void { self.cell.Edit(fn(&data productEditorData) void capture(value) { data.project = value.Clone() }) }
+
+    fn History(self) History { cells.Read(self.cell, fn(data productEditorData) History { data.history.Clone() }) }
+
+    fn SetHistory(self, value History) void { self.cell.Edit(fn(&data productEditorData) void capture(value) { data.history = value.Clone() }) }
+
+    fn Stroke(self) PlaneCurve { cells.Read(self.cell, fn(data productEditorData) PlaneCurve { data.stroke.Clone() }) }
+
+    fn SetStroke(self, value PlaneCurve) void { self.cell.Edit(fn(&data productEditorData) void capture(value) { data.stroke = value.Clone() }) }
+
+    fn StrokeSnapshot(self) Option<String> { cells.Read(self.cell, fn(data productEditorData) Option<String> { cells.CopyOption(data.strokeSnapshot) }) }
+
+    fn SetStrokeSnapshot(self, value Option<String>) void { self.cell.Edit(fn(&data productEditorData) void capture(value) { data.strokeSnapshot = cells.CopyOption(value) }) }
+
+    fn Model(self) ProductModel {
+        return self.Project().Product()
+    }
+
+    fn Drawing(self) bool {
+        return !self.Stroke().IsNull()
+    }
+
+    fn Edited(self) void {
+        self.Project().Touch("product")
+    }
+
+    fn Primitive(self, kind String) void {
+        self.History().Checkpoint()
+        if kind == "cylinder" {
+            self.Model().MakeCylinder(100.0, 240.0, 8)
+        }
+        if kind == "sphere" {
+            self.Model().MakeSphere(120.0, 8)
+        }
+        if kind != "cylinder" && kind != "sphere" {
+            self.Model().MakeCube(200.0)
+        }
+        self.Edited()
+    }
+
+    fn Vehicle(self, kind String) void {
+        self.History().Checkpoint()
+        self.Model().MakeVehicle(VehicleTemplatePreset(kind))
+        self.Edited()
+    }
+
+    fn InsertLoop(self, a i32, b i32) bool {
+        self.History().Checkpoint()
+        if !self.Model().InsertLoop(a, b) return false
+        self.Edited()
+        return true
+    }
+
+    fn DragVertices(self, ids cells.List<i32>, delta Vec3, symmetric bool) void {
+        if symmetric {
+            self.Model().MoveSymmetric(ids, delta)
+        } else {
+            self.Model().MoveVertices(ids, delta)
+        }
+    }
+
+    fn BeginDrag(self) void {
+        self.History().Checkpoint()
+    }
+
+    fn DragFace(self, face i32, delta Vec3) void {
+        if !self.FaceExists(face) return
+        self.Model().MoveFace(face, delta)
+    }
+
+    fn EndDrag(self) void {
+        self.Edited()
+    }
+
+    fn SetLevels(self, levels i32) bool {
+        if levels == self.Model().Levels() return false
+        self.History().Checkpoint()
+        self.Model().SetLevels(levels)
+        self.Edited()
+        return true
+    }
+
+    fn SetMaterial(self, id String) bool {
+        if id == self.Model().Material() || !ProductModelMaterials().Contains(id) return false
+        self.History().Checkpoint()
+        self.Model().SetMaterial(strings.Copy(id))
+        for mesh in self.Model().Surfaces().Items() {
+            if mesh.Name() != "wheel" {
+                ProductModelApplyMaterial(mesh, id)
+            }
+        }
+        self.Edited()
+        return true
+    }
+
+    fn FaceExists(self, face i32) bool {
+        return face >= 0 && face < self.Model().Faces().Size()
+    }
+
+    fn ExtrudeFace(self, face i32, amount f64) bool {
+        if !self.FaceExists(face) return false
+        self.History().Checkpoint()
+        discard self.Model().ExtrudeFace(face, amount)
+        self.Edited()
+        return true
+    }
+
+    fn InsetFace(self, face i32, amount f64) bool {
+        if !self.FaceExists(face) return false
+        self.History().Checkpoint()
+        discard self.Model().InsetFace(face, amount)
+        self.Edited()
+        return true
+    }
+
+    fn DeleteFace(self, face i32) bool {
+        if !self.FaceExists(face) return false
+        self.History().Checkpoint()
+        self.Model().DeleteFace(face)
+        self.Edited()
+        return true
+    }
+
+    fn CreaseFace(self, face i32, sharp bool) bool {
+        if !self.FaceExists(face) return false
+        self.History().Checkpoint()
+        self.Model().CreaseFace(face, sharp)
+        self.Edited()
+        return true
+    }
+
+    fn MoveFace(self, face i32, delta Vec3) bool {
+        if !self.FaceExists(face) || delta.Length() == 0.0 return false
+        self.History().Checkpoint()
+        self.Model().MoveFace(face, delta)
+        self.Edited()
+        return true
+    }
+
+    fn BeginStroke(self, plane String, offset f64) void {
+        discard self.EndStroke()
+        self.SetStrokeSnapshot(.Some(self.History().Snapshot()))
+        self.SetStroke(NewPlaneCurve(plane, offset))
+        self.Model().Sketches().Add(self.Stroke())
+    }
+
+    fn StrokePoint(self, a f64, b f64) bool {
+        if self.Stroke().IsNull() return false
+        const n = self.Stroke().Count()
+        if n > 0 && numeric.Hypot(a - self.Stroke().Points().At((n - 1) * 2), b - self.Stroke().Points().At((n - 1) * 2 + 1)) < 4.0 return false
+        self.Stroke().Add(a, b)
+        return true
+    }
+
+    fn EndStroke(self) bool {
+        if self.Stroke().IsNull() return false
+        const kept = self.Stroke().Count() >= 2
+        if kept {
+            self.History().Commit(cells.OrEmpty(self.StrokeSnapshot()))
+            self.Edited()
+        } else {
+            discard self.Model().Sketches().Remove(self.Stroke())
+        }
+        self.SetStroke(NoPlaneCurve())
+        self.SetStrokeSnapshot(.None)
+        return kept
+    }
+
+    fn AddCircle(self, plane String, offset f64, radius f64) void {
+        self.History().Checkpoint()
+        const exact = NurbsCurveCircle(NewVec3(0.0, 0.0, 0.0), radius, NewVec3(1.0, 0.0, 0.0), NewVec3(0.0, 1.0, 0.0))
+        const curve = NewPlaneCurve(plane, offset)
+        for p in exact.Sample(96).Items() {
+            curve.Add(p.X, p.Y)
+        }
+        curve.SetClosed(true)
+        curve.SetExact(exact.Clone())
+        self.Model().Sketches().Add(curve.Clone())
+        self.Edited()
+    }
+
+    fn RemoveLastCurve(self) bool {
+        if self.Model().Sketches().Size() == 0 return false
+        self.History().Checkpoint()
+        discard self.Model().Sketches().RemoveAt(self.Model().Sketches().Size() - 1)
+        self.Edited()
+        return true
+    }
+
+    fn ClearSurfaces(self) bool {
+        if self.Model().Surfaces().Size() == 0 && self.Model().Nurbs().Size() == 0 return false
+        self.History().Checkpoint()
+        self.Model().Surfaces().Clear()
+        self.Model().Nurbs().Clear()
+        self.Edited()
+        return true
+    }
+
+    fn LastCurve(self) Result<PlaneCurve, values.Fault> {
+        const curve = self.Model().Sketches().At(self.Model().Sketches().Size() - 1) if self.Model().Sketches().Size() > 0 else NoPlaneCurve()
+        if curve.IsNull() || curve.Count() < 2 {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.ProductError.NEEDS_CURVE", i18n.Tr("Draw a curve on a plane first")))
+        }
+        return .Ok(curve)
+    }
+
+    fn AddSurface(self, mesh Mesh, exact NurbsSurface) void {
+        ProductModelApplyMaterial(mesh, self.Model().Material())
+        self.Model().Surfaces().Add(mesh.Clone())
+        if !exact.IsNull() {
+            self.Model().Nurbs().Add(exact.Clone())
+        }
+    }
+
+    fn Revolve(self) Result<bool, values.Fault> {
+        const got = self.LastCurve() else fault { return .Err(fault) }
+        const curve = got.Clone()
+        const prof = ProductEditorProfile(curve, 48)
+        for i in range(0, prof.Size(), 2) {
+            prof.Set(i, numeric.Abs(prof.At(i)))
+        }
+        const flat = curve.ToNurbs2d(60, false)
+        const axisSide = NewNurbsCurve(flat.Degree())
+        for p in flat.Ctrl().Items() {
+            axisSide.Ctrl().Add(NewVec3(numeric.Abs(p.X), p.Y, 0.0))
+        }
+        for w in flat.Weights().Items() {
+            axisSide.Weights().Add(w)
+        }
+        axisSide.SetKnots(flat.Knots().Copy())
+        self.History().Checkpoint()
+        self.AddSurface(SurfacesRevolve(prof, 48, 360.0), NurbsSurfaceRevolve(axisSide))
+        self.Edited()
+        .Ok(true)
+    }
+
+    fn Extrude(self, depth f64) Result<bool, values.Fault> {
+        const got = self.LastCurve() else fault { return .Err(fault) }
+        const curve = got.Clone()
+        const mesh = SurfacesExtrude(ProductEditorProfile(curve, 48), depth, true)
+        var i = 0
+        while i < mesh.Vertices().Size() {
+            const v Option<Vec3> = .Some(mesh.Vertices().At(i))
+            mesh.Vertices().Set(i, .Some(PlaneCurveTo3d(curve.Plane(), curve.Offset() + valueVec3(v).Z, valueVec3(v).X, valueVec3(v).Y)))
+            i += 1
+        }
+        mesh.ComputeNormals()
+        self.History().Checkpoint()
+        self.AddSurface(mesh, NurbsSurfaceExtrude(curve.ToNurbs(60, false), curve.Normal().Scale(depth)))
+        self.Edited()
+        .Ok(true)
+    }
+
+    fn Sweep(self, diameter f64) Result<bool, values.Fault> {
+        const got = self.LastCurve() else fault { return .Err(fault) }
+        const curve = got.Clone()
+        const prof = ProductEditorProfile(curve, 48)
+        const path = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        for i in range(0, prof.Size(), 2) {
+            path.Add(PlaneCurveTo3d(curve.Plane(), curve.Offset(), prof.At(i), prof.At(i + 1)))
+        }
+        const r = diameter / 2.0
+        var circle = samples.NewDoubles(0)
+        for i in range(0, 16, 1) {
+            const a = 2.0 * numeric.Pi() * f64.From(i) / 16.0
+            circle.Add(r * numeric.Cos(a))
+            circle.Add(r * numeric.Sin(a))
+        }
+        self.History().Checkpoint()
+        self.AddSurface(SurfacesSweep(circle, path, true), NurbsSurfaceSweepCircle(curve.ToNurbs(60, false), r))
+        self.Edited()
+        .Ok(true)
+    }
+
+    fn Loft(self) Result<bool, values.Fault> {
+        const sections = cells.Handles<cells.List<Vec3>>()
+        const rows = cells.Handles<NurbsCurve>()
+        for curve in self.Model().Sketches().Items() {
+            if curve.Count() < 2 continue
+            const smooth = ProductEditorProfile(curve, 40)
+            const section = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+            for i in range(0, smooth.Size(), 2) {
+                section.Add(PlaneCurveTo3d(curve.Plane(), curve.Offset(), smooth.At(i), smooth.At(i + 1)))
+            }
+            sections.Add(section.Clone())
+            rows.Add(curve.ToNurbs(16, true))
+        }
+        if sections.Size() < 2 {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.ProductError.NEEDS_CURVE", i18n.Tr("Draw at least two curves to loft between")))
+        }
+        self.History().Checkpoint()
+        self.AddSurface(SurfacesLoft(sections, false), NurbsSurfaceLoft(rows))
+        self.Edited()
+        .Ok(true)
+    }
+}
+
+fn NoProductEditor() ProductEditor { ProductEditor { cell = cells.NullCell<productEditorData>() } }
+
+fn productEditorFields() productEditorData {
+
+    productEditorData {
+        project = NoProject()
+        history = NoHistory()
+        stroke = NoPlaneCurve()
+        strokeSnapshot = .None
+    }
+}
+
+fn freshProductEditor() ProductEditor {
+
+    ProductEditor { cell = cells.NewCell(productEditorFields()) }
+}
+
+fn NewProductEditor(project Project, history History) ProductEditor {
+    const made = freshProductEditor()
+    made.SetProject(project.Clone())
+    made.SetHistory(history.Clone())
+    const owner = made.Clone()
+    discard history.OnRestored(fn() void capture($owner) {
+        owner.SetStroke(NoPlaneCurve())
+        owner.SetStrokeSnapshot(.None)
+    })
+    made
+}
+
+fn ProductEditorProfile(curve PlaneCurve, samplesValue i32) samples.Doubles {
+    const pts = samples.NewDoubles(curve.Points().Size())
+    for i in range(0, pts.Size(), 1) {
+        pts.Set(i, curve.Points().At(i))
+    }
+    return SurfacesBspline(Reduce(pts, 60), 3, samplesValue)
+}
+
+fn Reduce(pts samples.Doubles, maxPoints i32) samples.Doubles {
+    const n = pts.Size() / 2
+    if n <= maxPoints return pts.Copy()
+    var r = samples.NewDoubles(0)
+    for i in range(0, maxPoints, 1) {
+        const k = values.IntOfF64(numeric.Round(f64.From(i) / f64.From(maxPoints - 1) * f64.From(n - 1)))
+        r.Add(pts.At(k * 2))
+        r.Add(pts.At(k * 2 + 1))
+    }
+    return r.Copy()
+}

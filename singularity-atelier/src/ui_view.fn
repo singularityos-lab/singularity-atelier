@@ -1,0 +1,691 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sit
+
+struct zoomCanvasData {
+    zoom f64
+    panX f64
+    panY f64
+    rotation f64
+    allowRotation bool
+    wheelZooms bool
+    pointerX f64
+    pointerY f64
+    panStartX f64
+    panStartY f64
+    zoomStart f64
+    rotStart f64
+    pinchDoc shapes.Point
+    spaceDown bool
+    panning bool
+    gpuDrawn bool
+    gridPath Option<sit.Path>
+    gridKey samples.Doubles
+    viewChangedEvent cells.Signal<bool>
+    drawnEvent cells.Signal<bool>
+}
+
+enum zoomCanvasSort {
+    Plain
+    FlatsCanvas(cells.Cell<flatsCanvasData>)
+    GarmentCanvas(cells.Cell<garmentCanvasData>)
+    PatternCanvas(cells.Cell<patternCanvasData>)
+    SketchCanvas(cells.Cell<sketchCanvasData>)
+}
+
+methods zoomCanvasSort {
+    fn Clone(self) zoomCanvasSort {
+        match self {
+            Plain: .Plain
+            FlatsCanvas(held): .FlatsCanvas(held.Clone())
+            GarmentCanvas(held): .GarmentCanvas(held.Clone())
+            PatternCanvas(held): .PatternCanvas(held.Clone())
+            SketchCanvas(held): .SketchCanvas(held.Clone())
+        }
+    }
+
+    fn asFlatsCanvas(self, node ZoomCanvas) FlatsCanvas {
+        match self {
+            FlatsCanvas(held): FlatsCanvas { base = node.Clone() cell = held.Clone() }
+            _: NoFlatsCanvas()
+        }
+    }
+
+    fn isFlatsCanvas(self) bool {
+        match self {
+            FlatsCanvas(_held): true
+            _: false
+        }
+    }
+
+    fn asGarmentCanvas(self, node ZoomCanvas) GarmentCanvas {
+        match self {
+            GarmentCanvas(held): GarmentCanvas { base = node.Clone() cell = held.Clone() }
+            _: NoGarmentCanvas()
+        }
+    }
+
+    fn isGarmentCanvas(self) bool {
+        match self {
+            GarmentCanvas(_held): true
+            _: false
+        }
+    }
+
+    fn asPatternCanvas(self, node ZoomCanvas) PatternCanvas {
+        match self {
+            PatternCanvas(held): PatternCanvas { base = node.Clone() cell = held.Clone() }
+            _: NoPatternCanvas()
+        }
+    }
+
+    fn isPatternCanvas(self) bool {
+        match self {
+            PatternCanvas(_held): true
+            _: false
+        }
+    }
+
+    fn asSketchCanvas(self, node ZoomCanvas) SketchCanvas {
+        match self {
+            SketchCanvas(held): SketchCanvas { base = node.Clone() cell = held.Clone() }
+            _: NoSketchCanvas()
+        }
+    }
+
+    fn isSketchCanvas(self) bool {
+        match self {
+            SketchCanvas(_held): true
+            _: false
+        }
+    }
+}
+
+struct ZoomCanvas implements cells.Handle<ZoomCanvas> {
+    native Option<sit.DrawingArea>
+    cell cells.Cell<zoomCanvasData>
+    sort zoomCanvasSort
+
+    fn Clone(self) ZoomCanvas { ZoomCanvas { native = self.native cell = self.cell.Clone() sort = self.sort.Clone() } }
+
+    fn Same(self, other ZoomCanvas) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.DrawingArea { values.Must(self.native) }
+
+    fn Zoom(self) f64 { cells.Read(self.cell, fn(data zoomCanvasData) f64 { data.zoom }) }
+
+    fn SetZoom(self, value f64) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.zoom = value }) }
+
+    fn PanX(self) f64 { cells.Read(self.cell, fn(data zoomCanvasData) f64 { data.panX }) }
+
+    fn SetPanX(self, value f64) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.panX = value }) }
+
+    fn PanY(self) f64 { cells.Read(self.cell, fn(data zoomCanvasData) f64 { data.panY }) }
+
+    fn SetPanY(self, value f64) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.panY = value }) }
+
+    fn Rotation(self) f64 { cells.Read(self.cell, fn(data zoomCanvasData) f64 { data.rotation }) }
+
+    fn SetRotation(self, value f64) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.rotation = value }) }
+
+    fn AllowRotation(self) bool { cells.Read(self.cell, fn(data zoomCanvasData) bool { data.allowRotation }) }
+
+    fn SetAllowRotation(self, value bool) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.allowRotation = value }) }
+
+    fn WheelZooms(self) bool { cells.Read(self.cell, fn(data zoomCanvasData) bool { data.wheelZooms }) }
+
+    fn SetWheelZooms(self, value bool) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.wheelZooms = value }) }
+
+    fn PointerX(self) f64 { cells.Read(self.cell, fn(data zoomCanvasData) f64 { data.pointerX }) }
+
+    fn SetPointerX(self, value f64) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.pointerX = value }) }
+
+    fn PointerY(self) f64 { cells.Read(self.cell, fn(data zoomCanvasData) f64 { data.pointerY }) }
+
+    fn SetPointerY(self, value f64) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.pointerY = value }) }
+
+    fn PanStartX(self) f64 { cells.Read(self.cell, fn(data zoomCanvasData) f64 { data.panStartX }) }
+
+    fn SetPanStartX(self, value f64) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.panStartX = value }) }
+
+    fn PanStartY(self) f64 { cells.Read(self.cell, fn(data zoomCanvasData) f64 { data.panStartY }) }
+
+    fn SetPanStartY(self, value f64) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.panStartY = value }) }
+
+    fn ZoomStart(self) f64 { cells.Read(self.cell, fn(data zoomCanvasData) f64 { data.zoomStart }) }
+
+    fn SetZoomStart(self, value f64) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.zoomStart = value }) }
+
+    fn RotStart(self) f64 { cells.Read(self.cell, fn(data zoomCanvasData) f64 { data.rotStart }) }
+
+    fn SetRotStart(self, value f64) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.rotStart = value }) }
+
+    fn PinchDoc(self) shapes.Point { cells.Read(self.cell, fn(data zoomCanvasData) shapes.Point { data.pinchDoc }) }
+
+    fn SetPinchDoc(self, value shapes.Point) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.pinchDoc = value }) }
+
+    fn SpaceDown(self) bool { cells.Read(self.cell, fn(data zoomCanvasData) bool { data.spaceDown }) }
+
+    fn SetSpaceDown(self, value bool) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.spaceDown = value }) }
+
+    fn Panning(self) bool { cells.Read(self.cell, fn(data zoomCanvasData) bool { data.panning }) }
+
+    fn SetPanning(self, value bool) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.panning = value }) }
+
+    fn GpuDrawn(self) bool { cells.Read(self.cell, fn(data zoomCanvasData) bool { data.gpuDrawn }) }
+
+    fn SetGpuDrawn(self, value bool) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.gpuDrawn = value }) }
+
+    fn GridPath(self) Option<sit.Path> { cells.Read(self.cell, fn(data zoomCanvasData) Option<sit.Path> { data.gridPath }) }
+
+    fn SetGridPath(self, value Option<sit.Path>) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.gridPath = value }) }
+
+    fn GridKey(self) samples.Doubles { cells.Read(self.cell, fn(data zoomCanvasData) samples.Doubles { data.gridKey.Clone() }) }
+
+    fn SetGridKey(self, value samples.Doubles) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.gridKey = value.Clone() }) }
+
+    fn OnViewChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data zoomCanvasData) cells.Signal<bool> { data.viewChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitViewChanged(self) void { cells.Read(self.cell, fn(data zoomCanvasData) cells.Signal<bool> { data.viewChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetViewChanged(self, id u64) void { cells.Read(self.cell, fn(data zoomCanvasData) cells.Signal<bool> { data.viewChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnDrawn(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data zoomCanvasData) cells.Signal<bool> { data.drawnEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitDrawn(self) void { cells.Read(self.cell, fn(data zoomCanvasData) cells.Signal<bool> { data.drawnEvent.Clone() }).Emit(true) }
+
+    fn ForgetDrawn(self, id u64) void { cells.Read(self.cell, fn(data zoomCanvasData) cells.Signal<bool> { data.drawnEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data zoomCanvasData) cells.Signal<bool> { data.viewChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data zoomCanvasData) cells.Signal<bool> { data.drawnEvent.Clone() }).Disconnect(id)
+    }
+
+    fn TouchDraws(self) bool {
+        if self.IsSketchCanvas() return self.AsSketchCanvas().TouchDraws()
+        self.ownTouchDraws()
+    }
+
+    fn ownTouchDraws(self) bool {
+        return false
+    }
+
+    fn ReadSample(self, ev Unported_Sit_Event_, x f64, y f64) shapes.StrokeSample {
+        const d = self.ToDoc(x, y)
+        var p = 1.0
+        var tx = 0.0
+        var ty = 0.0
+        if !ev.IsNone() {
+            var v = 0.0
+            if unported(\"177\", "call Sit.Event.get_axis on Sit.Event?") {
+                p = v
+            }
+            if unported(\"178\", "call Sit.Event.get_axis on Sit.Event?") {
+                tx = v
+            }
+            if unported(\"179\", "call Sit.Event.get_axis on Sit.Event?") {
+                ty = v
+            }
+            const dev = unported(\"180\", "call Sit.Event.get_device on Sit.Event?")
+            if !dev.IsNone() && values.Must(dev).GetSource() == sit.InputSource.Mouse {
+                p = 0.65
+            }
+        }
+        return shapes.NewStrokeSample(d.X, d.Y, numeric.Clamp(p, 0.0, 1.0), tx, ty, f64.From(unported(\"183\", "call Sit.Event.get_time on Sit.Event?") if !ev.IsNone() else 0) / 1000.0)
+    }
+
+    fn ChangedView(self) void {
+        self.base().QueueDraw()
+        self.EmitViewChanged()
+    }
+
+    fn ViewMatrix(self) sit.Matrix {
+        var m = sit.IdentityMatrix()
+        m.Translate(self.PanX(), self.PanY())
+        m.Rotate(self.Rotation() * numeric.Pi() / 180.0)
+        m.Scale(self.Zoom(), self.Zoom())
+        return m
+    }
+
+    fn ToDoc(self, x f64, y f64) shapes.Point {
+        var x2 = x
+        var y2 = y
+        var m = self.ViewMatrix()
+        discard drawing.StatusOf(m.Invert())
+        const moved = m.TransformPoint(x2, y2)
+        x2 = moved[0]
+        y2 = moved[1]
+        return shapes.NewPoint(x2, y2)
+    }
+
+    fn FromDoc(self, x f64, y f64) shapes.Point {
+        var x2 = x
+        var y2 = y
+        const m = self.ViewMatrix()
+        const moved = m.TransformPoint(x2, y2)
+        x2 = moved[0]
+        y2 = moved[1]
+        return shapes.NewPoint(x2, y2)
+    }
+
+    fn ZoomAt(self, sx f64, sy f64, factor f64) void {
+        const d = self.ToDoc(sx, sy)
+        self.SetZoom(numeric.Clamp(self.Zoom() * factor, 0.02, 64.0))
+        const now = self.FromDoc(d.X, d.Y)
+        self.SetPanX(self.PanX() + (sx - now.X))
+        self.SetPanY(self.PanY() + (sy - now.Y))
+        self.ChangedView()
+    }
+
+    fn ZoomIn(self) void {
+        self.ZoomAt(f64.From(self.base().GetWidth()) / 2.0, f64.From(self.base().GetHeight()) / 2.0, 1.25)
+    }
+
+    fn ZoomOut(self) void {
+        self.ZoomAt(f64.From(self.base().GetWidth()) / 2.0, f64.From(self.base().GetHeight()) / 2.0, 0.8)
+    }
+
+    fn Fit(self, r shapes.Rect) void {
+        if r.IsEmpty() || self.base().GetWidth() <= 0 return
+        self.SetRotation(0.0)
+        const w = f64.From(self.base().GetWidth())
+        const h = f64.From(self.base().GetHeight())
+        self.SetZoom(numeric.Clamp(numeric.Min((w - 60.0) / numeric.Max(r.W, 1.0), (h - 60.0) / numeric.Max(r.H, 1.0)), 0.02, 64.0))
+        self.SetPanX(w / 2.0 - r.Cx() * self.Zoom())
+        self.SetPanY(h / 2.0 - r.Cy() * self.Zoom())
+        self.ChangedView()
+    }
+
+    fn VisibleDoc(self) shapes.Rect {
+        const a = self.ToDoc(0.0, 0.0)
+        const b = self.ToDoc(f64.From(self.base().GetWidth()), f64.From(self.base().GetHeight()))
+        const c = self.ToDoc(f64.From(self.base().GetWidth()), 0.0)
+        const d = self.ToDoc(0.0, f64.From(self.base().GetHeight()))
+        var r = shapes.NewRectEmpty()
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(a)
+        items.Add(b)
+        items.Add(c)
+        items.Add(d)
+        for p in items.Items() {
+            r = r.Include(p.X, p.Y)
+        }
+        return r
+    }
+
+    fn GpuBackground(self) Option<sit.Rgba> {
+        if self.IsPatternCanvas() return self.AsPatternCanvas().GpuBackground()
+        self.ownGpuBackground()
+    }
+
+    fn ownGpuBackground(self) Option<sit.Rgba> {
+        return .None
+    }
+
+    fn SnapshotContent(self, snapshot sit.Snapshot) bool {
+        if self.IsPatternCanvas() return self.AsPatternCanvas().SnapshotContent(snapshot)
+        self.ownSnapshotContent(snapshot)
+    }
+
+    fn ownSnapshotContent(self, snapshot sit.Snapshot) bool {
+        return false
+    }
+
+    fn Snapshot(self, snapshot sit.Snapshot) void {
+        self.SetGpuDrawn(false)
+        const bg = self.GpuBackground()
+        if !bg.IsNone() {
+            const area = sit.WidgetBounds { X = 0.0 Y = 0.0 Width = f64.From(self.base().GetWidth()) Height = f64.From(self.base().GetHeight()) }
+            snapshot.AppendColor(values.Must(bg), area.X, area.Y, area.Width, area.Height)
+            snapshot.Save()
+            const area2 = sit.WidgetPoint { X = 0.0 Y = 0.0 }
+            snapshot.Translate(area2.X, area2.Y)
+            snapshot.Rotate(values.Single(self.Rotation()))
+            snapshot.Scale(values.Single(self.Zoom()), values.Single(self.Zoom()))
+            self.SetGpuDrawn(self.SnapshotContent(snapshot))
+            snapshot.Restore()
+        }
+        unported(\"271\", "call Sit.Widget.snapshot")
+    }
+
+    fn OnDraw(self, area sit.DrawingArea, cr sit.Canvas, w i32, h i32) void {
+        if !self.GpuDrawn() {
+            self.DrawBackground(cr, w, h)
+        }
+        cr.Save()
+        cr.Transform(self.ViewMatrix())
+        self.DrawContent(cr)
+        cr.Restore()
+        self.DrawOverlay(cr, w, h)
+        self.EmitDrawn()
+    }
+
+    fn StatusText(self) String {
+        if self.IsSketchCanvas() return self.AsSketchCanvas().StatusText()
+        if self.IsPatternCanvas() return self.AsPatternCanvas().StatusText()
+        if self.IsGarmentCanvas() return self.AsGarmentCanvas().StatusText()
+        if self.IsFlatsCanvas() return self.AsFlatsCanvas().StatusText()
+        self.ownStatusText()
+    }
+
+    fn ownStatusText(self) String {
+        return ""
+    }
+
+    fn DarkTheme(self) bool {
+        const fg = self.base().GetColor()
+        return fg.Red * 0.3 + fg.Green * 0.59 + fg.Blue * 0.11 > 0.5
+    }
+
+    fn PaintPasteboard(self, cr sit.Canvas, light f64) void {
+        if self.DarkTheme() {
+            cr.SetSourceRgb(0.17, 0.17, 0.18)
+        } else {
+            cr.SetSourceRgb(light, light, light + 0.01)
+        }
+        cr.Paint()
+    }
+
+    fn DrawBackground(self, cr sit.Canvas, w i32, h i32) void {
+        if self.IsSketchCanvas() {
+            self.AsSketchCanvas().DrawBackground(cr, w, h)
+            return
+        }
+        if self.IsPatternCanvas() {
+            self.AsPatternCanvas().DrawBackground(cr, w, h)
+            return
+        }
+        if self.IsGarmentCanvas() {
+            self.AsGarmentCanvas().DrawBackground(cr, w, h)
+            return
+        }
+        if self.IsFlatsCanvas() {
+            self.AsFlatsCanvas().DrawBackground(cr, w, h)
+            return
+        }
+        self.ownDrawBackground(cr, w, h)
+    }
+
+    fn ownDrawBackground(self, cr sit.Canvas, w i32, h i32) void {
+        self.PaintPasteboard(cr, 0.93)
+    }
+
+    fn DrawContent(self, cr sit.Canvas) void {
+        if self.IsSketchCanvas() {
+            self.AsSketchCanvas().DrawContent(cr)
+            return
+        }
+        if self.IsPatternCanvas() {
+            self.AsPatternCanvas().DrawContent(cr)
+            return
+        }
+        if self.IsGarmentCanvas() {
+            self.AsGarmentCanvas().DrawContent(cr)
+            return
+        }
+        if self.IsFlatsCanvas() {
+            self.AsFlatsCanvas().DrawContent(cr)
+            return
+        }
+        panic("abstract")
+    }
+
+    fn DrawOverlay(self, cr sit.Canvas, w i32, h i32) void {
+        if self.IsSketchCanvas() {
+            self.AsSketchCanvas().DrawOverlay(cr, w, h)
+            return
+        }
+        if self.IsGarmentCanvas() {
+            self.AsGarmentCanvas().DrawOverlay(cr, w, h)
+            return
+        }
+        self.ownDrawOverlay(cr, w, h)
+    }
+
+    fn ownDrawOverlay(self, cr sit.Canvas, w i32, h i32) void {
+
+    }
+
+    fn Press(self, p shapes.Point, button u32, mods u32, s shapes.StrokeSample) void {
+        if self.IsSketchCanvas() {
+            self.AsSketchCanvas().Press(p, button, mods, s)
+            return
+        }
+        if self.IsPatternCanvas() {
+            self.AsPatternCanvas().Press(p, button, mods, s)
+            return
+        }
+        if self.IsGarmentCanvas() {
+            self.AsGarmentCanvas().Press(p, button, mods, s)
+            return
+        }
+        if self.IsFlatsCanvas() {
+            self.AsFlatsCanvas().Press(p, button, mods, s)
+            return
+        }
+        self.ownPress(p, button, mods, s)
+    }
+
+    fn ownPress(self, p shapes.Point, button u32, mods u32, s shapes.StrokeSample) void {
+
+    }
+
+    fn Move(self, p shapes.Point, mods u32, s shapes.StrokeSample) void {
+        if self.IsSketchCanvas() {
+            self.AsSketchCanvas().Move(p, mods, s)
+            return
+        }
+        if self.IsPatternCanvas() {
+            self.AsPatternCanvas().Move(p, mods, s)
+            return
+        }
+        if self.IsGarmentCanvas() {
+            self.AsGarmentCanvas().Move(p, mods, s)
+            return
+        }
+        if self.IsFlatsCanvas() {
+            self.AsFlatsCanvas().Move(p, mods, s)
+            return
+        }
+        self.ownMove(p, mods, s)
+    }
+
+    fn ownMove(self, p shapes.Point, mods u32, s shapes.StrokeSample) void {
+
+    }
+
+    fn Release(self, p shapes.Point, mods u32) void {
+        if self.IsSketchCanvas() {
+            self.AsSketchCanvas().Release(p, mods)
+            return
+        }
+        if self.IsPatternCanvas() {
+            self.AsPatternCanvas().Release(p, mods)
+            return
+        }
+        if self.IsGarmentCanvas() {
+            self.AsGarmentCanvas().Release(p, mods)
+            return
+        }
+        if self.IsFlatsCanvas() {
+            self.AsFlatsCanvas().Release(p, mods)
+            return
+        }
+        self.ownRelease(p, mods)
+    }
+
+    fn ownRelease(self, p shapes.Point, mods u32) void {
+
+    }
+
+    fn Hover(self, p shapes.Point) void {
+        if self.IsSketchCanvas() {
+            self.AsSketchCanvas().Hover(p)
+            return
+        }
+        if self.IsGarmentCanvas() {
+            self.AsGarmentCanvas().Hover(p)
+            return
+        }
+        if self.IsFlatsCanvas() {
+            self.AsFlatsCanvas().Hover(p)
+            return
+        }
+        self.ownHover(p)
+    }
+
+    fn ownHover(self, p shapes.Point) void {
+
+    }
+
+    fn ContextMenu(self, p shapes.Point, x f64, y f64) void {
+        if self.IsPatternCanvas() {
+            self.AsPatternCanvas().ContextMenu(p, x, y)
+            return
+        }
+        if self.IsFlatsCanvas() {
+            self.AsFlatsCanvas().ContextMenu(p, x, y)
+            return
+        }
+        self.ownContextMenu(p, x, y)
+    }
+
+    fn ownContextMenu(self, p shapes.Point, x f64, y f64) void {
+
+    }
+
+    fn KeyPressed(self, keyval u32, stateValue u32) bool {
+        if self.IsSketchCanvas() return self.AsSketchCanvas().KeyPressed(keyval, stateValue)
+        if self.IsPatternCanvas() return self.AsPatternCanvas().KeyPressed(keyval, stateValue)
+        if self.IsGarmentCanvas() return self.AsGarmentCanvas().KeyPressed(keyval, stateValue)
+        if self.IsFlatsCanvas() return self.AsFlatsCanvas().KeyPressed(keyval, stateValue)
+        self.ownKeyPressed(keyval, stateValue)
+    }
+
+    fn ownKeyPressed(self, keyval u32, stateValue u32) bool {
+        return false
+    }
+
+    fn SnapshotGrid(self, snapshot sit.Snapshot, viewValue shapes.Rect, step f64, zoom f64, dark bool) void {
+        var step2 = step
+        while step2 * zoom < 12.0 {
+            step2 = step2 * 5.0
+        }
+        const x0 = numeric.Floor(viewValue.X / step2) * step2
+        const y0 = numeric.Floor(viewValue.Y / step2) * step2
+        const color = sit.Rgba { Red = 1.0 Green = 1.0 Blue = 1.0 Alpha = 0.05999999865889549 } if dark else sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.05999999865889549 }
+        const key = samples.DoublesOf([x0, y0, viewValue.X, viewValue.Y, viewValue.X2(), viewValue.Y2(), step2])
+        var same = !self.GridPath().IsNone() && self.GridKey().Size() == key.Size()
+        var i = 0
+        while same && i < key.Size() {
+            if self.GridKey().At(i) != key.At(i) {
+                same = false
+            }
+            i += 1
+        }
+        if same {
+            snapshot.AppendStroke(values.Must(self.GridPath()), sit.NewStroke(values.Single(1.0 / zoom)), color)
+            return
+        }
+        const b = sit.NewPathBuilder()
+        var x = x0
+        while x <= viewValue.X2() {
+            b.MoveTo(values.Single(x), values.Single(viewValue.Y))
+            b.LineTo(values.Single(x), values.Single(viewValue.Y2()))
+            x += step2
+        }
+        var y = y0
+        while y <= viewValue.Y2() {
+            b.MoveTo(values.Single(viewValue.X), values.Single(y))
+            b.LineTo(values.Single(viewValue.X2()), values.Single(y))
+            y += step2
+        }
+        self.SetGridPath(.Some(b.ToPath()))
+        self.SetGridKey(key.Copy())
+        snapshot.AppendStroke(values.Must(self.GridPath()), sit.NewStroke(values.Single(1.0 / zoom)), color)
+    }
+
+    fn AsFlatsCanvas(self) FlatsCanvas { self.sort.asFlatsCanvas(self) }
+
+    fn IsFlatsCanvas(self) bool { self.sort.isFlatsCanvas() }
+
+    fn AsGarmentCanvas(self) GarmentCanvas { self.sort.asGarmentCanvas(self) }
+
+    fn IsGarmentCanvas(self) bool { self.sort.isGarmentCanvas() }
+
+    fn AsPatternCanvas(self) PatternCanvas { self.sort.asPatternCanvas(self) }
+
+    fn IsPatternCanvas(self) bool { self.sort.isPatternCanvas() }
+
+    fn AsSketchCanvas(self) SketchCanvas { self.sort.asSketchCanvas(self) }
+
+    fn IsSketchCanvas(self) bool { self.sort.isSketchCanvas() }
+}
+
+fn NoZoomCanvas() ZoomCanvas { ZoomCanvas { native = .None cell = cells.NullCell<zoomCanvasData>() sort = .Plain } }
+
+fn zoomCanvasFields() zoomCanvasData {
+
+    zoomCanvasData {
+        zoom = 1.0
+        panX = 40.0
+        panY = 40.0
+        rotation = 0.0
+        allowRotation = true
+        wheelZooms = false
+        pointerX = 0.0
+        pointerY = 0.0
+        panStartX = 0.0
+        panStartY = 0.0
+        zoomStart = 0.0
+        rotStart = 0.0
+        pinchDoc = shapes.ZeroPoint()
+        spaceDown = false
+        panning = false
+        gpuDrawn = false
+        gridPath = .None
+        gridKey = samples.NewDoubles(0)
+        viewChangedEvent = cells.NewSignal<bool>()
+        drawnEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn ZoomCanvasDrawGrid(cr sit.Canvas, viewValue shapes.Rect, step f64, zoom f64, dark bool) void {
+    var step2 = step
+    while step2 * zoom < 12.0 {
+        step2 = step2 * 5.0
+    }
+    const x0 = numeric.Floor(viewValue.X / step2) * step2
+    const y0 = numeric.Floor(viewValue.Y / step2) * step2
+    cr.Save()
+    cr.SetLineWidth(1.0 / zoom)
+    if dark {
+        cr.SetSourceRgba(1.0, 1.0, 1.0, 0.06)
+    } else {
+        cr.SetSourceRgba(0.0, 0.0, 0.0, 0.06)
+    }
+    var x = x0
+    while x <= viewValue.X2() {
+        cr.MoveTo(x, viewValue.Y)
+        cr.LineTo(x, viewValue.Y2())
+        x += step2
+    }
+    var y = y0
+    while y <= viewValue.Y2() {
+        cr.MoveTo(viewValue.X, y)
+        cr.LineTo(viewValue.X2(), y)
+        y += step2
+    }
+    cr.Stroke()
+    cr.Restore()
+}

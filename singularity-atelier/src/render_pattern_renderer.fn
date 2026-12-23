@@ -1,0 +1,651 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct patternStyleData {
+    ink Rgba
+    accent Rgba
+    construction Rgba
+    selected Rgba
+    error Rgba
+    pieceFill Rgba
+    zoom f64
+    showLabels bool
+    showConstruction bool
+    showSeam bool
+    printMode bool
+    gpuOutlines bool
+    labelFont String
+}
+
+struct PatternStyle implements cells.Handle<PatternStyle> {
+    cell cells.Cell<patternStyleData>
+
+    fn Clone(self) PatternStyle { PatternStyle { cell = self.cell.Clone() } }
+
+    fn Same(self, other PatternStyle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Ink(self) Rgba { cells.Read(self.cell, fn(data patternStyleData) Rgba { data.ink }) }
+
+    fn SetInk(self, value Rgba) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.ink = value }) }
+
+    fn Accent(self) Rgba { cells.Read(self.cell, fn(data patternStyleData) Rgba { data.accent }) }
+
+    fn SetAccent(self, value Rgba) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.accent = value }) }
+
+    fn Construction(self) Rgba { cells.Read(self.cell, fn(data patternStyleData) Rgba { data.construction }) }
+
+    fn SetConstruction(self, value Rgba) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.construction = value }) }
+
+    fn Selected(self) Rgba { cells.Read(self.cell, fn(data patternStyleData) Rgba { data.selected }) }
+
+    fn SetSelected(self, value Rgba) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.selected = value }) }
+
+    fn Error(self) Rgba { cells.Read(self.cell, fn(data patternStyleData) Rgba { data.error }) }
+
+    fn SetError(self, value Rgba) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.error = value }) }
+
+    fn PieceFill(self) Rgba { cells.Read(self.cell, fn(data patternStyleData) Rgba { data.pieceFill }) }
+
+    fn SetPieceFill(self, value Rgba) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.pieceFill = value }) }
+
+    fn Zoom(self) f64 { cells.Read(self.cell, fn(data patternStyleData) f64 { data.zoom }) }
+
+    fn SetZoom(self, value f64) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.zoom = value }) }
+
+    fn ShowLabels(self) bool { cells.Read(self.cell, fn(data patternStyleData) bool { data.showLabels }) }
+
+    fn SetShowLabels(self, value bool) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.showLabels = value }) }
+
+    fn ShowConstruction(self) bool { cells.Read(self.cell, fn(data patternStyleData) bool { data.showConstruction }) }
+
+    fn SetShowConstruction(self, value bool) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.showConstruction = value }) }
+
+    fn ShowSeam(self) bool { cells.Read(self.cell, fn(data patternStyleData) bool { data.showSeam }) }
+
+    fn SetShowSeam(self, value bool) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.showSeam = value }) }
+
+    fn PrintMode(self) bool { cells.Read(self.cell, fn(data patternStyleData) bool { data.printMode }) }
+
+    fn SetPrintMode(self, value bool) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.printMode = value }) }
+
+    fn GpuOutlines(self) bool { cells.Read(self.cell, fn(data patternStyleData) bool { data.gpuOutlines }) }
+
+    fn SetGpuOutlines(self, value bool) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.gpuOutlines = value }) }
+
+    fn LabelFont(self) String { cells.Read(self.cell, fn(data patternStyleData) String { strings.Copy(data.labelFont) }) }
+
+    fn SetLabelFont(self, value String) void { self.cell.Edit(fn(&data patternStyleData) void capture(value) { data.labelFont = strings.Copy(value) }) }
+
+    fn Px(self, v f64) f64 {
+        return v / self.Zoom()
+    }
+}
+
+fn NoPatternStyle() PatternStyle { PatternStyle { cell = cells.NullCell<patternStyleData>() } }
+
+fn patternStyleFields() patternStyleData {
+
+    patternStyleData {
+        ink = NewRgba(0.12, 0.13, 0.16, 1.0)
+        accent = NewRgba(0.15, 0.42, 0.85, 1.0)
+        construction = NewRgba(0.45, 0.47, 0.52, 0.7)
+        selected = NewRgba(0.95, 0.45, 0.1, 1.0)
+        error = NewRgba(0.85, 0.15, 0.15, 1.0)
+        pieceFill = NewRgba(0.98, 0.95, 0.88, 0.85)
+        zoom = 1.0
+        showLabels = true
+        showConstruction = true
+        showSeam = true
+        printMode = false
+        gpuOutlines = false
+        labelFont = "Sans"
+    }
+}
+
+fn freshPatternStyle() PatternStyle {
+
+    PatternStyle { cell = cells.NewCell(patternStyleFields()) }
+}
+
+fn NewPatternStyle() PatternStyle {
+    const made = freshPatternStyle()
+    made
+}
+
+struct patternRendererData {
+    made bool
+}
+
+struct PatternRenderer implements cells.Handle<PatternRenderer> {
+    cell cells.Cell<patternRendererData>
+
+    fn Clone(self) PatternRenderer { PatternRenderer { cell = self.cell.Clone() } }
+
+    fn Same(self, other PatternRenderer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoPatternRenderer() PatternRenderer { PatternRenderer { cell = cells.NullCell<patternRendererData>() } }
+
+fn patternRendererFields() patternRendererData {
+
+    patternRendererData {
+        made = true
+    }
+}
+
+fn freshPatternRenderer() PatternRenderer {
+
+    PatternRenderer { cell = cells.NewCell(patternRendererFields()) }
+}
+
+fn NewPatternRenderer() PatternRenderer {
+    const made = freshPatternRenderer()
+    made
+}
+
+fn PatternRendererSizeColor(index i32, count i32) Rgba {
+    const h = 0.6 if count <= 1 else f64.From(index) / f64.From(count)
+    return PatternRendererHsv(h * 0.85, 0.75, 0.85)
+}
+
+fn PatternRendererHsv(h f64, s f64, v f64) Rgba {
+    var r = 0.0
+    var g = 0.0
+    var b = 0.0
+    const i = values.IntOfF64(numeric.Floor(h * 6.0))
+    const f = h * 6.0 - f64.From(i)
+    const p = v * (1.0 - s)
+    const q = v * (1.0 - f * s)
+    const t = v * (1.0 - (1.0 - f) * s)
+    const subject = i % 6
+    if subject == 0 {
+        r = v
+        g = t
+        b = p
+    }
+    if subject == 1 {
+        r = q
+        g = v
+        b = p
+    }
+    if subject == 2 {
+        r = p
+        g = v
+        b = t
+    }
+    if subject == 3 {
+        r = p
+        g = q
+        b = v
+    }
+    if subject == 4 {
+        r = t
+        g = p
+        b = v
+    }
+    if subject != 0 && subject != 1 && subject != 2 && subject != 3 && subject != 4 {
+        r = v
+        g = p
+        b = q
+    }
+    return NewRgba(r, g, b, 1.0)
+}
+
+fn PatternRendererPolyPath(pts cells.List<shapes.Point>, closed bool) sit.Path {
+    const b = sit.NewPathBuilder()
+    if pts.Size() > 0 {
+        b.MoveTo(values.Single(pts.At(0).X), values.Single(pts.At(0).Y))
+        for i in range(1, pts.Size(), 1) {
+            b.LineTo(values.Single(pts.At(i).X), values.Single(pts.At(i).Y))
+        }
+        if closed {
+            b.Close()
+        }
+    }
+    return b.ToPath()
+}
+
+fn PatternRendererRgba(c Rgba, alpha f64) sit.Rgba {
+    return sit.Rgba { Red = c.R Green = c.G Blue = c.B Alpha = c.A * alpha }
+}
+
+fn PatternRendererStroke(width f64) sit.Stroke {
+    const s = sit.NewStroke(values.Single(width))
+    s.SetMiterLimit(10.0)
+    return s
+}
+
+fn PatternRendererInternalsPath(g PieceGeometry) sit.Path {
+    const b = sit.NewPathBuilder()
+    for il in g.Internals().Items() {
+        if il.Pts().Size() == 0 continue
+        b.MoveTo(values.Single(il.Pts().At(0).X), values.Single(il.Pts().At(0).Y))
+        for i in range(1, il.Pts().Size(), 1) {
+            b.LineTo(values.Single(il.Pts().At(i).X), values.Single(il.Pts().At(i).Y))
+        }
+    }
+    return b.ToPath()
+}
+
+fn PatternRendererSnapshotPiece(s sit.Snapshot, g PieceGeometry, outline sit.Path, seam Option<sit.Path>, internals Option<sit.Path>, st PatternStyle, selected bool, outlineColor Option<Rgba>) void {
+    if g.Cut().Size() < 3 && g.Seam().Size() < 3 return
+    const found = outlineColor
+    const ink Option<Rgba> = .Some(valueRgba(found) if !found.IsNone() else valueRgba(.Some(st.Ink())))
+    if !st.PrintMode() {
+        s.AppendFill(outline, .Winding, PatternRendererRgba(st.PieceFill(), 1.0 if selected else 0.8))
+    }
+    s.AppendStroke(outline, PatternRendererStroke(st.Px(2.2 if selected else 1.5)), PatternRendererRgba(st.Selected() if selected else valueRgba(ink), 1.0))
+    if !seam.IsNone() && st.ShowSeam() && g.Cut().Size() > 2 && g.Seam().Size() > 2 && !g.Piece().BuiltIn() {
+        const dashed = PatternRendererStroke(st.Px(0.9))
+        dashed.SetDash([st.Px(6.0), st.Px(3.0)])
+        s.AppendStroke(values.Must(seam), dashed, PatternRendererRgba(valueRgba(ink), 0.8))
+    }
+    if !internals.IsNone() && g.Internals().Size() > 0 {
+        const dashed = PatternRendererStroke(st.Px(1.1))
+        dashed.SetDash([st.Px(8.0), st.Px(3.0), st.Px(2.0), st.Px(3.0)])
+        s.AppendStroke(values.Must(internals), dashed, PatternRendererRgba(valueRgba(ink), 0.8))
+    }
+}
+
+fn PatternRendererPoly(cr sit.Canvas, pts cells.List<shapes.Point>, closed bool) void {
+    if pts.Size() == 0 return
+    cr.MoveTo(pts.At(0).X, pts.At(0).Y)
+    for i in range(1, pts.Size(), 1) {
+        cr.LineTo(pts.At(i).X, pts.At(i).Y)
+    }
+    if closed {
+        cr.ClosePath()
+    }
+}
+
+fn PatternRendererDrawDraft(cr sit.Canvas, pattern Pattern, r PatternResult, st PatternStyle, selected cells.Set<String>) void {
+    cr.Save()
+    cr.SetLineWidth(st.Px(1.2))
+    for c in pattern.Curves().Items() {
+        if !r.Curves().Has(c.IdValue()) continue
+        const sel = !selected.IsNull() && selected.Has(c.IdValue())
+        cr.NewPath()
+        var first = true
+        for bz in values.ValueOr<cells.List<shapes.Bezier>>(r.Curves().Get(c.IdValue()), cells.NullList<shapes.Bezier>()).Items() {
+            if first {
+                cr.MoveTo(bz.P0.X, bz.P0.Y)
+            }
+            first = false
+            cr.CurveTo(bz.P1.X, bz.P1.Y, bz.P2.X, bz.P2.Y, bz.P3.X, bz.P3.Y)
+        }
+        (st.Selected() if sel else (st.Construction() if c.Kind() == CurveKind.Line else st.Ink())).Apply(cr, 1.0)
+        cr.SetLineWidth(st.Px(2.4 if sel else 1.4))
+        cr.Stroke()
+        if sel && c.Kind() != CurveKind.Line {
+            cr.SetLineWidth(st.Px(0.8))
+            for bz2 in values.ValueOr<cells.List<shapes.Bezier>>(r.Curves().Get(c.IdValue()), cells.NullList<shapes.Bezier>()).Items() {
+                cr.MoveTo(bz2.P0.X, bz2.P0.Y)
+                cr.LineTo(bz2.P1.X, bz2.P1.Y)
+                cr.MoveTo(bz2.P3.X, bz2.P3.Y)
+                cr.LineTo(bz2.P2.X, bz2.P2.Y)
+            }
+            st.Selected().Apply(cr, 0.6)
+            cr.Stroke()
+            for bz3 in values.ValueOr<cells.List<shapes.Bezier>>(r.Curves().Get(c.IdValue()), cells.NullList<shapes.Bezier>()).Items() {
+                const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+                items.Add(bz3.P1)
+                items.Add(bz3.P2)
+                for hp in items.Items() {
+                    cr.Arc(hp.X, hp.Y, st.Px(3.0), 0.0, 2.0 * numeric.Pi())
+                    st.Selected().Apply(cr, 1.0)
+                    cr.Fill()
+                }
+            }
+        }
+    }
+    if st.ShowConstruction() {
+        cr.SetLineWidth(st.Px(0.8))
+        drawing.SetDash(cr, samples.DoublesOf([st.Px(4.0), st.Px(3.0)]), 0.0)
+        st.Construction().Apply(cr, 1.0)
+        for p in pattern.Points().Items() {
+            if !r.Points().Has(p.IdValue()) || p.Hidden() continue
+            const at Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(r.Points().Get(p.IdValue()), shapes.ZeroPoint()))
+            var from Option<String> = .None
+            const subject = p.Kind()
+            if subject == PointKind.EndLine || subject == PointKind.AlongLine || subject == PointKind.Normal || subject == PointKind.Offset || subject == PointKind.Bisector {
+                from = .Some(p.B()) if p.Kind() == PointKind.Bisector else .Some(p.A())
+            }
+            if subject == PointKind.Foot || subject == PointKind.LineAxis {
+                from = .Some(p.C())
+            }
+            if !from.IsNone() && r.Points().Has(cells.OrEmpty(from)) {
+                const f Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(r.Points().Get(cells.OrEmpty(from)), shapes.ZeroPoint()))
+                cr.MoveTo(shapes.ValuePoint(f).X, shapes.ValuePoint(f).Y)
+                cr.LineTo(shapes.ValuePoint(at).X, shapes.ValuePoint(at).Y)
+            }
+        }
+        cr.Stroke()
+        cr.SetSolid()
+    }
+    const layout = drawing.NewTextLayout(cr)
+    const fd = drawing.ParseFontSpec(st.LabelFont())
+    fd.SetAbsoluteSize(st.Px(11.0) * f64.From(1024))
+    layout.SetFont(fd)
+    for p in pattern.Points().Items() {
+        const err = r.Errors().Has(p.IdValue())
+        if !r.Points().Has(p.IdValue()) || p.Hidden() && !(!selected.IsNull() && selected.Has(p.IdValue())) continue
+        const at Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(r.Points().Get(p.IdValue()), shapes.ZeroPoint()))
+        const sel = !selected.IsNull() && selected.Has(p.IdValue())
+        cr.Arc(shapes.ValuePoint(at).X, shapes.ValuePoint(at).Y, st.Px(4.5 if sel else 3.0), 0.0, 2.0 * numeric.Pi())
+        (st.Error() if err else (st.Selected() if sel else st.Accent())).Apply(cr, 1.0)
+        cr.Fill()
+        if st.ShowLabels() {
+            layout.SetText(p.Name())
+            cr.MoveTo(shapes.ValuePoint(at).X + st.Px(5.0), shapes.ValuePoint(at).Y - st.Px(16.0))
+            st.Ink().Apply(cr, 0.85)
+            layout.Show(cr)
+        }
+    }
+    cr.Restore()
+}
+
+fn PatternRendererDrawPiece(cr sit.Canvas, g PieceGeometry, st PatternStyle, size String, selected bool, outlineColor Option<Rgba>) void {
+    if g.Cut().Size() < 3 && g.Seam().Size() < 3 return
+    cr.Save()
+    const found = outlineColor
+    const ink Option<Rgba> = .Some(valueRgba(found) if !found.IsNone() else valueRgba(.Some(st.Ink())))
+    if !st.GpuOutlines() {
+        cr.NewPath()
+        PatternRendererPoly(cr, g.Cut() if g.Cut().Size() > 2 else g.Seam(), true)
+        if !st.PrintMode() {
+            st.PieceFill().Apply(cr, 1.0 if selected else 0.8)
+            cr.FillPreserve()
+        }
+        (st.Selected() if selected else valueRgba(ink)).Apply(cr, 1.0)
+        cr.SetLineWidth(st.Px(2.2 if selected else 1.5))
+        cr.Stroke()
+    }
+    if !st.GpuOutlines() && st.ShowSeam() && g.Cut().Size() > 2 && g.Seam().Size() > 2 && !g.Piece().BuiltIn() {
+        cr.NewPath()
+        PatternRendererPoly(cr, g.Seam(), true)
+        drawing.SetDash(cr, samples.DoublesOf([st.Px(6.0), st.Px(3.0)]), 0.0)
+        cr.SetLineWidth(st.Px(0.9))
+        valueRgba(ink).Apply(cr, 0.8)
+        cr.Stroke()
+        cr.SetSolid()
+    }
+    cr.SetLineWidth(st.Px(1.1))
+    for n in g.Notches().Items() {
+        PatternRendererDrawNotch(cr, n, st, valueRgba(ink))
+    }
+    if !st.GpuOutlines() {
+        for il in g.Internals().Items() {
+            cr.NewPath()
+            PatternRendererPoly(cr, il.Pts(), false)
+            drawing.SetDash(cr, samples.DoublesOf([st.Px(8.0), st.Px(3.0), st.Px(2.0), st.Px(3.0)]), 0.0)
+            valueRgba(ink).Apply(cr, 0.8)
+            cr.Stroke()
+            cr.SetSolid()
+        }
+    }
+    const skive = values.ParseReal(g.Piece().LeatherSkive()) if g.Piece().LeatherSkive() != "" else 0.0
+    if skive > 0.0 && g.Cut().Size() > 2 {
+        cr.NewPath()
+        PatternRendererPoly(cr, LeatherSkiveLine(g, skive), false)
+        drawing.SetDash(cr, samples.DoublesOf([st.Px(2.0), st.Px(2.0)]), 0.0)
+        cr.SetLineWidth(st.Px(0.9))
+        valueRgba(ink).Apply(cr, 0.7)
+        cr.Stroke()
+        cr.SetSolid()
+        cr.SetLineWidth(st.Px(1.1))
+    }
+    for i in range(0, g.Drills().Size(), 1) {
+        const d Option<shapes.Point> = .Some(g.Drills().At(i))
+        const rr = (g.DrillSizes().At(i) if i < g.DrillSizes().Size() else 3.0) / 2.0
+        cr.Arc(shapes.ValuePoint(d).X, shapes.ValuePoint(d).Y, rr, 0.0, 2.0 * numeric.Pi())
+        cr.MoveTo(shapes.ValuePoint(d).X - rr * 2.0, shapes.ValuePoint(d).Y)
+        cr.LineTo(shapes.ValuePoint(d).X + rr * 2.0, shapes.ValuePoint(d).Y)
+        cr.MoveTo(shapes.ValuePoint(d).X, shapes.ValuePoint(d).Y - rr * 2.0)
+        cr.LineTo(shapes.ValuePoint(d).X, shapes.ValuePoint(d).Y + rr * 2.0)
+        valueRgba(ink).Apply(cr, 1.0)
+        cr.Stroke()
+    }
+    if g.HasGrain() {
+        PatternRendererDrawGrain(cr, g.GrainA(), g.GrainB(), g.Piece().GrainArrows(), st, valueRgba(ink))
+    }
+    if g.Piece().OnFold() && g.Piece().FoldEdge() >= 0 && g.Piece().FoldEdge() < g.Edges().Size() {
+        const e = g.Edges().At(g.Piece().FoldEdge()).Pts().Copy()
+        if e.Size() >= 2 {
+            const a = e.At(0)
+            const b = e.At(e.Size() - 1)
+            const c = g.Center()
+            var nx = c.X - (a.X + b.X) / 2.0
+            var ny = c.Y - (a.Y + b.Y) / 2.0
+            const nl = numeric.Hypot(nx, ny)
+            if nl > 1e-6 {
+                nx /= nl
+                ny /= nl
+            }
+            const a2 = shapes.NewPoint(a.X + (b.X - a.X) * 0.2 + nx * 15.0, a.Y + (b.Y - a.Y) * 0.2 + ny * 15.0)
+            const b2 = shapes.NewPoint(a.X + (b.X - a.X) * 0.8 + nx * 15.0, a.Y + (b.Y - a.Y) * 0.8 + ny * 15.0)
+            cr.MoveTo(a.X + (b.X - a.X) * 0.2, a.Y + (b.Y - a.Y) * 0.2)
+            cr.LineTo(a2.X, a2.Y)
+            cr.LineTo(b2.X, b2.Y)
+            cr.LineTo(a.X + (b.X - a.X) * 0.8, a.Y + (b.Y - a.Y) * 0.8)
+            st.Accent().Apply(cr, 1.0)
+            cr.SetLineWidth(st.Px(1.2))
+            cr.Stroke()
+        }
+    }
+    if st.ShowLabels() {
+        PatternRendererDrawLabel(cr, g, st, size, valueRgba(ink))
+    }
+    if g.Error() != "" {
+        const c = g.Center()
+        const layout = drawing.NewTextLayout(cr)
+        const fd = drawing.ParseFontSpec(st.LabelFont())
+        fd.SetAbsoluteSize(st.Px(11.0) * f64.From(1024))
+        layout.SetFont(fd)
+        layout.SetText(g.Error())
+        cr.MoveTo(c.X, c.Y + 20.0)
+        st.Error().Apply(cr, 1.0)
+        layout.Show(cr)
+    }
+    cr.Restore()
+}
+
+fn PatternRendererDrawNotch(cr sit.Canvas, n NotchGeometry, st PatternStyle, ink Rgba) void {
+    const a = n.CutAt()
+    const ux = numeric.Cos(n.Angle())
+    const uy = numeric.Sin(n.Angle())
+    const vx = -uy
+    const vy = ux
+    ink.Apply(cr, 1.0)
+    const subject = n.Type()
+    if subject == "t" {
+        cr.MoveTo(a.X, a.Y)
+        cr.LineTo(a.X + ux * n.Length(), a.Y + uy * n.Length())
+        cr.MoveTo(a.X + ux * n.Length() - vx * n.Width(), a.Y + uy * n.Length() - vy * n.Width())
+        cr.LineTo(a.X + ux * n.Length() + vx * n.Width(), a.Y + uy * n.Length() + vy * n.Width())
+    }
+    if subject == "v" || subject == "u" || subject == "castle" {
+        cr.MoveTo(a.X - vx * n.Width() / 2.0, a.Y - vy * n.Width() / 2.0)
+        cr.LineTo(a.X + ux * n.Length(), a.Y + uy * n.Length())
+        cr.LineTo(a.X + vx * n.Width() / 2.0, a.Y + vy * n.Width() / 2.0)
+    }
+    if subject == "check" {
+        cr.MoveTo(a.X, a.Y)
+        cr.LineTo(a.X + ux * n.Length() + vx * n.Width(), a.Y + uy * n.Length() + vy * n.Width())
+    }
+    if subject != "t" && subject != "v" && subject != "u" && subject != "castle" && subject != "check" {
+        cr.MoveTo(a.X, a.Y)
+        cr.LineTo(a.X + ux * n.Length(), a.Y + uy * n.Length())
+    }
+    cr.Stroke()
+}
+
+fn PatternRendererDrawGrain(cr sit.Canvas, a shapes.Point, b shapes.Point, arrows i32, st PatternStyle, ink Rgba) void {
+    cr.MoveTo(a.X, a.Y)
+    cr.LineTo(b.X, b.Y)
+    const ang = numeric.Atan2(b.Y - a.Y, b.X - a.X)
+    const h = 12.0
+    if arrows == 0 || arrows == 1 {
+        cr.MoveTo(b.X, b.Y)
+        cr.LineTo(b.X - h * numeric.Cos(ang - 0.35), b.Y - h * numeric.Sin(ang - 0.35))
+        cr.MoveTo(b.X, b.Y)
+        cr.LineTo(b.X - h * numeric.Cos(ang + 0.35), b.Y - h * numeric.Sin(ang + 0.35))
+    }
+    if arrows == 0 || arrows == 2 {
+        cr.MoveTo(a.X, a.Y)
+        cr.LineTo(a.X + h * numeric.Cos(ang - 0.35), a.Y + h * numeric.Sin(ang - 0.35))
+        cr.MoveTo(a.X, a.Y)
+        cr.LineTo(a.X + h * numeric.Cos(ang + 0.35), a.Y + h * numeric.Sin(ang + 0.35))
+    }
+    ink.Apply(cr, 1.0)
+    cr.SetLineWidth(st.Px(1.2))
+    cr.Stroke()
+}
+
+fn PatternRendererLabelText(p Piece, size String) String {
+    var cut Option<String> = .None
+    if p.Pair() {
+        cut = .Some(i18n.Fill2(i18n.Tr("Cut %d, %d pairs"), format.I32(p.Quantity()), format.I32(numeric.MaxInt(1, p.Quantity() / 2))))
+    } else {
+        cut = .Some(i18n.Fill1(i18n.Tr("Cut %d"), format.I32(p.Quantity())))
+    }
+    if p.OnFold() {
+        cut = .Some(cells.OrEmpty(cut) + " " + i18n.Tr("on fold"))
+    }
+    var sizeText = ""
+    if size != "base" {
+        sizeText = i18n.Fill1(i18n.Tr("Size %s"), size)
+    }
+    var t = p.Label()
+    t = values.Replaced(t, "{name}", p.Name())
+    t = values.Replaced(t, "{size}", sizeText)
+    t = values.Replaced(t, "{cut}", cells.OrEmpty(cut))
+    t = values.Replaced(t, "{code}", p.Code())
+    t = values.Replaced(t, "{material}", p.Material())
+    const lines = cells.Texts()
+    for l in cells.Split(t, "\n", 0).Items() {
+        if cells.Strip(l) != "" {
+            lines.Add(cells.Strip(l))
+        }
+    }
+    return cells.Join("\n", lines.Copy())
+}
+
+fn PatternRendererDrawLabel(cr sit.Canvas, g PieceGeometry, st PatternStyle, size String, ink Rgba) void {
+    const c = g.Center()
+    const layout = drawing.NewTextLayout(cr)
+    const fd = drawing.ParseFontSpec(st.LabelFont())
+    const b = g.Bounds()
+    const fs = numeric.Clamp(numeric.Min(b.W, b.H) / 14.0, 4.0, 16.0)
+    fd.SetAbsoluteSize(fs * f64.From(1024))
+    layout.SetFont(fd)
+    layout.SetAlignment(sit.LayoutAlignment.Center)
+    layout.SetText(PatternRendererLabelText(g.Piece(), size))
+    var lw = 0
+    var lh = 0
+    const size2 = layout.PixelSize()
+    lw = size2.Width
+    lh = size2.Height
+    const shift = fs * 1.2 if g.HasGrain() else 0.0
+    cr.MoveTo(c.X - f64.From(lw) / 2.0 + shift, c.Y - f64.From(lh) / 2.0)
+    ink.Apply(cr, 0.9)
+    layout.Show(cr)
+}
+
+fn PatternRendererDrawNest(cr sit.Canvas, pattern Pattern, bySize cells.Map<String, PatternResult>, pieceId String, anchor String, st PatternStyle) void {
+    const sizes = pattern.AllSizes()
+    const found = values.ValueOr<PatternResult>(bySize.Get(pattern.Table().BaseSize()), NoPatternResult())
+    const baseRes = found.Clone() if !found.IsNull() else values.ValueOr<PatternResult>(bySize.Get(sizes.At(0)), NoPatternResult())
+    const baseGeom = baseRes.Piece(pieceId) if !baseRes.IsNull() else NoPieceGeometry()
+    for i in range(0, sizes.Size(), 1) {
+        const r = values.ValueOr<PatternResult>(bySize.Get(sizes.At(i)), NoPatternResult())
+        if r.IsNull() continue
+        const g = r.Piece(pieceId)
+        if g.IsNull() || g.Cut().Size() < 3 continue
+        const off = GradingAnchorOffset(baseGeom, g, anchor) if !baseGeom.IsNull() else shapes.NewPoint(0.0, 0.0)
+        cr.Save()
+        cr.Translate(off.X, off.Y)
+        cr.NewPath()
+        PatternRendererPoly(cr, g.Cut(), true)
+        const colValue = PatternRendererSizeColor(i, sizes.Size())
+        colValue.Apply(cr, 1.0 if sizes.At(i) == pattern.Table().BaseSize() else 0.85)
+        cr.SetLineWidth(st.Px(2.0 if sizes.At(i) == pattern.Table().BaseSize() else 1.1))
+        cr.Stroke()
+        cr.Restore()
+    }
+}
+
+fn PatternRendererDrawMarker(cr sit.Canvas, m MarkerResult, st PatternStyle) void {
+    cr.Save()
+    cr.Rectangle(0.0, 0.0, m.Length(), m.Width())
+    cr.SetSourceRgba(0.93, 0.9, 0.84, 1.0)
+    cr.FillPreserve()
+    cr.SetSourceRgba(0.3, 0.3, 0.3, 1.0)
+    cr.SetLineWidth(st.Px(1.0))
+    cr.Stroke()
+    const layout = drawing.NewTextLayout(cr)
+    const fd = drawing.ParseFontSpec(st.LabelFont())
+    fd.SetAbsoluteSize(f64.From(14 * 1024))
+    layout.SetFont(fd)
+    var i = 0
+    for p in m.Placements().Items() {
+        cr.NewPath()
+        PatternRendererPoly(cr, p.Outline(), true)
+        const before = i
+        i += 1
+        const colValue = PatternRendererSizeColor(before % 7, 7)
+        colValue.Apply(cr, 0.25)
+        cr.FillPreserve()
+        colValue.Apply(cr, 0.9)
+        cr.Stroke()
+        var r = shapes.NewRectEmpty()
+        for q in p.Outline().Items() {
+            r = r.Include(q.X, q.Y)
+        }
+        layout.SetText(p.Label())
+        cr.MoveTo(r.Cx() - 30.0, r.Cy() - 8.0)
+        cr.SetSourceRgba(0.1, 0.1, 0.1, 0.9)
+        layout.Show(cr)
+    }
+    cr.Restore()
+}
+
+fn PatternRendererPiecesBounds(r PatternResult, placed bool) shapes.Rect {
+    var b = shapes.NewRectEmpty()
+    for g in r.Pieces().Items() {
+        const gg = g.Transformed(g.PlacementMatrix()) if placed else g.Clone()
+        b = b.Union(gg.Bounds())
+    }
+    return b
+}
+
+fn PatternRendererDraftBounds(r PatternResult) shapes.Rect {
+    var b = shapes.NewRectEmpty()
+    for p in r.Points().Values().Items() {
+        b = b.Include(p.X, p.Y)
+    }
+    for list in r.Curves().Values().Items() {
+        for bz in list.Items() {
+            b = b.Include(bz.P0.X, bz.P0.Y)
+            b = b.Include(bz.P3.X, bz.P3.Y)
+        }
+    }
+    return b
+}

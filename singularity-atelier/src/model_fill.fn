@@ -1,0 +1,172 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+
+struct regionFillData {
+    made bool
+}
+
+struct RegionFill implements cells.Handle<RegionFill> {
+    cell cells.Cell<regionFillData>
+
+    fn Clone(self) RegionFill { RegionFill { cell = self.cell.Clone() } }
+
+    fn Same(self, other RegionFill) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoRegionFill() RegionFill { RegionFill { cell = cells.NullCell<regionFillData>() } }
+
+fn regionFillFields() regionFillData {
+
+    regionFillData {
+        made = true
+    }
+}
+
+fn freshRegionFill() RegionFill {
+
+    RegionFill { cell = cells.NewCell(regionFillFields()) }
+}
+
+fn NewRegionFill() RegionFill {
+    const made = freshRegionFill()
+    made
+}
+
+fn RegionFillRegion(sketch Sketch, only SketchLayer, seed shapes.Point, tolerance f64, resolution f64) shapes.PathData {
+    var area = only.Bounds() if !only.IsNull() else sketch.Bounds()
+    if area.IsEmpty() || !area.Contains(seed.X, seed.Y) return shapes.NoPathData()
+    area = area.Inflate(4.0)
+    var sc = 1.0 / resolution
+    var w = values.IntOfF64(numeric.Ceil(area.W * sc)) + 2
+    var h = values.IntOfF64(numeric.Ceil(area.H * sc)) + 2
+    if w * h > 16000000 {
+        sc = numeric.Sqrt(16000000.0 / (area.W * area.H))
+        w = values.IntOfF64(numeric.Ceil(area.W * sc)) + 2
+        h = values.IntOfF64(numeric.Ceil(area.H * sc)) + 2
+    }
+    const surf = drawing.NewPicture(w, h)
+    const cr = surf.Canvas()
+    cr.Scale(sc, sc)
+    cr.Translate(-area.X, -area.Y)
+    if !only.IsNull() {
+        SketchRendererDrawLayer(cr, only, NoStroke(), NoSketchLayer())
+    } else {
+        for l in sketch.Layers().Items() {
+            SketchRendererDrawLayer(cr, l, NoStroke(), NoSketchLayer())
+        }
+    }
+    const data = surf.Load().Octets()
+    const stride = w * 4
+    const sx = values.IntOfF64((seed.X - area.X) * sc)
+    const sy = values.IntOfF64((seed.Y - area.Y) * sc)
+    if sx < 0 || sy < 0 || sx >= w || sy >= h return shapes.NoPathData()
+    const limit = values.IntOfF64(numeric.Clamp(tolerance, 0.0, 1.0) * 255.0)
+    const mask = values.NewOctets(w * h)
+    const seedA = i32.From(data.At(sy * stride + sx * 4 + 3))
+    const stack = cells.Ints()
+    stack.Add(sy * w + sx)
+    var count = 0
+    while stack.Size() > 0 {
+        const idx = stack.RemoveAt(stack.Size() - 1)
+        if i32.From(mask.At(idx)) != 0 continue
+        const x = idx % w
+        const y = idx / w
+        const a = i32.From(data.At(y * stride + x * 4 + 3))
+        if values.AbsI32(a - seedA) > limit continue
+        mask.Set(idx, 1)
+        count += 1
+        if x == 0 || y == 0 || x == w - 1 || y == h - 1 return shapes.NoPathData()
+        stack.Add(idx + 1)
+        stack.Add(idx - 1)
+        stack.Add(idx + w)
+        stack.Add(idx - w)
+    }
+    if count < 4 return shapes.NoPathData()
+    const grown = values.NewOctets(w * h)
+    for y in range(1, h - 1, 1) {
+        for x in range(1, w - 1, 1) {
+            const i = y * w + x
+            if i32.From(mask.At(i)) != 0 || i32.From(mask.At(i - 1)) != 0 || i32.From(mask.At(i + 1)) != 0 || i32.From(mask.At(i - w)) != 0 || i32.From(mask.At(i + w)) != 0 {
+                grown.Set(i, 1)
+            }
+        }
+    }
+    const rings = RegionFillTrace(grown, w, h)
+    const path = shapes.NewPathData()
+    for ring in rings.Items() {
+        if ring.Pts().Size() < 3 continue
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Resize(ring.Pts().Size(), shapes.ZeroPoint())
+        const docpts = items.Clone()
+        for i in range(0, ring.Pts().Size(), 1) {
+            docpts.Set(i, shapes.NewPoint(area.X + ring.Pts().At(i).X / sc, area.Y + ring.Pts().At(i).Y / sc))
+        }
+        const simple = shapes.Simplify(docpts, 0.6 / sc)
+        if simple.Size() >= 3 {
+            path.AddPolygon(simple, true)
+        }
+    }
+    return shapes.NoPathData() if path.IsEmpty() else path.Clone()
+}
+
+fn RegionFillTrace(m values.Octets, w i32, h i32) cells.List<PointList> {
+    const edges = cells.LongMap<i64>(fn(value i64) i64 { value })
+    for y in range(0, h, 1) {
+        for x in range(0, w, 1) {
+            if i32.From(m.At(y * w + x)) == 0 continue
+            const up = y > 0 && i32.From(m.At((y - 1) * w + x)) != 0
+            const down = y < h - 1 && i32.From(m.At((y + 1) * w + x)) != 0
+            const left = x > 0 && i32.From(m.At(y * w + x - 1)) != 0
+            const right = x < w - 1 && i32.From(m.At(y * w + x + 1)) != 0
+            if !up {
+                edges.Set(RegionFillKey(x, y), RegionFillKey(x + 1, y))
+            }
+            if !right {
+                edges.Set(RegionFillKey(x + 1, y), RegionFillKey(x + 1, y + 1))
+            }
+            if !down {
+                edges.Set(RegionFillKey(x + 1, y + 1), RegionFillKey(x, y + 1))
+            }
+            if !left {
+                edges.Set(RegionFillKey(x, y + 1), RegionFillKey(x, y))
+            }
+        }
+    }
+    const rings = cells.Handles<PointList>()
+    const used = cells.LongSet()
+    for start in edges.Keys().Items() {
+        if used.Has(start) continue
+        var ring = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        var cur = start
+        var guard = 0
+        while true {
+            var holds = !used.Has(cur) && edges.Has(cur)
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before < 4000000
+            }
+            if !holds break
+            discard used.Add(cur)
+            ring.Add(shapes.NewPoint(values.RealOfI64(cur >> 32), values.RealOfI64(cur & 0xffffffff)))
+            cur = values.ValueOr<i64>(edges.Get(cur), 0)
+        }
+        if ring.Size() >= 3 {
+            rings.Add(NewPointList(ring))
+        }
+    }
+    return rings
+}
+
+fn RegionFillKey(x i32, y i32) i64 {
+    return values.ShlI64(i64.From(x), 32) | i64.From(y)
+}

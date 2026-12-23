@@ -1,0 +1,405 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.values
+import std.text as strings
+
+struct fabricPresetData {
+    id String
+    name String
+    stretchCompliance f64
+    shearCompliance f64
+    bendCompliance f64
+    density f64
+    friction f64
+    thickness f64
+    damping f64
+    color Rgba
+    roughness f64
+    metallic f64
+    stretchWeft f64
+    stretchWarp f64
+    shear f64
+    bendWeft f64
+    bendWarp f64
+    shrinkWeft f64
+    shrinkWarp f64
+    sheen f64
+    weave f64
+    weaveScale f64
+    preset String
+    texture String
+    textureSize f64
+}
+
+struct FabricPreset implements cells.Handle<FabricPreset> {
+    cell cells.Cell<fabricPresetData>
+
+    fn Clone(self) FabricPreset { FabricPreset { cell = self.cell.Clone() } }
+
+    fn Same(self, other FabricPreset) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data fabricPresetData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data fabricPresetData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn StretchCompliance(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.stretchCompliance }) }
+
+    fn SetStretchCompliance(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.stretchCompliance = value }) }
+
+    fn ShearCompliance(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.shearCompliance }) }
+
+    fn SetShearCompliance(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.shearCompliance = value }) }
+
+    fn BendCompliance(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.bendCompliance }) }
+
+    fn SetBendCompliance(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.bendCompliance = value }) }
+
+    fn Density(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.density }) }
+
+    fn SetDensity(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.density = value }) }
+
+    fn Friction(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.friction }) }
+
+    fn SetFriction(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.friction = value }) }
+
+    fn Thickness(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.thickness }) }
+
+    fn SetThickness(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.thickness = value }) }
+
+    fn Damping(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.damping }) }
+
+    fn SetDamping(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.damping = value }) }
+
+    fn Color(self) Rgba { cells.Read(self.cell, fn(data fabricPresetData) Rgba { data.color }) }
+
+    fn SetColor(self, value Rgba) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.color = value }) }
+
+    fn Roughness(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.roughness }) }
+
+    fn SetRoughness(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.roughness = value }) }
+
+    fn Metallic(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.metallic }) }
+
+    fn SetMetallic(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.metallic = value }) }
+
+    fn StretchWeft(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.stretchWeft }) }
+
+    fn SetStretchWeft(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.stretchWeft = value }) }
+
+    fn StretchWarp(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.stretchWarp }) }
+
+    fn SetStretchWarp(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.stretchWarp = value }) }
+
+    fn Shear(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.shear }) }
+
+    fn SetShear(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.shear = value }) }
+
+    fn BendWeft(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.bendWeft }) }
+
+    fn SetBendWeft(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.bendWeft = value }) }
+
+    fn BendWarp(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.bendWarp }) }
+
+    fn SetBendWarp(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.bendWarp = value }) }
+
+    fn ShrinkWeft(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.shrinkWeft }) }
+
+    fn SetShrinkWeft(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.shrinkWeft = value }) }
+
+    fn ShrinkWarp(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.shrinkWarp }) }
+
+    fn SetShrinkWarp(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.shrinkWarp = value }) }
+
+    fn Sheen(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.sheen }) }
+
+    fn SetSheen(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.sheen = value }) }
+
+    fn Weave(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.weave }) }
+
+    fn SetWeave(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.weave = value }) }
+
+    fn WeaveScale(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.weaveScale }) }
+
+    fn SetWeaveScale(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.weaveScale = value }) }
+
+    fn Preset(self) String { cells.Read(self.cell, fn(data fabricPresetData) String { strings.Copy(data.preset) }) }
+
+    fn SetPreset(self, value String) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.preset = strings.Copy(value) }) }
+
+    fn Texture(self) String { cells.Read(self.cell, fn(data fabricPresetData) String { strings.Copy(data.texture) }) }
+
+    fn SetTexture(self, value String) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.texture = strings.Copy(value) }) }
+
+    fn TextureSize(self) f64 { cells.Read(self.cell, fn(data fabricPresetData) f64 { data.textureSize }) }
+
+    fn SetTextureSize(self, value f64) void { self.cell.Edit(fn(&data fabricPresetData) void capture(value) { data.textureSize = value }) }
+
+    fn Copy(self, newId String, newName String) FabricPreset {
+        const f = NewFabricPreset(newId, newName, self.StretchCompliance(), self.ShearCompliance(), self.BendCompliance(), self.Density(), self.Friction(), self.Thickness())
+        f.SetPreset(self.Preset() if self.Preset() != "" else self.IdValue())
+        f.SetDamping(self.Damping())
+        f.SetColor(self.Color())
+        f.SetRoughness(self.Roughness())
+        f.SetMetallic(self.Metallic())
+        f.SetStretchWeft(self.StretchWeft())
+        f.SetStretchWarp(self.StretchWarp())
+        f.SetShear(self.Shear())
+        f.SetBendWeft(self.BendWeft())
+        f.SetBendWarp(self.BendWarp())
+        f.SetShrinkWeft(self.ShrinkWeft())
+        f.SetShrinkWarp(self.ShrinkWarp())
+        f.SetSheen(self.Sheen())
+        f.SetWeave(self.Weave())
+        f.SetWeaveScale(self.WeaveScale())
+        f.SetTexture(self.Texture())
+        f.SetTextureSize(self.TextureSize())
+        return f
+    }
+
+    fn TakePhysics(self, from FabricPreset) void {
+        self.SetPreset(from.Preset() if from.Preset() != "" else from.IdValue())
+        self.SetDensity(from.Density())
+        self.SetFriction(from.Friction())
+        self.SetThickness(from.Thickness())
+        self.SetDamping(from.Damping())
+        self.SetStretchWeft(from.StretchWeft())
+        self.SetStretchWarp(from.StretchWarp())
+        self.SetShear(from.Shear())
+        self.SetBendWeft(from.BendWeft())
+        self.SetBendWarp(from.BendWarp())
+        self.SetRoughness(from.Roughness())
+        self.SetMetallic(from.Metallic())
+        self.SetSheen(from.Sheen())
+        self.SetWeave(from.Weave())
+        self.SetWeaveScale(from.WeaveScale())
+    }
+
+    fn Physics(self, weft f64, warp f64, shear f64, bendWeft f64, bendWarp f64) void {
+        self.SetStretchWeft(weft)
+        self.SetStretchWarp(warp)
+        self.SetShear(shear)
+        self.SetBendWeft(bendWeft)
+        self.SetBendWarp(bendWarp)
+    }
+
+    fn Image(self) drawing.Picture {
+        if self.Texture() == "" return drawing.NoPicture()
+        if FabricPresetImages().IsNull() {
+            SetFabricPresetImages(cells.TextMap<drawing.Picture>(fn(value drawing.Picture) drawing.Picture { value.Clone() }))
+        }
+        if FabricPresetImages().Has(self.Texture()) return values.ValueOr<drawing.Picture>(FabricPresetImages().Get(self.Texture()), drawing.NoPicture())
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = drawing.OpenPictureFitting(self.Texture(), 1024, 1024) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const pix = got.Clone()
+            FabricPresetImages().Set(self.Texture(), pix.Clone())
+            return pix
+        }
+        match failure {
+            Some(e): {
+                return drawing.NoPicture()
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+}
+
+fn NoFabricPreset() FabricPreset { FabricPreset { cell = cells.NullCell<fabricPresetData>() } }
+
+fn fabricPresetFields() fabricPresetData {
+
+    fabricPresetData {
+        id = ""
+        name = ""
+        stretchCompliance = 0.0
+        shearCompliance = 0.0
+        bendCompliance = 0.0
+        density = 0.0
+        friction = 0.0
+        thickness = 0.0
+        damping = 0.05
+        color = NewRgba(0.85, 0.85, 0.85, 1.0)
+        roughness = 0.85
+        metallic = 0.0
+        stretchWeft = 9000.0
+        stretchWarp = 11000.0
+        shear = 500.0
+        bendWeft = 12.0
+        bendWarp = 12.0
+        shrinkWeft = 1.0
+        shrinkWarp = 1.0
+        sheen = 0.15
+        weave = 0.25
+        weaveScale = 1.8
+        preset = ""
+        texture = ""
+        textureSize = 100.0
+    }
+}
+
+fn freshFabricPreset() FabricPreset {
+
+    FabricPreset { cell = cells.NewCell(fabricPresetFields()) }
+}
+
+fn NewFabricPreset(id String, name String, stretch f64, shear f64, bend f64, density f64, friction f64, thickness f64) FabricPreset {
+    const made = freshFabricPreset()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made.SetStretchCompliance(stretch)
+    made.SetShearCompliance(shear)
+    made.SetBendCompliance(bend)
+    made.SetDensity(density)
+    made.SetFriction(friction)
+    made.SetThickness(thickness)
+    made
+}
+
+@threadlocal
+var fabricPresetImagesKept cells.Map<String, drawing.Picture> = cells.NullMap<String, drawing.Picture>()
+
+fn FabricPresetImages() cells.Map<String, drawing.Picture> { fabricPresetImagesKept.With(fn(value cells.Map<String, drawing.Picture>) cells.Map<String, drawing.Picture> { value.Clone() }) }
+
+fn SetFabricPresetImages(fresh cells.Map<String, drawing.Picture>) void {
+    fabricPresetImagesKept.Edit(fn(&value cells.Map<String, drawing.Picture>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var fabricPresetCacheKept cells.List<FabricPreset> = cells.NullList<FabricPreset>()
+
+fn FabricPresetCache() cells.List<FabricPreset> { fabricPresetCacheKept.With(fn(value cells.List<FabricPreset>) cells.List<FabricPreset> { value.Clone() }) }
+
+fn SetFabricPresetCache(fresh cells.List<FabricPreset>) void {
+    fabricPresetCacheKept.Edit(fn(&value cells.List<FabricPreset>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn FabricPresetAll() cells.List<FabricPreset> {
+    if FabricPresetCache().IsNull() {
+        SetFabricPresetCache(cells.Handles<FabricPreset>())
+        const jersey = NewFabricPreset("jersey", i18n.Tr("Cotton Jersey"), 2e-5, 6e-5, 0.4, 180.0, 0.35, 0.8)
+        jersey.SetColor(NewRgba(0.9, 0.9, 0.88, 1.0))
+        jersey.Physics(450.0, 700.0, 160.0, 3.0, 4.0)
+        jersey.SetWeaveScale(1.2)
+        FabricPresetCache().Add(jersey.Clone())
+        const cotton = NewFabricPreset("cotton", i18n.Tr("Cotton Poplin"), 4e-6, 2e-5, 0.15, 120.0, 0.4, 0.4)
+        cotton.SetColor(NewRgba(0.93, 0.92, 0.89, 1.0))
+        cotton.Physics(9000.0, 11000.0, 520.0, 12.0, 14.0)
+        cotton.SetWeaveScale(2.4)
+        FabricPresetCache().Add(cotton.Clone())
+        const denim = NewFabricPreset("denim", i18n.Tr("Denim"), 1e-6, 6e-6, 0.02, 400.0, 0.5, 1.2)
+        denim.SetColor(NewRgba(0.24, 0.33, 0.52, 1.0))
+        denim.SetRoughness(0.9)
+        denim.Physics(26000.0, 32000.0, 2600.0, 110.0, 140.0)
+        denim.SetWeave(0.45)
+        denim.SetWeaveScale(1.1)
+        FabricPresetCache().Add(denim.Clone())
+        const leather = NewFabricPreset("leather", i18n.Tr("Leather"), 4e-7, 2e-6, 0.004, 900.0, 0.6, 1.4)
+        leather.SetColor(NewRgba(0.45, 0.28, 0.16, 1.0))
+        leather.SetRoughness(0.45)
+        leather.Physics(42000.0, 42000.0, 16000.0, 900.0, 900.0)
+        leather.SetWeave(0.0)
+        leather.SetSheen(0.0)
+        FabricPresetCache().Add(leather.Clone())
+        const silk = NewFabricPreset("silk", i18n.Tr("Silk Charmeuse"), 6e-6, 3e-5, 0.8, 70.0, 0.15, 0.2)
+        silk.SetColor(NewRgba(0.85, 0.75, 0.8, 1.0))
+        silk.SetRoughness(0.3)
+        silk.Physics(6000.0, 7000.0, 240.0, 1.2, 1.6)
+        silk.SetWeave(0.05)
+        silk.SetWeaveScale(4.0)
+        silk.SetSheen(0.5)
+        FabricPresetCache().Add(silk.Clone())
+        const wool = NewFabricPreset("wool", i18n.Tr("Wool Suiting"), 2e-6, 1e-5, 0.05, 280.0, 0.55, 0.9)
+        wool.SetColor(NewRgba(0.3, 0.3, 0.33, 1.0))
+        wool.Physics(8000.0, 9000.0, 520.0, 24.0, 28.0)
+        wool.SetWeave(0.35)
+        wool.SetWeaveScale(1.4)
+        wool.SetSheen(0.25)
+        FabricPresetCache().Add(wool.Clone())
+        const fleece = NewFabricPreset("fleece", i18n.Tr("Fleece"), 1e-5, 4e-5, 0.08, 300.0, 0.6, 2.5)
+        fleece.SetColor(NewRgba(0.55, 0.6, 0.62, 1.0))
+        fleece.Physics(800.0, 1000.0, 320.0, 28.0, 30.0)
+        fleece.SetWeave(0.5)
+        fleece.SetWeaveScale(0.7)
+        fleece.SetSheen(0.4)
+        FabricPresetCache().Add(fleece.Clone())
+        const saddle = NewFabricPreset("saddle", i18n.Tr("Firm Leather"), 4e-7, 2e-6, 0.004, 1150.0, 0.6, 1.8)
+        saddle.SetColor(NewRgba(0.50, 0.30, 0.17, 1.0))
+        saddle.SetRoughness(0.5)
+        saddle.Physics(60000.0, 60000.0, 30000.0, 5000.0, 5000.0)
+        saddle.SetWeave(0.0)
+        saddle.SetSheen(0.0)
+        saddle.SetDamping(0.12)
+        FabricPresetCache().Add(saddle.Clone())
+        const chiffon = NewFabricPreset("chiffon", i18n.Tr("Chiffon"), 6e-6, 3e-5, 0.9, 45.0, 0.2, 0.15)
+        chiffon.SetColor(NewRgba(0.93, 0.88, 0.86, 1.0))
+        chiffon.Physics(3500.0, 4200.0, 120.0, 0.5, 0.7)
+        chiffon.SetWeave(0.08)
+        chiffon.SetWeaveScale(3.5)
+        chiffon.SetSheen(0.3)
+        FabricPresetCache().Add(chiffon.Clone())
+        const satin = NewFabricPreset("satin", i18n.Tr("Satin"), 6e-6, 3e-5, 0.6, 130.0, 0.12, 0.3)
+        satin.SetColor(NewRgba(0.72, 0.12, 0.2, 1.0))
+        satin.SetRoughness(0.28)
+        satin.Physics(8000.0, 9500.0, 300.0, 4.0, 5.0)
+        satin.SetWeave(0.03)
+        satin.SetSheen(0.6)
+        FabricPresetCache().Add(satin.Clone())
+        const linen = NewFabricPreset("linen", i18n.Tr("Linen"), 3e-6, 2e-5, 0.1, 190.0, 0.5, 0.6)
+        linen.SetColor(NewRgba(0.82, 0.77, 0.66, 1.0))
+        linen.Physics(14000.0, 16000.0, 700.0, 35.0, 40.0)
+        linen.SetWeave(0.5)
+        linen.SetWeaveScale(1.3)
+        FabricPresetCache().Add(linen.Clone())
+        const twill = NewFabricPreset("twill", i18n.Tr("Cotton Twill"), 2e-6, 1e-5, 0.06, 260.0, 0.5, 0.7)
+        twill.SetColor(NewRgba(0.62, 0.55, 0.42, 1.0))
+        twill.Physics(16000.0, 20000.0, 1400.0, 45.0, 60.0)
+        twill.SetWeave(0.4)
+        twill.SetWeaveScale(1.5)
+        FabricPresetCache().Add(twill.Clone())
+        const nylon = NewFabricPreset("nylon", i18n.Tr("Nylon Taffeta"), 2e-6, 1e-5, 0.2, 70.0, 0.18, 0.12)
+        nylon.SetColor(NewRgba(0.15, 0.2, 0.3, 1.0))
+        nylon.SetRoughness(0.4)
+        nylon.Physics(20000.0, 22000.0, 900.0, 6.0, 7.0)
+        nylon.SetWeave(0.06)
+        nylon.SetWeaveScale(4.0)
+        nylon.SetSheen(0.2)
+        FabricPresetCache().Add(nylon.Clone())
+        const neoprene = NewFabricPreset("neoprene", i18n.Tr("Neoprene"), 1e-5, 4e-5, 0.03, 600.0, 0.6, 3.0)
+        neoprene.SetColor(NewRgba(0.12, 0.12, 0.13, 1.0))
+        neoprene.SetRoughness(0.6)
+        neoprene.Physics(1500.0, 1500.0, 900.0, 260.0, 260.0)
+        neoprene.SetWeave(0.0)
+        neoprene.SetSheen(0.1)
+        FabricPresetCache().Add(neoprene.Clone())
+        const velvet = NewFabricPreset("velvet", i18n.Tr("Velvet"), 4e-6, 2e-5, 0.2, 320.0, 0.7, 1.4)
+        velvet.SetColor(NewRgba(0.2, 0.08, 0.28, 1.0))
+        velvet.SetRoughness(0.95)
+        velvet.Physics(7000.0, 8000.0, 420.0, 14.0, 18.0)
+        velvet.SetWeave(0.1)
+        velvet.SetSheen(1.2)
+        FabricPresetCache().Add(velvet.Clone())
+    }
+    return FabricPresetCache()
+}
+
+fn FabricPresetFind(id Option<String>) FabricPreset {
+    for f in FabricPresetAll().Items() {
+        if cells.IsText(id, f.IdValue()) return f
+    }
+    return FabricPresetAll().At(1)
+}

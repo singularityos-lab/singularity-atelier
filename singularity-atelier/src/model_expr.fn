@@ -1,0 +1,751 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+struct variableLookupData {
+    run fn(String, &f64) bool
+}
+
+struct VariableLookup implements cells.Handle<VariableLookup> {
+    cell cells.Cell<variableLookupData>
+
+    fn Clone(self) VariableLookup { VariableLookup { cell = self.cell.Clone() } }
+
+    fn Same(self, other VariableLookup) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, name String, &valueValue f64) bool { cells.Read(self.cell, fn(data variableLookupData) bool capture(name, &valueValue) { runVariableLookup(data.run, name, &valueValue) }) }
+}
+
+fn NoVariableLookup() VariableLookup { VariableLookup { cell = cells.NullCell<variableLookupData>() } }
+
+fn NewVariableLookup($run fn(String, &f64) bool) VariableLookup { VariableLookup { cell = cells.NewCell<variableLookupData>(variableLookupData { run = run }) } }
+
+fn runVariableLookup(call fn(String, &f64) bool, name String, &valueValue f64) bool { call(name, &valueValue) }
+
+enum Kind {
+    Number
+    Variable
+    Unary
+    Binary
+    Call
+    Ternary
+}
+
+methods Kind {
+    fn Value(self) i32 {
+        match self {
+            Number: 0
+            Variable: 1
+            Unary: 2
+            Binary: 3
+            Call: 4
+            Ternary: 5
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn KindOf(value i32) Kind {
+    if value == 1 return Kind.Variable
+    if value == 2 return Kind.Unary
+    if value == 3 return Kind.Binary
+    if value == 4 return Kind.Call
+    if value == 5 return Kind.Ternary
+    Kind.Number
+}
+
+struct parserData {
+    src String
+    pos i32
+}
+
+struct Parser implements cells.Handle<Parser> {
+    cell cells.Cell<parserData>
+
+    fn Clone(self) Parser { Parser { cell = self.cell.Clone() } }
+
+    fn Same(self, other Parser) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Src(self) String { cells.Read(self.cell, fn(data parserData) String { strings.Copy(data.src) }) }
+
+    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data parserData) void capture(value) { data.src = strings.Copy(value) }) }
+
+    fn Pos(self) i32 { cells.Read(self.cell, fn(data parserData) i32 { data.pos }) }
+
+    fn SetPos(self, value i32) void { self.cell.Edit(fn(&data parserData) void capture(value) { data.pos = value }) }
+
+    fn AtEnd(self) bool {
+        return self.Pos() >= cells.Length(self.Src())
+    }
+
+    fn Rest(self) String {
+        return cells.Substring(self.Src(), self.Pos(), -1)
+    }
+
+    fn SkipWs(self) void {
+        while self.Pos() < cells.Length(self.Src()) && cells.IsSpace(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), self.Pos())))) {
+            self.SetPos(self.Pos() + 1)
+        }
+    }
+
+    fn Peek(self) u8 {
+        self.SkipWs()
+        return cells.ByteAt(self.Src(), self.Pos()) if self.Pos() < cells.Length(self.Src()) else 0
+    }
+
+    fn Accept(self, s String) bool {
+        self.SkipWs()
+        if strings.StartsWith(cells.Substring(self.Src(), self.Pos(), -1), s) {
+            self.SetPos(self.Pos() + cells.Length(s))
+            return true
+        }
+        return false
+    }
+
+    fn ParseTernary(self) Result<Expr, values.Fault> {
+        const got = self.ParseOr() else fault { return .Err(fault) }
+        const c = got.Clone()
+        if self.Accept("?") {
+            const got2 = self.ParseTernary() else fault { return .Err(fault) }
+            const a = got2.Clone()
+            if !self.Accept(":") {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.SYNTAX", "Missing \":\""))
+            }
+            const got3 = self.ParseTernary() else fault { return .Err(fault) }
+            const b = got3.Clone()
+            const e = NewExpr(Kind.Ternary)
+            e.SetLeft(c.Clone())
+            e.SetRight(a.Clone())
+            e.SetThird(b.Clone())
+            return .Ok(e)
+        }
+        return .Ok(c)
+    }
+
+    fn Bin(self, op u8, l Expr, r Expr) Expr {
+        const e = NewExpr(Kind.Binary)
+        e.SetOp(op)
+        e.SetLeft(l.Clone())
+        e.SetRight(r.Clone())
+        return e
+    }
+
+    fn ParseOr(self) Result<Expr, values.Fault> {
+        const got = self.ParseAnd() else fault { return .Err(fault) }
+        var l = got.Clone()
+        while self.Accept("||") {
+            const got2 = self.ParseAnd() else fault { return .Err(fault) }
+            l = self.Bin(124, l, got2)
+        }
+        return .Ok(l)
+    }
+
+    fn ParseAnd(self) Result<Expr, values.Fault> {
+        const got = self.ParseCmp() else fault { return .Err(fault) }
+        var l = got.Clone()
+        while self.Accept("&&") {
+            const got2 = self.ParseCmp() else fault { return .Err(fault) }
+            l = self.Bin(38, l, got2)
+        }
+        return .Ok(l)
+    }
+
+    fn ParseCmp(self) Result<Expr, values.Fault> {
+        const got = self.ParseAdd() else fault { return .Err(fault) }
+        var l = got.Clone()
+        while true {
+            if self.Accept("<=") {
+                const got2 = self.ParseAdd() else fault { return .Err(fault) }
+                l = self.Bin(108, l, got2)
+            } else {
+                if self.Accept(">=") {
+                    const got2 = self.ParseAdd() else fault { return .Err(fault) }
+                    l = self.Bin(103, l, got2)
+                } else {
+                    if self.Accept("==") {
+                        const got2 = self.ParseAdd() else fault { return .Err(fault) }
+                        l = self.Bin(61, l, got2)
+                    } else {
+                        if self.Accept("!=") {
+                            const got2 = self.ParseAdd() else fault { return .Err(fault) }
+                            l = self.Bin(110, l, got2)
+                        } else {
+                            if self.Accept("<") {
+                                const got2 = self.ParseAdd() else fault { return .Err(fault) }
+                                l = self.Bin(60, l, got2)
+                            } else {
+                                if self.Accept(">") {
+                                    const got2 = self.ParseAdd() else fault { return .Err(fault) }
+                                    l = self.Bin(62, l, got2)
+                                } else {
+                                    break
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return .Ok(l)
+    }
+
+    fn ParseAdd(self) Result<Expr, values.Fault> {
+        const got = self.ParseMul() else fault { return .Err(fault) }
+        var l = got.Clone()
+        while true {
+            const c = self.Peek()
+            if c == 43 || c == 45 {
+                self.SetPos(self.Pos() + 1)
+                const got2 = self.ParseMul() else fault { return .Err(fault) }
+                l = self.Bin(c, l, got2)
+            } else {
+                break
+            }
+        }
+        return .Ok(l)
+    }
+
+    fn ParseMul(self) Result<Expr, values.Fault> {
+        const got = self.ParseUnary() else fault { return .Err(fault) }
+        var l = got.Clone()
+        while true {
+            const c = self.Peek()
+            if c == 42 || c == 47 || c == 37 {
+                self.SetPos(self.Pos() + 1)
+                const got2 = self.ParseUnary() else fault { return .Err(fault) }
+                l = self.Bin(c, l, got2)
+            } else {
+                break
+            }
+        }
+        return .Ok(l)
+    }
+
+    fn ParseUnary(self) Result<Expr, values.Fault> {
+        const c = self.Peek()
+        if c == 45 || c == 43 || c == 33 && !(self.Pos() + 1 < cells.Length(self.Src()) && cells.ByteAt(self.Src(), self.Pos() + 1) == 61) {
+            self.SetPos(self.Pos() + 1)
+            const e = NewExpr(Kind.Unary)
+            e.SetOp(c)
+            const got = self.ParseUnary() else fault { return .Err(fault) }
+            e.SetLeft(got.Clone())
+            return .Ok(e)
+        }
+        const got = self.ParsePow() else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+
+    fn ParsePow(self) Result<Expr, values.Fault> {
+        const got = self.ParsePrimary() else fault { return .Err(fault) }
+        const b = got.Clone()
+        if self.Peek() == 94 {
+            self.SetPos(self.Pos() + 1)
+            const got2 = self.ParseUnary() else fault { return .Err(fault) }
+            return .Ok(self.Bin(94, b, got2))
+        }
+        return .Ok(b)
+    }
+
+    fn ParsePrimary(self) Result<Expr, values.Fault> {
+        const c = self.Peek()
+        if i32.From(values.SmallOfU8(c)) == 0 {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.SYNTAX", "Unexpected end of formula"))
+        }
+        if c == 40 {
+            self.SetPos(self.Pos() + 1)
+            const got = self.ParseTernary() else fault { return .Err(fault) }
+            const e = got.Clone()
+            if !self.Accept(")") {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.SYNTAX", "Missing \")\""))
+            }
+            return .Ok(e)
+        }
+        if cells.IsDigit(values.UintOfI8(values.SmallOfU8(c))) || c == 46 {
+            const start = self.Pos()
+            while self.Pos() < cells.Length(self.Src()) && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), self.Pos())))) || cells.ByteAt(self.Src(), self.Pos()) == 46) {
+                self.SetPos(self.Pos() + 1)
+            }
+            if self.Pos() < cells.Length(self.Src()) && (cells.ByteAt(self.Src(), self.Pos()) == 101 || cells.ByteAt(self.Src(), self.Pos()) == 69) {
+                const save = self.Pos()
+                self.SetPos(self.Pos() + 1)
+                if self.Pos() < cells.Length(self.Src()) && (cells.ByteAt(self.Src(), self.Pos()) == 43 || cells.ByteAt(self.Src(), self.Pos()) == 45) {
+                    self.SetPos(self.Pos() + 1)
+                }
+                if self.Pos() < cells.Length(self.Src()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), self.Pos())))) {
+                    while self.Pos() < cells.Length(self.Src()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), self.Pos())))) {
+                        self.SetPos(self.Pos() + 1)
+                    }
+                } else {
+                    self.SetPos(save)
+                }
+            }
+            const e = NewExpr(Kind.Number)
+            var v = 0.0
+            if !values.TryReal(cells.Substring(self.Src(), start, self.Pos() - start), &v) {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.SYNTAX", "Bad number"))
+            }
+            e.SetNumber(v)
+            return .Ok(e)
+        }
+        if ParserIdentStart(c) {
+            const start = self.Pos()
+            while self.Pos() < cells.Length(self.Src()) && ParserIdentChar(cells.ByteAt(self.Src(), self.Pos())) {
+                self.SetPos(self.Pos() + 1)
+            }
+            const id = cells.Substring(self.Src(), start, self.Pos() - start)
+            if self.Peek() == 40 {
+                self.SetPos(self.Pos() + 1)
+                const e = NewExpr(Kind.Call)
+                e.SetName(strings.Copy(id))
+                e.SetArgs(cells.Handles<Expr>())
+                if !self.Accept(")") {
+                    while true {
+                        const got = self.ParseTernary() else fault { return .Err(fault) }
+                        e.Args().Add(got.Clone())
+                        if !(self.Accept(",") || self.Accept(";")) break
+                    }
+                    if !self.Accept(")") {
+                        return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.SYNTAX", "Missing \")\""))
+                    }
+                }
+                return .Ok(e)
+            }
+            const v = NewExpr(Kind.Variable)
+            v.SetName(strings.Copy(id))
+            return .Ok(v)
+        }
+        return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.SYNTAX", "Unexpected \"" + values.ByteText(c) + "\""))
+    }
+}
+
+fn NoParser() Parser { Parser { cell = cells.NullCell<parserData>() } }
+
+fn parserFields() parserData {
+
+    parserData {
+        src = ""
+        pos = 0
+    }
+}
+
+fn freshParser() Parser {
+
+    Parser { cell = cells.NewCell(parserFields()) }
+}
+
+fn NewParser(s String) Parser {
+    const made = freshParser()
+    made.SetSrc(strings.Copy(s))
+    made.SetPos(0)
+    made
+}
+
+fn ParserIdentStart(c u8) bool {
+    return cells.IsLetter(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 35 || c == 64 || i32.From(values.SmallOfU8(c)) >= 0x80
+}
+
+fn ParserIdentChar(c u8) bool {
+    return cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 35 || c == 64 || c == 46 || i32.From(values.SmallOfU8(c)) >= 0x80
+}
+
+struct exprData {
+    kind Kind
+    number f64
+    name String
+    op u8
+    left Expr
+    right Expr
+    third Expr
+    args cells.List<Expr>
+}
+
+struct Expr implements cells.Handle<Expr> {
+    cell cells.Cell<exprData>
+
+    fn Clone(self) Expr { Expr { cell = self.cell.Clone() } }
+
+    fn Same(self, other Expr) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) Kind { cells.Read(self.cell, fn(data exprData) Kind { data.kind }) }
+
+    fn SetKind(self, value Kind) void { self.cell.Edit(fn(&data exprData) void capture(value) { data.kind = value }) }
+
+    fn Number(self) f64 { cells.Read(self.cell, fn(data exprData) f64 { data.number }) }
+
+    fn SetNumber(self, value f64) void { self.cell.Edit(fn(&data exprData) void capture(value) { data.number = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data exprData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data exprData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Op(self) u8 { cells.Read(self.cell, fn(data exprData) u8 { data.op }) }
+
+    fn SetOp(self, value u8) void { self.cell.Edit(fn(&data exprData) void capture(value) { data.op = value }) }
+
+    fn Left(self) Expr { cells.Read(self.cell, fn(data exprData) Expr { data.left.Clone() }) }
+
+    fn SetLeft(self, value Expr) void { self.cell.Edit(fn(&data exprData) void capture(value) { data.left = value.Clone() }) }
+
+    fn Right(self) Expr { cells.Read(self.cell, fn(data exprData) Expr { data.right.Clone() }) }
+
+    fn SetRight(self, value Expr) void { self.cell.Edit(fn(&data exprData) void capture(value) { data.right = value.Clone() }) }
+
+    fn Third(self) Expr { cells.Read(self.cell, fn(data exprData) Expr { data.third.Clone() }) }
+
+    fn SetThird(self, value Expr) void { self.cell.Edit(fn(&data exprData) void capture(value) { data.third = value.Clone() }) }
+
+    fn Args(self) cells.List<Expr> { cells.Read(self.cell, fn(data exprData) cells.List<Expr> { data.args.Clone() }) }
+
+    fn SetArgs(self, value cells.List<Expr>) void { self.cell.Edit(fn(&data exprData) void capture(value) { data.args = value.Clone() }) }
+
+    fn CollectNames(self, names cells.List<String>) void {
+        const subject = self.Kind()
+        match subject {
+            Variable: {
+                names.Add(self.Name())
+            }
+            Unary: {
+                self.Left().CollectNames(names)
+            }
+            Binary: {
+                self.Left().CollectNames(names)
+                self.Right().CollectNames(names)
+            }
+            Ternary: {
+                self.Left().CollectNames(names)
+                self.Right().CollectNames(names)
+                self.Third().CollectNames(names)
+            }
+            Call: {
+                for a in self.Args().Items() {
+                    a.CollectNames(names)
+                }
+            }
+            _: {
+            }
+        }
+    }
+
+    fn Eval(self, lookup VariableLookup) Result<f64, values.Fault> {
+        const subject = self.Kind()
+        match subject {
+            Number: {
+                return .Ok(self.Number())
+            }
+            Variable: {
+                var v = 0.0
+                if lookup.Call(self.Name(), &v) return .Ok(v)
+                if self.Name() == "pi" || self.Name() == "M_PI" return .Ok(numeric.Pi())
+                if self.Name() == "e" || self.Name() == "M_E" return .Ok(2.718281828459045)
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.UNKNOWN", "Unknown name \"" + self.Name() + "\""))
+            }
+            Unary: {
+                const got = self.Left().Eval(lookup) else fault { return .Err(fault) }
+                const v = got
+                if self.Op() == 33 {
+                    return .Ok(1.0 if v == 0.0 else 0.0)
+                }
+                return .Ok(-v if self.Op() == 45 else v)
+            }
+            Ternary: {
+                const got = self.Left().Eval(lookup) else fault { return .Err(fault) }
+                var chosen f64 = 0.0
+                if got != 0.0 {
+                    const got2 = self.Right().Eval(lookup) else fault { return .Err(fault) }
+                    chosen = got2
+                } else {
+                    const got3 = self.Third().Eval(lookup) else fault { return .Err(fault) }
+                    chosen = got3
+                }
+                return .Ok(chosen)
+            }
+            Binary: {
+                const got = self.Left().Eval(lookup) else fault { return .Err(fault) }
+                const a = got
+                const got2 = self.Right().Eval(lookup) else fault { return .Err(fault) }
+                const b = got2
+                const subject2 = self.Op()
+                if subject2 == 43 return .Ok(a + b)
+                if subject2 == 45 return .Ok(a - b)
+                if subject2 == 42 return .Ok(a * b)
+                if subject2 == 47 {
+                    if b == 0.0 {
+                        return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.MATH", "Division by zero"))
+                    }
+                    return .Ok(a / b)
+                }
+                if subject2 == 37 {
+                    if b == 0.0 {
+                        return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.MATH", "Division by zero"))
+                    }
+                    return .Ok(numeric.Mod(a, b))
+                }
+                if subject2 == 94 return .Ok(numeric.Pow(a, b))
+                if subject2 == 60 {
+                    return .Ok(1.0 if a < b else 0.0)
+                }
+                if subject2 == 62 {
+                    return .Ok(1.0 if a > b else 0.0)
+                }
+                if subject2 == 108 {
+                    return .Ok(1.0 if a <= b else 0.0)
+                }
+                if subject2 == 103 {
+                    return .Ok(1.0 if a >= b else 0.0)
+                }
+                if subject2 == 61 {
+                    return .Ok(1.0 if a == b else 0.0)
+                }
+                if subject2 == 110 {
+                    return .Ok(1.0 if a != b else 0.0)
+                }
+                if subject2 == 38 {
+                    return .Ok(1.0 if a != 0.0 && b != 0.0 else 0.0)
+                }
+                if subject2 == 124 {
+                    return .Ok(1.0 if a != 0.0 || b != 0.0 else 0.0)
+                }
+                return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.SYNTAX", "Bad operator"))
+            }
+            Call: {
+                const got = self.Call(lookup) else fault { return .Err(fault) }
+                return .Ok(got)
+            }
+        }
+        return .Ok(0.0)
+    }
+
+    fn Arg(self, i i32, lookup VariableLookup) Result<f64, values.Fault> {
+        if i >= self.Args().Size() {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.SYNTAX", self.Name() + " needs more arguments"))
+        }
+        const got = self.Args().At(i).Eval(lookup) else fault { return .Err(fault) }
+        return .Ok(got)
+    }
+
+    fn Call(self, lookup VariableLookup) Result<f64, values.Fault> {
+        const d2r = numeric.Pi() / 180.0
+        const subject = self.Name()
+        if subject == "sqrt" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Sqrt(got))
+        }
+        if subject == "abs" || subject == "fabs" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Abs(got))
+        }
+        if subject == "min" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            var m = got
+            var i = 1
+            while i < self.Args().Size() {
+                const got2 = self.Arg(i, lookup) else fault { return .Err(fault) }
+                m = numeric.Min(m, got2)
+                i += 1
+            }
+            return .Ok(m)
+        }
+        if subject == "max" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            var m = got
+            var i = 1
+            while i < self.Args().Size() {
+                const got2 = self.Arg(i, lookup) else fault { return .Err(fault) }
+                m = numeric.Max(m, got2)
+                i += 1
+            }
+            return .Ok(m)
+        }
+        if subject == "sum" {
+            var s = 0.0
+            var i = 0
+            while i < self.Args().Size() {
+                const got = self.Arg(i, lookup) else fault { return .Err(fault) }
+                s += got
+                i += 1
+            }
+            return .Ok(s)
+        }
+        if subject == "avg" {
+            var s = 0.0
+            var i = 0
+            while i < self.Args().Size() {
+                const got = self.Arg(i, lookup) else fault { return .Err(fault) }
+                s += got
+                i += 1
+            }
+            return .Ok(s / f64.From(self.Args().Size()) if self.Args().Size() > 0 else 0.0)
+        }
+        if subject == "round" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Round(got))
+        }
+        if subject == "floor" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Floor(got))
+        }
+        if subject == "ceil" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Ceil(got))
+        }
+        if subject == "pow" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            const got2 = self.Arg(1, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Pow(got, got2))
+        }
+        if subject == "exp" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Exp(got))
+        }
+        if subject == "ln" || subject == "log" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Log(got))
+        }
+        if subject == "log10" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Log10(got))
+        }
+        if subject == "sin" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Sin(got))
+        }
+        if subject == "cos" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Cos(got))
+        }
+        if subject == "tan" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Tan(got))
+        }
+        if subject == "asin" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Asin(got))
+        }
+        if subject == "acos" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Acos(got))
+        }
+        if subject == "atan" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Atan(got))
+        }
+        if subject == "atan2" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            const got2 = self.Arg(1, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Atan2(got, got2))
+        }
+        if subject == "sinD" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Sin(got * d2r))
+        }
+        if subject == "cosD" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Cos(got * d2r))
+        }
+        if subject == "tanD" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Tan(got * d2r))
+        }
+        if subject == "asinD" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Asin(got) / d2r)
+        }
+        if subject == "acosD" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Acos(got) / d2r)
+        }
+        if subject == "atanD" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(numeric.Atan(got) / d2r)
+        }
+        if subject == "degTorad" || subject == "rad" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(got * d2r)
+        }
+        if subject == "radTodeg" || subject == "deg" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            return .Ok(got / d2r)
+        }
+        if subject == "sign" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            const v = got
+            return .Ok(1.0 if v > 0.0 else f64.From(-1 if v < 0.0 else 0))
+        }
+        if subject == "if" {
+            const got = self.Arg(0, lookup) else fault { return .Err(fault) }
+            var chosen f64 = 0.0
+            if got != 0.0 {
+                const got2 = self.Arg(1, lookup) else fault { return .Err(fault) }
+                chosen = got2
+            } else {
+                const got3 = self.Arg(2, lookup) else fault { return .Err(fault) }
+                chosen = got3
+            }
+            return .Ok(chosen)
+        }
+        return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.UNKNOWN", "Unknown function \"" + self.Name() + "\""))
+    }
+}
+
+fn NoExpr() Expr { Expr { cell = cells.NullCell<exprData>() } }
+
+fn exprFields() exprData {
+
+    exprData {
+        kind = Kind.Number
+        number = 0.0
+        name = ""
+        op = 0
+        left = NoExpr()
+        right = NoExpr()
+        third = NoExpr()
+        args = cells.NullList<Expr>()
+    }
+}
+
+fn freshExpr() Expr {
+
+    Expr { cell = cells.NewCell(exprFields()) }
+}
+
+fn NewExpr(kind Kind) Expr {
+    const made = freshExpr()
+    made.SetKind(kind)
+    made
+}
+
+fn ExprParse(text String) Result<Expr, values.Fault> {
+    const p = NewParser(text)
+    const got = p.ParseTernary() else fault { return .Err(fault) }
+    const e = got.Clone()
+    p.SkipWs()
+    if !p.AtEnd() {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.SYNTAX", "Unexpected \"" + p.Rest() + "\""))
+    }
+    return .Ok(e)
+}
+
+fn ExprEvaluate(text String, lookup VariableLookup) Result<f64, values.Fault> {
+    const t = cells.Strip(text)
+    if t == "" return .Ok(0.0)
+    var quick = 0.0
+    if values.TryReal(t, &quick) return .Ok(quick)
+    const got = ExprParse(t) else fault { return .Err(fault) }
+    const got2 = got.Eval(lookup) else fault { return .Err(fault) }
+    return .Ok(got2)
+}

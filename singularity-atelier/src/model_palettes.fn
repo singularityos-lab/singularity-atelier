@@ -1,0 +1,329 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.samples
+import sinty.values
+import std.format
+import std.text as strings
+
+struct colorBookData {
+    name String
+    colors cells.List<ColorRef>
+}
+
+struct ColorBook implements cells.Handle<ColorBook> {
+    cell cells.Cell<colorBookData>
+
+    fn Clone(self) ColorBook { ColorBook { cell = self.cell.Clone() } }
+
+    fn Same(self, other ColorBook) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data colorBookData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data colorBookData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Colors(self) cells.List<ColorRef> { cells.Read(self.cell, fn(data colorBookData) cells.List<ColorRef> { data.colors.Clone() }) }
+
+    fn SetColors(self, value cells.List<ColorRef>) void { self.cell.Edit(fn(&data colorBookData) void capture(value) { data.colors = value.Clone() }) }
+
+    fn FindCode(self, code String) ColorRef {
+        for c in self.Colors().Items() {
+            if c.Code() == code return c
+        }
+        return NoColorRef()
+    }
+
+    fn ToGpl(self) String {
+        const sb = cells.NewWriter()
+        sb.Append("GIMP Palette\nName: " + self.Name() + "\nColumns: 8\n#\n")
+        for c in self.Colors().Items() {
+            sb.Append(values.PadLeft(format.I32(values.IntOfF64(numeric.Round(c.Color().R * 255.0))), 3) + " " + values.PadLeft(format.I32(values.IntOfF64(numeric.Round(c.Color().G * 255.0))), 3) + " " + values.PadLeft(format.I32(values.IntOfF64(numeric.Round(c.Color().B * 255.0))), 3) + "\t" + (c.Code() + " " if c.Code() != "" else "") + c.Name() + "\n")
+        }
+        return sb.Text()
+    }
+}
+
+fn NoColorBook() ColorBook { ColorBook { cell = cells.NullCell<colorBookData>() } }
+
+fn colorBookFields() colorBookData {
+
+    colorBookData {
+        name = ""
+        colors = cells.Handles<ColorRef>()
+    }
+}
+
+fn freshColorBook() ColorBook {
+
+    ColorBook { cell = cells.NewCell(colorBookFields()) }
+}
+
+fn NewColorBook(name String) ColorBook {
+    const made = freshColorBook()
+    made.SetName(strings.Copy(name))
+    made
+}
+
+fn ColorBookParseGpl(text String, fallbackName String) ColorBook {
+    const book = NewColorBook(fallbackName)
+    for raw in cells.Split(text, "\n", 0).Items() {
+        const line = cells.Strip(raw)
+        if line == "" || strings.StartsWith(line, "#") || line == "GIMP Palette" || strings.StartsWith(line, "Columns:") continue
+        if strings.StartsWith(line, "Name:") {
+            book.SetName(cells.Strip(cells.Substring(line, 5, -1)))
+            continue
+        }
+        const parts = platform.RegexSplitSimple("\\s+", line, 0)
+        if parts.Size() < 3 continue
+        const r = numeric.ParseInt(parts.At(0))
+        const g = numeric.ParseInt(parts.At(1))
+        const b = numeric.ParseInt(parts.At(2))
+        const label = cells.Join(" ", parts.Slice(3, parts.Size())) if parts.Size() > 3 else ""
+        const c = NewColorRef(NewRgba(f64.From(r) / 255.0, f64.From(g) / 255.0, f64.From(b) / 255.0, 1.0), label)
+        c.SetBook(book.Name())
+        book.Colors().Add(c.Clone())
+    }
+    return book
+}
+
+fn ColorBookParseAse(data values.Octets, fallbackName String) Result<ColorBook, values.Fault> {
+    const book = NewColorBook(fallbackName)
+    if data.Size() < 12 || i32.From(data.At(0)) != 65 || i32.From(data.At(1)) != 83 || i32.From(data.At(2)) != 69 || i32.From(data.At(3)) != 70 {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("Not an Adobe swatch exchange file")))
+    }
+    var pos = 8
+    const blocks = ColorBookBe32(data, pos)
+    pos += 4
+    var i u32 = 0
+    while i < blocks && pos + 6 <= data.Size() {
+        const typeValue = ColorBookBe16(data, pos)
+        const len = ColorBookBe32(data, pos + 2)
+        const start = pos + 6
+        const next = start + values.IntOfU32(len)
+        if next > data.Size() break
+        if i32.From(typeValue) == 0x0001 {
+            var p = start
+            const nameLen = ColorBookBe16(data, p)
+            p += 2
+            const name = cells.NewWriter()
+            var k = 0
+            while k < i32.From(nameLen) {
+                const ch = ColorBookBe16(data, p + k * 2)
+                if i32.From(ch) != 0 {
+                    name.AppendChar(u32.From(ch))
+                }
+                k += 1
+            }
+            p += i32.From(nameLen) * 2
+            const model = cells.Substring(data.Slice(p, p + 4).Text(), 0, 4)
+            p += 4
+            var colValue = NewRgba(0.0, 0.0, 0.0, 1.0)
+            if strings.StartsWith(model, "RGB") {
+                colValue = NewRgba(ColorBookBef(data, p), ColorBookBef(data, p + 4), ColorBookBef(data, p + 8), 1.0)
+            } else {
+                if strings.StartsWith(model, "CMYK") {
+                    colValue = ColorManagerCmykToRgb(ColorBookBef(data, p), ColorBookBef(data, p + 4), ColorBookBef(data, p + 8), ColorBookBef(data, p + 12))
+                } else {
+                    if strings.StartsWith(model, "LAB") {
+                        colValue = ColorManagerLabToRgb(ColorBookBef(data, p) * 100.0, ColorBookBef(data, p + 4), ColorBookBef(data, p + 8))
+                    } else {
+                        if strings.StartsWith(model, "Gray") {
+                            const g = ColorBookBef(data, p)
+                            colValue = NewRgba(g, g, g, 1.0)
+                        }
+                    }
+                }
+            }
+            const c = NewColorRef(colValue, name.Text())
+            c.SetBook(book.Name())
+            c.SetCode(name.Text())
+            book.Colors().Add(c.Clone())
+        }
+        pos = next
+        i = values.AddU32(i, 1)
+    }
+    return .Ok(book)
+}
+
+fn ColorBookBe16(d values.Octets, p i32) u16 {
+    return values.UshortOfI32((i32.From(d.At(p)) << 8) | i32.From(d.At(p + 1)))
+}
+
+fn ColorBookBe32(d values.Octets, p i32) u32 {
+    return (((u32.From(d.At(p)) << 24) | (u32.From(d.At(p + 1)) << 16)) | (u32.From(d.At(p + 2)) << 8)) | u32.From(d.At(p + 3))
+}
+
+fn ColorBookBef(d values.Octets, p i32) f64 {
+    const bits = ColorBookBe32(d, p)
+    var f = 0.0
+    f = numeric.SingleOfBits(bits)
+    return f
+}
+
+fn ColorBookWriteAse(book ColorBook) values.Octets {
+    const outBytes = values.NewOctets(0)
+    outBytes.AddAll(values.OctetsOfText("ASEF"))
+    ColorBookPut16(outBytes, 1)
+    ColorBookPut16(outBytes, 0)
+    ColorBookPut32(outBytes, values.UintOfI32(book.Colors().Size()))
+    for c in book.Colors().Items() {
+        const block = values.NewOctets(0)
+        const nm = c.Code() if c.Code() != "" else c.Name()
+        const n = i64.From(cells.CharCount(nm) + 1)
+        ColorBookPut16(block, values.UshortOfI64(n))
+        var ch u32 = 0
+        var idx = 0
+        while cells.NextChar(nm, &idx, &ch) {
+            ColorBookPut16(block, values.UshortOfU32(ch))
+        }
+        ColorBookPut16(block, 0)
+        block.AddAll(values.OctetsOfText("RGB "))
+        ColorBookPutf(block, values.Single(c.Color().R))
+        ColorBookPutf(block, values.Single(c.Color().G))
+        ColorBookPutf(block, values.Single(c.Color().B))
+        ColorBookPut16(block, 2)
+        ColorBookPut16(outBytes, 0x0001)
+        ColorBookPut32(outBytes, values.UintOfI32(block.Size()))
+        outBytes.AddAll(block)
+    }
+    return outBytes.Copy()
+}
+
+fn ColorBookPut16(b values.Octets, v u16) void {
+    const d = values.OctetsOfInts([i32.From(values.ByteOfU16(v >> 8)), i32.From(values.ByteOfU16(v))])
+    b.AddAll(d)
+}
+
+fn ColorBookPut32(b values.Octets, v u32) void {
+    const d = values.OctetsOfInts([i32.From(values.ByteOfU32(v >> 24)), i32.From(values.ByteOfU32(v >> 16)), i32.From(values.ByteOfU32(v >> 8)), i32.From(values.ByteOfU32(v))])
+    b.AddAll(d)
+}
+
+fn ColorBookPutf(b values.Octets, f f64) void {
+    var bits u32 = 0
+    bits = numeric.SingleBits(f)
+    ColorBookPut32(b, bits)
+}
+
+fn ColorBookTextile() ColorBook {
+    const book = NewColorBook("Singularity Textile")
+    const entries = values.GridOf<String>(cells.TextsOf(["ST-0101", "Optic White", "#f7f7f2", "ST-0102", "Ecru", "#efe6d2", "ST-0103", "Sand", "#d8c3a0", "ST-0104", "Camel", "#b98a57", "ST-0105", "Tobacco", "#8a5a2b", "ST-0106", "Chocolate", "#4a2e1f", "ST-0201", "Ash Grey", "#c7c7c2", "ST-0202", "Stone", "#9d9a92", "ST-0203", "Charcoal", "#44464a", "ST-0204", "Jet Black", "#16171a", "ST-0301", "Navy", "#1f2b4a", "ST-0302", "Indigo", "#2c3e75", "ST-0303", "Denim Blue", "#4f6d9a", "ST-0304", "Sky", "#9cc3e6", "ST-0305", "Teal", "#1d7a7a", "ST-0401", "Forest", "#2f4f36", "ST-0402", "Olive", "#6b6b3a", "ST-0403", "Sage", "#a5b39a", "ST-0404", "Mint", "#bfe3cf", "ST-0501", "Burgundy", "#6d1f2c", "ST-0502", "Brick", "#a3432f", "ST-0503", "Scarlet", "#c8202f", "ST-0504", "Coral", "#ef7a64", "ST-0505", "Blush", "#efc3c0", "ST-0601", "Mustard", "#d4a02a", "ST-0602", "Saffron", "#f0b33b", "ST-0603", "Lemon", "#f4e27a", "ST-0701", "Plum", "#5b2c55", "ST-0702", "Lavender", "#b8a8d6", "ST-0703", "Fuchsia", "#c42d7d"]), 3)
+    var i = 0
+    while i < entries.Rows() {
+        const c = NewColorRef(RgbaParse(.Some(entries.At(i, 2)), NewRgba(0.0, 0.0, 0.0, 1.0)), entries.At(i, 1))
+        c.SetCode(entries.At(i, 0))
+        c.SetBook(book.Name())
+        book.Colors().Add(c.Clone())
+        i += 1
+    }
+    return book
+}
+
+struct colorManagerData {
+    made bool
+}
+
+struct ColorManager implements cells.Handle<ColorManager> {
+    cell cells.Cell<colorManagerData>
+
+    fn Clone(self) ColorManager { ColorManager { cell = self.cell.Clone() } }
+
+    fn Same(self, other ColorManager) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoColorManager() ColorManager { ColorManager { cell = cells.NullCell<colorManagerData>() } }
+
+fn colorManagerFields() colorManagerData {
+
+    colorManagerData {
+        made = true
+    }
+}
+
+fn freshColorManager() ColorManager {
+
+    ColorManager { cell = cells.NewCell(colorManagerFields()) }
+}
+
+fn NewColorManager() ColorManager {
+    const made = freshColorManager()
+    made
+}
+
+fn ColorManagerLabToRgb(l f64, a f64, b f64) Rgba {
+    const input = samples.DoublesOf([l, a, b])
+    const output = samples.NewDoubles(3)
+    // SAFETY: both lists hold three numbers and live during the call.
+    unsafe { colourOfLab(input.Data(0), output.Data(0)) }
+    NewRgba(numeric.Clamp(output.At(0), 0.0, 1.0), numeric.Clamp(output.At(1), 0.0, 1.0), numeric.Clamp(output.At(2), 0.0, 1.0), 1.0)
+}
+
+fn ColorManagerFinv(t f64) f64 {
+    return t * t * t if t > 6.0 / 29.0 else 3.0 * (6.0 / 29.0) * (6.0 / 29.0) * (t - 4.0 / 29.0)
+}
+
+fn ColorManagerGamma(v f64) f64 {
+    var v2 = v
+    v2 = numeric.Clamp(v2, 0.0, 1.0)
+    return 12.92 * v2 if v2 <= 0.0031308 else 1.055 * numeric.Pow(v2, 1.0 / 2.4) - 0.055
+}
+
+fn ColorManagerCmykToRgb(c f64, m f64, y f64, k f64) Rgba {
+    return NewRgba((1.0 - c) * (1.0 - k), (1.0 - m) * (1.0 - k), (1.0 - y) * (1.0 - k), 1.0)
+}
+
+fn ColorManagerAvailable() bool {
+    return true
+}
+
+fn ColorManagerSoftProof(c Rgba, profilePath Option<String>, &outOfGamut bool) Rgba {
+    outOfGamut = false
+    const path = cells.OrEmpty(profilePath)
+    if path == "" || !values.FileExists(path) return c
+    const input = samples.DoublesOf([c.R, c.G, c.B])
+    const output = samples.NewDoubles(3)
+    var known = 0
+    // SAFETY: both lists hold three numbers and live during the call.
+    unsafe { known = colourProof(path, input.Data(0), output.Data(0)) }
+    if known == 0 return c
+    const r = NewRgba(numeric.Clamp(output.At(0), 0.0, 1.0), numeric.Clamp(output.At(1), 0.0, 1.0), numeric.Clamp(output.At(2), 0.0, 1.0), c.A)
+    outOfGamut = numeric.Abs(r.R - c.R) + numeric.Abs(r.G - c.G) + numeric.Abs(r.B - c.B) > 0.08
+    r
+}
+
+fn ColorManagerSystemProfiles() cells.List<String> {
+    const list = cells.Texts()
+    const dirs = cells.TextsOf(["/usr/share/color/icc", "/usr/local/share/color/icc", values.JoinPath([values.UserDataDirectory(), "color", "icc"]), values.JoinPath([values.HomeDirectory(), ".color", "icc"])])
+    for d in dirs.Items() {
+        ColorManagerScan(d, list, 0)
+    }
+    return list
+}
+
+fn ColorManagerScan(dir String, list cells.List<String>, depth i32) void {
+    if depth > 3 return
+    const names = values.ListDirectory(dir) else { return }
+    for name in names.Items() {
+        const p = values.JoinPath([strings.Copy(dir), strings.Copy(name)])
+        if values.IsDirectory(p) {
+            ColorManagerScan(p, list, depth + 1)
+            continue
+        }
+        const low = values.Down(name)
+        if strings.EndsWith(low, ".icc") || strings.EndsWith(low, ".icm") { list.Add(p) }
+    }
+}
+
+extern c fn colourOfLab(lab *f64, rgb *f64) void as atelier_lab_to_rgb
+extern c fn colourProof(path String, rgb *f64, result *f64) i32 as atelier_soft_proof

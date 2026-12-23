@@ -1,0 +1,271 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.shapes
+import sit
+import std.text as strings
+
+struct seamCheckData {
+    pieceA String
+    edgeA i32
+    pieceB String
+    edgeB i32
+    lengthA f64
+    lengthB f64
+    ease f64
+    notchesA cells.List<f64>
+    notchesB cells.List<f64>
+}
+
+struct SeamCheck implements cells.Handle<SeamCheck> {
+    cell cells.Cell<seamCheckData>
+
+    fn Clone(self) SeamCheck { SeamCheck { cell = self.cell.Clone() } }
+
+    fn Same(self, other SeamCheck) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn PieceA(self) String { cells.Read(self.cell, fn(data seamCheckData) String { strings.Copy(data.pieceA) }) }
+
+    fn SetPieceA(self, value String) void { self.cell.Edit(fn(&data seamCheckData) void capture(value) { data.pieceA = strings.Copy(value) }) }
+
+    fn EdgeA(self) i32 { cells.Read(self.cell, fn(data seamCheckData) i32 { data.edgeA }) }
+
+    fn SetEdgeA(self, value i32) void { self.cell.Edit(fn(&data seamCheckData) void capture(value) { data.edgeA = value }) }
+
+    fn PieceB(self) String { cells.Read(self.cell, fn(data seamCheckData) String { strings.Copy(data.pieceB) }) }
+
+    fn SetPieceB(self, value String) void { self.cell.Edit(fn(&data seamCheckData) void capture(value) { data.pieceB = strings.Copy(value) }) }
+
+    fn EdgeB(self) i32 { cells.Read(self.cell, fn(data seamCheckData) i32 { data.edgeB }) }
+
+    fn SetEdgeB(self, value i32) void { self.cell.Edit(fn(&data seamCheckData) void capture(value) { data.edgeB = value }) }
+
+    fn LengthA(self) f64 { cells.Read(self.cell, fn(data seamCheckData) f64 { data.lengthA }) }
+
+    fn SetLengthA(self, value f64) void { self.cell.Edit(fn(&data seamCheckData) void capture(value) { data.lengthA = value }) }
+
+    fn LengthB(self) f64 { cells.Read(self.cell, fn(data seamCheckData) f64 { data.lengthB }) }
+
+    fn SetLengthB(self, value f64) void { self.cell.Edit(fn(&data seamCheckData) void capture(value) { data.lengthB = value }) }
+
+    fn Ease(self) f64 { cells.Read(self.cell, fn(data seamCheckData) f64 { data.ease }) }
+
+    fn SetEase(self, value f64) void { self.cell.Edit(fn(&data seamCheckData) void capture(value) { data.ease = value }) }
+
+    fn NotchesA(self) cells.List<f64> { cells.Read(self.cell, fn(data seamCheckData) cells.List<f64> { data.notchesA.Clone() }) }
+
+    fn SetNotchesA(self, value cells.List<f64>) void { self.cell.Edit(fn(&data seamCheckData) void capture(value) { data.notchesA = value.Clone() }) }
+
+    fn NotchesB(self) cells.List<f64> { cells.Read(self.cell, fn(data seamCheckData) cells.List<f64> { data.notchesB.Clone() }) }
+
+    fn SetNotchesB(self, value cells.List<f64>) void { self.cell.Edit(fn(&data seamCheckData) void capture(value) { data.notchesB = value.Clone() }) }
+
+    fn Difference(self) f64 {
+        return self.LengthA() - self.LengthB()
+    }
+
+    fn EasePercent(self) f64 {
+        return (self.LengthA() - self.LengthB()) / self.LengthB() * 100.0 if self.LengthB() > 0.0 else 0.0
+    }
+
+    fn Matches(self, tolerance f64) bool {
+        return numeric.Abs(self.Difference() - self.Ease()) <= tolerance
+    }
+
+    fn NotchMismatch(self) f64 {
+        var worst = 0.0
+        const n = numeric.MinInt(self.NotchesA().Size(), self.NotchesB().Size())
+        for i in range(0, n, 1) {
+            worst = numeric.Max(worst, numeric.Abs(self.NotchesA().At(i) - self.NotchesB().At(i)))
+        }
+        return worst
+    }
+}
+
+fn NoSeamCheck() SeamCheck { SeamCheck { cell = cells.NullCell<seamCheckData>() } }
+
+fn seamCheckFields() seamCheckData {
+
+    seamCheckData {
+        pieceA = ""
+        edgeA = 0
+        pieceB = ""
+        edgeB = 0
+        lengthA = 0.0
+        lengthB = 0.0
+        ease = 0.0
+        notchesA = cells.Reals()
+        notchesB = cells.Reals()
+    }
+}
+
+fn freshSeamCheck() SeamCheck {
+
+    SeamCheck { cell = cells.NewCell(seamCheckFields()) }
+}
+
+fn NewSeamCheck() SeamCheck {
+    const made = freshSeamCheck()
+    made
+}
+
+struct seamsData {
+    made bool
+}
+
+struct Seams implements cells.Handle<Seams> {
+    cell cells.Cell<seamsData>
+
+    fn Clone(self) Seams { Seams { cell = self.cell.Clone() } }
+
+    fn Same(self, other Seams) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSeams() Seams { Seams { cell = cells.NullCell<seamsData>() } }
+
+fn seamsFields() seamsData {
+
+    seamsData {
+        made = true
+    }
+}
+
+fn freshSeams() Seams {
+
+    Seams { cell = cells.NewCell(seamsFields()) }
+}
+
+fn NewSeams() Seams {
+    const made = freshSeams()
+    made
+}
+
+fn SeamsWalk(r PatternResult, pair SeamPair) SeamCheck {
+    const ga = r.Piece(pair.PieceA())
+    const gb = r.Piece(pair.PieceB())
+    if ga.IsNull() || gb.IsNull() return NoSeamCheck()
+    if pair.EdgeA() < 0 || pair.EdgeA() >= ga.Edges().Size() || pair.EdgeB() < 0 || pair.EdgeB() >= gb.Edges().Size() return NoSeamCheck()
+    const c = NewSeamCheck()
+    c.SetPieceA(pair.PieceA())
+    c.SetEdgeA(pair.EdgeA())
+    c.SetPieceB(pair.PieceB())
+    c.SetEdgeB(pair.EdgeB())
+    c.SetEase(pair.Ease())
+    const ea = ga.Edges().At(pair.EdgeA()).Pts().Copy()
+    var eb = gb.Edges().At(pair.EdgeB()).Pts().Copy()
+    if pair.ReverseB() {
+        eb = shapes.Reversed(eb)
+    }
+    c.SetLengthA(shapes.Length(ea, false))
+    c.SetLengthB(shapes.Length(eb, false))
+    for n in ga.Notches().Items() {
+        const d = SeamsPositionOn(ea, n.SeamAt(), 0.5)
+        if d >= 0.0 {
+            c.NotchesA().Add(d)
+        }
+    }
+    for n2 in gb.Notches().Items() {
+        const d = SeamsPositionOn(eb, n2.SeamAt(), 0.5)
+        if d >= 0.0 {
+            c.NotchesB().Add(d)
+        }
+    }
+    c.NotchesA().Sort(fn(x f64, y f64) i32 {
+        -1 if x < y else (1 if x > y else 0)
+    })
+    c.NotchesB().Sort(fn(x f64, y f64) i32 {
+        -1 if x < y else (1 if x > y else 0)
+    })
+    return c
+}
+
+fn SeamsPositionOn(pts cells.List<shapes.Point>, p shapes.Point, tolerance f64) f64 {
+    var acc = 0.0
+    for i in range(1, pts.Size(), 1) {
+        const a = pts.At(i - 1)
+        const b = pts.At(i)
+        const d = shapes.PathDataSegmentDistance(a, b, p.X, p.Y)
+        const seg = a.Distance(b)
+        if d <= tolerance {
+            const dx = b.X - a.X
+            const dy = b.Y - a.Y
+            const t = ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / (seg * seg) if seg > 0.0 else 0.0
+            return acc + numeric.Clamp(t, 0.0, 1.0) * seg
+        }
+        acc += seg
+    }
+    return -1.0
+}
+
+fn SeamsWalkTransform(edgeA cells.List<shapes.Point>, edgeB cells.List<shapes.Point>, s f64) sit.Matrix {
+    var angA = 0.0
+    var angB = 0.0
+    const pa = shapes.AtLength(edgeA, s, &angA)
+    const pb = shapes.AtLength(edgeB, s, &angB)
+    var m = sit.IdentityMatrix()
+    m.Translate(pa.X, pa.Y)
+    m.Rotate(angA - angB)
+    m.Translate(-pb.X, -pb.Y)
+    return m
+}
+
+fn SeamsGuessPairs(r PatternResult, tolerance f64) cells.List<SeamPair> {
+    const list = cells.Handles<SeamPair>()
+    var i = 0
+    while i < r.Pieces().Size() {
+        const ga = r.Pieces().At(i)
+        var ea = 0
+        while ea < ga.Edges().Size() {
+            if ga.Piece().OnFold() && ga.Piece().FoldEdge() == ea {
+                ea += 1
+                continue
+            }
+            const la = ga.EdgeLength(ea)
+            if la < 20.0 {
+                ea += 1
+                continue
+            }
+            var j = i + 1
+            while j < r.Pieces().Size() {
+                const gb = r.Pieces().At(j)
+                var eb = 0
+                while eb < gb.Edges().Size() {
+                    if gb.Piece().OnFold() && gb.Piece().FoldEdge() == eb {
+                        eb += 1
+                        continue
+                    }
+                    const lb = gb.EdgeLength(eb)
+                    if numeric.Abs(la - lb) <= tolerance && SeamsEdgeKind(ga, ea) == SeamsEdgeKind(gb, eb) {
+                        var used = false
+                        for p in list.Items() {
+                            if p.PieceA() == ga.Piece().IdValue() && p.EdgeA() == ea || p.PieceB() == gb.Piece().IdValue() && p.EdgeB() == eb {
+                                used = true
+                            }
+                        }
+                        if !used {
+                            list.Add(NewSeamPair(ga.Piece().IdValue(), ea, gb.Piece().IdValue(), eb))
+                        }
+                    }
+                    eb += 1
+                }
+                j += 1
+            }
+            ea += 1
+        }
+        i += 1
+    }
+    return list
+}
+
+fn SeamsEdgeKind(g PieceGeometry, e i32) i32 {
+    return 1 if g.Edges().At(e).Pts().Size() > 2 else 0
+}

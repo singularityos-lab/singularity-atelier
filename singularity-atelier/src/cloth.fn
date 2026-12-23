@@ -1,0 +1,214 @@
+package main
+
+import sinty.cells
+import sinty.samples
+import sinty.values
+
+
+extern c fn garmentNew(dressed i32) u64 as atelier_garment_new
+extern c fn garmentRetain(handle u64) u64 as atelier_garment_retain
+extern c fn garmentRelease(handle u64) void as atelier_garment_release
+extern c fn garmentLock(handle u64) void as atelier_garment_lock
+extern c fn garmentUnlock(handle u64) void as atelier_garment_unlock
+extern c fn garmentUncollide(handle u64) void as atelier_garment_uncollide
+extern c fn garmentCollide(
+    handle u64,
+    positions *const f32,
+    vertices i32,
+    triangles *void,
+    triangleCount i32,
+    cell f64,
+    margin f64,
+    offset f64
+) void as atelier_garment_collide
+extern c fn garmentAddFabric(handle u64, fabric *const Fabric) i32 as atelier_garment_add_fabric
+extern c fn garmentSetFabric(handle u64, index i32, fabric *const Fabric) void as atelier_garment_set_fabric
+extern c fn garmentAddParticle(handle u64, x f64, y f64, z f64, u f64, v f64, piece i32) void as atelier_garment_add_particle
+extern c fn garmentAddTriangle(handle u64, a i32, b i32, c i32, fabric i32) void as atelier_garment_add_triangle
+extern c fn garmentAddSeam(handle u64, i i32, j i32, k i32, w f64, gap f64) void as atelier_garment_add_seam
+extern c fn garmentClearSeams(handle u64) void as atelier_garment_clear_seams
+extern c fn garmentFinish(handle u64, extra f64) void as atelier_garment_finish
+extern c fn garmentPrepare(handle u64) void as atelier_garment_prepare
+extern c fn garmentCount(handle u64) i32 as atelier_garment_count
+extern c fn garmentTriangles(handle u64) i32 as atelier_garment_triangles
+extern c fn garmentPosition(handle u64, index i32) f64 as atelier_garment_position
+extern c fn garmentPin(handle u64, index i32, pinned i32) void as atelier_garment_pin
+extern c fn garmentGrab(handle u64, index i32, x f64, y f64, z f64, radius f64) void as atelier_garment_grab
+extern c fn garmentGrabMove(handle u64, x f64, y f64, z f64) void as atelier_garment_grab_move
+extern c fn garmentLetGo(handle u64) void as atelier_garment_let_go
+extern c fn garmentMotion(handle u64) f64 as atelier_garment_motion
+extern c fn garmentSetting(handle u64, which i32) i32 as atelier_garment_setting
+extern c fn garmentSetSetting(handle u64, which i32, value i32) void as atelier_garment_set_setting
+extern c fn garmentStep(handle u64) void as atelier_garment_step
+extern c fn garmentRefresh(handle u64) void as atelier_garment_refresh
+extern c fn garmentSnapshot(handle u64, first i32, count i32, positions *f32, scalars *f32) i32 as atelier_garment_snapshot
+extern c fn garmentGap(handle u64) f64 as atelier_garment_gap
+extern c fn garmentMostStrain(handle u64) f64 as atelier_garment_most_strain
+extern c fn garmentLeastDistance(handle u64) f64 as atelier_garment_least_distance
+extern c fn garmentRun(handle u64) i32 as atelier_garment_run
+extern c fn garmentHalt(handle u64) void as atelier_garment_halt
+extern c fn cutMesh(boundary *const f64, count i32, spacing f64) u64 as atelier_triangulate
+extern c fn cutPoints(handle u64) i32 as atelier_mesh_points
+extern c fn cutTriangles(handle u64) i32 as atelier_mesh_triangles
+extern c fn cutPoint(handle u64, index i32) f64 as atelier_mesh_point
+extern c fn cutCorner(handle u64, index i32) i32 as atelier_mesh_corner
+extern c fn cutRelease(handle u64) void as atelier_mesh_release
+
+/// Holds how a cloth stretches, bends and rubs, in the order the solver reads it.
+@layout(c)
+struct Fabric {
+    StretchU f64
+    StretchV f64
+    Shear f64
+    BendU f64
+    BendV f64
+    Density f64
+    Friction f64
+    Thickness f64
+    Damping f64
+    ShrinkU f64
+    ShrinkV f64
+}
+
+/// The solver of a garment. Clones are the same solver, which a thread of its own may be stepping.
+struct Cloth {
+    handle u64
+
+    fn Clone(self) Cloth { Cloth { handle = garmentRetain(self.handle) } }
+
+    fn IsNull(self) bool { self.handle == 0 }
+
+    fn Lock(self) void { garmentLock(self.handle) }
+
+    fn Unlock(self) void { garmentUnlock(self.handle) }
+
+    fn Uncollide(self) void { garmentUncollide(self.handle) }
+
+    /// Makes the cloth rest on a closed surface.
+    fn Collide(self, positions samples.Singles, vertices i32, triangles cells.List<u32>, cell f64, margin f64, offset f64) void {
+        const corners = values.NewOctets(triangles.Size() * 4)
+        for i in range(0, triangles.Size(), 1) {
+            const corner = triangles.At(i)
+            corners.Set(i * 4, values.ByteOfU32(corner & 255))
+            corners.Set(i * 4 + 1, values.ByteOfU32(corner / 256 & 255))
+            corners.Set(i * 4 + 2, values.ByteOfU32(corner / 65536 & 255))
+            corners.Set(i * 4 + 3, values.ByteOfU32(corner / 16777216))
+        }
+        // SAFETY: both runs stay alive and hold as many numbers as the counts say during the call.
+        unsafe {
+            garmentCollide(self.handle, positions.Data(0), vertices, corners.Data(), triangles.Size(), cell, margin, offset)
+        }
+    }
+
+    fn AddFabric(self, fabric Fabric) i32 {
+        // SAFETY: the solver copies the numbers during the call.
+        unsafe { return garmentAddFabric(self.handle, &fabric) }
+    }
+
+    fn SetFabric(self, index i32, fabric Fabric) void {
+        // SAFETY: the solver copies the numbers during the call.
+        unsafe { garmentSetFabric(self.handle, index, &fabric) }
+    }
+
+    fn AddParticle(self, at Vec3, u f64, v f64, piece i32) void { garmentAddParticle(self.handle, at.X, at.Y, at.Z, u, v, piece) }
+
+    fn AddTriangle(self, a i32, b i32, c i32, fabric i32) void { garmentAddTriangle(self.handle, a, b, c, fabric) }
+
+    fn AddSeam(self, i i32, j i32, k i32, w f64, gap f64) void { garmentAddSeam(self.handle, i, j, k, w, gap) }
+
+    fn ClearSeams(self) void { garmentClearSeams(self.handle) }
+
+    fn Finish(self, extra f64) void { garmentFinish(self.handle, extra) }
+
+    fn Prepare(self) void { garmentPrepare(self.handle) }
+
+    fn Count(self) i32 { garmentCount(self.handle) }
+
+    fn TriangleCount(self) i32 { garmentTriangles(self.handle) }
+
+    /// Returns one coordinate, three for each particle.
+    fn At(self, index i32) f64 { garmentPosition(self.handle, index) }
+
+    fn Position(self, i i32) Vec3 { NewVec3(self.At(i * 3), self.At(i * 3 + 1), self.At(i * 3 + 2)) }
+
+    fn Pin(self, index i32, pinned bool) void { garmentPin(self.handle, index, 1 if pinned else 0) }
+
+    fn Grab(self, index i32, at Vec3, radius f64) void { garmentGrab(self.handle, index, at.X, at.Y, at.Z, radius) }
+
+    fn GrabMove(self, at Vec3) void { garmentGrabMove(self.handle, at.X, at.Y, at.Z) }
+
+    fn LetGo(self) void { garmentLetGo(self.handle) }
+
+    fn Motion(self) f64 { garmentMotion(self.handle) }
+
+    fn Frame(self) i32 { garmentSetting(self.handle, 0) }
+
+    fn SetFrame(self, value i32) void { garmentSetSetting(self.handle, 0, value) }
+
+    fn Substeps(self) i32 { garmentSetting(self.handle, 1) }
+
+    fn SetSubsteps(self, value i32) void { garmentSetSetting(self.handle, 1, value) }
+
+    /// Chooses what each particle reports: "strain", "distance" or nothing.
+    fn SetMap(self, value String) void {
+        var kind = 0
+        if value == "strain" { kind = 1 }
+        if value == "distance" { kind = 2 }
+        garmentSetSetting(self.handle, 2, kind)
+    }
+
+    fn Step(self) void { garmentStep(self.handle) }
+
+    /// Publishes the present positions unless a step is being made.
+    fn Refresh(self) void { garmentRefresh(self.handle) }
+
+    /// Copies the last published positions and colours of a run of particles.
+    fn Snapshot(self, first i32, amount i32, positions samples.Singles, scalars samples.Singles) void {
+        if positions.Size() < amount * 3 || scalars.Size() < amount { panic("the piece has fewer numbers than particles") }
+        // SAFETY: both runs hold room for the particles, as checked above.
+        unsafe { discard garmentSnapshot(self.handle, first, amount, positions.Data(0), scalars.Data(0)) }
+    }
+
+    fn Gap(self) f64 { garmentGap(self.handle) }
+
+    fn MostStrain(self) f64 { garmentMostStrain(self.handle) }
+
+    fn LeastDistance(self) f64 { garmentLeastDistance(self.handle) }
+
+    /// Steps the cloth on a thread of its own, about sixty times each second.
+    fn Start(self) bool { garmentRun(self.handle) != 0 }
+
+    fn Stop(self) void { garmentHalt(self.handle) }
+
+    fn Running(self) bool { garmentSetting(self.handle, 4) != 0 }
+
+    /// Counts the steps made by the thread.
+    fn Steps(self) i32 { garmentSetting(self.handle, 3) }
+
+    fn drop(&self) void { garmentRelease(self.handle) }
+}
+
+fn NewCloth(dressed bool) Cloth { Cloth { handle = garmentNew(1 if dressed else 0) } }
+
+fn NoCloth() Cloth { Cloth { handle = 0 } }
+
+/// The triangles that fill an outline.
+struct CutMesh {
+    handle u64
+
+    fn Points(self) i32 { cutPoints(self.handle) }
+
+    fn Triangles(self) i32 { cutTriangles(self.handle) }
+
+    fn Point(self, index i32) f64 { cutPoint(self.handle, index) }
+
+    fn Corner(self, index i32) i32 { cutCorner(self.handle, index) }
+
+    fn drop(&self) void { cutRelease(self.handle) }
+}
+
+fn NewCutMesh(boundary samples.Doubles, amount i32, spacing f64) CutMesh {
+    if boundary.Size() < amount * 2 { panic("the outline has fewer numbers than points") }
+    // SAFETY: the outline holds two numbers for each point, as checked above.
+    unsafe { return CutMesh { handle = cutMesh(boundary.Data(0), amount, spacing) } }
+}

@@ -1,0 +1,1299 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.samples
+import sinty.scene
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+struct edgeChainData {
+    edge i32
+    side i32
+    index cells.List<i32>
+    t samples.Doubles
+    straight bool
+    hem bool
+    length f64
+}
+
+struct EdgeChain implements cells.Handle<EdgeChain> {
+    cell cells.Cell<edgeChainData>
+
+    fn Clone(self) EdgeChain { EdgeChain { cell = self.cell.Clone() } }
+
+    fn Same(self, other EdgeChain) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Edge(self) i32 { cells.Read(self.cell, fn(data edgeChainData) i32 { data.edge }) }
+
+    fn SetEdge(self, value i32) void { self.cell.Edit(fn(&data edgeChainData) void capture(value) { data.edge = value }) }
+
+    fn Side(self) i32 { cells.Read(self.cell, fn(data edgeChainData) i32 { data.side }) }
+
+    fn SetSide(self, value i32) void { self.cell.Edit(fn(&data edgeChainData) void capture(value) { data.side = value }) }
+
+    fn Index(self) cells.List<i32> { cells.Read(self.cell, fn(data edgeChainData) cells.List<i32> { data.index.Clone() }) }
+
+    fn SetIndex(self, value cells.List<i32>) void { self.cell.Edit(fn(&data edgeChainData) void capture(value) { data.index = value.Clone() }) }
+
+    fn T(self) samples.Doubles { cells.Read(self.cell, fn(data edgeChainData) samples.Doubles { data.t.Clone() }) }
+
+    fn SetT(self, value samples.Doubles) void { self.cell.Edit(fn(&data edgeChainData) void capture(value) { data.t = value.Clone() }) }
+
+    fn Straight(self) bool { cells.Read(self.cell, fn(data edgeChainData) bool { data.straight }) }
+
+    fn SetStraight(self, value bool) void { self.cell.Edit(fn(&data edgeChainData) void capture(value) { data.straight = value }) }
+
+    fn Hem(self) bool { cells.Read(self.cell, fn(data edgeChainData) bool { data.hem }) }
+
+    fn SetHem(self, value bool) void { self.cell.Edit(fn(&data edgeChainData) void capture(value) { data.hem = value }) }
+
+    fn Length(self) f64 { cells.Read(self.cell, fn(data edgeChainData) f64 { data.length }) }
+
+    fn SetLength(self, value f64) void { self.cell.Edit(fn(&data edgeChainData) void capture(value) { data.length = value }) }
+
+    fn PointAt(self, sim GarmentSim, at f64) Vec3 {
+        const n = self.Index().Size()
+        if n == 0 return Vec3Zero()
+        if at <= self.T().At(0) return sim.Particle(self.Index().At(0))
+        var i = 0
+        while i + 1 < n {
+            if at <= self.T().At(i + 1) {
+                const k = (at - self.T().At(i)) / numeric.Max(1e-9, self.T().At(i + 1) - self.T().At(i))
+                return sim.Particle(self.Index().At(i)).Lerp(sim.Particle(self.Index().At(i + 1)), k)
+            }
+            i += 1
+        }
+        return sim.Particle(self.Index().At(n - 1))
+    }
+}
+
+fn NoEdgeChain() EdgeChain { EdgeChain { cell = cells.NullCell<edgeChainData>() } }
+
+fn edgeChainFields() edgeChainData {
+
+    edgeChainData {
+        edge = 0
+        side = 0
+        index = cells.Ints()
+        t = samples.NewDoubles(0)
+        straight = false
+        hem = false
+        length = 0.0
+    }
+}
+
+fn freshEdgeChain() EdgeChain {
+
+    EdgeChain { cell = cells.NewCell(edgeChainFields()) }
+}
+
+fn NewEdgeChain() EdgeChain {
+    const made = freshEdgeChain()
+    made
+}
+
+struct clothPieceData {
+    pieceId String
+    name String
+    placement String
+    copy i32
+    first i32
+    count i32
+    fabric FabricPreset
+    fabricIndex i32
+    chains cells.List<EdgeChain>
+    mesh scene.Mesh
+    area f64
+}
+
+struct ClothPiece implements cells.Handle<ClothPiece> {
+    cell cells.Cell<clothPieceData>
+
+    fn Clone(self) ClothPiece { ClothPiece { cell = self.cell.Clone() } }
+
+    fn Same(self, other ClothPiece) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn PieceId(self) String { cells.Read(self.cell, fn(data clothPieceData) String { strings.Copy(data.pieceId) }) }
+
+    fn SetPieceId(self, value String) void { self.cell.Edit(fn(&data clothPieceData) void capture(value) { data.pieceId = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data clothPieceData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data clothPieceData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Placement(self) String { cells.Read(self.cell, fn(data clothPieceData) String { strings.Copy(data.placement) }) }
+
+    fn SetPlacement(self, value String) void { self.cell.Edit(fn(&data clothPieceData) void capture(value) { data.placement = strings.Copy(value) }) }
+
+    fn Copy(self) i32 { cells.Read(self.cell, fn(data clothPieceData) i32 { data.copy }) }
+
+    fn SetCopy(self, value i32) void { self.cell.Edit(fn(&data clothPieceData) void capture(value) { data.copy = value }) }
+
+    fn First(self) i32 { cells.Read(self.cell, fn(data clothPieceData) i32 { data.first }) }
+
+    fn SetFirst(self, value i32) void { self.cell.Edit(fn(&data clothPieceData) void capture(value) { data.first = value }) }
+
+    fn Count(self) i32 { cells.Read(self.cell, fn(data clothPieceData) i32 { data.count }) }
+
+    fn SetCount(self, value i32) void { self.cell.Edit(fn(&data clothPieceData) void capture(value) { data.count = value }) }
+
+    fn Fabric(self) FabricPreset { cells.Read(self.cell, fn(data clothPieceData) FabricPreset { data.fabric.Clone() }) }
+
+    fn SetFabric(self, value FabricPreset) void { self.cell.Edit(fn(&data clothPieceData) void capture(value) { data.fabric = value.Clone() }) }
+
+    fn FabricIndex(self) i32 { cells.Read(self.cell, fn(data clothPieceData) i32 { data.fabricIndex }) }
+
+    fn SetFabricIndex(self, value i32) void { self.cell.Edit(fn(&data clothPieceData) void capture(value) { data.fabricIndex = value }) }
+
+    fn Chains(self) cells.List<EdgeChain> { cells.Read(self.cell, fn(data clothPieceData) cells.List<EdgeChain> { data.chains.Clone() }) }
+
+    fn SetChains(self, value cells.List<EdgeChain>) void { self.cell.Edit(fn(&data clothPieceData) void capture(value) { data.chains = value.Clone() }) }
+
+    fn Mesh(self) scene.Mesh { cells.Read(self.cell, fn(data clothPieceData) scene.Mesh { data.mesh.Clone() }) }
+
+    fn SetMesh(self, value scene.Mesh) void { self.cell.Edit(fn(&data clothPieceData) void capture(value) { data.mesh = value.Clone() }) }
+
+    fn Area(self) f64 { cells.Read(self.cell, fn(data clothPieceData) f64 { data.area }) }
+
+    fn SetArea(self, value f64) void { self.cell.Edit(fn(&data clothPieceData) void capture(value) { data.area = value }) }
+
+    fn Chain(self, edge i32, side i32) EdgeChain {
+        for c in self.Chains().Items() {
+            if c.Edge() == edge && c.Side() == side return c
+        }
+        return NoEdgeChain()
+    }
+}
+
+fn NoClothPiece() ClothPiece { ClothPiece { cell = cells.NullCell<clothPieceData>() } }
+
+fn clothPieceFields() clothPieceData {
+
+    clothPieceData {
+        pieceId = ""
+        name = ""
+        placement = ""
+        copy = 0
+        first = 0
+        count = 0
+        fabric = NoFabricPreset()
+        fabricIndex = 0
+        chains = cells.Handles<EdgeChain>()
+        mesh = scene.NewMesh()
+        area = 0.0
+    }
+}
+
+fn freshClothPiece() ClothPiece {
+
+    ClothPiece { cell = cells.NewCell(clothPieceFields()) }
+}
+
+fn NewClothPiece() ClothPiece {
+    const made = freshClothPiece()
+    made
+}
+
+struct wrapData {
+    rx f64
+    rz f64
+    cz f64
+    arc samples.Doubles
+}
+
+struct Wrap implements cells.Handle<Wrap> {
+    cell cells.Cell<wrapData>
+
+    fn Clone(self) Wrap { Wrap { cell = self.cell.Clone() } }
+
+    fn Same(self, other Wrap) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Rx(self) f64 { cells.Read(self.cell, fn(data wrapData) f64 { data.rx }) }
+
+    fn SetRx(self, value f64) void { self.cell.Edit(fn(&data wrapData) void capture(value) { data.rx = value }) }
+
+    fn Rz(self) f64 { cells.Read(self.cell, fn(data wrapData) f64 { data.rz }) }
+
+    fn SetRz(self, value f64) void { self.cell.Edit(fn(&data wrapData) void capture(value) { data.rz = value }) }
+
+    fn Cz(self) f64 { cells.Read(self.cell, fn(data wrapData) f64 { data.cz }) }
+
+    fn SetCz(self, value f64) void { self.cell.Edit(fn(&data wrapData) void capture(value) { data.cz = value }) }
+
+    fn Arc(self) samples.Doubles { cells.Read(self.cell, fn(data wrapData) samples.Doubles { data.arc.Clone() }) }
+
+    fn SetArc(self, value samples.Doubles) void { self.cell.Edit(fn(&data wrapData) void capture(value) { data.arc = value.Clone() }) }
+
+    fn Half(self) f64 {
+        return self.Arc().At(512)
+    }
+
+    fn At(self, s f64, back bool, &x f64, &z f64) void {
+        const a = numeric.Clamp(numeric.Abs(s), 0.0, self.Arc().At(512))
+        var lo = 0
+        var hi = 512
+        while hi - lo > 1 {
+            const mid = (lo + hi) / 2
+            if self.Arc().At(mid) <= a {
+                lo = mid
+            } else {
+                hi = mid
+            }
+        }
+        const k = (a - self.Arc().At(lo)) / numeric.Max(1e-9, self.Arc().At(hi) - self.Arc().At(lo))
+        var ang = numeric.Pi() * (f64.From(lo) + k) / 512.0
+        if back {
+            ang = numeric.Pi() - ang
+        }
+        x = self.Rx() * numeric.Sin(ang) * f64.From(-1 if s < 0.0 else 1)
+        z = self.Cz() + self.Rz() * numeric.Cos(ang)
+    }
+}
+
+fn NoWrap() Wrap { Wrap { cell = cells.NullCell<wrapData>() } }
+
+fn wrapFields() wrapData {
+
+    wrapData {
+        rx = 0.0
+        rz = 0.0
+        cz = 0.0
+        arc = samples.NewDoubles(513)
+    }
+}
+
+fn freshWrap() Wrap {
+
+    Wrap { cell = cells.NewCell(wrapFields()) }
+}
+
+fn NewWrap(rx f64, rz f64, cz f64, need f64) Wrap {
+    var rx2 = rx
+    var rz2 = rz
+    const made = freshWrap()
+    made.SetCz(cz)
+    for pass in range(0, 2, 1) {
+        made.SetRx(rx2)
+        made.SetRz(rz2)
+        made.Arc().Set(0, 0.0)
+        var px = 0.0
+        var pz = rz2
+        for i in range(1, 512 + 1, 1) {
+            const a = numeric.Pi() * f64.From(i) / 512.0
+            const x = rx2 * numeric.Sin(a)
+            const z = rz2 * numeric.Cos(a)
+            made.Arc().Set(i, made.Arc().At(i - 1) + numeric.Hypot(x - px, z - pz))
+            px = x
+            pz = z
+        }
+        if made.Arc().At(512) >= need || pass == 1 break
+        const k = need / made.Arc().At(512)
+        rx2 *= k
+        rz2 *= k
+    }
+    made
+}
+
+struct garmentSimData {
+    pieces cells.List<ClothPiece>
+    body Body
+
+
+    spacing f64
+    map String
+    cloth Option<Cloth>
+
+    settings GarmentSettings
+    guard Option<Unported_GLib_Mutex>
+    shotGuard Option<Unported_GLib_Mutex>
+    shotPos samples.Singles
+    shotScalar samples.Singles
+
+
+    scratch samples.Singles
+    dressed bool
+    bagW f64
+    bagH f64
+    bagD f64
+    lower Wrap
+    leg Wrap
+    limb Wrap
+    legCenter f64
+    stitchI cells.List<i32>
+    stitchJ cells.List<i32>
+    stitchK cells.List<i32>
+    stitchW samples.Singles
+    stitchSeam cells.List<i32>
+    currentSeam i32
+}
+
+struct GarmentSim implements cells.Handle<GarmentSim> {
+    cell cells.Cell<garmentSimData>
+
+    fn Clone(self) GarmentSim { GarmentSim { cell = self.cell.Clone() } }
+
+    fn Same(self, other GarmentSim) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pieces(self) cells.List<ClothPiece> { cells.Read(self.cell, fn(data garmentSimData) cells.List<ClothPiece> { data.pieces.Clone() }) }
+
+    fn SetPieces(self, value cells.List<ClothPiece>) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.pieces = value.Clone() }) }
+
+    fn Body(self) Body { cells.Read(self.cell, fn(data garmentSimData) Body { data.body.Clone() }) }
+
+    fn SetBody(self, value Body) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.body = value.Clone() }) }
+
+    fn Frame(self) i32 { self.Cloth().Frame() }
+
+    fn SetFrame(self, value i32) void { self.Cloth().SetFrame(value) }
+
+    fn Substeps(self) i32 { self.Cloth().Substeps() }
+
+    fn SetSubsteps(self, value i32) void { self.Cloth().SetSubsteps(value) }
+
+    fn Spacing(self) f64 { cells.Read(self.cell, fn(data garmentSimData) f64 { data.spacing }) }
+
+    fn SetSpacing(self, value f64) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.spacing = value }) }
+
+    fn Map(self) String { cells.Read(self.cell, fn(data garmentSimData) String { strings.Copy(data.map) }) }
+
+    fn SetMap(self, value String) void {
+        self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.map = strings.Copy(value) })
+        self.Cloth().SetMap(value)
+    }
+
+    fn Cloth(self) Cloth { cells.Read(self.cell, fn(data garmentSimData) Cloth { values.Must(data.cloth) }) }
+
+    fn SetCloth(self, value Cloth) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.cloth = .Some(value) }) }
+
+
+
+
+
+    fn Settings(self) GarmentSettings { cells.Read(self.cell, fn(data garmentSimData) GarmentSettings { data.settings.Clone() }) }
+
+    fn SetSettings(self, value GarmentSettings) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.settings = value.Clone() }) }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    fn Dressed(self) bool { cells.Read(self.cell, fn(data garmentSimData) bool { data.dressed }) }
+
+    fn SetDressed(self, value bool) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.dressed = value }) }
+
+    fn BagW(self) f64 { cells.Read(self.cell, fn(data garmentSimData) f64 { data.bagW }) }
+
+    fn SetBagW(self, value f64) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.bagW = value }) }
+
+    fn BagH(self) f64 { cells.Read(self.cell, fn(data garmentSimData) f64 { data.bagH }) }
+
+    fn SetBagH(self, value f64) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.bagH = value }) }
+
+    fn BagD(self) f64 { cells.Read(self.cell, fn(data garmentSimData) f64 { data.bagD }) }
+
+    fn SetBagD(self, value f64) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.bagD = value }) }
+
+    fn Lower(self) Wrap { cells.Read(self.cell, fn(data garmentSimData) Wrap { data.lower.Clone() }) }
+
+    fn SetLower(self, value Wrap) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.lower = value.Clone() }) }
+
+    fn Leg(self) Wrap { cells.Read(self.cell, fn(data garmentSimData) Wrap { data.leg.Clone() }) }
+
+    fn SetLeg(self, value Wrap) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.leg = value.Clone() }) }
+
+    fn Limb(self) Wrap { cells.Read(self.cell, fn(data garmentSimData) Wrap { data.limb.Clone() }) }
+
+    fn SetLimb(self, value Wrap) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.limb = value.Clone() }) }
+
+    fn LegCenter(self) f64 { cells.Read(self.cell, fn(data garmentSimData) f64 { data.legCenter }) }
+
+    fn SetLegCenter(self, value f64) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.legCenter = value }) }
+
+    fn StitchI(self) cells.List<i32> { cells.Read(self.cell, fn(data garmentSimData) cells.List<i32> { data.stitchI.Clone() }) }
+
+    fn SetStitchI(self, value cells.List<i32>) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.stitchI = value.Clone() }) }
+
+    fn StitchJ(self) cells.List<i32> { cells.Read(self.cell, fn(data garmentSimData) cells.List<i32> { data.stitchJ.Clone() }) }
+
+    fn SetStitchJ(self, value cells.List<i32>) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.stitchJ = value.Clone() }) }
+
+    fn StitchK(self) cells.List<i32> { cells.Read(self.cell, fn(data garmentSimData) cells.List<i32> { data.stitchK.Clone() }) }
+
+    fn SetStitchK(self, value cells.List<i32>) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.stitchK = value.Clone() }) }
+
+    fn StitchW(self) samples.Singles { cells.Read(self.cell, fn(data garmentSimData) samples.Singles { data.stitchW.Clone() }) }
+
+    fn SetStitchW(self, value samples.Singles) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.stitchW = value.Clone() }) }
+
+    fn StitchSeam(self) cells.List<i32> { cells.Read(self.cell, fn(data garmentSimData) cells.List<i32> { data.stitchSeam.Clone() }) }
+
+    fn SetStitchSeam(self, value cells.List<i32>) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.stitchSeam = value.Clone() }) }
+
+    fn CurrentSeam(self) i32 { cells.Read(self.cell, fn(data garmentSimData) i32 { data.currentSeam }) }
+
+    fn SetCurrentSeam(self, value i32) void { self.cell.Edit(fn(&data garmentSimData) void capture(value) { data.currentSeam = value }) }
+
+    fn BuildCollider(self) void {
+        const m = self.Body().Mesh()
+        const chosen = self.Settings().LookNumber("skin_offset", 0.0)
+        const offset = chosen if chosen > 0.0 else 2.0 + self.Spacing() * 0.13
+        self.Cloth().Collide(m.Positions(), self.Body().SolidVertices(), self.Body().SolidTriangles(), 8.0, 70.0, offset)
+    }
+
+    fn ApplyBody(self, next Body) void {
+        if !self.Dressed() return
+        self.Cloth().Lock()
+        self.SetBody(next.Clone())
+        self.Cloth().Uncollide()
+        self.BuildCollider()
+        self.Cloth().Unlock()
+    }
+
+    fn Particle(self, i i32) Vec3 { self.Cloth().Position(i) }
+
+    fn ParticleCount(self) i32 {
+        return self.Cloth().Count()
+    }
+
+    fn TriangleCount(self) i32 {
+        return self.Cloth().TriangleCount()
+    }
+
+    fn FabricOf(self, p Piece) FabricPreset {
+        return self.Settings().FabricFor(p.IdValue())
+    }
+
+    fn Build(self, result PatternResult) void {
+        var front = 0.0
+        var back = 0.0
+        var lowFront = 0.0
+        var lowBack = 0.0
+        for g in result.Pieces().Items() {
+            if g.Seam().Size() < 3 continue
+            const b = g.Bounds()
+            const w = b.W * 2.0 if g.Piece().OnFold() || g.Piece().Pair() else b.W
+            if g.Piece().Placement() == "back" {
+                back += w
+            } else {
+                if g.Piece().Placement() == "front" {
+                    front += w
+                } else {
+                    if g.Piece().Placement() == "skirt-back" {
+                        lowBack += w
+                    } else {
+                        if g.Piece().Placement() == "skirt-front" {
+                            lowFront += w
+                        }
+                    }
+                }
+            }
+        }
+        const m = self.Body().Measures()
+        const depth = m.Bust() / numeric.Pi() * 0.42 + 55.0
+        const width = self.Body().Joint("upperarm01.L", false, true).Distance(self.Body().Joint("upperarm01.R", false, true)) / 2.0 + 45.0
+        const cz = (self.Body().Joint("spine02", false, true).Z + self.Body().Joint("spine04", false, true).Z) / 2.0
+        const wrap = NewWrap(width, depth, cz, numeric.Max(front, back) / 2.0 + 20.0)
+        var hx = 0.0
+        var hz = 0.0
+        var hrx = 0.0
+        var hrz = 0.0
+        self.Body().Extent(m.YHip(), &hx, &hz, &hrx, &hrz)
+        self.SetLower(NewWrap(hrx + 40.0, hrz + 40.0, hz, numeric.Max(lowFront, lowBack) / 2.0 + 20.0))
+        const outer = hrx + 40.0
+        const inner = 12.0
+        self.SetLeg(NewWrap((outer - inner) / 2.0, hrz + 40.0, hz, 0.0))
+        self.SetLegCenter((outer + inner) / 2.0)
+        self.SetLimb(NewWrap(m.Thigh() / (2.0 * numeric.Pi()) + 30.0, m.Thigh() / (2.0 * numeric.Pi()) + 30.0, 0.0, 0.0))
+        for g2 in result.Pieces().Items() {
+            if g2.Seam().Size() < 3 continue
+            const gb = g2.Bounds()
+            if g2.Piece().Placement() == "bag-panel" {
+                self.SetBagW(gb.W)
+                self.SetBagH(gb.H)
+            } else {
+                if g2.Piece().Placement() == "bag-gusset" {
+                    self.SetBagD(gb.W)
+                }
+            }
+        }
+        for g3 in result.Pieces().Items() {
+            if g3.Seam().Size() < 3 || g3.Edges().Size() == 0 continue
+            const copies = 2 if g3.Piece().Placement() == "sleeve" || g3.Piece().Pair() && !g3.Piece().OnFold() else 1
+            for c in range(0, copies, 1) {
+                self.AddPiece(g3, c, wrap)
+            }
+        }
+        self.Cloth().Finish(3.0)
+        if self.Settings().Seams().Size() == 0 && self.Settings().AutoSew() {
+            self.Settings().Seams().AddAll(self.AutoSeams(result))
+        }
+        self.Settings().SetAutoSew(false)
+        self.ApplySeams()
+        self.Cloth().Prepare()
+        self.Sync()
+    }
+
+    fn AddPiece(self, g PieceGeometry, copy i32, wrap Wrap) void {
+        const piece = NewClothPiece()
+        piece.SetPieceId(g.Piece().IdValue())
+        piece.SetName(g.Piece().Name())
+        piece.SetPlacement(g.Piece().Placement())
+        piece.SetCopy(copy)
+        piece.SetFabric(self.FabricOf(g.Piece()))
+        const ne = g.Edges().Size()
+        const unfold = g.Piece().OnFold() && g.Piece().FoldEdge() >= 0 && g.Piece().FoldEdge() < ne && ne > 1
+        const fold = g.Piece().FoldEdge() if unfold else -1
+        const order = values.IntsFilled(ne - 1 if unfold else ne, 0)
+        for k in range(0, order.Size(), 1) {
+            order.Set(k, (fold + 1 + k) % ne if unfold else k)
+        }
+        var ring = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        const half = cells.Handles<EdgeChain>()
+        for k in range(0, order.Size(), 1) {
+            const src = g.Edges().At(order.At(k)).Pts().Copy()
+            const pts = GarmentSimResample(src, self.Spacing())
+            const ch = NewEdgeChain()
+            ch.SetEdge(order.At(k))
+            ch.SetSide(copy)
+            ch.SetStraight(src.Size() <= 2)
+            ch.SetLength(shapes.Length(src, false))
+            ch.SetIndex(values.IntsFilled(pts.Size(), 0))
+            ch.SetT(samples.NewDoubles(pts.Size()))
+            for j in range(0, pts.Size(), 1) {
+                ch.T().Set(j, f64.From(j) / f64.From(pts.Size() - 1))
+                if j == 0 && ring.Size() > 0 {
+                    ch.Index().Set(j, ring.Size() - 1)
+                    continue
+                }
+                if j == pts.Size() - 1 && k == order.Size() - 1 && !unfold {
+                    ch.Index().Set(j, 0)
+                    continue
+                }
+                ring.Add(pts.At(j))
+                ch.Index().Set(j, ring.Size() - 1)
+            }
+            half.Add(ch.Clone())
+        }
+        const h = ring.Size()
+        if h < 3 return
+        if unfold {
+            const fe = g.Edges().At(fold).Pts().Copy()
+            const fa = fe.At(0)
+            const fb = fe.At(fe.Size() - 1)
+            for k in range(h - 2, 1 - 1, -1) {
+                ring.Add(GarmentSimMirror(ring.At(k), fa, fb))
+            }
+            for ch in half.Items() {
+                const mc = NewEdgeChain()
+                mc.SetEdge(ch.Edge())
+                mc.SetSide(1)
+                mc.SetStraight(ch.Straight())
+                mc.SetLength(ch.Length())
+                mc.SetT(ch.T().Copy())
+                mc.SetIndex(values.IntsFilled(ch.Index().Size(), 0))
+                for j in range(0, ch.Index().Size(), 1) {
+                    const o = ch.Index().At(j)
+                    mc.Index().Set(j, o if o == 0 || o == h - 1 else h + (h - 2 - o))
+                }
+                piece.Chains().Add(mc.Clone())
+            }
+        }
+        for ch in half.Items() {
+            piece.Chains().Add(ch.Clone())
+        }
+        self.MarkHems(g, piece)
+        const nb = ring.Size()
+        const flat = samples.NewDoubles(nb * 2)
+        for i in range(0, nb, 1) {
+            flat.Set(i * 2, ring.At(i).X)
+            flat.Set(i * 2 + 1, ring.At(i).Y)
+        }
+        var pp = 0.0
+        var tt = 0
+        var np = 0
+        var nt = 0
+        const cut = NewCutMesh(flat, nb, self.Spacing())
+        if nt == 0 {
+            return
+        }
+        var bounds = shapes.NewRectEmpty()
+        for i in range(0, nb, 1) {
+            bounds = bounds.Include(ring.At(i).X, ring.At(i).Y)
+        }
+        var center = bounds.Cx()
+        if unfold {
+            const fe = g.Edges().At(fold).Pts().Copy()
+            center = (fe.At(0).X + fe.At(fe.Size() - 1).X) / 2.0
+        } else {
+            if g.Piece().Pair() && piece.Placement() != "sleeve" && !strings.StartsWith(piece.Placement(), "leg-") {
+                center = bounds.X
+            }
+        }
+        const index = self.Pieces().Size()
+        piece.SetFirst(self.Cloth().Count())
+        piece.SetCount(np)
+        piece.SetFabricIndex(self.Cloth().AddFabric(GarmentSimPhysical(piece.Fabric())))
+        const mesh = piece.Mesh()
+        mesh.SetName(piece.Name())
+        mesh.SetPositions(samples.NewSingles(np * 3))
+        mesh.SetUvs(samples.NewSingles(np * 2))
+        mesh.SetScalars(samples.NewSingles(np))
+        for i in range(0, np, 1) {
+            const u = cut.Point(i * 2)
+            const v = cut.Point(i * 2 + 1)
+            const at = self.Place(piece, u, v, center, bounds, wrap)
+            self.Cloth().AddParticle(at, u, v, index)
+            mesh.Uvs().Set(i * 2, values.Single(u))
+            mesh.Uvs().Set(i * 2 + 1, values.Single(v))
+        }
+        const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        items.Resize(nt * 3, 0)
+        mesh.SetTriangles(items.Clone())
+        var area = 0.0
+        for t in range(0, nt, 1) {
+            const a = cut.Corner(t * 3)
+            const b = cut.Corner(t * 3 + 1)
+            const c = cut.Corner(t * 3 + 2)
+            self.Cloth().AddTriangle(piece.First() + a, piece.First() + b, piece.First() + c, piece.FabricIndex())
+            mesh.Triangles().Set(t * 3, values.UintOfI32(a))
+            mesh.Triangles().Set(t * 3 + 1, values.UintOfI32(b))
+            mesh.Triangles().Set(t * 3 + 2, values.UintOfI32(c))
+            area += numeric.Abs((cut.Point(b * 2) - cut.Point(a * 2)) * (cut.Point(c * 2 + 1) - cut.Point(a * 2 + 1)) - (cut.Point(b * 2 + 1) - cut.Point(a * 2 + 1)) * (cut.Point(c * 2) - cut.Point(a * 2))) / 2.0
+        }
+        piece.SetArea(area)
+        for ch2 in piece.Chains().Items() {
+            for j in range(0, ch2.Index().Size(), 1) {
+                ch2.Index().Set(j, ch2.Index().At(j) + piece.First())
+            }
+        }
+        self.Pieces().Add(piece.Clone())
+        self.Orient(piece)
+        self.ApplyMaterial(piece)
+    }
+
+    fn MarkHems(self, g PieceGeometry, piece ClothPiece) void {
+        var b = shapes.NewRectEmpty()
+        for q in g.Seam().Items() {
+            b = b.Include(q.X, q.Y)
+        }
+        for ch in piece.Chains().Items() {
+            const src = g.Edges().At(ch.Edge()).Pts().Copy()
+            const a = src.At(0)
+            const z = src.At(src.Size() - 1)
+            const mid = (a.Y + z.Y) / 2.0
+            ch.SetHem(ch.Straight() && mid > b.Y2() - b.H * 0.06 && numeric.Abs(z.Y - a.Y) < 0.35 * numeric.Abs(z.X - a.X) + 1.0)
+        }
+    }
+
+    fn Place(self, piece ClothPiece, u f64, v f64, center f64, bounds shapes.Rect, wrap Wrap) Vec3 {
+        const m = self.Body().Measures()
+        if strings.StartsWith(piece.Placement(), "bag-") || !self.Dressed() {
+            const lift = 14.0
+            const side = -1.0 if piece.Copy() == 1 else 1.0
+            const lu = u - bounds.X
+            const lv = v - bounds.Y
+            const subject = piece.Placement()
+            if subject == "bag-gusset" {
+                const z = lu - bounds.W / 2.0
+                var x = 0.0
+                var y = 0.0
+                if lv <= self.BagH() {
+                    x = -self.BagW() / 2.0
+                    y = lift + self.BagH() - lv
+                } else {
+                    if lv <= self.BagH() + self.BagW() {
+                        x = -self.BagW() / 2.0 + (lv - self.BagH())
+                        y = lift
+                    } else {
+                        x = self.BagW() / 2.0
+                        y = lift + (lv - self.BagH() - self.BagW())
+                    }
+                }
+                return NewVec3(x, y, z)
+            }
+            if subject == "bag-handle" {
+                const reach = self.BagW() / 4.0
+                const straight = numeric.Max(0.0, (bounds.H - numeric.Pi() * reach) / 2.0)
+                var x = 0.0
+                var y = 0.0
+                if lv <= straight {
+                    x = -reach
+                    y = lv
+                } else {
+                    if lv <= straight + numeric.Pi() * reach {
+                        const a = (lv - straight) / reach
+                        x = -reach * numeric.Cos(a)
+                        y = straight + reach * numeric.Sin(a)
+                    } else {
+                        x = reach
+                        y = straight - (lv - straight - numeric.Pi() * reach)
+                    }
+                }
+                return NewVec3(x, lift + self.BagH() + 6.0 + y, side * (self.BagD() / 2.0 + 10.0) + (lu - bounds.W / 2.0) * side)
+            }
+            if subject == "bag-panel" {
+                return NewVec3((lu - bounds.W / 2.0) * side, lift + self.BagH() - lv, side * (self.BagD() / 2.0 + 8.0))
+            }
+            return NewVec3(lu - bounds.W / 2.0 + f64.From((self.Pieces().Size() - 1) * 60), lift + bounds.H - lv, self.BagD() / 2.0 + 120.0 + f64.From(self.Pieces().Size() * 40))
+        }
+        if piece.Placement() == "sleeve" {
+            const sfx = ".L" if piece.Copy() == 0 else ".R"
+            const sh = self.Body().Joint("upperarm01" + sfx, false, true)
+            const wr = self.Body().Joint("wrist" + sfx, false, true)
+            const axis = wr.Sub(sh).Normalized()
+            const up = NewVec3(0.0, 1.0, 0.0)
+            const uu = up.Sub(axis.Scale(up.Dot(axis))).Normalized()
+            var ww = axis.Cross(uu).Normalized()
+            if piece.Copy() == 1 {
+                ww = ww.Neg()
+            }
+            const radius = numeric.Max(bounds.W / (2.0 * numeric.Pi()) * 1.04, m.UpperArm() / (2.0 * numeric.Pi()) + 7.0)
+            const phi = (u - bounds.Cx()) / radius
+            const s = v - bounds.Y + 40.0
+            return sh.Add(axis.Scale(s)).Add(uu.Scale(radius * numeric.Cos(phi))).Add(ww.Scale(radius * numeric.Sin(phi)))
+        }
+        var s = u - center
+        if piece.Copy() == 1 {
+            s = -s
+        }
+        var x = 0.0
+        var z = 0.0
+        if strings.StartsWith(piece.Placement(), "leg-") {
+            const side = -1.0 if piece.Copy() == 1 else 1.0
+            const y3 = m.YWaist() + 25.0 - (v - bounds.Y)
+            const rear = piece.Placement() == "leg-back"
+            self.Leg().At((u - bounds.Cx()) * side, rear, &x, &z)
+            x += self.LegCenter() * side
+            const k = numeric.Clamp((m.YCrotch() - y3) / 160.0, 0.0, 1.0)
+            if k > 0.0 {
+                const sfx = ".L" if side > 0.0 else ".R"
+                const hip = self.Body().Joint("upperleg01" + sfx, false, true)
+                const knee = self.Body().Joint("lowerleg01" + sfx, false, true)
+                const ankle = self.Body().Joint("foot" + sfx, false, true)
+                const axis = hip.Lerp(knee, numeric.Clamp((hip.Y - y3) / numeric.Max(1.0, hip.Y - knee.Y), 0.0, 1.0)) if y3 > knee.Y else knee.Lerp(ankle, numeric.Clamp((knee.Y - y3) / numeric.Max(1.0, knee.Y - ankle.Y), 0.0, 1.0))
+                var lx = 0.0
+                var lz = 0.0
+                self.Limb().At((u - bounds.Cx()) * side, rear, &lx, &lz)
+                x += (axis.X + lx - x) * k
+                z += (axis.Z + lz - z) * k
+            }
+            return NewVec3(x, y3, z)
+        }
+        if strings.StartsWith(piece.Placement(), "skirt-") {
+            self.Lower().At(s, piece.Placement() == "skirt-back", &x, &z)
+            return NewVec3(x, m.YWaist() + 25.0 - (v - bounds.Y), z)
+        }
+        wrap.At(s, piece.Placement() == "back", &x, &z)
+        return NewVec3(x, m.YNeck() + 38.0 - (v - bounds.Y), z)
+    }
+
+    fn Orient(self, piece ClothPiece) void {
+        const x = self.Cloth()
+        const mesh = piece.Mesh()
+        const cz = (self.Body().Joint("spine02", false, true).Z + self.Body().Joint("spine04", false, true).Z) / 2.0
+        var score = 0.0
+        var t = 0
+        while t + 2 < mesh.Triangles().Size() {
+            const a = (piece.First() + values.IntOfU32(mesh.Triangles().At(t))) * 3
+            const b = (piece.First() + values.IntOfU32(mesh.Triangles().At(t + 1))) * 3
+            const c = (piece.First() + values.IntOfU32(mesh.Triangles().At(t + 2))) * 3
+            const pa = NewVec3(x.At(a), x.At(a + 1), x.At(a + 2))
+            const n = NewVec3(x.At(b), x.At(b + 1), x.At(b + 2)).Sub(pa).Cross(NewVec3(x.At(c), x.At(c + 1), x.At(c + 2)).Sub(pa))
+            var outward = ZeroVec3()
+            if !self.Dressed() || strings.StartsWith(piece.Placement(), "bag-") {
+                outward = NewVec3(pa.X * 0.3, 0.0, pa.Z)
+                if piece.Placement() == "bag-gusset" {
+                    outward = NewVec3(pa.X, -200.0 if pa.Y < 40.0 else 0.0, 0.0)
+                }
+            } else {
+                if piece.Placement() == "sleeve" {
+                    const sfx = ".L" if piece.Copy() == 0 else ".R"
+                    const sh = self.Body().Joint("upperarm01" + sfx, false, true)
+                    const axis = self.Body().Joint("wrist" + sfx, false, true).Sub(sh).Normalized()
+                    const d = pa.Sub(sh)
+                    outward = d.Sub(axis.Scale(d.Dot(axis)))
+                } else {
+                    if strings.StartsWith(piece.Placement(), "leg-") {
+                        outward = NewVec3(pa.X - self.LegCenter() * f64.From(-1 if piece.Copy() == 1 else 1), 0.0, pa.Z - cz)
+                    } else {
+                        outward = NewVec3(pa.X, 0.0, pa.Z - cz)
+                    }
+                }
+            }
+            score += n.Dot(outward)
+            t += 3
+        }
+        if score >= 0.0 return
+        var t2 = 0
+        while t2 + 2 < mesh.Triangles().Size() {
+            const k = mesh.Triangles().At(t2 + 1)
+            mesh.Triangles().Set(t2 + 1, mesh.Triangles().At(t2 + 2))
+            mesh.Triangles().Set(t2 + 2, k)
+            t2 += 3
+        }
+    }
+
+    fn ApplyMaterial(self, piece ClothPiece) void {
+        const f = piece.Fabric()
+        const mat = piece.Mesh().Material()
+        mat.SetColor(sit.Rgba { Red = values.Single(f.Color().R) Green = values.Single(f.Color().G) Blue = values.Single(f.Color().B) Alpha = 1.0 })
+        mat.SetBackColor(.Some(sit.Rgba { Red = values.Single(f.Color().R * 0.78) Green = values.Single(f.Color().G * 0.78) Blue = values.Single(f.Color().B * 0.80) Alpha = 1.0 }))
+        mat.SetRoughness(f.Roughness())
+        mat.SetMetallic(f.Metallic())
+        mat.SetSheen(f.Sheen())
+        mat.SetWeave(f.Weave())
+        mat.SetWeaveScale(f.WeaveScale())
+        mat.SetTexture(f.Image())
+        mat.SetTextureSize(f.TextureSize())
+        if !mat.Texture().IsNull() {
+            mat.SetColor(sit.Rgba { Red = 1.0 Green = 1.0 Blue = 1.0 Alpha = 1.0 })
+        }
+        mat.SetDoubleSided(true)
+    }
+
+    fn FindChain(self, pieceId String, edge i32, side i32) EdgeChain {
+        for p in self.Pieces().Items() {
+            if p.PieceId() != pieceId continue
+            const c = p.Chain(edge, side)
+            if !c.IsNull() return c
+        }
+        return NoEdgeChain()
+    }
+
+    fn Join(self, a EdgeChain, a0 f64, a1 f64, b EdgeChain, b0 f64, b1 f64, reverse bool) void {
+        for dir in range(0, 2, 1) {
+            const from = a.Clone() if dir == 0 else b.Clone()
+            const to = b.Clone() if dir == 0 else a.Clone()
+            const f0 = a0 if dir == 0 else b0
+            const f1 = a1 if dir == 0 else b1
+            const t0 = b0 if dir == 0 else a0
+            const t1 = b1 if dir == 0 else a1
+            const lo = numeric.Min(f0, f1)
+            const hi = numeric.Max(f0, f1)
+            for i in range(0, from.Index().Size(), 1) {
+                const t = from.T().At(i)
+                if t < lo - 1e-6 || t > hi + 1e-6 continue
+                var k = (t - f0) / (f1 - f0)
+                if reverse {
+                    k = 1.0 - k
+                }
+                const at = t0 + (t1 - t0) * k
+                const n = to.Index().Size()
+                var seg = 0
+                while seg < n - 2 && to.T().At(seg + 1) < at {
+                    seg += 1
+                }
+                const w = numeric.Clamp((at - to.T().At(seg)) / numeric.Max(1e-9, to.T().At(seg + 1) - to.T().At(seg)), 0.0, 1.0)
+                if from.Index().At(i) == to.Index().At(seg) || from.Index().At(i) == to.Index().At(seg + 1) continue
+                self.Cloth().AddSeam(from.Index().At(i), to.Index().At(seg), to.Index().At(seg + 1), w, 0.0)
+                self.StitchI().Add(from.Index().At(i))
+                self.StitchJ().Add(to.Index().At(seg))
+                self.StitchK().Add(to.Index().At(seg + 1))
+                self.StitchW().Add(values.Single(w))
+                self.StitchSeam().Add(self.CurrentSeam())
+            }
+        }
+    }
+
+    fn ApplySeams(self) void {
+        self.Cloth().ClearSeams()
+        self.SetStitchI(cells.Ints())
+        self.SetStitchJ(cells.Ints())
+        self.SetStitchK(cells.Ints())
+        self.SetStitchW(samples.NewSingles(0))
+        self.SetStitchSeam(cells.Ints())
+        self.SetCurrentSeam(-1)
+        for sp in self.Settings().Seams().Items() {
+            self.SetCurrentSeam(self.CurrentSeam() + 1)
+            if sp.CopyA() >= 0 && sp.CopyB() >= 0 {
+                const ca = self.FindChain(sp.PieceA(), sp.EdgeA(), sp.CopyA())
+                const cb = self.FindChain(sp.PieceB(), sp.EdgeB(), sp.CopyB())
+                if !ca.IsNull() && !cb.IsNull() {
+                    self.Join(ca, sp.A0(), sp.A1(), cb, sp.B0(), sp.B1(), sp.ReverseB())
+                }
+                continue
+            }
+            if sp.PieceA() == sp.PieceB() && sp.EdgeA() == sp.EdgeB() {
+                const a = self.FindChain(sp.PieceA(), sp.EdgeA(), 0)
+                const b = self.FindChain(sp.PieceB(), sp.EdgeB(), 1)
+                if !a.IsNull() && !b.IsNull() {
+                    self.Join(a, sp.A0(), sp.A1(), b, sp.B0(), sp.B1(), false)
+                }
+                continue
+            }
+            for side in range(0, 2, 1) {
+                const a = self.FindChain(sp.PieceA(), sp.EdgeA(), side)
+                const b = self.FindChain(sp.PieceB(), sp.EdgeB(), side)
+                if a.IsNull() || b.IsNull() continue
+                self.Join(a, sp.A0(), sp.A1(), b, sp.B0(), sp.B1(), sp.ReverseB())
+            }
+        }
+    }
+
+    fn SpanCost(self, a EdgeChain, a0 f64, a1 f64, b EdgeChain, b0 f64, b1 f64, reverse bool) f64 {
+        var sum = 0.0
+        for i in range(0, 8 + 1, 1) {
+            const k = f64.From(i) / 8.0
+            const pa = a.PointAt(self, a0 + (a1 - a0) * k)
+            const pb = b.PointAt(self, b0 + (b1 - b0) * (1.0 - k if reverse else k))
+            sum += pa.Distance(pb)
+        }
+        return sum / 9.0
+    }
+
+    fn AutoSeams(self, result PatternResult) cells.List<SeamPair> {
+        const list = cells.Handles<SeamPair>()
+        for pair in SeamsGuessPairs(result, 3.0).Items() {
+            const found = self.FindChain(pair.PieceA(), pair.EdgeA(), 0)
+            const a = found.Clone() if !found.IsNull() else self.FindChain(pair.PieceA(), pair.EdgeA(), 1)
+            const found2 = self.FindChain(pair.PieceB(), pair.EdgeB(), 0)
+            const b = found2.Clone() if !found2.IsNull() else self.FindChain(pair.PieceB(), pair.EdgeB(), 1)
+            if a.IsNull() || b.IsNull() || !a.Straight() || !b.Straight() || a.Hem() || b.Hem() continue
+            if a.Side() != b.Side() continue
+            const sp = NewSeamPair(pair.PieceA(), pair.EdgeA(), pair.PieceB(), pair.EdgeB())
+            sp.SetReverseB(self.SpanCost(a, 0.0, 1.0, b, 0.0, 1.0, true) < self.SpanCost(a, 0.0, 1.0, b, 0.0, 1.0, false))
+            list.Add(sp.Clone())
+        }
+        for sleeve in self.Pieces().Items() {
+            if sleeve.Placement() != "sleeve" || sleeve.Copy() != 0 continue
+            var cap = NoEdgeChain()
+            const sides = cells.Handles<EdgeChain>()
+            for ch in sleeve.Chains().Items() {
+                if !ch.Straight() && (cap.IsNull() || ch.Length() > cap.Length()) {
+                    cap = ch.Clone()
+                }
+                if ch.Straight() && !ch.Hem() {
+                    sides.Add(ch.Clone())
+                }
+            }
+            if sides.Size() >= 2 {
+                var bestA = NoEdgeChain()
+                var bestB = NoEdgeChain()
+                var best = numeric.Infinity()
+                for i in range(0, sides.Size(), 1) {
+                    for j in range(i + 1, sides.Size(), 1) {
+                        const d = numeric.Abs(sides.At(i).Length() - sides.At(j).Length())
+                        if d < best {
+                            best = d
+                            bestA = sides.At(i)
+                            bestB = sides.At(j)
+                        }
+                    }
+                }
+                if !bestA.IsNull() && best < 0.08 * bestA.Length() + 5.0 {
+                    const sp = NewSeamPair(sleeve.PieceId(), bestA.Edge(), sleeve.PieceId(), bestB.Edge())
+                    sp.SetReverseB(true)
+                    list.Add(sp.Clone())
+                }
+            }
+            if cap.IsNull() continue
+            const holes = cells.Handles<ClothPiece>()
+            const holeChain = cells.Handles<EdgeChain>()
+            for p in self.Pieces().Items() {
+                if p.Placement() == "sleeve" continue
+                var arm = NoEdgeChain()
+                var outer = -1.0
+                for ch2 in p.Chains().Items() {
+                    if ch2.Straight() || ch2.Side() != 0 continue
+                    var off = 0.0
+                    var i = 0
+                    while i < ch2.Index().Size() {
+                        off += numeric.Abs(self.Particle(ch2.Index().At(i)).X)
+                        i += 1
+                    }
+                    off = off / f64.From(ch2.Index().Size())
+                    if off > outer {
+                        outer = off
+                        arm = ch2.Clone()
+                    }
+                }
+                if !arm.IsNull() {
+                    holes.Add(p.Clone())
+                    holeChain.Add(arm.Clone())
+                }
+            }
+            if holes.Size() == 0 continue
+            var total = 0.0
+            for hc in holeChain.Items() {
+                total += hc.Length()
+            }
+            const capFrontFirst = cap.PointAt(self, 0.25).Z > cap.PointAt(self, 0.75).Z
+            var ordered = cells.Ints()
+            for i in range(0, holes.Size(), 1) {
+                ordered.Add(i)
+            }
+            ordered.Sort(fn(p2 i32, q i32) i32 capture(holeChain, self) {
+                const zp = holeChain.At(p2).PointAt(self, 0.5).Z
+                const zq = holeChain.At(q).PointAt(self, 0.5).Z
+                return -1 if zp > zq else (1 if zp < zq else 0)
+            })
+            if !capFrontFirst {
+                const rev = cells.Ints()
+                for i in range(ordered.Size() - 1, 0 - 1, -1) {
+                    rev.Add(ordered.At(i))
+                }
+                ordered = rev.Clone()
+            }
+            var at = 0.0
+            for hi in ordered.Items() {
+                const share = holeChain.At(hi).Length() / total
+                const sp = NewSeamPair(sleeve.PieceId(), cap.Edge(), holes.At(hi).PieceId(), holeChain.At(hi).Edge())
+                sp.SetA0(at)
+                sp.SetA1(at + share)
+                at += share
+                sp.SetReverseB(self.SpanCost(cap, sp.A0(), sp.A1(), holeChain.At(hi), 0.0, 1.0, true) < self.SpanCost(cap, sp.A0(), sp.A1(), holeChain.At(hi), 0.0, 1.0, false))
+                list.Add(sp.Clone())
+            }
+        }
+        return list
+    }
+
+    fn Reseam(self) void {
+        self.Cloth().Lock()
+        self.ApplySeams()
+        self.SetFrame(0)
+        self.Cloth().Unlock()
+    }
+
+    fn AutoSew(self, result PatternResult) void {
+        self.Cloth().Lock()
+        self.Settings().Seams().Clear()
+        self.Settings().Seams().AddAll(self.AutoSeams(result))
+        self.ApplySeams()
+        self.SetFrame(0)
+        self.Cloth().Unlock()
+    }
+
+    fn StitchCount(self) i32 {
+        return self.StitchI().Size()
+    }
+
+    fn Stitch(self, n i32, &from Vec3, &to Vec3) i32 {
+        from = self.Particle(self.StitchI().At(n))
+        to = self.Particle(self.StitchJ().At(n)).Lerp(self.Particle(self.StitchK().At(n)), self.StitchW().At(n))
+        return self.StitchSeam().At(n)
+    }
+
+    fn SeamGaps(self) samples.Doubles {
+        const worst = samples.NewDoubles(self.Settings().Seams().Size())
+        var n = 0
+        while n < self.StitchI().Size() {
+            var a = ZeroVec3()
+            var b = ZeroVec3()
+            const s = self.Stitch(n, &a, &b)
+            worst.Set(s, numeric.Max(worst.At(s), a.Distance(b)))
+            n += 1
+        }
+        return worst.Copy()
+    }
+
+    fn Step(self) void { self.Cloth().Step() }
+
+    fn Publish(self) void { self.Cloth().Refresh() }
+
+    fn Run(self, frames i32) void {
+        for i in range(0, frames, 1) {
+            self.Step()
+        }
+        self.Sync()
+    }
+
+    fn Sync(self) void {
+        self.Cloth().Refresh()
+        for p in self.Pieces().Items() {
+            self.Cloth().Snapshot(p.First(), p.Count(), p.Mesh().Positions(), p.Mesh().Scalars())
+        }
+        for p in self.Pieces().Items() {
+            p.Mesh().ComputeNormals()
+            p.Mesh().TouchPositions()
+        }
+    }
+
+    fn SetFabric(self, piece ClothPiece, f FabricPreset) void {
+        self.Cloth().Lock()
+        piece.SetFabric(f.Clone())
+        self.Cloth().SetFabric(piece.FabricIndex(), GarmentSimPhysical(f))
+        self.Cloth().Unlock()
+        self.ApplyMaterial(piece)
+    }
+
+    fn Grab(self, piece ClothPiece, localVertex i32, at Vec3, radius f64) void {
+        self.Cloth().Lock()
+        self.Cloth().Grab(piece.First() + localVertex, at, radius)
+        self.Cloth().Unlock()
+    }
+
+    fn GrabMove(self, at Vec3) void {
+        self.Cloth().Lock()
+        self.Cloth().GrabMove(at)
+        self.Cloth().Unlock()
+    }
+
+    fn Release(self) void {
+        self.Cloth().Lock()
+        self.Cloth().LetGo()
+        self.Cloth().Unlock()
+    }
+
+    fn Pin(self, piece ClothPiece, localVertex i32, pinned bool) void {
+        self.Cloth().Lock()
+        self.Cloth().Pin(piece.First() + localVertex, pinned)
+        self.Cloth().Unlock()
+    }
+
+    fn MaxSewGap(self) f64 { self.Cloth().Gap() }
+
+    fn Motion(self) f64 { self.Cloth().Motion() }
+
+    fn MaxStretch(self) f64 { self.Cloth().MostStrain() }
+
+    fn MinBodyDistance(self) f64 { self.Cloth().LeastDistance() }
+
+    fn ExportMeshes(self) cells.List<Mesh> {
+        const list = cells.Handles<Mesh>()
+        list.Add(MeshFromScene(self.Body().Mesh()))
+        for extra in self.Body().Extras().Items() {
+            list.Add(MeshFromScene(extra))
+        }
+        for p in self.Pieces().Items() {
+            list.Add(MeshFromScene(p.Mesh()))
+        }
+        return list
+    }
+}
+
+fn NoGarmentSim() GarmentSim { GarmentSim { cell = cells.NullCell<garmentSimData>() } }
+
+fn garmentSimFields() garmentSimData {
+
+    garmentSimData {
+        pieces = cells.Handles<ClothPiece>()
+        body = NoBody()
+
+
+        spacing = 18.0
+        map = "material"
+        cloth = .Some(NewCloth(true))
+
+        settings = NoGarmentSettings()
+        shotPos = samples.NewSingles(0)
+        shotScalar = samples.NewSingles(0)
+
+
+        scratch = samples.NewSingles(0)
+        dressed = true
+        bagW = 400.0
+        bagH = 380.0
+        bagD = 120.0
+        lower = NoWrap()
+        leg = NoWrap()
+        limb = NoWrap()
+        legCenter = 0.0
+        stitchI = cells.Ints()
+        stitchJ = cells.Ints()
+        stitchK = cells.Ints()
+        stitchW = samples.NewSingles(0)
+        stitchSeam = cells.Ints()
+        currentSeam = 0
+    }
+}
+
+fn freshGarmentSim() GarmentSim {
+
+    GarmentSim { cell = cells.NewCell(garmentSimFields()) }
+}
+
+fn NewGarmentSim(result PatternResult, settings GarmentSettings, body Body, dressed bool) GarmentSim {
+    const made = freshGarmentSim()
+    made.SetSettings(settings.Clone())
+    made.SetBody(body.Clone())
+    made.SetDressed(dressed)
+    made.SetCloth(NewCloth(dressed))
+    made.SetSpacing(numeric.Clamp(f64.From(settings.Resolution()), 4.0, 60.0))
+    if dressed {
+        made.BuildCollider()
+    }
+    made.Build(result)
+    made
+}
+
+fn GarmentSimPhysical(f FabricPreset) Fabric {
+    Fabric {
+        StretchU = numeric.Single(f.StretchWeft())
+        StretchV = numeric.Single(f.StretchWarp())
+        Shear = numeric.Single(f.Shear())
+        BendU = numeric.Single(f.BendWeft())
+        BendV = numeric.Single(f.BendWarp())
+        Density = numeric.Single(f.Density())
+        Friction = numeric.Single(f.Friction())
+        Thickness = numeric.Single(f.Thickness())
+        Damping = numeric.Single(f.Damping())
+        ShrinkU = numeric.Single(f.ShrinkWeft())
+        ShrinkV = numeric.Single(f.ShrinkWarp())
+    }
+}
+
+fn GarmentSimResample(pts cells.List<shapes.Point>, h f64) cells.List<shapes.Point> {
+    const len = shapes.Length(pts, false)
+    const segs = numeric.MaxInt(1, values.IntOfF64(numeric.Round(len / h)))
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Resize(segs + 1, shapes.ZeroPoint())
+    const o = items.Clone()
+    for i in range(0, segs + 1, 1) {
+        var ang = 0.0
+        o.Set(i, shapes.AtLength(pts, len * f64.From(i) / f64.From(segs), &ang))
+    }
+    return o.Copy()
+}
+
+fn GarmentSimMirror(p shapes.Point, a shapes.Point, b shapes.Point) shapes.Point {
+    const dx = b.X - a.X
+    const dy = b.Y - a.Y
+    const l2 = dx * dx + dy * dy
+    if l2 < 1e-12 return p
+    const t = ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / l2
+    return shapes.NewPoint(2.0 * (a.X + dx * t) - p.X, 2.0 * (a.Y + dy * t) - p.Y)
+}

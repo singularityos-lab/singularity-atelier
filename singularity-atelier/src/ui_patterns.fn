@@ -1,0 +1,863 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.jsondoc
+import sinty.values
+import sit
+import std.text as strings
+
+struct layerListVisibilityChanged {
+    id String
+    visible bool
+}
+
+struct layerListLockChanged {
+    id String
+    locked bool
+}
+
+struct layerListRenamed {
+    id String
+    name String
+}
+
+struct layerListExpandedChanged {
+    id String
+    expanded bool
+}
+
+struct layerListMoved {
+    id String
+    targetId String
+}
+
+struct layerListOptions {
+    id String
+    anchor sit.WidgetRef
+}
+
+struct toolPaletteData {
+    buttons cells.Map<String, sit.ToggleButton>
+    active String
+    toolSelectedEvent cells.Signal<String>
+}
+
+struct ToolPalette implements cells.Handle<ToolPalette> {
+    native Option<sit.Box>
+    cell cells.Cell<toolPaletteData>
+
+    fn Clone(self) ToolPalette { ToolPalette { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other ToolPalette) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Buttons(self) cells.Map<String, sit.ToggleButton> { cells.Read(self.cell, fn(data toolPaletteData) cells.Map<String, sit.ToggleButton> { data.buttons.Clone() }) }
+
+    fn SetButtons(self, value cells.Map<String, sit.ToggleButton>) void { self.cell.Edit(fn(&data toolPaletteData) void capture(value) { data.buttons = value.Clone() }) }
+
+    fn Active(self) String { cells.Read(self.cell, fn(data toolPaletteData) String { strings.Copy(data.active) }) }
+
+    fn SetActive(self, value String) void { self.cell.Edit(fn(&data toolPaletteData) void capture(value) { data.active = strings.Copy(value) }) }
+
+    fn OnToolSelected(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data toolPaletteData) cells.Signal<String> { data.toolSelectedEvent.Clone() }).Connect($handler) }
+
+    fn EmitToolSelected(self, id String) void { cells.Read(self.cell, fn(data toolPaletteData) cells.Signal<String> { data.toolSelectedEvent.Clone() }).Emit(id) }
+
+    fn ForgetToolSelected(self, id u64) void { cells.Read(self.cell, fn(data toolPaletteData) cells.Signal<String> { data.toolSelectedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data toolPaletteData) cells.Signal<String> { data.toolSelectedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn AddTool(self, id String, iconName String, label String) sit.ToggleButton {
+        const b = sit.NewToggleButton()
+        b.SetIconName(iconName)
+        b.AddCssClass("flat")
+        b.AddCssClass("sx-tool")
+        b.SetTooltipText(label)
+        b.UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(label))
+        const owner = self.Clone()
+        const id2 = strings.Copy(id)
+        discard b.OnToggled(fn() void capture(b, $owner, $id2) {
+            if b.GetActive() && !strings.Equal(owner.Active(), id2) {
+                owner.SetActive(strings.Copy(id2))
+                owner.Sync()
+                owner.EmitToolSelected(id2)
+            } else {
+                if !b.GetActive() && strings.Equal(owner.Active(), id2) {
+                    b.SetActive(true)
+                }
+            }
+        })
+        self.Buttons().Set(strings.Copy(id), b)
+        self.base().Append(b)
+        return b
+    }
+
+    fn ApplyActive(self, id String) void {
+        self.SetActive(strings.Copy(id))
+        self.Sync()
+    }
+
+    fn Sync(self) void {
+        const table = self.Buttons()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            const on = key == self.Active()
+            if entry.GetActive() != on {
+                entry.SetActive(on)
+            }
+        }
+    }
+}
+
+fn NoToolPalette() ToolPalette { ToolPalette { native = .None cell = cells.NullCell<toolPaletteData>() } }
+
+fn toolPaletteFields() toolPaletteData {
+
+    toolPaletteData {
+        buttons = cells.TextMap<sit.ToggleButton>(fn(value sit.ToggleButton) sit.ToggleButton { value })
+        active = ""
+        toolSelectedEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshToolPalette() ToolPalette {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    ToolPalette { native = .Some(base) cell = cells.NewCell(toolPaletteFields()) }
+}
+
+fn NewToolPalette() ToolPalette {
+    const made = freshToolPalette()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(2)
+    made.base().AddCssClass("sx-tool-palette")
+    made.base().SetHalign(sit.Align.Start)
+    made.base().SetValign(sit.Align.Center)
+    made.base().SetMarginStart(10)
+    made
+}
+
+struct controlStripData {
+    made bool
+}
+
+struct ControlStrip implements cells.Handle<ControlStrip> {
+    native Option<sit.Box>
+    cell cells.Cell<controlStripData>
+
+    fn Clone(self) ControlStrip { ControlStrip { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other ControlStrip) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn AddIconButton(self, iconName String, tooltip String) sit.Button {
+        const b = sit.NewButtonFromIconName(iconName)
+        b.SetTooltipText(tooltip)
+        b.AddCssClass("flat")
+        self.base().Append(b)
+        return b
+    }
+
+    fn AddTextButton(self, label String, tooltip Option<String>) sit.Button {
+        const b = sit.NewButtonWithLabel(label)
+        b.AddCssClass("flat")
+        if !tooltip.IsNone() {
+            b.SetTooltipText(cells.OrEmpty(tooltip))
+        }
+        self.base().Append(b)
+        return b
+    }
+
+    fn AddNumericLabel(self) sit.Label {
+        const l = sit.NewLabel("")
+        l.AddCssClass("numeric")
+        self.base().Append(l)
+        return l
+    }
+
+    fn AddStatusLabel(self) sit.Label {
+        const l = sit.NewLabel("")
+        l.AddCssClass("dim-label")
+        l.SetXalign(0)
+        l.SetHexpand(true)
+        l.SetEllipsize(sit.EllipsizeMode.End)
+        self.base().Append(l)
+        return l
+    }
+
+    fn AddSpacer(self) void {
+        const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+        spacer.SetHexpand(true)
+        self.base().Append(spacer)
+    }
+}
+
+fn NoControlStrip() ControlStrip { ControlStrip { native = .None cell = cells.NullCell<controlStripData>() } }
+
+fn controlStripFields() controlStripData {
+
+    controlStripData {
+        made = true
+    }
+}
+
+fn freshControlStrip() ControlStrip {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    ControlStrip { native = .Some(base) cell = cells.NewCell(controlStripFields()) }
+}
+
+fn NewControlStrip(top i32, bottom i32) ControlStrip {
+    const made = freshControlStrip()
+    made.base().SetOrientation(sit.Orientation.Horizontal)
+    made.base().SetSpacing(6)
+    made.base().AddCssClass("sx-control-strip")
+    made.base().SetMarginStart(10)
+    made.base().SetMarginEnd(10)
+    made.base().SetMarginTop(top)
+    made.base().SetMarginBottom(bottom)
+    made
+}
+
+struct inspectorPanelData {
+    made bool
+}
+
+enum inspectorPanelSort {
+    Plain
+    FlatsPanel(cells.Cell<flatsPanelData>)
+    GarmentPanel(cells.Cell<garmentPanelData>)
+    PatternPanel(cells.Cell<patternPanelData>)
+    ProductPanel(cells.Cell<productPanelData>)
+    SketchPanel(cells.Cell<sketchPanelData>)
+}
+
+methods inspectorPanelSort {
+    fn Clone(self) inspectorPanelSort {
+        match self {
+            Plain: .Plain
+            FlatsPanel(held): .FlatsPanel(held.Clone())
+            GarmentPanel(held): .GarmentPanel(held.Clone())
+            PatternPanel(held): .PatternPanel(held.Clone())
+            ProductPanel(held): .ProductPanel(held.Clone())
+            SketchPanel(held): .SketchPanel(held.Clone())
+        }
+    }
+
+    fn asFlatsPanel(self, node InspectorPanel) FlatsPanel {
+        match self {
+            FlatsPanel(held): FlatsPanel { base = node.Clone() cell = held.Clone() }
+            _: NoFlatsPanel()
+        }
+    }
+
+    fn isFlatsPanel(self) bool {
+        match self {
+            FlatsPanel(_held): true
+            _: false
+        }
+    }
+
+    fn asGarmentPanel(self, node InspectorPanel) GarmentPanel {
+        match self {
+            GarmentPanel(held): GarmentPanel { base = node.Clone() cell = held.Clone() }
+            _: NoGarmentPanel()
+        }
+    }
+
+    fn isGarmentPanel(self) bool {
+        match self {
+            GarmentPanel(_held): true
+            _: false
+        }
+    }
+
+    fn asPatternPanel(self, node InspectorPanel) PatternPanel {
+        match self {
+            PatternPanel(held): PatternPanel { base = node.Clone() cell = held.Clone() }
+            _: NoPatternPanel()
+        }
+    }
+
+    fn isPatternPanel(self) bool {
+        match self {
+            PatternPanel(_held): true
+            _: false
+        }
+    }
+
+    fn asProductPanel(self, node InspectorPanel) ProductPanel {
+        match self {
+            ProductPanel(held): ProductPanel { base = node.Clone() cell = held.Clone() }
+            _: NoProductPanel()
+        }
+    }
+
+    fn isProductPanel(self) bool {
+        match self {
+            ProductPanel(_held): true
+            _: false
+        }
+    }
+
+    fn asSketchPanel(self, node InspectorPanel) SketchPanel {
+        match self {
+            SketchPanel(held): SketchPanel { base = node.Clone() cell = held.Clone() }
+            _: NoSketchPanel()
+        }
+    }
+
+    fn isSketchPanel(self) bool {
+        match self {
+            SketchPanel(_held): true
+            _: false
+        }
+    }
+}
+
+struct InspectorPanel implements cells.Handle<InspectorPanel> {
+    native Option<sit.Box>
+    cell cells.Cell<inspectorPanelData>
+    sort inspectorPanelSort
+
+    fn Clone(self) InspectorPanel { InspectorPanel { native = self.native cell = self.cell.Clone() sort = self.sort.Clone() } }
+
+    fn Same(self, other InspectorPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn AsFlatsPanel(self) FlatsPanel { self.sort.asFlatsPanel(self) }
+
+    fn IsFlatsPanel(self) bool { self.sort.isFlatsPanel() }
+
+    fn AsGarmentPanel(self) GarmentPanel { self.sort.asGarmentPanel(self) }
+
+    fn IsGarmentPanel(self) bool { self.sort.isGarmentPanel() }
+
+    fn AsPatternPanel(self) PatternPanel { self.sort.asPatternPanel(self) }
+
+    fn IsPatternPanel(self) bool { self.sort.isPatternPanel() }
+
+    fn AsProductPanel(self) ProductPanel { self.sort.asProductPanel(self) }
+
+    fn IsProductPanel(self) bool { self.sort.isProductPanel() }
+
+    fn AsSketchPanel(self) SketchPanel { self.sort.asSketchPanel(self) }
+
+    fn IsSketchPanel(self) bool { self.sort.isSketchPanel() }
+}
+
+fn NoInspectorPanel() InspectorPanel { InspectorPanel { native = .None cell = cells.NullCell<inspectorPanelData>() sort = .Plain } }
+
+fn inspectorPanelFields() inspectorPanelData {
+
+    inspectorPanelData {
+        made = true
+    }
+}
+
+fn freshInspectorPanel() InspectorPanel {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    InspectorPanel { native = .Some(base) cell = cells.NewCell(inspectorPanelFields()) sort = .Plain }
+}
+
+fn NewInspectorPanel() InspectorPanel {
+    const made = freshInspectorPanel()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.base().AddCssClass("sx-inspector")
+    made.base().SetMarginBottom(12)
+    made.base().SetMarginEnd(6)
+    made
+}
+
+struct layerItemData {
+    id String
+    name String
+    subtitle String
+    depth i32
+    visible bool
+    locked bool
+    expandable bool
+    expanded bool
+    active bool
+}
+
+struct LayerItem implements cells.Handle<LayerItem> {
+    cell cells.Cell<layerItemData>
+
+    fn Clone(self) LayerItem { LayerItem { cell = self.cell.Clone() } }
+
+    fn Same(self, other LayerItem) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data layerItemData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data layerItemData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data layerItemData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data layerItemData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Subtitle(self) String { cells.Read(self.cell, fn(data layerItemData) String { strings.Copy(data.subtitle) }) }
+
+    fn SetSubtitle(self, value String) void { self.cell.Edit(fn(&data layerItemData) void capture(value) { data.subtitle = strings.Copy(value) }) }
+
+    fn Depth(self) i32 { cells.Read(self.cell, fn(data layerItemData) i32 { data.depth }) }
+
+    fn SetDepth(self, value i32) void { self.cell.Edit(fn(&data layerItemData) void capture(value) { data.depth = value }) }
+
+    fn Visible(self) bool { cells.Read(self.cell, fn(data layerItemData) bool { data.visible }) }
+
+    fn SetVisible(self, value bool) void { self.cell.Edit(fn(&data layerItemData) void capture(value) { data.visible = value }) }
+
+    fn Locked(self) bool { cells.Read(self.cell, fn(data layerItemData) bool { data.locked }) }
+
+    fn SetLocked(self, value bool) void { self.cell.Edit(fn(&data layerItemData) void capture(value) { data.locked = value }) }
+
+    fn Expandable(self) bool { cells.Read(self.cell, fn(data layerItemData) bool { data.expandable }) }
+
+    fn SetExpandable(self, value bool) void { self.cell.Edit(fn(&data layerItemData) void capture(value) { data.expandable = value }) }
+
+    fn Expanded(self) bool { cells.Read(self.cell, fn(data layerItemData) bool { data.expanded }) }
+
+    fn SetExpanded(self, value bool) void { self.cell.Edit(fn(&data layerItemData) void capture(value) { data.expanded = value }) }
+
+    fn Active(self) bool { cells.Read(self.cell, fn(data layerItemData) bool { data.active }) }
+
+    fn SetActive(self, value bool) void { self.cell.Edit(fn(&data layerItemData) void capture(value) { data.active = value }) }
+}
+
+fn NoLayerItem() LayerItem { LayerItem { cell = cells.NullCell<layerItemData>() } }
+
+fn layerItemFields() layerItemData {
+
+    layerItemData {
+        id = ""
+        name = ""
+        subtitle = ""
+        depth = 0
+        visible = true
+        locked = false
+        expandable = false
+        expanded = true
+        active = false
+    }
+}
+
+fn freshLayerItem() LayerItem {
+
+    LayerItem { cell = cells.NewCell(layerItemFields()) }
+}
+
+fn NewLayerItem(id String, name String) LayerItem {
+    const made = freshLayerItem()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made
+}
+
+struct layerListData {
+    list Option<sit.ListBox>
+    rows cells.Map<sit.ListBoxRow, LayerItem>
+    activeId String
+    bar ControlStrip
+    dup Option<sit.Button>
+    del Option<sit.Button>
+    up Option<sit.Button>
+    down Option<sit.Button>
+    selectedEvent cells.Signal<String>
+    visibilityChangedEvent cells.Signal<layerListVisibilityChanged>
+    lockChangedEvent cells.Signal<layerListLockChanged>
+    renamedEvent cells.Signal<layerListRenamed>
+    expandedChangedEvent cells.Signal<layerListExpandedChanged>
+    movedEvent cells.Signal<layerListMoved>
+    optionsEvent cells.Signal<layerListOptions>
+    addRequestedEvent cells.Signal<sit.WidgetRef>
+    duplicateRequestedEvent cells.Signal<String>
+    deleteRequestedEvent cells.Signal<String>
+    raiseRequestedEvent cells.Signal<String>
+    lowerRequestedEvent cells.Signal<String>
+}
+
+struct LayerList implements cells.Handle<LayerList> {
+    native Option<sit.Box>
+    cell cells.Cell<layerListData>
+
+    fn Clone(self) LayerList { LayerList { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other LayerList) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn List(self) sit.ListBox { cells.Read(self.cell, fn(data layerListData) sit.ListBox { values.Must(data.list) }) }
+
+    fn SetList(self, value sit.ListBox) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.list = .Some(value) }) }
+
+    fn Rows(self) cells.Map<sit.ListBoxRow, LayerItem> { cells.Read(self.cell, fn(data layerListData) cells.Map<sit.ListBoxRow, LayerItem> { data.rows.Clone() }) }
+
+    fn SetRows(self, value cells.Map<sit.ListBoxRow, LayerItem>) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.rows = value.Clone() }) }
+
+    fn ActiveId(self) String { cells.Read(self.cell, fn(data layerListData) String { strings.Copy(data.activeId) }) }
+
+    fn SetActiveId(self, value String) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.activeId = strings.Copy(value) }) }
+
+    fn Bar(self) ControlStrip { cells.Read(self.cell, fn(data layerListData) ControlStrip { data.bar.Clone() }) }
+
+    fn SetBar(self, value ControlStrip) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.bar = value.Clone() }) }
+
+    fn Dup(self) sit.Button { cells.Read(self.cell, fn(data layerListData) sit.Button { values.Must(data.dup) }) }
+
+    fn SetDup(self, value sit.Button) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.dup = .Some(value) }) }
+
+    fn Del(self) sit.Button { cells.Read(self.cell, fn(data layerListData) sit.Button { values.Must(data.del) }) }
+
+    fn SetDel(self, value sit.Button) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.del = .Some(value) }) }
+
+    fn Up(self) sit.Button { cells.Read(self.cell, fn(data layerListData) sit.Button { values.Must(data.up) }) }
+
+    fn SetUp(self, value sit.Button) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.up = .Some(value) }) }
+
+    fn Down(self) sit.Button { cells.Read(self.cell, fn(data layerListData) sit.Button { values.Must(data.down) }) }
+
+    fn SetDown(self, value sit.Button) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.down = .Some(value) }) }
+
+    fn OnSelected(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.selectedEvent.Clone() }).Connect($handler) }
+
+    fn EmitSelected(self, id String) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.selectedEvent.Clone() }).Emit(id) }
+
+    fn ForgetSelected(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.selectedEvent.Clone() }).Disconnect(id) }
+
+    fn OnVisibilityChanged(self, $handler fn(String, bool) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListVisibilityChanged> { data.visibilityChangedEvent.Clone() }).Connect(fn(value layerListVisibilityChanged) void capture($handler) { handler(value.id, value.visible) }) }
+
+    fn EmitVisibilityChanged(self, id String, visible bool) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListVisibilityChanged> { data.visibilityChangedEvent.Clone() }).Emit(layerListVisibilityChanged { id = strings.Copy(id) visible = visible }) }
+
+    fn ForgetVisibilityChanged(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListVisibilityChanged> { data.visibilityChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnLockChanged(self, $handler fn(String, bool) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListLockChanged> { data.lockChangedEvent.Clone() }).Connect(fn(value layerListLockChanged) void capture($handler) { handler(value.id, value.locked) }) }
+
+    fn EmitLockChanged(self, id String, locked bool) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListLockChanged> { data.lockChangedEvent.Clone() }).Emit(layerListLockChanged { id = strings.Copy(id) locked = locked }) }
+
+    fn ForgetLockChanged(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListLockChanged> { data.lockChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnRenamed(self, $handler fn(String, String) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListRenamed> { data.renamedEvent.Clone() }).Connect(fn(value layerListRenamed) void capture($handler) { handler(value.id, value.name) }) }
+
+    fn EmitRenamed(self, id String, name String) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListRenamed> { data.renamedEvent.Clone() }).Emit(layerListRenamed { id = strings.Copy(id) name = strings.Copy(name) }) }
+
+    fn ForgetRenamed(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListRenamed> { data.renamedEvent.Clone() }).Disconnect(id) }
+
+    fn OnExpandedChanged(self, $handler fn(String, bool) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListExpandedChanged> { data.expandedChangedEvent.Clone() }).Connect(fn(value layerListExpandedChanged) void capture($handler) { handler(value.id, value.expanded) }) }
+
+    fn EmitExpandedChanged(self, id String, expanded bool) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListExpandedChanged> { data.expandedChangedEvent.Clone() }).Emit(layerListExpandedChanged { id = strings.Copy(id) expanded = expanded }) }
+
+    fn ForgetExpandedChanged(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListExpandedChanged> { data.expandedChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnMoved(self, $handler fn(String, String) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListMoved> { data.movedEvent.Clone() }).Connect(fn(value layerListMoved) void capture($handler) { handler(value.id, value.targetId) }) }
+
+    fn EmitMoved(self, id String, targetId String) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListMoved> { data.movedEvent.Clone() }).Emit(layerListMoved { id = strings.Copy(id) targetId = strings.Copy(targetId) }) }
+
+    fn ForgetMoved(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListMoved> { data.movedEvent.Clone() }).Disconnect(id) }
+
+    fn OnOptions(self, $handler fn(String, sit.WidgetRef) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListOptions> { data.optionsEvent.Clone() }).Connect(fn(value layerListOptions) void capture($handler) { handler(value.id, value.anchor) }) }
+
+    fn EmitOptions(self, id String, anchor sit.WidgetRef) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListOptions> { data.optionsEvent.Clone() }).Emit(layerListOptions { id = strings.Copy(id) anchor = anchor }) }
+
+    fn ForgetOptions(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListOptions> { data.optionsEvent.Clone() }).Disconnect(id) }
+
+    fn OnAddRequested(self, $handler fn(sit.WidgetRef) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<sit.WidgetRef> { data.addRequestedEvent.Clone() }).Connect($handler) }
+
+    fn EmitAddRequested(self, anchor sit.WidgetRef) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<sit.WidgetRef> { data.addRequestedEvent.Clone() }).Emit(anchor) }
+
+    fn ForgetAddRequested(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<sit.WidgetRef> { data.addRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnDuplicateRequested(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.duplicateRequestedEvent.Clone() }).Connect($handler) }
+
+    fn EmitDuplicateRequested(self, id String) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.duplicateRequestedEvent.Clone() }).Emit(id) }
+
+    fn ForgetDuplicateRequested(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.duplicateRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnDeleteRequested(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.deleteRequestedEvent.Clone() }).Connect($handler) }
+
+    fn EmitDeleteRequested(self, id String) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.deleteRequestedEvent.Clone() }).Emit(id) }
+
+    fn ForgetDeleteRequested(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.deleteRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnRaiseRequested(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.raiseRequestedEvent.Clone() }).Connect($handler) }
+
+    fn EmitRaiseRequested(self, id String) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.raiseRequestedEvent.Clone() }).Emit(id) }
+
+    fn ForgetRaiseRequested(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.raiseRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnLowerRequested(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.lowerRequestedEvent.Clone() }).Connect($handler) }
+
+    fn EmitLowerRequested(self, id String) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.lowerRequestedEvent.Clone() }).Emit(id) }
+
+    fn ForgetLowerRequested(self, id u64) void { cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.lowerRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.selectedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListVisibilityChanged> { data.visibilityChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListLockChanged> { data.lockChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListRenamed> { data.renamedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListExpandedChanged> { data.expandedChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListMoved> { data.movedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<layerListOptions> { data.optionsEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<sit.WidgetRef> { data.addRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.duplicateRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.deleteRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.raiseRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data layerListData) cells.Signal<String> { data.lowerRequestedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn SetItems(self, items cells.List<LayerItem>) void {
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = self.List().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.List().Remove(values.Must(c))
+        }
+        self.Rows().Clear()
+        self.SetActiveId("")
+        var hiddenDepth = false
+        for it in items.Items() {
+            if it.Depth() == 0 {
+                hiddenDepth = it.Expandable() && !it.Expanded()
+            } else {
+                if hiddenDepth continue
+            }
+            const row = self.MakeRow(it)
+            self.Rows().Set(row, it.Clone())
+            self.List().Append(row)
+            if it.Active() {
+                self.SetActiveId(it.IdValue())
+                self.List().SelectRow(row)
+            }
+        }
+        self.SyncBar()
+    }
+
+    fn SyncBar(self) void {
+        const any = self.ActiveId() != ""
+        self.Dup().SetSensitive(any)
+        self.Del().SetSensitive(any)
+        self.Up().SetSensitive(any)
+        self.Down().SetSensitive(any)
+    }
+
+    fn MakeRow(self, it LayerItem) sit.ListBoxRow {
+        const row = sit.NewListBoxRow()
+        row.AddCssClass("sx-layer-row")
+        const box = sit.NewBox(sit.Orientation.Horizontal, 2)
+        box.SetMarginStart(4 + it.Depth() * 20)
+        box.SetMarginEnd(4)
+        box.SetMarginTop(2)
+        box.SetMarginBottom(2)
+        if it.Expandable() {
+            const exp = sit.NewButtonFromIconName("pan-down-symbolic" if it.Expanded() else "pan-end-symbolic")
+            exp.AddCssClass("flat")
+            exp.AddCssClass("sx-layer-toggle")
+            exp.SetValign(sit.Align.Center)
+            exp.SetTooltipText(i18n.Tr("Collapse") if it.Expanded() else i18n.Tr("Expand"))
+            const owner = self.Clone()
+            const it2 = it.Clone()
+            discard exp.OnClicked(fn() void capture($owner, $it2) {
+                owner.EmitExpandedChanged(it2.IdValue(), !it2.Expanded())
+            })
+            box.Append(exp)
+        }
+        const vis = sit.NewToggleButton()
+        vis.SetIconName("view-reveal-symbolic" if it.Visible() else "view-conceal-symbolic")
+        vis.AddCssClass("flat")
+        vis.AddCssClass("sx-layer-toggle")
+        vis.SetValign(sit.Align.Center)
+        vis.SetActive(!it.Visible())
+        vis.SetTooltipText(i18n.Tr("Hide") if it.Visible() else i18n.Tr("Show"))
+        const owner = self.Clone()
+        const it2 = it.Clone()
+        discard vis.OnToggled(fn() void capture(vis, $owner, $it2) {
+            vis.SetIconName("view-conceal-symbolic" if vis.GetActive() else "view-reveal-symbolic")
+            vis.SetTooltipText(i18n.Tr("Show") if vis.GetActive() else i18n.Tr("Hide"))
+            owner.EmitVisibilityChanged(it2.IdValue(), !vis.GetActive())
+        })
+        box.Append(vis)
+        const lockBtn = sit.NewToggleButton()
+        lockBtn.SetIconName("changes-prevent-symbolic" if it.Locked() else "changes-allow-symbolic")
+        lockBtn.AddCssClass("flat")
+        lockBtn.AddCssClass("sx-layer-toggle")
+        lockBtn.SetValign(sit.Align.Center)
+        lockBtn.SetActive(it.Locked())
+        lockBtn.SetTooltipText(i18n.Tr("Unlock") if it.Locked() else i18n.Tr("Lock"))
+        const owner2 = self.Clone()
+        const it3 = it.Clone()
+        discard lockBtn.OnToggled(fn() void capture(lockBtn, $owner2, $it3) {
+            lockBtn.SetIconName("changes-prevent-symbolic" if lockBtn.GetActive() else "changes-allow-symbolic")
+            lockBtn.SetTooltipText(i18n.Tr("Unlock") if lockBtn.GetActive() else i18n.Tr("Lock"))
+            owner2.EmitLockChanged(it3.IdValue(), lockBtn.GetActive())
+        })
+        box.Append(lockBtn)
+        const textsValue = sit.NewBox(sit.Orientation.Vertical, 0)
+        textsValue.SetHexpand(true)
+        textsValue.SetValign(sit.Align.Center)
+        textsValue.SetMarginStart(6)
+        const name = unported(\"262\", "new Sit.EditableLabel (Sit.EditableLabel)")
+        unported(\"263\", "call Sit.Widget.add_css_class on Sit.EditableLabel")
+        unported(\"264\", "assignment to Sit.Editable.editable")
+        const dbl = sit.NewGestureClick()
+        discard dbl.OnPressed(fn(n i32, x f64, y f64) void capture(name) {
+            if n == 2 {
+                unported(\"268\", "assignment to Sit.Editable.editable")
+                unported(\"269\", "call Sit.EditableLabel.start_editing on Sit.EditableLabel")
+            }
+        })
+        unported(\"272\", "call Sit.Widget.add_controller on Sit.EditableLabel")
+        unported(\"273\", "signal GLib.Object.notify")
+        textsValue.Append(unported(\"279\", "widget from Sit.EditableLabel"))
+        if it.Subtitle() != "" {
+            const sub = sit.NewLabel(it.Subtitle())
+            sub.AddCssClass("caption")
+            sub.AddCssClass("dim-label")
+            sub.SetXalign(0)
+            sub.SetEllipsize(sit.EllipsizeMode.End)
+            textsValue.Append(sub)
+        }
+        box.Append(textsValue)
+        const more = sit.NewButtonFromIconName("view-more-symbolic")
+        more.AddCssClass("flat")
+        more.AddCssClass("sx-layer-toggle")
+        more.SetValign(sit.Align.Center)
+        more.SetTooltipText(i18n.Tr("Layer Options"))
+        const owner3 = self.Clone()
+        const it4 = it.Clone()
+        discard more.OnClicked(fn() void capture($owner3, $it4, more) {
+            owner3.EmitOptions(it4.IdValue(), more.AsWidget())
+        })
+        box.Append(more)
+        row.SetChild(box)
+        const drag = sit.NewDragSource()
+        drag.SetActions(sit.DragActionMove())
+        const it5 = it.Clone()
+        discard drag.OnPrepare(fn(x f64, y f64) Option<sit.ContentProvider> capture($it5) {
+            .Some(sit.NewContentProviderForValue("atelier-layer:" + it5.IdValue()))
+        })
+        row.AddController(drag)
+        const drop = sit.NewDropTarget(jsondoc.ValueKind.Text, sit.DragActionMove())
+        const it6 = it.Clone()
+        const owner4 = self.Clone()
+        discard drop.OnDrop(fn(val sit.ContentValue, x f64, y f64) bool capture($it6, $owner4) {
+            const s = val
+            if !strings.StartsWith(s, "atelier-layer:") return false
+            const src = cells.Substring(s, 14, -1)
+            if strings.Equal(src, it6.IdValue()) return false
+            owner4.EmitMoved(src, it6.IdValue())
+            return true
+        })
+        row.AddController(drop)
+        return row
+    }
+}
+
+fn NoLayerList() LayerList { LayerList { native = .None cell = cells.NullCell<layerListData>() } }
+
+fn layerListFields() layerListData {
+
+    layerListData {
+        list = .None
+        rows = cells.NewMap<sit.ListBoxRow, LayerItem>(fn(value sit.ListBoxRow) sit.ListBoxRow { value }, fn(left sit.ListBoxRow, right sit.ListBoxRow) bool { left.Same(right) }, fn(value sit.ListBoxRow) u64 { value.Id() }, fn(value LayerItem) LayerItem { value.Clone() })
+        activeId = ""
+        bar = NoControlStrip()
+        dup = .None
+        del = .None
+        up = .None
+        down = .None
+        selectedEvent = cells.NewSignal<String>()
+        visibilityChangedEvent = cells.NewSignal<layerListVisibilityChanged>()
+        lockChangedEvent = cells.NewSignal<layerListLockChanged>()
+        renamedEvent = cells.NewSignal<layerListRenamed>()
+        expandedChangedEvent = cells.NewSignal<layerListExpandedChanged>()
+        movedEvent = cells.NewSignal<layerListMoved>()
+        optionsEvent = cells.NewSignal<layerListOptions>()
+        addRequestedEvent = cells.NewSignal<sit.WidgetRef>()
+        duplicateRequestedEvent = cells.NewSignal<String>()
+        deleteRequestedEvent = cells.NewSignal<String>()
+        raiseRequestedEvent = cells.NewSignal<String>()
+        lowerRequestedEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshLayerList() LayerList {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    LayerList { native = .Some(base) cell = cells.NewCell(layerListFields()) }
+}
+
+fn NewLayerList() LayerList {
+    const made = freshLayerList()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.base().AddCssClass("sx-layer-list")
+    made.SetList(sit.NewListBox())
+    made.List().SetSelectionMode(sit.SelectionMode.Single)
+    made.List().AddCssClass("sx-layer-rows")
+    const owner = made.Clone()
+    discard made.List().OnRowSelected(fn(r sit.ListBoxRow) void capture($owner) {
+        if r.IsNull() || !owner.Rows().Has(r) return
+        const it = values.ValueOr<LayerItem>(owner.Rows().Get(r), NoLayerItem())
+        if strings.Equal(it.IdValue(), owner.ActiveId()) return
+        owner.SetActiveId(it.IdValue())
+        owner.SyncBar()
+        owner.EmitSelected(it.IdValue())
+    })
+    made.base().Append(made.List())
+    made.SetBar(NewControlStrip(4, 4))
+    made.Bar().base().SetMarginStart(6)
+    made.Bar().base().SetMarginEnd(6)
+    const add = made.Bar().AddIconButton("list-add-symbolic", i18n.Tr("Add a Layer, a Group or a Template"))
+    const owner2 = made.Clone()
+    discard add.OnClicked(fn() void capture($owner2, add) {
+        owner2.EmitAddRequested(add.AsWidget())
+    })
+    made.SetDup(made.Bar().AddIconButton("edit-copy-symbolic", i18n.Tr("Duplicate Layer")))
+    const owner3 = made.Clone()
+    discard made.Dup().OnClicked(fn() void capture($owner3) {
+        owner3.EmitDuplicateRequested(owner3.ActiveId())
+    })
+    made.Bar().AddSpacer()
+    made.SetUp(made.Bar().AddIconButton("go-up-symbolic", i18n.Tr("Move Layer Up")))
+    const owner4 = made.Clone()
+    discard made.Up().OnClicked(fn() void capture($owner4) {
+        owner4.EmitRaiseRequested(owner4.ActiveId())
+    })
+    made.SetDown(made.Bar().AddIconButton("go-down-symbolic", i18n.Tr("Move Layer Down")))
+    const owner5 = made.Clone()
+    discard made.Down().OnClicked(fn() void capture($owner5) {
+        owner5.EmitLowerRequested(owner5.ActiveId())
+    })
+    made.SetDel(made.Bar().AddIconButton("user-trash-symbolic", i18n.Tr("Delete Layer")))
+    const owner6 = made.Clone()
+    discard made.Del().OnClicked(fn() void capture($owner6) {
+        owner6.EmitDeleteRequested(owner6.ActiveId())
+    })
+    made.base().Append(made.Bar().base())
+    made
+}

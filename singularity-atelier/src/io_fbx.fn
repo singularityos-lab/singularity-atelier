@@ -1,0 +1,1276 @@
+package main
+
+import reals
+import sinty.cells
+import sinty.numeric
+import sinty.platform
+import sinty.samples
+import sinty.values
+import std.format
+import std.text as strings
+
+struct fbxPropData {
+    kind u8
+    ival i64
+    dval f64
+    sval String
+    darr samples.Doubles
+    iarr cells.List<i32>
+    larr cells.List<i64>
+}
+
+struct FbxProp implements cells.Handle<FbxProp> {
+    cell cells.Cell<fbxPropData>
+
+    fn Clone(self) FbxProp { FbxProp { cell = self.cell.Clone() } }
+
+    fn Same(self, other FbxProp) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) u8 { cells.Read(self.cell, fn(data fbxPropData) u8 { data.kind }) }
+
+    fn SetKind(self, value u8) void { self.cell.Edit(fn(&data fbxPropData) void capture(value) { data.kind = value }) }
+
+    fn Ival(self) i64 { cells.Read(self.cell, fn(data fbxPropData) i64 { data.ival }) }
+
+    fn SetIval(self, value i64) void { self.cell.Edit(fn(&data fbxPropData) void capture(value) { data.ival = value }) }
+
+    fn Dval(self) f64 { cells.Read(self.cell, fn(data fbxPropData) f64 { data.dval }) }
+
+    fn SetDval(self, value f64) void { self.cell.Edit(fn(&data fbxPropData) void capture(value) { data.dval = value }) }
+
+    fn Sval(self) String { cells.Read(self.cell, fn(data fbxPropData) String { strings.Copy(data.sval) }) }
+
+    fn SetSval(self, value String) void { self.cell.Edit(fn(&data fbxPropData) void capture(value) { data.sval = strings.Copy(value) }) }
+
+    fn Darr(self) samples.Doubles { cells.Read(self.cell, fn(data fbxPropData) samples.Doubles { data.darr.Clone() }) }
+
+    fn SetDarr(self, value samples.Doubles) void { self.cell.Edit(fn(&data fbxPropData) void capture(value) { data.darr = value.Clone() }) }
+
+    fn Iarr(self) cells.List<i32> { cells.Read(self.cell, fn(data fbxPropData) cells.List<i32> { data.iarr.Clone() }) }
+
+    fn SetIarr(self, value cells.List<i32>) void { self.cell.Edit(fn(&data fbxPropData) void capture(value) { data.iarr = value.Clone() }) }
+
+    fn Larr(self) cells.List<i64> { cells.Read(self.cell, fn(data fbxPropData) cells.List<i64> { data.larr.Clone() }) }
+
+    fn SetLarr(self, value cells.List<i64>) void { self.cell.Edit(fn(&data fbxPropData) void capture(value) { data.larr = value.Clone() }) }
+
+    fn IsArray(self) bool {
+        return self.Kind() == 100 || self.Kind() == 105 || self.Kind() == 108 || self.Kind() == 102 || self.Kind() == 98
+    }
+
+    fn Length(self) i32 {
+        if self.Kind() == 100 || self.Kind() == 102 return self.Darr().Size()
+        if self.Kind() == 105 || self.Kind() == 98 return self.Iarr().Size()
+        if self.Kind() == 108 return self.Larr().Size()
+        return 0
+    }
+
+    fn AsDouble(self) f64 {
+        if self.Kind() == 68 || self.Kind() == 70 return self.Dval()
+        return values.RealOfI64(self.Ival())
+    }
+}
+
+fn NoFbxProp() FbxProp { FbxProp { cell = cells.NullCell<fbxPropData>() } }
+
+fn fbxPropFields() fbxPropData {
+
+    fbxPropData {
+        kind = 0
+        ival = 0
+        dval = 0.0
+        sval = ""
+        darr = samples.NewDoubles(0)
+        iarr = cells.Ints()
+        larr = cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right })
+    }
+}
+
+fn freshFbxProp() FbxProp {
+
+    FbxProp { cell = cells.NewCell(fbxPropFields()) }
+}
+
+fn NewFbxProp() FbxProp {
+    const made = freshFbxProp()
+    made
+}
+
+fn FbxPropI(v i32) FbxProp {
+    const p = NewFbxProp()
+    p.SetKind(73)
+    p.SetIval(i64.From(v))
+    return p
+}
+
+fn FbxPropL(v i64) FbxProp {
+    const p = NewFbxProp()
+    p.SetKind(76)
+    p.SetIval(v)
+    return p
+}
+
+fn FbxPropD(v f64) FbxProp {
+    const p = NewFbxProp()
+    p.SetKind(68)
+    p.SetDval(v)
+    return p
+}
+
+fn FbxPropC(v bool) FbxProp {
+    const p = NewFbxProp()
+    p.SetKind(67)
+    p.SetIval(1 if v else 0)
+    return p
+}
+
+fn FbxPropS(v String) FbxProp {
+    const p = NewFbxProp()
+    p.SetKind(83)
+    p.SetSval(strings.Copy(v))
+    return p
+}
+
+fn FbxPropDa(v samples.Doubles) FbxProp {
+    const p = NewFbxProp()
+    p.SetKind(100)
+    p.SetDarr(v.Copy())
+    return p
+}
+
+fn FbxPropIa(v cells.List<i32>) FbxProp {
+    const p = NewFbxProp()
+    p.SetKind(105)
+    p.SetIarr(v.Copy())
+    return p
+}
+
+struct fbxNodeData {
+    name String
+    props cells.List<FbxProp>
+    children cells.List<FbxNode>
+}
+
+struct FbxNode implements cells.Handle<FbxNode> {
+    cell cells.Cell<fbxNodeData>
+
+    fn Clone(self) FbxNode { FbxNode { cell = self.cell.Clone() } }
+
+    fn Same(self, other FbxNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data fbxNodeData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data fbxNodeData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Props(self) cells.List<FbxProp> { cells.Read(self.cell, fn(data fbxNodeData) cells.List<FbxProp> { data.props.Clone() }) }
+
+    fn SetProps(self, value cells.List<FbxProp>) void { self.cell.Edit(fn(&data fbxNodeData) void capture(value) { data.props = value.Clone() }) }
+
+    fn Children(self) cells.List<FbxNode> { cells.Read(self.cell, fn(data fbxNodeData) cells.List<FbxNode> { data.children.Clone() }) }
+
+    fn SetChildren(self, value cells.List<FbxNode>) void { self.cell.Edit(fn(&data fbxNodeData) void capture(value) { data.children = value.Clone() }) }
+
+    fn Add(self, p FbxProp) FbxNode {
+        self.Props().Add(p.Clone())
+        return self.Clone()
+    }
+
+    fn Child(self, name String) FbxNode {
+        const n = NewFbxNode(name)
+        self.Children().Add(n.Clone())
+        return n
+    }
+
+    fn Leaf(self, name String, p FbxProp) FbxNode {
+        const n = self.Child(name)
+        discard n.Add(p)
+        return n
+    }
+
+    fn Find(self, name String) FbxNode {
+        for c in self.Children().Items() {
+            if c.Name() == name return c
+        }
+        return NoFbxNode()
+    }
+
+    fn All(self, name String) cells.List<FbxNode> {
+        const list = cells.Handles<FbxNode>()
+        for c in self.Children().Items() {
+            if c.Name() == name {
+                list.Add(c.Clone())
+            }
+        }
+        return list
+    }
+}
+
+fn NoFbxNode() FbxNode { FbxNode { cell = cells.NullCell<fbxNodeData>() } }
+
+fn fbxNodeFields() fbxNodeData {
+
+    fbxNodeData {
+        name = ""
+        props = cells.Handles<FbxProp>()
+        children = cells.Handles<FbxNode>()
+    }
+}
+
+fn freshFbxNode() FbxNode {
+
+    FbxNode { cell = cells.NewCell(fbxNodeFields()) }
+}
+
+fn NewFbxNode(name String) FbxNode {
+    const made = freshFbxNode()
+    made.SetName(strings.Copy(name))
+    made
+}
+
+struct lexerData {
+    src String
+    pos i32
+}
+
+struct Lexer implements cells.Handle<Lexer> {
+    cell cells.Cell<lexerData>
+
+    fn Clone(self) Lexer { Lexer { cell = self.cell.Clone() } }
+
+    fn Same(self, other Lexer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Src(self) String { cells.Read(self.cell, fn(data lexerData) String { strings.Copy(data.src) }) }
+
+    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data lexerData) void capture(value) { data.src = strings.Copy(value) }) }
+
+    fn Pos(self) i32 { cells.Read(self.cell, fn(data lexerData) i32 { data.pos }) }
+
+    fn SetPos(self, value i32) void { self.cell.Edit(fn(&data lexerData) void capture(value) { data.pos = value }) }
+
+    fn Skip(self) void {
+        while self.Pos() < cells.Length(self.Src()) {
+            const c = cells.ByteAt(self.Src(), self.Pos())
+            if c == 59 {
+                while self.Pos() < cells.Length(self.Src()) && cells.ByteAt(self.Src(), self.Pos()) != 10 {
+                    self.SetPos(self.Pos() + 1)
+                }
+            } else {
+                if c == 32 || c == 9 || c == 13 || c == 10 {
+                    self.SetPos(self.Pos() + 1)
+                } else {
+                    break
+                }
+            }
+        }
+    }
+
+    fn SkipInline(self) void {
+        while self.Pos() < cells.Length(self.Src()) && (cells.ByteAt(self.Src(), self.Pos()) == 32 || cells.ByteAt(self.Src(), self.Pos()) == 9) {
+            self.SetPos(self.Pos() + 1)
+        }
+    }
+
+    fn AtEnd(self) bool {
+        self.Skip()
+        return self.Pos() >= cells.Length(self.Src())
+    }
+
+    fn Peek(self) u8 {
+        self.Skip()
+        return cells.ByteAt(self.Src(), self.Pos()) if self.Pos() < cells.Length(self.Src()) else 0
+    }
+
+    fn Word(self) String {
+        self.Skip()
+        const s = self.Pos()
+        while self.Pos() < cells.Length(self.Src()) {
+            const c = cells.ByteAt(self.Src(), self.Pos())
+            if cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 45 || c == 43 || c == 46 || c == 42 {
+                self.SetPos(self.Pos() + 1)
+            } else {
+                break
+            }
+        }
+        return cells.Substring(self.Src(), s, self.Pos() - s)
+    }
+
+    fn Str(self) Result<String, values.Fault> {
+        self.Skip()
+        if cells.ByteAt(self.Src(), self.Pos()) != 34 {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: string expected at " + format.I32(self.Pos())))
+        }
+        const e = cells.IndexOfChar(self.Src(), 34, self.Pos() + 1)
+        if e < 0 {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: unterminated string"))
+        }
+        const v = values.Replaced(cells.Substring(self.Src(), self.Pos() + 1, e - self.Pos() - 1), "&quot;", "\"")
+        self.SetPos(e + 1)
+        return .Ok(v)
+    }
+}
+
+fn NoLexer() Lexer { Lexer { cell = cells.NullCell<lexerData>() } }
+
+fn lexerFields() lexerData {
+
+    lexerData {
+        src = ""
+        pos = 0
+    }
+}
+
+fn freshLexer() Lexer {
+
+    Lexer { cell = cells.NewCell(lexerFields()) }
+}
+
+fn NewLexer(s String) Lexer {
+    const made = freshLexer()
+    made.SetSrc(strings.Copy(s))
+    made.SetPos(0)
+    made
+}
+
+struct fbxData {
+    made bool
+}
+
+struct Fbx implements cells.Handle<Fbx> {
+    cell cells.Cell<fbxData>
+
+    fn Clone(self) Fbx { Fbx { cell = self.cell.Clone() } }
+
+    fn Same(self, other Fbx) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoFbx() Fbx { Fbx { cell = cells.NullCell<fbxData>() } }
+
+fn fbxFields() fbxData {
+
+    fbxData {
+        made = true
+    }
+}
+
+fn freshFbx() Fbx {
+
+    Fbx { cell = cells.NewCell(fbxFields()) }
+}
+
+fn NewFbx() Fbx {
+    const made = freshFbx()
+    made
+}
+
+fn FbxVersion() i32 { 7400 }
+
+@threadlocal
+var fbxFooterIdKept values.Octets = values.OctetsOfInts([0xfa, 0xbc, 0xab, 0x09, 0xd0, 0xc8, 0xd4, 0x66, 0xb1, 0x76, 0xfb, 0x83, 0x1c, 0xf7, 0x26, 0x7e])
+
+fn FbxFooterId() values.Octets { fbxFooterIdKept.With(fn(value values.Octets) values.Octets { value.Clone() }) }
+
+@threadlocal
+var fbxFooterMagicKept values.Octets = values.OctetsOfInts([0xf8, 0x5a, 0x8c, 0x6a, 0xde, 0xf5, 0xd9, 0x7e, 0xec, 0xe9, 0x0c, 0xe3, 0x75, 0x8f, 0x29, 0x0b])
+
+fn FbxFooterMagic() values.Octets { fbxFooterMagicKept.With(fn(value values.Octets) values.Octets { value.Clone() }) }
+
+fn FbxProp70(p70 FbxNode, name String, typeValue String, label String, flags String, valuesValue cells.List<FbxProp>) void {
+    const p = p70.Child("P")
+    discard p.Add(FbxPropS(name)).Add(FbxPropS(typeValue)).Add(FbxPropS(label)).Add(FbxPropS(flags))
+    for v in valuesValue.Items() {
+        discard p.Add(v)
+    }
+}
+
+fn FbxSafeName(n String, index i32) String {
+    var s = cells.Strip(n)
+    if s == "" {
+        s = "mesh" + format.I32(index)
+    }
+    return values.Replaced(values.Replaced(s, "\"", "'"), "\n", " ")
+}
+
+fn FbxBuild(meshes cells.List<Mesh>) cells.List<FbxNode> {
+    const root = cells.Handles<FbxNode>()
+    const head = NewFbxNode("FBXHeaderExtension")
+    discard head.Leaf("FBXHeaderVersion", FbxPropI(1003))
+    discard head.Leaf("FBXVersion", FbxPropI(FbxVersion()))
+    const now = platform.DateTimeNowUtc()
+    const ts = head.Child("CreationTimeStamp")
+    discard ts.Leaf("Version", FbxPropI(1000))
+    discard ts.Leaf("Year", FbxPropI(now.GetYear()))
+    discard ts.Leaf("Month", FbxPropI(now.GetMonth()))
+    discard ts.Leaf("Day", FbxPropI(now.GetDayOfMonth()))
+    discard ts.Leaf("Hour", FbxPropI(now.GetHour()))
+    discard ts.Leaf("Minute", FbxPropI(now.GetMinute()))
+    discard ts.Leaf("Second", FbxPropI(now.GetSecond()))
+    discard ts.Leaf("Millisecond", FbxPropI(0))
+    discard head.Leaf("Creator", FbxPropS("Atelier"))
+    root.Add(head.Clone())
+    const gs = NewFbxNode("GlobalSettings")
+    discard gs.Leaf("Version", FbxPropI(1000))
+    const gp = gs.Child("Properties70")
+    const items = cells.Handles<FbxProp>()
+    items.Add(FbxPropI(1))
+    FbxProp70(gp, "UpAxis", "int", "Integer", "", items)
+    const items2 = cells.Handles<FbxProp>()
+    items2.Add(FbxPropI(1))
+    FbxProp70(gp, "UpAxisSign", "int", "Integer", "", items2)
+    const items3 = cells.Handles<FbxProp>()
+    items3.Add(FbxPropI(2))
+    FbxProp70(gp, "FrontAxis", "int", "Integer", "", items3)
+    const items4 = cells.Handles<FbxProp>()
+    items4.Add(FbxPropI(1))
+    FbxProp70(gp, "FrontAxisSign", "int", "Integer", "", items4)
+    const items5 = cells.Handles<FbxProp>()
+    items5.Add(FbxPropI(0))
+    FbxProp70(gp, "CoordAxis", "int", "Integer", "", items5)
+    const items6 = cells.Handles<FbxProp>()
+    items6.Add(FbxPropI(1))
+    FbxProp70(gp, "CoordAxisSign", "int", "Integer", "", items6)
+    const items7 = cells.Handles<FbxProp>()
+    items7.Add(FbxPropI(1))
+    FbxProp70(gp, "OriginalUpAxis", "int", "Integer", "", items7)
+    const items8 = cells.Handles<FbxProp>()
+    items8.Add(FbxPropI(1))
+    FbxProp70(gp, "OriginalUpAxisSign", "int", "Integer", "", items8)
+    const items9 = cells.Handles<FbxProp>()
+    items9.Add(FbxPropD(0.1))
+    FbxProp70(gp, "UnitScaleFactor", "double", "Number", "", items9)
+    const items10 = cells.Handles<FbxProp>()
+    items10.Add(FbxPropD(0.1))
+    FbxProp70(gp, "OriginalUnitScaleFactor", "double", "Number", "", items10)
+    root.Add(gs.Clone())
+    const list = cells.Handles<Mesh>()
+    for m in meshes.Items() {
+        if m.Vertices().Size() > 0 && m.Triangles().Size() >= 3 {
+            list.Add(m.Clone())
+        }
+    }
+    const defs = NewFbxNode("Definitions")
+    discard defs.Leaf("Version", FbxPropI(100))
+    discard defs.Leaf("Count", FbxPropI(1 + list.Size() * 3))
+    discard defs.Child("ObjectType").Add(FbxPropS("GlobalSettings")).Leaf("Count", FbxPropI(1))
+    discard defs.Child("ObjectType").Add(FbxPropS("Model")).Leaf("Count", FbxPropI(list.Size()))
+    discard defs.Child("ObjectType").Add(FbxPropS("Geometry")).Leaf("Count", FbxPropI(list.Size()))
+    discard defs.Child("ObjectType").Add(FbxPropS("Material")).Leaf("Count", FbxPropI(list.Size()))
+    root.Add(defs.Clone())
+    const objects = NewFbxNode("Objects")
+    const conns = NewFbxNode("Connections")
+    var next i64 = 1000000
+    var index = 0
+    for m2 in list.Items() {
+        if m2.Normals().Size() != m2.Vertices().Size() {
+            m2.ComputeNormals()
+        }
+        const name = FbxSafeName(m2.Name(), index)
+        const before = next
+        next = next + 1
+        const geomId = before
+        const before2 = next
+        next = next + 1
+        const modelId = before2
+        const before3 = next
+        next = next + 1
+        const matId = before3
+        const g = objects.Child("Geometry")
+        discard g.Add(FbxPropL(geomId)).Add(FbxPropS("Geometry::" + name)).Add(FbxPropS("Mesh"))
+        const verts = samples.NewDoubles(m2.Vertices().Size() * 3)
+        for i in range(0, m2.Vertices().Size(), 1) {
+            verts.Set(i * 3, m2.Vertices().At(i).X)
+            verts.Set(i * 3 + 1, m2.Vertices().At(i).Y)
+            verts.Set(i * 3 + 2, m2.Vertices().At(i).Z)
+        }
+        discard g.Leaf("Vertices", FbxPropDa(verts))
+        const tris = m2.Triangles().Size() / 3
+        const poly = values.IntsFilled(tris * 3, 0)
+        for t in range(0, tris, 1) {
+            poly.Set(t * 3, m2.Triangles().At(t * 3))
+            poly.Set(t * 3 + 1, m2.Triangles().At(t * 3 + 1))
+            poly.Set(t * 3 + 2, -m2.Triangles().At(t * 3 + 2) - 1)
+        }
+        discard g.Leaf("PolygonVertexIndex", FbxPropIa(poly))
+        discard g.Leaf("GeometryVersion", FbxPropI(124))
+        const ln = g.Child("LayerElementNormal").Add(FbxPropI(0))
+        discard ln.Leaf("Version", FbxPropI(102))
+        discard ln.Leaf("Name", FbxPropS(""))
+        discard ln.Leaf("MappingInformationType", FbxPropS("ByVertice"))
+        discard ln.Leaf("ReferenceInformationType", FbxPropS("Direct"))
+        const nrm = samples.NewDoubles(m2.Normals().Size() * 3)
+        for i in range(0, m2.Normals().Size(), 1) {
+            nrm.Set(i * 3, m2.Normals().At(i).X)
+            nrm.Set(i * 3 + 1, m2.Normals().At(i).Y)
+            nrm.Set(i * 3 + 2, m2.Normals().At(i).Z)
+        }
+        discard ln.Leaf("Normals", FbxPropDa(nrm))
+        const hasUv = m2.Uvs().Size() == m2.Vertices().Size() * 2
+        if hasUv {
+            const lu = g.Child("LayerElementUV").Add(FbxPropI(0))
+            discard lu.Leaf("Version", FbxPropI(101))
+            discard lu.Leaf("Name", FbxPropS("UVMap"))
+            discard lu.Leaf("MappingInformationType", FbxPropS("ByVertice"))
+            discard lu.Leaf("ReferenceInformationType", FbxPropS("Direct"))
+            const uv = samples.NewDoubles(m2.Uvs().Size())
+            for i in range(0, m2.Uvs().Size(), 1) {
+                uv.Set(i, m2.Uvs().At(i))
+            }
+            discard lu.Leaf("UV", FbxPropDa(uv))
+        }
+        const lm = g.Child("LayerElementMaterial").Add(FbxPropI(0))
+        discard lm.Leaf("Version", FbxPropI(101))
+        discard lm.Leaf("Name", FbxPropS(""))
+        discard lm.Leaf("MappingInformationType", FbxPropS("AllSame"))
+        discard lm.Leaf("ReferenceInformationType", FbxPropS("IndexToDirect"))
+        discard lm.Leaf("Materials", FbxPropIa(cells.IntsOf([0])))
+        const layer = g.Child("Layer").Add(FbxPropI(0))
+        discard layer.Leaf("Version", FbxPropI(100))
+        const kinds = cells.TextsOf(["LayerElementNormal", "LayerElementUV", "LayerElementMaterial"]) if hasUv else cells.TextsOf(["LayerElementNormal", "LayerElementMaterial"])
+        for k in kinds.Items() {
+            const le = layer.Child("LayerElement")
+            discard le.Leaf("Type", FbxPropS(k))
+            discard le.Leaf("TypedIndex", FbxPropI(0))
+        }
+        const model = objects.Child("Model")
+        discard model.Add(FbxPropL(modelId)).Add(FbxPropS("Model::" + name)).Add(FbxPropS("Mesh"))
+        discard model.Leaf("Version", FbxPropI(232))
+        const mp = model.Child("Properties70")
+        const items11 = cells.Handles<FbxProp>()
+        items11.Add(FbxPropI(0))
+        FbxProp70(mp, "DefaultAttributeIndex", "int", "Integer", "", items11)
+        const items12 = cells.Handles<FbxProp>()
+        items12.Add(FbxPropD(0.0))
+        items12.Add(FbxPropD(0.0))
+        items12.Add(FbxPropD(0.0))
+        FbxProp70(mp, "Lcl Translation", "Lcl Translation", "", "A", items12)
+        discard model.Leaf("Shading", FbxPropC(true))
+        discard model.Leaf("Culling", FbxPropS("CullingOff" if m2.DoubleSided() else "CullingOnCCW"))
+        const matName = m2.Material() if m2.Material() != "" else strings.Copy(name)
+        const mat = objects.Child("Material")
+        discard mat.Add(FbxPropL(matId)).Add(FbxPropS("Material::" + FbxSafeName(matName, index) + "_" + format.I32(index))).Add(FbxPropS(""))
+        discard mat.Leaf("Version", FbxPropI(102))
+        discard mat.Leaf("ShadingModel", FbxPropS("phong"))
+        discard mat.Leaf("MultiLayer", FbxPropI(0))
+        const matp = mat.Child("Properties70")
+        const items13 = cells.Handles<FbxProp>()
+        items13.Add(FbxPropD(m2.Color().R))
+        items13.Add(FbxPropD(m2.Color().G))
+        items13.Add(FbxPropD(m2.Color().B))
+        FbxProp70(matp, "DiffuseColor", "Color", "", "A", items13)
+        const items14 = cells.Handles<FbxProp>()
+        items14.Add(FbxPropD(1.0))
+        FbxProp70(matp, "DiffuseFactor", "Number", "", "A", items14)
+        const spec = 0.04 + m2.Metallic() * 0.9
+        const items15 = cells.Handles<FbxProp>()
+        items15.Add(FbxPropD(spec))
+        items15.Add(FbxPropD(spec))
+        items15.Add(FbxPropD(spec))
+        FbxProp70(matp, "SpecularColor", "Color", "", "A", items15)
+        const items16 = cells.Handles<FbxProp>()
+        items16.Add(FbxPropD((1.0 - m2.Roughness()) * 100.0 + 2.0))
+        FbxProp70(matp, "Shininess", "Number", "", "A", items16)
+        const items17 = cells.Handles<FbxProp>()
+        items17.Add(FbxPropD((1.0 - m2.Roughness()) * 100.0 + 2.0))
+        FbxProp70(matp, "ShininessExponent", "Number", "", "A", items17)
+        const items18 = cells.Handles<FbxProp>()
+        items18.Add(FbxPropD(m2.Color().A))
+        FbxProp70(matp, "Opacity", "Number", "", "A", items18)
+        const items19 = cells.Handles<FbxProp>()
+        items19.Add(FbxPropD(1.0 - m2.Color().A))
+        FbxProp70(matp, "TransparencyFactor", "Number", "", "A", items19)
+        const items20 = cells.Handles<FbxProp>()
+        items20.Add(FbxPropD(m2.Roughness()))
+        FbxProp70(matp, "Roughness", "Number", "", "A", items20)
+        const items21 = cells.Handles<FbxProp>()
+        items21.Add(FbxPropD(m2.Metallic()))
+        FbxProp70(matp, "Metallic", "Number", "", "A", items21)
+        discard conns.Child("C").Add(FbxPropS("OO")).Add(FbxPropL(modelId)).Add(FbxPropL(0))
+        discard conns.Child("C").Add(FbxPropS("OO")).Add(FbxPropL(geomId)).Add(FbxPropL(modelId))
+        discard conns.Child("C").Add(FbxPropS("OO")).Add(FbxPropL(matId)).Add(FbxPropL(modelId))
+        index += 1
+    }
+    root.Add(objects.Clone())
+    root.Add(conns.Clone())
+    return root
+}
+
+fn FbxNum(v f64) String {
+    var s = values.General(v, 10)
+    if s == "-0" {
+        s = "0"
+    }
+    return s
+}
+
+fn FbxQuote(s String) String {
+    return "\"" + values.Replaced(s, "\"", "&quot;") + "\""
+}
+
+fn FbxAsciiValue(p FbxProp) String {
+    const subject = p.Kind()
+    if subject == 83 return FbxQuote(p.Sval())
+    if subject == 67 {
+        return "T" if p.Ival() != 0 else "F"
+    }
+    if subject == 68 || subject == 70 return FbxNum(p.Dval())
+    return format.I64(p.Ival())
+}
+
+fn FbxWriteAsciiNode(sb cells.Writer, n FbxNode, depth i32) void {
+    const ind = values.RepeatText(9, depth)
+    sb.Append(ind)
+    sb.Append(n.Name())
+    sb.Append(": ")
+    const arrayNode = n.Props().Size() == 1 && n.Props().At(0).IsArray()
+    if arrayNode {
+        const p = n.Props().At(0)
+        sb.Append("*" + format.I32(p.Length()) + " {\n")
+        sb.Append(ind)
+        sb.Append("\ta: ")
+        var i = 0
+        while i < p.Length() {
+            if i > 0 {
+                sb.Append(",")
+            }
+            if p.Kind() == 100 || p.Kind() == 102 {
+                sb.Append(FbxNum(p.Darr().At(i)))
+            } else {
+                if p.Kind() == 108 {
+                    sb.Append(format.I64(p.Larr().At(i)))
+                } else {
+                    sb.Append(format.I32(p.Iarr().At(i)))
+                }
+            }
+            i += 1
+        }
+        sb.Append("\n")
+        sb.Append(ind)
+        sb.Append("}\n")
+        return
+    }
+    var i = 0
+    while i < n.Props().Size() {
+        if i > 0 {
+            sb.Append(", ")
+        }
+        sb.Append(FbxAsciiValue(n.Props().At(i)))
+        i += 1
+    }
+    if n.Children().Size() > 0 || n.Props().Size() == 0 {
+        sb.Append(" {\n")
+        for c in n.Children().Items() {
+            FbxWriteAsciiNode(sb, c, depth + 1)
+        }
+        sb.Append(ind)
+        sb.Append("}\n")
+    } else {
+        sb.Append("\n")
+    }
+}
+
+fn FbxWriteAscii(meshes cells.List<Mesh>) String {
+    const sb = cells.NewWriter()
+    sb.Append("; FBX 7.4.0 project file\n; Created by Atelier\n; ----------------------------------------------------\n\n")
+    for n in FbxBuild(meshes).Items() {
+        FbxWriteAsciiNode(sb, n, 0)
+        sb.Append("\n")
+    }
+    return sb.Text()
+}
+
+fn FbxPut32(b values.Octets, v u32) void {
+    const d = values.OctetsOfInts([i32.From(values.ByteOfU32(v & 0xff)), i32.From(values.ByteOfU32((v >> 8) & 0xff)), i32.From(values.ByteOfU32((v >> 16) & 0xff)), i32.From(values.ByteOfU32((v >> 24) & 0xff))])
+    b.AddAll(d)
+}
+
+fn FbxPut64(b values.Octets, v u64) void {
+    FbxPut32(b, values.UintOfU64(v & 0xffffffff))
+    FbxPut32(b, values.UintOfU64(v >> 32))
+}
+
+fn FbxPutDouble(b values.Octets, v f64) void {
+    var bits u64 = 0
+    bits = reals.Bits(v)
+    FbxPut64(b, bits)
+}
+
+fn FbxSet32(b values.Octets, at u32, v u32) void {
+    b.Set(values.IntOfU32(at), values.ByteOfU32(v & 0xff))
+    b.Set(values.IntOfU32(values.AddU32(at, 1)), values.ByteOfU32((v >> 8) & 0xff))
+    b.Set(values.IntOfU32(values.AddU32(at, 2)), values.ByteOfU32((v >> 16) & 0xff))
+    b.Set(values.IntOfU32(values.AddU32(at, 3)), values.ByteOfU32((v >> 24) & 0xff))
+}
+
+fn FbxBinaryName(s String, n FbxNode, index i32) values.Octets {
+    const b = values.NewOctets(0)
+    const sep = cells.IndexOf(s, "::", 0)
+    if index != 1 || sep < 0 || !(n.Name() == "Geometry" || n.Name() == "Model" || n.Name() == "Material") {
+        b.AddAll(values.OctetsOfText(s).Slice(0, cells.Length(s)))
+        return b.Clone()
+    }
+    const obj = cells.Substring(s, sep + 2, -1)
+    const cls = cells.Substring(s, 0, sep)
+    b.AddAll(values.OctetsOfText(obj).Slice(0, cells.Length(obj)))
+    b.AddAll(values.OctetsOfInts([0x00, 0x01]))
+    b.AddAll(values.OctetsOfText(cls).Slice(0, cells.Length(cls)))
+    return b.Clone()
+}
+
+fn FbxWriteProp(b values.Octets, p FbxProp, sval values.Octets) void {
+    b.AddAll(values.OctetsOfInts([i32.From(p.Kind())]))
+    const subject = p.Kind()
+    if subject == 73 {
+        FbxPut32(b, values.UintOfI32(values.IntOfI64(p.Ival())))
+    }
+    if subject == 76 {
+        FbxPut64(b, values.UlongOfI64(p.Ival()))
+    }
+    if subject == 68 {
+        FbxPutDouble(b, p.Dval())
+    }
+    if subject == 67 {
+        b.AddAll(values.OctetsOfInts([i32.From(values.ByteOfI32(1 if p.Ival() != 0 else 0))]))
+    }
+    if subject == 83 {
+        FbxPut32(b, values.UintOfI32(sval.Size()))
+        b.AddAll(sval)
+    }
+    if subject == 100 {
+        FbxPut32(b, values.UintOfI32(p.Darr().Size()))
+        FbxPut32(b, 0)
+        FbxPut32(b, values.UintOfI32(p.Darr().Size() * 8))
+        for v in p.Darr().Items() {
+            FbxPutDouble(b, v)
+        }
+    }
+    if subject == 105 {
+        FbxPut32(b, values.UintOfI32(p.Iarr().Size()))
+        FbxPut32(b, 0)
+        FbxPut32(b, values.UintOfI32(p.Iarr().Size() * 4))
+        for v in p.Iarr().Items() {
+            FbxPut32(b, values.UintOfI32(v))
+        }
+    }
+}
+
+fn FbxWriteBinNode(b values.Octets, n FbxNode) void {
+    const start = values.UintOfI32(b.Size())
+    FbxPut32(b, 0)
+    FbxPut32(b, values.UintOfI32(n.Props().Size()))
+    FbxPut32(b, 0)
+    b.AddAll(values.OctetsOfInts([i32.From(values.ByteOfI32(cells.Length(n.Name())))]))
+    b.AddAll(values.OctetsOfText(n.Name()).Slice(0, cells.Length(n.Name())))
+    const propsStart = values.UintOfI32(b.Size())
+    var i = 0
+    while i < n.Props().Size() {
+        const p = n.Props().At(i)
+        const sv = FbxBinaryName(p.Sval(), n, i) if p.Kind() == 83 else values.NewOctets(0)
+        FbxWriteProp(b, p, sv)
+        i += 1
+    }
+    FbxSet32(b, values.AddU32(start, 8), values.SubU32(values.UintOfI32(b.Size()), propsStart))
+    if n.Children().Size() > 0 || n.Props().Size() == 0 {
+        for c in n.Children().Items() {
+            FbxWriteBinNode(b, c)
+        }
+        b.AddAll(values.NewOctets(13))
+    }
+    FbxSet32(b, start, values.UintOfI32(b.Size()))
+}
+
+fn FbxWriteBinary(meshes cells.List<Mesh>) values.Octets {
+    const b = values.NewOctets(0)
+    b.AddAll(values.OctetsOfText("Kaydara FBX Binary  "))
+    b.AddAll(values.OctetsOfInts([0x00, 0x1a, 0x00]))
+    FbxPut32(b, values.UintOfI32(FbxVersion()))
+    for n in FbxBuild(meshes).Items() {
+        FbxWriteBinNode(b, n)
+    }
+    b.AddAll(values.NewOctets(13))
+    b.AddAll(FbxFooterId())
+    b.AddAll(values.NewOctets(4))
+    var pad = values.SubU32(values.UintOfI32(b.Size() + 15) & (~15), values.UintOfI32(b.Size()))
+    if pad == 0 {
+        pad = 16
+    }
+    b.AddAll(values.NewOctets(values.IntOfU32(pad)))
+    FbxPut32(b, values.UintOfI32(FbxVersion()))
+    b.AddAll(values.NewOctets(120))
+    b.AddAll(FbxFooterMagic())
+    return b.Clone()
+}
+
+fn FbxSave(path String, meshes cells.List<Mesh>, binary bool) Result<bool, values.Fault> {
+    if binary {
+        const done = values.WriteFile(path, FbxWriteBinary(meshes)) else fault { return .Err(fault) }
+        discard done
+    } else {
+        const done = values.WriteFile(path, values.OctetsOfText(FbxWriteAscii(meshes))) else fault { return .Err(fault) }
+        discard done
+    }
+    .Ok(true)
+}
+
+fn FbxScalar(w String) FbxProp {
+    if w == "T" || w == "Y" return FbxPropC(true)
+    if w == "F" || w == "N" return FbxPropC(false)
+    if strings.Contains(w, ".") || strings.Contains(w, "e") || strings.Contains(w, "E") return FbxPropD(values.ParseReal(w))
+    const v = numeric.ParseInt64(w)
+    if v > i64.From(values.MaxI32()) || v < i64.From(values.MinI32()) return FbxPropL(v)
+    return FbxPropI(values.IntOfI64(v))
+}
+
+fn FbxParseAsciiNode(lx Lexer, name String, depth i32) Result<FbxNode, values.Fault> {
+    if depth > 64 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: nodes are nested too deeply"))
+    }
+    const n = NewFbxNode(name)
+    lx.SkipInline()
+    if lx.Pos() < cells.Length(lx.Src()) && cells.ByteAt(lx.Src(), lx.Pos()) == 42 {
+        lx.SetPos(lx.Pos() + 1)
+        discard lx.Word()
+        if lx.Peek() != 123 {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: array body expected"))
+        }
+        lx.SetPos(lx.Pos() + 1)
+        const a = lx.Word()
+        if a != "a" || lx.Peek() != 58 {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: array values expected"))
+        }
+        lx.SetPos(lx.Pos() + 1)
+        var ds = samples.NewDoubles(0)
+        var ints = cells.Ints()
+        var floating = false
+        while lx.Peek() != 125 {
+            const w = lx.Word()
+            if w == "" {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: bad array value at " + format.I32(lx.Pos())))
+            }
+            if strings.Contains(w, ".") || strings.Contains(w, "e") || strings.Contains(w, "E") {
+                floating = true
+            }
+            ds.Add(values.ParseReal(w))
+            ints.Add(numeric.ParseInt(w))
+            if lx.Peek() == 44 {
+                lx.SetPos(lx.Pos() + 1)
+            }
+        }
+        lx.SetPos(lx.Pos() + 1)
+        discard n.Add(FbxPropDa(ds) if floating || name == "Vertices" || name == "Normals" || name == "UV" else FbxPropIa(ints))
+        return .Ok(n)
+    }
+    while true {
+        lx.SkipInline()
+        if lx.Pos() >= cells.Length(lx.Src()) return .Ok(n)
+        const c = cells.ByteAt(lx.Src(), lx.Pos())
+        if c == 123 break
+        if c == 10 || c == 13 || c == 59 || c == 125 return .Ok(n)
+        if c == 34 {
+            const got = lx.Str() else fault { return .Err(fault) }
+            discard n.Add(FbxPropS(got))
+        } else {
+            const w = lx.Word()
+            if w == "" {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: value expected at " + format.I32(lx.Pos())))
+            }
+            discard n.Add(FbxScalar(w))
+        }
+        lx.SkipInline()
+        if lx.Pos() < cells.Length(lx.Src()) && cells.ByteAt(lx.Src(), lx.Pos()) == 44 {
+            lx.SetPos(lx.Pos() + 1)
+            continue
+        }
+        if lx.Pos() < cells.Length(lx.Src()) && cells.ByteAt(lx.Src(), lx.Pos()) == 123 break
+        return .Ok(n)
+    }
+    if lx.Peek() == 123 {
+        lx.SetPos(lx.Pos() + 1)
+        while lx.Peek() != 125 {
+            if lx.AtEnd() {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: unexpected end"))
+            }
+            const cname = lx.Word()
+            if lx.Peek() != 58 {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: ':' expected after " + cname))
+            }
+            lx.SetPos(lx.Pos() + 1)
+            const got = FbxParseAsciiNode(lx, cname, depth + 1) else fault { return .Err(fault) }
+            n.Children().Add(got.Clone())
+        }
+        lx.SetPos(lx.Pos() + 1)
+    }
+    return .Ok(n)
+}
+
+fn FbxParseAscii(text String) Result<cells.List<FbxNode>, values.Fault> {
+    const lx = NewLexer(text)
+    const list = cells.Handles<FbxNode>()
+    while !lx.AtEnd() {
+        const name = lx.Word()
+        if name == "" || lx.Peek() != 58 {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: node name expected at " + format.I32(lx.Pos())))
+        }
+        lx.SetPos(lx.Pos() + 1)
+        const got = FbxParseAsciiNode(lx, name, 0) else fault { return .Err(fault) }
+        list.Add(got.Clone())
+    }
+    return .Ok(list)
+}
+
+fn FbxNeed(d values.Octets, p i64, n i64) Result<bool, values.Fault> {
+    if p < 0 || n < 0 || p + n > i64.From(d.Size()) {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: truncated"))
+    }
+    .Ok(true)
+}
+
+fn FbxGet32(d values.Octets, p i32) u32 {
+    if p < 0 || i64.From(p) + 4 > i64.From(d.Size()) return 0
+    return ((u32.From(d.At(p)) | (u32.From(d.At(p + 1)) << 8)) | (u32.From(d.At(p + 2)) << 16)) | (u32.From(d.At(p + 3)) << 24)
+}
+
+fn FbxGet64(d values.Octets, p i32) u64 {
+    return u64.From(FbxGet32(d, p)) | values.ShlU64(u64.From(FbxGet32(d, p + 4)), 32)
+}
+
+fn FbxGetd(d values.Octets, p i32) f64 {
+    const bits = FbxGet64(d, p)
+    var v = 0.0
+    v = reals.FromBits(bits)
+    return v
+}
+
+fn FbxBytesStr(d values.Octets, start i32, len i32) String {
+    var len2 = len
+    if len2 < 0 || start < 0 || i64.From(start) + i64.From(len2) > i64.From(d.Size()) {
+        len2 = 0
+    }
+    const copy = values.NewOctets(len2 + 1)
+    if len2 > 0 {
+        copy.Write(0, d, start, len2)
+    }
+    copy.Set(len2, 0)
+    return copy.Text()
+}
+
+fn FbxReadBinNode(d values.Octets, &p i32, depth i32) Result<FbxNode, values.Fault> {
+    const done = FbxNeed(d, i64.From(p), 13) else fault { return .Err(fault) }
+    discard done
+    if depth > 64 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: nodes are nested too deeply"))
+    }
+    const end = FbxGet32(d, p)
+    const nprops = FbxGet32(d, p + 4)
+    const nlen = d.At(p + 12)
+    if end == 0 {
+        p += 13
+        return .Ok(NoFbxNode())
+    }
+    if end <= values.UintOfI32(p) || end > values.UintOfI32(d.Size()) {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: damaged node"))
+    }
+    const done2 = FbxNeed(d, i64.From(p + 13), i64.From(nlen)) else fault { return .Err(fault) }
+    discard done2
+    const n = NewFbxNode(FbxBytesStr(d, p + 13, i32.From(nlen)))
+    p += 13 + i32.From(nlen)
+    var i u32 = 0
+    while i < nprops {
+        const done3 = FbxNeed(d, i64.From(p), 1) else fault { return .Err(fault) }
+        discard done3
+        const before = p
+        p += 1
+        const k = d.At(before)
+        if k == 73 {
+            const done4 = FbxNeed(d, i64.From(p), 4) else fault { return .Err(fault) }
+            discard done4
+            discard n.Add(FbxPropI(values.IntOfU32(FbxGet32(d, p))))
+            p += 4
+        }
+        if k == 76 {
+            const done4 = FbxNeed(d, i64.From(p), 8) else fault { return .Err(fault) }
+            discard done4
+            discard n.Add(FbxPropL(values.LongOfU64(FbxGet64(d, p))))
+            p += 8
+        }
+        if k == 68 {
+            const done4 = FbxNeed(d, i64.From(p), 8) else fault { return .Err(fault) }
+            discard done4
+            discard n.Add(FbxPropD(FbxGetd(d, p)))
+            p += 8
+        }
+        if k == 67 {
+            const done4 = FbxNeed(d, i64.From(p), 1) else fault { return .Err(fault) }
+            discard done4
+            discard n.Add(FbxPropC(i32.From(d.At(p)) != 0))
+            p += 1
+        }
+        if k == 83 {
+            const done4 = FbxNeed(d, i64.From(p), 4) else fault { return .Err(fault) }
+            discard done4
+            const len = FbxGet32(d, p)
+            p += 4
+            const done5 = FbxNeed(d, i64.From(p), i64.From(len)) else fault { return .Err(fault) }
+            discard done5
+            var raw Option<String> = .None
+            var zero = -1
+            var q = 0
+            while q + 1 < values.IntOfU32(len) {
+                if i32.From(d.At(p + q)) == 0 && i32.From(d.At(p + q + 1)) == 1 {
+                    zero = q
+                }
+                q += 1
+            }
+            if zero >= 0 {
+                raw = .Some(FbxBytesStr(d, p + zero + 2, values.IntOfU32(len) - zero - 2) + "::" + FbxBytesStr(d, p, zero))
+            } else {
+                raw = .Some(FbxBytesStr(d, p, values.IntOfU32(len)))
+            }
+            discard n.Add(FbxPropS(cells.OrEmpty(raw)))
+            p += values.IntOfU32(len)
+        }
+        if k == 100 || k == 105 {
+            const done4 = FbxNeed(d, i64.From(p), 12) else fault { return .Err(fault) }
+            discard done4
+            const count = FbxGet32(d, p)
+            const enc = FbxGet32(d, p + 4)
+            const clen = FbxGet32(d, p + 8)
+            p += 12
+            if enc != 0 {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.UNSUPPORTED", "FBX: compressed arrays are not supported"))
+            }
+            const done5 = FbxNeed(d, i64.From(p), i64.From(clen)) else fault { return .Err(fault) }
+            discard done5
+            const done6 = FbxNeed(d, i64.From(p), i64.From(count) * i64.From(8 if k == 100 else 4)) else fault { return .Err(fault) }
+            discard done6
+            if k == 100 {
+                const a = samples.NewDoubles(values.IntOfU32(count))
+                var q u32 = 0
+                while q < count {
+                    a.Set(values.IntOfU32(q), FbxGetd(d, p + values.IntOfU32(q) * 8))
+                    q = values.AddU32(q, 1)
+                }
+                discard n.Add(FbxPropDa(a))
+            } else {
+                const a = values.IntsFilled(values.IntOfU32(count), 0)
+                var q u32 = 0
+                while q < count {
+                    a.Set(values.IntOfU32(q), values.IntOfU32(FbxGet32(d, p + values.IntOfU32(q) * 4)))
+                    q = values.AddU32(q, 1)
+                }
+                discard n.Add(FbxPropIa(a))
+            }
+            p += values.IntOfU32(clen)
+        }
+        if k != 73 && k != 76 && k != 68 && k != 67 && k != 83 && k != 100 && k != 105 {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.UNSUPPORTED", "FBX: property type " + values.ByteText(k)))
+        }
+        i = values.AddU32(i, 1)
+    }
+    while p < values.IntOfU32(end) {
+        const got = FbxReadBinNode(d, &p, depth + 1) else fault { return .Err(fault) }
+        const c = got.Clone()
+        if c.IsNull() break
+        n.Children().Add(c.Clone())
+    }
+    if p > values.IntOfU32(end) {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: damaged node"))
+    }
+    p = values.IntOfU32(end)
+    return .Ok(n)
+}
+
+fn FbxParseBinary(d values.Octets) Result<cells.List<FbxNode>, values.Fault> {
+    if d.Size() < 27 || values.CompareBytes(d, 0, values.OctetsOfText("Kaydara FBX Binary  "), 0, 20) != 0 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "Not a binary FBX file"))
+    }
+    const version = FbxGet32(d, 23)
+    if version >= 7500 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.UNSUPPORTED", "FBX: version " + format.U32(version) + " is not supported"))
+    }
+    const list = cells.Handles<FbxNode>()
+    var p = 27
+    while p < d.Size() {
+        const got = FbxReadBinNode(d, &p, 0) else fault { return .Err(fault) }
+        const n = got.Clone()
+        if n.IsNull() break
+        list.Add(n.Clone())
+    }
+    return .Ok(list)
+}
+
+fn FbxTop(root cells.List<FbxNode>, name String) FbxNode {
+    for n in root.Items() {
+        if n.Name() == name return n
+    }
+    return NoFbxNode()
+}
+
+fn FbxToMeshes(root cells.List<FbxNode>) Result<cells.List<Mesh>, values.Fault> {
+    const objects = FbxTop(root, "Objects")
+    const conns = FbxTop(root, "Connections")
+    if objects.IsNull() {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: no Objects"))
+    }
+    const geoms = cells.TextMap<FbxNode>(fn(value FbxNode) FbxNode { value.Clone() })
+    const mats = cells.TextMap<FbxNode>(fn(value FbxNode) FbxNode { value.Clone() })
+    const models = cells.Handles<FbxNode>()
+    for o in objects.Children().Items() {
+        if o.Props().Size() == 0 continue
+        const id = format.I64(o.Props().At(0).Ival())
+        if o.Name() == "Geometry" {
+            geoms.Set(strings.Copy(id), o.Clone())
+        } else {
+            if o.Name() == "Material" {
+                mats.Set(strings.Copy(id), o.Clone())
+            } else {
+                if o.Name() == "Model" {
+                    models.Add(o.Clone())
+                }
+            }
+        }
+    }
+    const list = cells.Handles<Mesh>()
+    for model in models.Items() {
+        if model.Props().Size() < 2 continue
+        const mid = model.Props().At(0).Ival()
+        var geom = NoFbxNode()
+        var mat = NoFbxNode()
+        if !conns.IsNull() {
+            for c in conns.Children().Items() {
+                if c.Props().Size() < 3 || c.Props().At(2).Ival() != mid continue
+                const childId = format.I64(c.Props().At(1).Ival())
+                if geoms.Has(childId) {
+                    geom = values.ValueOr<FbxNode>(geoms.Get(childId), NoFbxNode())
+                }
+                if mats.Has(childId) {
+                    mat = values.ValueOr<FbxNode>(mats.Get(childId), NoFbxNode())
+                }
+            }
+        }
+        if geom.IsNull() continue
+        const m = NewMesh()
+        const found = model.Props().At(1).Sval()
+        const label = strings.Copy(found) if !false else ""
+        const sep = cells.IndexOf(label, "::", 0)
+        m.SetName(cells.Substring(label, sep + 2, -1) if sep >= 0 else strings.Copy(label))
+        const vn = geom.Find("Vertices")
+        const pn = geom.Find("PolygonVertexIndex")
+        if vn.IsNull() || pn.IsNull() || vn.Props().Size() == 0 || pn.Props().Size() == 0 continue
+        if vn.Props().At(0).Kind() != 100 && vn.Props().At(0).Kind() != 102 || pn.Props().At(0).Kind() != 100 && pn.Props().At(0).Kind() != 105 continue
+        const va = vn.Props().At(0)
+        var i = 0
+        while i + 2 < va.Length() {
+            m.Vertices().Add(NewVec3(va.Darr().At(i), va.Darr().At(i + 1), va.Darr().At(i + 2)))
+            i += 3
+        }
+        const pa = pn.Props().At(0)
+        var poly = cells.Ints()
+        var i2 = 0
+        while i2 < pa.Length() {
+            const v = values.LongOfF64(pa.Darr().At(i2)) if pa.Kind() == 100 else i64.From(pa.Iarr().At(i2))
+            const last = v < 0
+            const index = -v - 1 if last else v
+            const valid = index < i64.From(m.Vertices().Size())
+            poly.Add(values.IntOfI64(index) if valid else -1)
+            if last {
+                var ok = true
+                for q in poly.Items() {
+                    if q < 0 {
+                        ok = false
+                    }
+                }
+                if ok {
+                    var k = 1
+                    while k + 1 < poly.Size() {
+                        m.AddTriangle(poly.At(0), poly.At(k), poly.At(k + 1))
+                        k += 1
+                    }
+                }
+                poly = cells.Ints()
+            }
+            i2 += 1
+        }
+        const uvl = geom.Find("LayerElementUV")
+        if !uvl.IsNull() && !uvl.Find("UV").IsNull() {
+            const un = uvl.Find("UV")
+            const ua = un.Props().At(0) if un.Props().Size() > 0 else FbxPropDa(samples.NewDoubles(0))
+            if (ua.Kind() == 100 || ua.Kind() == 102) && ua.Length() == m.Vertices().Size() * 2 {
+                var i3 = 0
+                while i3 < ua.Length() {
+                    m.Uvs().Add(ua.Darr().At(i3))
+                    i3 += 1
+                }
+            }
+        }
+        if !mat.IsNull() {
+            const p70 = mat.Find("Properties70")
+            if !p70.IsNull() {
+                for p in p70.Children().Items() {
+                    if p.Props().Size() < 5 continue
+                    const key = p.Props().At(0).Sval()
+                    if key == "DiffuseColor" && p.Props().Size() >= 7 {
+                        m.SetColor(NewRgba(p.Props().At(4).AsDouble(), p.Props().At(5).AsDouble(), p.Props().At(6).AsDouble(), m.Color().A))
+                    } else {
+                        if key == "Opacity" {
+                            var changed = m.Color()
+                            changed.A = p.Props().At(4).AsDouble()
+                            m.SetColor(changed)
+                        } else {
+                            if key == "Roughness" {
+                                m.SetRoughness(p.Props().At(4).AsDouble())
+                            } else {
+                                if key == "Metallic" {
+                                    m.SetMetallic(p.Props().At(4).AsDouble())
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            var chosen String = ""
+            if mat.Props().Size() >= 2 {
+                const found2 = mat.Props().At(1).Sval()
+                chosen = strings.Copy(found2) if !false else ""
+            } else {
+                chosen = ""
+            }
+            const ml = strings.Copy(chosen)
+            const ms = cells.IndexOf(ml, "::", 0)
+            const mname = cells.Substring(ml, ms + 2, -1) if ms >= 0 else strings.Copy(ml)
+            const us = values.LastIndexOf(mname, "_", 0)
+            m.SetMaterial(cells.Substring(mname, 0, us) if us > 0 else strings.Copy(mname))
+        }
+        m.ComputeNormals()
+        list.Add(m.Clone())
+    }
+    return .Ok(list)
+}
+
+fn FbxLoad(path String) Result<cells.List<Mesh>, values.Fault> {
+    var data = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    data = got.Clone()
+    if data.Size() >= 20 && values.CompareBytes(data, 0, values.OctetsOfText("Kaydara FBX Binary  "), 0, 20) == 0 {
+        const got2 = FbxParseBinary(data) else fault { return .Err(fault) }
+        const got3 = FbxToMeshes(got2) else fault { return .Err(fault) }
+        return .Ok(got3.Clone())
+    }
+    const got2 = FbxParseAscii(data.Text()) else fault { return .Err(fault) }
+    const got3 = FbxToMeshes(got2) else fault { return .Err(fault) }
+    return .Ok(got3.Clone())
+}

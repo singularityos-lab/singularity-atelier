@@ -1,0 +1,945 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.scene
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct editData {
+    run fn() bool
+}
+
+struct Edit implements cells.Handle<Edit> {
+    cell cells.Cell<editData>
+
+    fn Clone(self) Edit { Edit { cell = self.cell.Clone() } }
+
+    fn Same(self, other Edit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) bool { cells.Read(self.cell, fn(data editData) bool { runEdit(data.run) }) }
+}
+
+fn NoEdit() Edit { Edit { cell = cells.NullCell<editData>() } }
+
+fn NewEdit($run fn() bool) Edit { Edit { cell = cells.NewCell<editData>(editData { run = run }) } }
+
+fn runEdit(call fn() bool) bool { call() }
+
+struct buildData {
+    run fn() void
+}
+
+struct Build implements cells.Handle<Build> {
+    cell cells.Cell<buildData>
+
+    fn Clone(self) Build { Build { cell = self.cell.Clone() } }
+
+    fn Same(self, other Build) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data buildData) void { runBuild(data.run) }) }
+}
+
+fn NoBuild() Build { Build { cell = cells.NullCell<buildData>() } }
+
+fn NewBuild($run fn() void) Build { Build { cell = cells.NewCell<buildData>(buildData { run = run }) } }
+
+fn runBuild(call fn() void) void { call() }
+
+struct productPanelData {
+    project Project
+    editor ProductEditor
+    viewValue View3D
+    syncing bool
+    selectedFace i32
+    dragging bool
+    component String
+    selectedVertex i32
+    edgeA i32
+    edgeB i32
+    symmetry bool
+    showPackage bool
+    dragLast scene.Vec3
+    selectionRow Option<sinty.ActionRow>
+    amount Option<sinty.SpinRow>
+    moveX Option<sinty.SpinRow>
+    moveY Option<sinty.SpinRow>
+    moveZ Option<sinty.SpinRow>
+    levelRow Option<sinty.SpinRow>
+    materialRow Option<sinty.SelectionRow>
+    planeOffset Option<sinty.SpinRow>
+    circleRadius Option<sinty.SpinRow>
+    radiusRow Option<sinty.SpinRow>
+    planeSwitch Choice
+    drawRow Option<sinty.SwitchRow>
+    combRow Option<sinty.SwitchRow>
+    messageEvent cells.Signal<String>
+}
+
+struct ProductPanel implements cells.Handle<ProductPanel> {
+    base InspectorPanel
+    cell cells.Cell<productPanelData>
+
+    fn Clone(self) ProductPanel { ProductPanel { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other ProductPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Project(self) Project { cells.Read(self.cell, fn(data productPanelData) Project { data.project.Clone() }) }
+
+    fn SetProject(self, value Project) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.project = value.Clone() }) }
+
+    fn Editor(self) ProductEditor { cells.Read(self.cell, fn(data productPanelData) ProductEditor { data.editor.Clone() }) }
+
+    fn SetEditor(self, value ProductEditor) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.editor = value.Clone() }) }
+
+    fn View(self) View3D { cells.Read(self.cell, fn(data productPanelData) View3D { data.viewValue.Clone() }) }
+
+    fn SetView(self, value View3D) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.viewValue = value.Clone() }) }
+
+    fn Syncing(self) bool { cells.Read(self.cell, fn(data productPanelData) bool { data.syncing }) }
+
+    fn SetSyncing(self, value bool) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.syncing = value }) }
+
+    fn SelectedFace(self) i32 { cells.Read(self.cell, fn(data productPanelData) i32 { data.selectedFace }) }
+
+    fn SetSelectedFace(self, value i32) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.selectedFace = value }) }
+
+    fn Dragging(self) bool { cells.Read(self.cell, fn(data productPanelData) bool { data.dragging }) }
+
+    fn SetDragging(self, value bool) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.dragging = value }) }
+
+    fn Component(self) String { cells.Read(self.cell, fn(data productPanelData) String { strings.Copy(data.component) }) }
+
+    fn SetComponent(self, value String) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.component = strings.Copy(value) }) }
+
+    fn SelectedVertex(self) i32 { cells.Read(self.cell, fn(data productPanelData) i32 { data.selectedVertex }) }
+
+    fn SetSelectedVertex(self, value i32) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.selectedVertex = value }) }
+
+    fn EdgeA(self) i32 { cells.Read(self.cell, fn(data productPanelData) i32 { data.edgeA }) }
+
+    fn SetEdgeA(self, value i32) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.edgeA = value }) }
+
+    fn EdgeB(self) i32 { cells.Read(self.cell, fn(data productPanelData) i32 { data.edgeB }) }
+
+    fn SetEdgeB(self, value i32) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.edgeB = value }) }
+
+    fn Symmetry(self) bool { cells.Read(self.cell, fn(data productPanelData) bool { data.symmetry }) }
+
+    fn SetSymmetry(self, value bool) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.symmetry = value }) }
+
+    fn ShowPackage(self) bool { cells.Read(self.cell, fn(data productPanelData) bool { data.showPackage }) }
+
+    fn SetShowPackage(self, value bool) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.showPackage = value }) }
+
+    fn DragLast(self) scene.Vec3 { cells.Read(self.cell, fn(data productPanelData) scene.Vec3 { data.dragLast }) }
+
+    fn SetDragLast(self, value scene.Vec3) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.dragLast = value }) }
+
+    fn SelectionRow(self) sinty.ActionRow { cells.Read(self.cell, fn(data productPanelData) sinty.ActionRow { values.Must(data.selectionRow) }) }
+
+    fn SetSelectionRow(self, value sinty.ActionRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.selectionRow = .Some(value) }) }
+
+    fn Amount(self) sinty.SpinRow { cells.Read(self.cell, fn(data productPanelData) sinty.SpinRow { values.Must(data.amount) }) }
+
+    fn SetAmount(self, value sinty.SpinRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.amount = .Some(value) }) }
+
+    fn MoveX(self) sinty.SpinRow { cells.Read(self.cell, fn(data productPanelData) sinty.SpinRow { values.Must(data.moveX) }) }
+
+    fn SetMoveX(self, value sinty.SpinRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.moveX = .Some(value) }) }
+
+    fn MoveY(self) sinty.SpinRow { cells.Read(self.cell, fn(data productPanelData) sinty.SpinRow { values.Must(data.moveY) }) }
+
+    fn SetMoveY(self, value sinty.SpinRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.moveY = .Some(value) }) }
+
+    fn MoveZ(self) sinty.SpinRow { cells.Read(self.cell, fn(data productPanelData) sinty.SpinRow { values.Must(data.moveZ) }) }
+
+    fn SetMoveZ(self, value sinty.SpinRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.moveZ = .Some(value) }) }
+
+    fn LevelRow(self) sinty.SpinRow { cells.Read(self.cell, fn(data productPanelData) sinty.SpinRow { values.Must(data.levelRow) }) }
+
+    fn SetLevelRow(self, value sinty.SpinRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.levelRow = .Some(value) }) }
+
+    fn MaterialRow(self) sinty.SelectionRow { cells.Read(self.cell, fn(data productPanelData) sinty.SelectionRow { values.Must(data.materialRow) }) }
+
+    fn SetMaterialRow(self, value sinty.SelectionRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.materialRow = .Some(value) }) }
+
+    fn PlaneOffset(self) sinty.SpinRow { cells.Read(self.cell, fn(data productPanelData) sinty.SpinRow { values.Must(data.planeOffset) }) }
+
+    fn SetPlaneOffset(self, value sinty.SpinRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.planeOffset = .Some(value) }) }
+
+    fn CircleRadius(self) sinty.SpinRow { cells.Read(self.cell, fn(data productPanelData) sinty.SpinRow { values.Must(data.circleRadius) }) }
+
+    fn SetCircleRadius(self, value sinty.SpinRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.circleRadius = .Some(value) }) }
+
+    fn RadiusRow(self) sinty.SpinRow { cells.Read(self.cell, fn(data productPanelData) sinty.SpinRow { values.Must(data.radiusRow) }) }
+
+    fn SetRadiusRow(self, value sinty.SpinRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.radiusRow = .Some(value) }) }
+
+    fn PlaneSwitch(self) Choice { cells.Read(self.cell, fn(data productPanelData) Choice { data.planeSwitch.Clone() }) }
+
+    fn SetPlaneSwitch(self, value Choice) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.planeSwitch = value.Clone() }) }
+
+    fn DrawRow(self) sinty.SwitchRow { cells.Read(self.cell, fn(data productPanelData) sinty.SwitchRow { values.Must(data.drawRow) }) }
+
+    fn SetDrawRow(self, value sinty.SwitchRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.drawRow = .Some(value) }) }
+
+    fn CombRow(self) sinty.SwitchRow { cells.Read(self.cell, fn(data productPanelData) sinty.SwitchRow { values.Must(data.combRow) }) }
+
+    fn SetCombRow(self, value sinty.SwitchRow) void { self.cell.Edit(fn(&data productPanelData) void capture(value) { data.combRow = .Some(value) }) }
+
+    fn OnMessage(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data productPanelData) cells.Signal<String> { data.messageEvent.Clone() }).Connect($handler) }
+
+    fn EmitMessage(self, text String) void { cells.Read(self.cell, fn(data productPanelData) cells.Signal<String> { data.messageEvent.Clone() }).Emit(text) }
+
+    fn ForgetMessage(self, id u64) void { cells.Read(self.cell, fn(data productPanelData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data productPanelData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Model(self) ProductModel {
+        return self.Project().Product()
+    }
+
+    fn ActionButton(self, label String, editValue Edit) sit.Button {
+        const b = sit.NewButtonWithLabel(label)
+        b.SetValign(sit.Align.Center)
+        const editValue2 = editValue.Clone()
+        const owner = self.Clone()
+        discard b.OnClicked(fn() void capture($editValue2, $owner) {
+            if editValue2.Call() {
+                owner.Refresh()
+            }
+        })
+        return b
+    }
+
+    fn ActionRow(self, g sinty.PreferencesGroup, title String, subtitle Option<String>, label String, editValue Edit) void {
+        const row = sinty.NewActionRow(title, cells.OrEmpty(subtitle))
+        row.AddSuffix(self.ActionButton(label, editValue))
+        g.AddRow(row.AsWidget())
+    }
+
+    fn Build(self, op Build) bool {
+        var failure Option<values.Fault> = .None
+        while true {
+            op.Call()
+            return true
+        }
+        match failure {
+            Some(raised): {
+                if raised.Matches("Singularity.Apps.Atelier.ProductError") {
+                    const e = raised.Clone()
+                    self.EmitMessage(e.Message)
+                    return false
+                } else {
+                }
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+
+    fn CheckContinuity(self) void {
+        if self.Model().Sketches().Size() < 2 {
+            self.EmitMessage(i18n.Tr("Draw at least two curves"))
+            return
+        }
+        const a = self.Model().Sketches().At(self.Model().Sketches().Size() - 2).ToNurbs(24, false)
+        const b = self.Model().Sketches().At(self.Model().Sketches().Size() - 1).ToNurbs(24, false)
+        const tol = numeric.Max(1.0, a.Length(400) * 0.01)
+        self.EmitMessage(ContinuityCheckBetween(a, b, tol, 3.0, 0.15).Label())
+    }
+
+    fn UpdatePlane(self) void {
+        self.View().SetPlaneMode(ProductPanelPlanes().At(values.IntOfU32(self.PlaneSwitch().Selected())) if self.DrawRow().GetActive() else "")
+        self.View().SetPlaneOffset(self.PlaneOffset().Spin.GetValue())
+    }
+
+    fn OnPick(self, meshIndex i32, vertex i32, triangle i32) void {
+        if !self.base.base().IsVisible() || self.View().PlaneMode() != "" || self.Model().IsEmpty() return
+        const list = self.View().GetMeshes()
+        if meshIndex < 0 || meshIndex >= list.Size() || list.At(meshIndex).Name() != "product" return
+        const m = list.At(meshIndex)
+        var at = m.Vertices().At(vertex)
+        if triangle >= 0 && triangle * 3 + 2 < m.Triangles().Size() {
+            at = m.Vertices().At(m.Triangles().At(triangle * 3)).Add(m.Vertices().At(m.Triangles().At(triangle * 3 + 1))).Add(m.Vertices().At(m.Triangles().At(triangle * 3 + 2))).Scale(1.0 / 3.0)
+        }
+        self.SetSelectedFace(self.NearestFace(at))
+        self.Refresh()
+    }
+
+    fn DrawPackage(self, o scene.Overlay) void {
+        const t = VehicleTemplatePreset(self.Model().Vehicle())
+        const ink = sit.Rgba { Red = 0.15000000596046448 Green = 0.30000001192092896 Blue = 0.550000011920929 Alpha = 0.550000011920929 }
+        const items = cells.Handles<shapes.PathData>()
+        items.Add(t.Body())
+        items.Add(t.Wheels())
+        items.Add(t.Guides())
+        items.Add(t.GroundLine())
+        const paths = items.Clone()
+        for path in paths.Items() {
+            for poly in path.Flatten(2.0).Items() {
+                var pts = cells.NewList<scene.Vec3>(fn(value scene.Vec3) scene.Vec3 { value }, fn(left scene.Vec3, right scene.Vec3) bool { false })
+                for q in poly.Pts().Items() {
+                    pts.Add(scene.NewVec3(t.Length() / 2.0 - q.X, -q.Y, 0.0))
+                }
+                o.Polyline(pts, ink, 1.2, false, poly.Closed())
+            }
+        }
+    }
+
+    fn VertexAt(self, x f64, y f64) i32 {
+        var found = -1
+        var best = 14.0
+        var i = 0
+        while i < self.Model().Cage().Vertices().Size() {
+            const v Option<Vec3> = .Some(self.Model().Cage().Vertices().At(i))
+            var sx = 0.0
+            var sy = 0.0
+            if !self.View().base.Project(scene.NewVec3(valueVec3(v).X, valueVec3(v).Y, valueVec3(v).Z), &sx, &sy) {
+                i += 1
+                continue
+            }
+            const d = numeric.Hypot(sx - x, sy - y)
+            if d < best {
+                best = d
+                found = i
+            }
+            i += 1
+        }
+        return found
+    }
+
+    fn EdgeAt(self, x f64, y f64, &ea i32, &eb i32) bool {
+        ea = -1
+        eb = -1
+        var best = 10.0
+        const list = self.Model().Edges()
+        var i = 0
+        while i < list.Rows() {
+            const a Option<Vec3> = .Some(self.Model().Cage().Vertices().At(list.At(i, 0)))
+            const b Option<Vec3> = .Some(self.Model().Cage().Vertices().At(list.At(i, 1)))
+            var ax = 0.0
+            var ay = 0.0
+            var bx = 0.0
+            var by = 0.0
+            if !self.View().base.Project(scene.NewVec3(valueVec3(a).X, valueVec3(a).Y, valueVec3(a).Z), &ax, &ay) {
+                i += 1
+                continue
+            }
+            if !self.View().base.Project(scene.NewVec3(valueVec3(b).X, valueVec3(b).Y, valueVec3(b).Z), &bx, &by) {
+                i += 1
+                continue
+            }
+            const d = shapes.PathDataSegmentDistance(shapes.NewPoint(ax, ay), shapes.NewPoint(bx, by), x, y)
+            if d < best {
+                best = d
+                ea = list.At(i, 0)
+                eb = list.At(i, 1)
+            }
+            i += 1
+        }
+        return ea >= 0
+    }
+
+    fn Look(self, where String) void {
+        const c = self.View().base.Camera().Copy()
+        c.SetFov(32.0 if where == "perspective" else 3.0)
+        if where == "side" {
+            c.SetYaw(0.0)
+            c.SetPitch(0.0)
+        }
+        if where == "front" {
+            c.SetYaw(numeric.Pi() / 2.0)
+            c.SetPitch(0.0)
+        }
+        if where == "rear" {
+            c.SetYaw(-numeric.Pi() / 2.0)
+            c.SetPitch(0.0)
+        }
+        if where == "top" {
+            c.SetYaw(0.0)
+            c.SetPitch(1.5)
+        }
+        if where != "side" && where != "front" && where != "rear" && where != "top" {
+            c.SetYaw(0.7)
+            c.SetPitch(0.25)
+        }
+        self.View().base.SetMaxDistance(400000.0)
+        self.View().base.SetCamera(c.Clone())
+        self.View().base.FrameAll(false)
+    }
+
+    fn NearestFace(self, at Vec3) i32 {
+        var best = numeric.Infinity()
+        var found = -1
+        var f = 0
+        while f < self.Model().Faces().Size() {
+            const c = self.Model().FaceCenter(f)
+            const n = self.Model().FaceNormal(f)
+            const d = c.Distance(at) - at.Sub(c).Dot(n) * 0.5
+            if d < best {
+                best = d
+                found = f
+            }
+            f += 1
+        }
+        return found
+    }
+
+    fn OnPlanePoint(self, a f64, b f64, first bool) void {
+        if first || !self.Editor().Drawing() {
+            self.Editor().BeginStroke(self.View().PlaneMode(), self.View().PlaneOffset())
+        }
+        if self.Editor().StrokePoint(a, b) {
+            self.View().SetMeshes(self.Scene(), false)
+        }
+    }
+
+    fn Scene(self) cells.List<Mesh> {
+        const list = self.Model().Scene()
+        if self.CombRow().GetActive() {
+            for c in self.Model().Sketches().Items() {
+                if c.Count() < 3 continue
+                const n = c.ToNurbs(24, false)
+                const comb = n.Comb(80, n.Length(400) * 2.0)
+                comb.SetColor(NewRgba(0.85, 0.25, 0.55, 1.0))
+                list.Add(comb.Clone())
+            }
+        }
+        if self.SelectedFace() >= 0 && self.SelectedFace() < self.Model().Faces().Size() {
+            const sel = NewMesh()
+            sel.SetName("selection")
+            const face = self.Model().Faces().At(self.SelectedFace())
+            for i in face.Items() {
+                sel.Vertices().Add(self.Model().Cage().Vertices().At(i))
+            }
+            for k in range(0, face.Size(), 1) {
+                sel.AddLine(k, (k + 1) % face.Size())
+            }
+            sel.SetColor(NewRgba(1.0, 0.6, 0.1, 1.0))
+            list.Add(sel.Clone())
+        }
+        return list
+    }
+
+    fn Refresh(self) void {
+        self.View().ApplyNative(cells.Handles<scene.Mesh>(), false)
+        self.SetSyncing(true)
+        self.LevelRow().Spin.SetValue(f64.From(self.Model().Levels()))
+        self.MaterialRow().SetCurrentValue(ProductModelMaterialLabel(self.Model().Material()))
+        self.SetSyncing(false)
+        if self.SelectedFace() >= self.Model().Faces().Size() {
+            self.SetSelectedFace(-1)
+        }
+        self.SelectionRow().SetTitle(i18n.Tr("No Face Selected") if self.SelectedFace() < 0 else i18n.Fill1(i18n.Tr("Face %d Selected"), format.I32(self.SelectedFace() + 1)))
+        self.View().SetMeshes(self.Scene(), false)
+    }
+
+    fn ExportAs(self, kind String) void {
+        const d = sit.NewFileDialog()
+        d.SetTitle(i18n.Tr("Export"))
+        d.SetInitialName((self.Project().Title() if self.Project().Title() != "" else i18n.Tr("Product")) + "." + ("fbx" if kind == "fbxbin" else strings.Copy(kind)))
+        const owner = self.Clone()
+        const kind2 = strings.Copy(kind)
+        fibers.Start(fn() void capture(d, $owner, $kind2) {
+            const outcome = d.Save(values.Must(owner.base.base().GetRoot()).AsWindow(), .None)
+            var failure Option<values.Fault> = .None
+            while true {
+                const file = outcome
+                if file.IsNull() return
+                const list = cells.Handles<Mesh>()
+                for m in owner.Model().Scene().Items() {
+                    if m.Triangles().Size() > 0 {
+                        list.Add(m.Clone())
+                    }
+                }
+                if kind2 == "stp" {
+                    if owner.Model().Nurbs().Size() == 0 && owner.Model().Sketches().Size() == 0 {
+                        owner.EmitMessage(i18n.Tr("Build a surface or draw a curve first"))
+                        return
+                    }
+                    const done = StepSave(cells.OrEmpty(file.GetPath()), owner.Project().Title() if owner.Project().Title() != "" else i18n.Tr("Product"), owner.Model().Nurbs(), owner.Model().Curves()) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                } else {
+                    if kind2 == "obj" {
+                        const done = ObjSave(cells.OrEmpty(file.GetPath()), list) else fault {
+                            failure = .Some(fault)
+                            break
+                        }
+                        discard done
+                    } else {
+                        if kind2 == "fbx" || kind2 == "fbxbin" {
+                            const done = FbxSave(cells.OrEmpty(file.GetPath()), list, kind2 == "fbxbin") else fault {
+                                failure = .Some(fault)
+                                break
+                            }
+                            discard done
+                        } else {
+                            const done = GltfSave(cells.OrEmpty(file.GetPath()), list) else fault {
+                                failure = .Some(fault)
+                                break
+                            }
+                            discard done
+                        }
+                    }
+                }
+                owner.EmitMessage(i18n.Fill1(i18n.Tr("Exported %s"), cells.OrEmpty(file.GetBasename())))
+                break
+            }
+            match failure {
+                Some(e): {
+                    if !e.Matches("Sit.DialogError.DISMISSED") {
+                        owner.EmitMessage(e.Message)
+                    }
+                }
+                None: {}
+            }
+        })
+    }
+}
+
+fn NoProductPanel() ProductPanel { ProductPanel { base = NoInspectorPanel() cell = cells.NullCell<productPanelData>() } }
+
+fn productPanelFields() productPanelData {
+
+    productPanelData {
+        project = NoProject()
+        editor = NoProductEditor()
+        viewValue = NoView3D()
+        syncing = false
+        selectedFace = -1
+        dragging = false
+        component = "face"
+        selectedVertex = -1
+        edgeA = -1
+        edgeB = -1
+        symmetry = true
+        showPackage = true
+        dragLast = scene.ZeroVec3()
+        selectionRow = .None
+        amount = .None
+        moveX = .None
+        moveY = .None
+        moveZ = .None
+        levelRow = .None
+        materialRow = .None
+        planeOffset = .None
+        circleRadius = .None
+        radiusRow = .None
+        planeSwitch = NoChoice()
+        drawRow = .None
+        combRow = .None
+        messageEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshProductPanel() ProductPanel {
+    const cell0 = cells.NewCell(productPanelFields())
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    ProductPanel { base = InspectorPanel { native = .Some(base) cell = cells.NewCell(inspectorPanelFields()) sort = .ProductPanel(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewProductPanel(project Project, history History, viewValue View3D) ProductPanel {
+    const made = freshProductPanel()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.base.base().AddCssClass("sx-inspector")
+    made.base.base().SetMarginBottom(12)
+    made.base.base().SetMarginEnd(6)
+    made.SetProject(project.Clone())
+    made.SetEditor(NewProductEditor(project, history))
+    made.SetView(viewValue.Clone())
+    const shape = sinty.NewDescribedPreferencesGroup(i18n.Tr("Start From"), i18n.Tr("A primitive replaces the current cage"))
+    for id in cells.TextsOf(["cube", "cylinder", "sphere"]).Items() {
+        const label = i18n.Tr("Cube") if id == "cube" else (i18n.Tr("Cylinder") if id == "cylinder" else i18n.Tr("Sphere"))
+        const kind = strings.Copy(id)
+        const owner = made.Clone()
+        const kind2 = strings.Copy(kind)
+        const viewValue2 = viewValue.Clone()
+        made.ActionRow(shape, label, .None, i18n.Tr("Create"), NewEdit(fn() bool capture($owner, $kind2, $viewValue2) {
+            owner.Editor().Primitive(kind2)
+            owner.SetSelectedFace(-1)
+            viewValue2.ResetCamera()
+            return true
+        }))
+    }
+    made.base.base().Append(shape.AsWidget())
+    const car = sinty.NewDescribedPreferencesGroup(i18n.Tr("Vehicle Body"), i18n.Tr("A body with the proportions of a package, ready to reshape."))
+    var kinds = cells.Texts()
+    for k in VehicleTemplateKinds().Items() {
+        kinds.Add(VehicleTemplateLabel(k))
+    }
+    const kindRow = sinty.NewSelectionRow(i18n.Tr("Package"), values.PlainTexts(kinds), kinds.At(0))
+    car.AddRow(kindRow.AsWidget())
+    const owner = made.Clone()
+    const viewValue2 = viewValue.Clone()
+    made.ActionRow(car, i18n.Tr("Body and Wheels"), .Some(i18n.Tr("Replaces the current cage and surfaces")), i18n.Tr("Create"), NewEdit(fn() bool capture(kindRow, $owner, $viewValue2) {
+        var chosen = VehicleTemplateKinds().At(0)
+        for k2 in VehicleTemplateKinds().Items() {
+            if strings.Equal(VehicleTemplateLabel(k2), kindRow.CurrentValue()) {
+                chosen = strings.Copy(k2)
+            }
+        }
+        owner.Editor().Vehicle(chosen)
+        owner.SetSelectedFace(-1)
+        viewValue2.ResetCamera()
+        return true
+    }))
+    made.base.base().Append(car.AsWidget())
+    const views = sinty.NewPreferencesGroup(i18n.Tr("View"))
+    const viewIds = cells.TextsOf(["perspective", "side", "front", "rear", "top"])
+    const viewLabels = cells.TextsOf([i18n.Tr("Perspective"), i18n.Tr("Side"), i18n.Tr("Front"), i18n.Tr("Rear"), i18n.Tr("Top")])
+    const viewRow = sinty.NewSelectionRow(i18n.Tr("Camera"), values.PlainTexts(viewLabels), viewLabels.At(0))
+    const viewIds2 = viewIds.Clone()
+    const viewLabels2 = viewLabels.Clone()
+    const owner2 = made.Clone()
+    discard viewRow.OnSelected(fn(label String) void capture($viewIds2, $viewLabels2, $owner2) {
+        for i in range(0, viewIds2.Size(), 1) {
+            if strings.Equal(viewLabels2.At(i), label) {
+                owner2.Look(viewIds2.At(i))
+            }
+        }
+    })
+    views.AddRow(viewRow.AsWidget())
+    const packageRow = unported(\"82\", "NewSwitchRow wants title String, subtitle String, active bool")
+    packageRow.SetActive(made.ShowPackage())
+    const owner3 = made.Clone()
+    const viewValue3 = viewValue.Clone()
+    discard packageRow.OnActiveChanged(fn() void capture($owner3, packageRow, $viewValue3) {
+        owner3.SetShowPackage(packageRow.GetActive())
+        viewValue3.base.Base().QueueDraw()
+    })
+    views.AddRow(packageRow.AsWidget())
+    made.base.base().Append(views.AsWidget())
+    const ops = sinty.NewDescribedPreferencesGroup(i18n.Tr("Edit the Cage"), i18n.Tr("Pick a component, then drag it in the view. Faces move along their normal, Shift moves them freely."))
+    const compIds = cells.TextsOf(["face", "edge", "vertex"])
+    const compLabels = cells.TextsOf([i18n.Tr("Faces"), i18n.Tr("Edges"), i18n.Tr("Points")])
+    const compRow = sinty.NewSelectionRow(i18n.Tr("Select"), values.PlainTexts(compLabels), compLabels.At(0))
+    const compIds2 = compIds.Clone()
+    const compLabels2 = compLabels.Clone()
+    const owner4 = made.Clone()
+    const viewValue4 = viewValue.Clone()
+    discard compRow.OnSelected(fn(label String) void capture($compIds2, $compLabels2, $owner4, $viewValue4) {
+        for i in range(0, compIds2.Size(), 1) {
+            if strings.Equal(compLabels2.At(i), label) {
+                owner4.SetComponent(compIds2.At(i))
+            }
+        }
+        viewValue4.base.Base().QueueDraw()
+    })
+    ops.AddRow(compRow.AsWidget())
+    const symRow = unported(\"100\", "NewSwitchRow wants title String, subtitle String, active bool")
+    symRow.SetActive(made.Symmetry())
+    const owner5 = made.Clone()
+    discard symRow.OnActiveChanged(fn() void capture($owner5, symRow) {
+        owner5.SetSymmetry(symRow.GetActive())
+    })
+    ops.AddRow(symRow.AsWidget())
+    const owner6 = made.Clone()
+    made.ActionRow(ops, i18n.Tr("Insert an Edge Loop"), .Some(i18n.Tr("Cuts the ring of faces across the selected edge")), i18n.Tr("Insert"), NewEdit(fn() bool capture($owner6) {
+        if owner6.EdgeA() < 0 || !owner6.Editor().InsertLoop(owner6.EdgeA(), owner6.EdgeB()) return false
+        owner6.SetEdgeA(-1)
+        owner6.SetEdgeB(-1)
+        return true
+    }))
+    made.SetSelectionRow(sinty.NewActionRow(i18n.Tr("No Face Selected"), ""))
+    ops.AddRow(made.SelectionRow().AsWidget())
+    made.SetAmount(sinty.NewSpinRow(i18n.Tr("Amount"), i18n.Tr("In millimetres"), -500.0, 500.0, 1.0, 30.0))
+    ops.AddRow(made.Amount().AsWidget())
+    const owner7 = made.Clone()
+    made.ActionRow(ops, i18n.Tr("Extrude the Face"), .Some(i18n.Tr("Pushes it out by the amount")), i18n.Tr("Extrude"), NewEdit(fn() bool capture($owner7) {
+        owner7.Editor().ExtrudeFace(owner7.SelectedFace(), owner7.Amount().Spin.GetValue())
+    }))
+    const owner8 = made.Clone()
+    made.ActionRow(ops, i18n.Tr("Inset the Face"), .Some(i18n.Tr("Adds a smaller face inside it")), i18n.Tr("Inset"), NewEdit(fn() bool capture($owner8) {
+        owner8.Editor().InsetFace(owner8.SelectedFace(), owner8.Amount().Spin.GetValue())
+    }))
+    const owner9 = made.Clone()
+    made.ActionRow(ops, i18n.Tr("Sharp Edges"), .Some(i18n.Tr("Creases the edges of the face")), i18n.Tr("Sharpen"), NewEdit(fn() bool capture($owner9) {
+        owner9.Editor().CreaseFace(owner9.SelectedFace(), true)
+    }))
+    const owner10 = made.Clone()
+    made.ActionRow(ops, i18n.Tr("Smooth Edges"), .Some(i18n.Tr("Removes the creases of the face")), i18n.Tr("Smooth"), NewEdit(fn() bool capture($owner10) {
+        owner10.Editor().CreaseFace(owner10.SelectedFace(), false)
+    }))
+    made.SetMoveX(sinty.NewSpinRow(i18n.Tr("Move X"), "", -1000.0, 1000.0, 1.0, 0.0))
+    made.SetMoveY(sinty.NewSpinRow(i18n.Tr("Move Y"), "", -1000.0, 1000.0, 1.0, 0.0))
+    made.SetMoveZ(sinty.NewSpinRow(i18n.Tr("Move Z"), "", -1000.0, 1000.0, 1.0, 0.0))
+    ops.AddRow(made.MoveX().AsWidget())
+    ops.AddRow(made.MoveY().AsWidget())
+    ops.AddRow(made.MoveZ().AsWidget())
+    const owner11 = made.Clone()
+    made.ActionRow(ops, i18n.Tr("Move the Face"), .Some(i18n.Tr("By the X, Y and Z offsets")), i18n.Tr("Move"), NewEdit(fn() bool capture($owner11) {
+        owner11.Editor().MoveFace(owner11.SelectedFace(), NewVec3(owner11.MoveX().Spin.GetValue(), owner11.MoveY().Spin.GetValue(), owner11.MoveZ().Spin.GetValue()))
+    }))
+    const delRow = sinty.NewActionRow(i18n.Tr("Delete the Face"), i18n.Tr("Leaves an opening in the cage"))
+    const owner12 = made.Clone()
+    const delBtn = made.ActionButton(i18n.Tr("Delete"), NewEdit(fn() bool capture($owner12) {
+        if !owner12.Editor().DeleteFace(owner12.SelectedFace()) return false
+        owner12.SetSelectedFace(-1)
+        return true
+    }))
+    delBtn.AddCssClass("destructive-action")
+    delRow.AddSuffix(delBtn)
+    ops.AddRow(delRow.AsWidget())
+    made.base.base().Append(ops.AsWidget())
+    const look = sinty.NewPreferencesGroup(i18n.Tr("Surface"))
+    made.SetLevelRow(sinty.NewSpinRow(i18n.Tr("Smoothness"), i18n.Tr("Subdivision levels"), 0.0, 4.0, 1.0, f64.From(made.Model().Levels())))
+    const owner13 = made.Clone()
+    discard made.LevelRow().Spin.OnValueChanged(fn() void capture($owner13) {
+        if !owner13.Syncing() && owner13.Editor().SetLevels(values.IntOfF64(owner13.LevelRow().Spin.GetValue())) {
+            owner13.Refresh()
+        }
+    })
+    look.AddRow(made.LevelRow().AsWidget())
+    var labels = cells.Texts()
+    for m in ProductModelMaterials().Items() {
+        labels.Add(ProductModelMaterialLabel(m))
+    }
+    made.SetMaterialRow(sinty.NewSelectionRow(i18n.Tr("Material"), values.PlainTexts(labels), ProductModelMaterialLabel(made.Model().Material())))
+    const owner14 = made.Clone()
+    discard made.MaterialRow().OnSelected(fn(label String) void capture($owner14) {
+        if owner14.Syncing() return
+        for m2 in ProductModelMaterials().Items() {
+            if strings.Equal(ProductModelMaterialLabel(m2), label) && owner14.Editor().SetMaterial(m2) {
+                owner14.Refresh()
+            }
+        }
+    })
+    look.AddRow(made.MaterialRow().AsWidget())
+    const shadings = cells.TextsOf(["material", "zebra", "curvature", "wireframe"])
+    const shadingLabels = cells.TextsOf([i18n.Tr("Material"), i18n.Tr("Zebra"), i18n.Tr("Curvature"), i18n.Tr("Mesh")])
+    const analysisRow = sinty.NewSelectionRow(i18n.Tr("Analysis"), values.PlainTexts(shadingLabels), shadingLabels.At(0))
+    const shadings2 = shadings.Clone()
+    const shadingLabels2 = shadingLabels.Clone()
+    const viewValue5 = viewValue.Clone()
+    discard analysisRow.OnSelected(fn(label String) void capture($shadings2, $shadingLabels2, $viewValue5) {
+        for i in range(0, shadings2.Size(), 1) {
+            if strings.Equal(shadingLabels2.At(i), label) {
+                viewValue5.SetShading(shadings2.At(i))
+            }
+        }
+    })
+    look.AddRow(analysisRow.AsWidget())
+    made.base.base().Append(look.AsWidget())
+    const sketch = sinty.NewDescribedPreferencesGroup(i18n.Tr("Sketch on Planes"), i18n.Tr("Draw curves on a plane, then build surfaces from them"))
+    made.SetPlaneSwitch(DialogsChoiceRow(sketch, i18n.Tr("Plane"), cells.TextsOf([i18n.Tr("Front"), i18n.Tr("Side"), i18n.Tr("Top")]), 0))
+    const owner15 = made.Clone()
+    discard made.PlaneSwitch().OnNotify("selected", fn() void capture($owner15) {
+        owner15.UpdatePlane()
+    })
+    made.SetPlaneOffset(sinty.NewSpinRow(i18n.Tr("Plane Offset"), i18n.Tr("In millimetres"), -2000.0, 2000.0, 5.0, 0.0))
+    const owner16 = made.Clone()
+    discard made.PlaneOffset().Spin.OnValueChanged(fn() void capture($owner16) {
+        owner16.UpdatePlane()
+    })
+    sketch.AddRow(made.PlaneOffset().AsWidget())
+    made.SetDrawRow(sinty.NewSwitchRow(i18n.Tr("Draw on the Plane"), i18n.Tr("Drag in the view to draw a curve"), false))
+    const owner17 = made.Clone()
+    discard made.DrawRow().Switch.OnNotify("active", fn() void capture($owner17) {
+        owner17.UpdatePlane()
+    })
+    sketch.AddRow(made.DrawRow().AsWidget())
+    made.SetCircleRadius(sinty.NewSpinRow(i18n.Tr("Circle Radius"), i18n.Tr("In millimetres"), 1.0, 2000.0, 1.0, 60.0))
+    sketch.AddRow(made.CircleRadius().AsWidget())
+    const owner18 = made.Clone()
+    made.ActionRow(sketch, i18n.Tr("Exact Circle"), .Some(i18n.Tr("Rational, on the plane")), i18n.Tr("Add"), NewEdit(fn() bool capture($owner18) {
+        owner18.Editor().AddCircle(ProductPanelPlanes().At(values.IntOfU32(owner18.PlaneSwitch().Selected())), owner18.PlaneOffset().Spin.GetValue(), owner18.CircleRadius().Spin.GetValue())
+        return true
+    }))
+    const owner19 = made.Clone()
+    made.ActionRow(sketch, i18n.Tr("Last Curve"), .Some(i18n.Tr("Removes the curve drawn last")), i18n.Tr("Remove"), NewEdit(fn() bool capture($owner19) {
+        owner19.Editor().RemoveLastCurve()
+    }))
+    const contRow = sinty.NewActionRow(i18n.Tr("Continuity"), i18n.Tr("Between the last two curves"))
+    const check = sit.NewButtonWithLabel(i18n.Tr("Check"))
+    check.SetValign(sit.Align.Center)
+    const owner20 = made.Clone()
+    discard check.OnClicked(fn() void capture($owner20) { discard owner20.CheckContinuity() })
+    contRow.AddSuffix(check)
+    sketch.AddRow(contRow.AsWidget())
+    made.SetCombRow(sinty.NewSwitchRow(i18n.Tr("Curvature Combs"), i18n.Tr("Curvature along each curve"), false))
+    const owner21 = made.Clone()
+    discard made.CombRow().Switch.OnNotify("active", fn() void capture($owner21) {
+        owner21.Refresh()
+    })
+    sketch.AddRow(made.CombRow().AsWidget())
+    made.base.base().Append(sketch.AsWidget())
+    const surf = sinty.NewDescribedPreferencesGroup(i18n.Tr("Build Surfaces"), i18n.Tr("Revolve, extrude and sweep use the last curve, loft joins all curves"))
+    made.SetRadiusRow(sinty.NewSpinRow(i18n.Tr("Depth or Diameter"), i18n.Tr("In millimetres"), 1.0, 2000.0, 1.0, 40.0))
+    surf.AddRow(made.RadiusRow().AsWidget())
+    const owner22 = made.Clone()
+    made.ActionRow(surf, i18n.Tr("Surface of Revolution"), .Some(i18n.Tr("Turns the last curve around the vertical axis")), i18n.Tr("Revolve"), NewEdit(fn() bool capture($owner22) {
+        const owner22 = owner22.Clone()
+        owner22.Build(NewBuild(fn() void capture($owner22) {
+            const done = owner22.Editor().Revolve() else fault { panic(fault.Message) }
+            discard done
+        }))
+    }))
+    const owner23 = made.Clone()
+    made.ActionRow(surf, i18n.Tr("Extrusion"), .Some(i18n.Tr("Pulls the last curve by the depth")), i18n.Tr("Extrude"), NewEdit(fn() bool capture($owner23) {
+        const owner23 = owner23.Clone()
+        owner23.Build(NewBuild(fn() void capture($owner23) {
+            const done = owner23.Editor().Extrude(owner23.RadiusRow().Spin.GetValue()) else fault { panic(fault.Message) }
+            discard done
+        }))
+    }))
+    const owner24 = made.Clone()
+    made.ActionRow(surf, i18n.Tr("Sweep"), .Some(i18n.Tr("Moves a circle of the diameter along the last curve")), i18n.Tr("Sweep"), NewEdit(fn() bool capture($owner24) {
+        const owner24 = owner24.Clone()
+        owner24.Build(NewBuild(fn() void capture($owner24) {
+            const done = owner24.Editor().Sweep(owner24.RadiusRow().Spin.GetValue()) else fault { panic(fault.Message) }
+            discard done
+        }))
+    }))
+    const owner25 = made.Clone()
+    made.ActionRow(surf, i18n.Tr("Loft"), .Some(i18n.Tr("Joins all curves with one surface")), i18n.Tr("Loft"), NewEdit(fn() bool capture($owner25) {
+        const owner25 = owner25.Clone()
+        owner25.Build(NewBuild(fn() void capture($owner25) {
+            const done = owner25.Editor().Loft() else fault { panic(fault.Message) }
+            discard done
+        }))
+    }))
+    const owner26 = made.Clone()
+    made.ActionRow(surf, i18n.Tr("Built Surfaces"), .Some(i18n.Tr("Removes every built surface")), i18n.Tr("Clear"), NewEdit(fn() bool capture($owner26) {
+        owner26.Editor().ClearSurfaces()
+    }))
+    made.base.base().Append(surf.AsWidget())
+    const owner27 = made.Clone()
+    discard viewValue.OnPick(fn(value1 i32, value2 i32, value3 i32) void capture($owner27) { discard owner27.OnPick(value1, value2, value3) })
+    const owner28 = made.Clone()
+    discard viewValue.base.OnOverlay(fn(o scene.Overlay) void capture($owner28) {
+        if !owner28.base.base().GetMapped() || owner28.Model().IsEmpty() return
+        const hot = sit.Rgba { Red = 1.0 Green = 0.6000000238418579 Blue = 0.10000000149011612 Alpha = 1.0 }
+        if owner28.Component() == "vertex" && owner28.SelectedVertex() >= 0 && owner28.SelectedVertex() < owner28.Model().Cage().Vertices().Size() {
+            const v Option<Vec3> = .Some(owner28.Model().Cage().Vertices().At(owner28.SelectedVertex()))
+            o.Point(scene.NewVec3(valueVec3(v).X, valueVec3(v).Y, valueVec3(v).Z), hot, 11.0, false)
+        }
+        if owner28.Component() == "edge" && owner28.EdgeA() >= 0 && owner28.EdgeA() < owner28.Model().Cage().Vertices().Size() && owner28.EdgeB() < owner28.Model().Cage().Vertices().Size() {
+            const a2 Option<Vec3> = .Some(owner28.Model().Cage().Vertices().At(owner28.EdgeA()))
+            const b2 Option<Vec3> = .Some(owner28.Model().Cage().Vertices().At(owner28.EdgeB()))
+            o.Line(scene.NewVec3(valueVec3(a2).X, valueVec3(a2).Y, valueVec3(a2).Z), scene.NewVec3(valueVec3(b2).X, valueVec3(b2).Y, valueVec3(b2).Z), hot, 3.5, false)
+        }
+        if owner28.ShowPackage() && owner28.Model().Vehicle() != "" {
+            owner28.DrawPackage(o)
+        }
+    })
+    const owner29 = made.Clone()
+    const viewValue6 = viewValue.Clone()
+    discard viewValue.OnToolPressed(fn(x f64, y f64, stateValue u32) bool capture($owner29, $viewValue6) {
+        if !owner29.base.base().GetMapped() || viewValue6.PlaneMode() != "" || owner29.Model().IsEmpty() return false
+        var hit = scene.ZeroHit()
+        if owner29.Component() == "vertex" {
+            const found = owner29.VertexAt(x, y)
+            if found < 0 return false
+            owner29.SetSelectedVertex(found)
+            const v Option<Vec3> = .Some(owner29.Model().Cage().Vertices().At(found))
+            owner29.SetDragLast(scene.NewVec3(valueVec3(v).X, valueVec3(v).Y, valueVec3(v).Z))
+        } else {
+            if owner29.Component() == "edge" {
+                var ea = 0
+                var eb = 0
+                if !owner29.EdgeAt(x, y, &ea, &eb) return false
+                owner29.SetEdgeA(ea)
+                owner29.SetEdgeB(eb)
+                const m2 = owner29.Model().Cage().Vertices().At(ea).Lerp(owner29.Model().Cage().Vertices().At(eb), 0.5)
+                owner29.SetDragLast(scene.NewVec3(m2.X, m2.Y, m2.Z))
+            } else {
+                if owner29.SelectedFace() < 0 || owner29.SelectedFace() >= owner29.Model().Faces().Size() return false
+                if !viewValue6.base.PickAt(x, y, &hit) || owner29.NearestFace(NewVec3(hit.Point.X, hit.Point.Y, hit.Point.Z)) != owner29.SelectedFace() return false
+                owner29.SetDragLast(hit.Point)
+            }
+        }
+        owner29.SetDragging(true)
+        owner29.Editor().BeginDrag()
+        owner29.Refresh()
+        return true
+    })
+    const owner30 = made.Clone()
+    const viewValue7 = viewValue.Clone()
+    discard viewValue.OnToolDragged(fn(x f64, y f64, stateValue u32) void capture($owner30, $viewValue7) {
+        if !owner30.Dragging() return
+        var r = scene.ZeroVec3()
+        var u = scene.ZeroVec3()
+        var f = scene.ZeroVec3()
+        var at = scene.ZeroVec3()
+        viewValue7.base.Camera().Basis(&r, &u, &f)
+        if !viewValue7.base.Ray(x, y).Plane(owner30.DragLast(), f, &at) return
+        var delta = NewVec3(at.X - owner30.DragLast().X, at.Y - owner30.DragLast().Y, at.Z - owner30.DragLast().Z)
+        var ids = cells.Ints()
+        if owner30.Component() == "vertex" {
+            ids.Add(owner30.SelectedVertex())
+        } else {
+            if owner30.Component() == "edge" {
+                ids.Add(owner30.EdgeA())
+                ids.Add(owner30.EdgeB())
+            } else {
+                if (stateValue & sit.ModifierTypeShiftMask()) == 0 {
+                    const n = owner30.Model().FaceNormal(owner30.SelectedFace())
+                    delta = n.Scale(delta.Dot(n))
+                }
+                for i in owner30.Model().Faces().At(owner30.SelectedFace()).Items() {
+                    ids.Add(i)
+                }
+            }
+        }
+        owner30.Editor().DragVertices(ids, delta, owner30.Symmetry())
+        owner30.SetDragLast(scene.NewVec3(owner30.DragLast().X + delta.X, owner30.DragLast().Y + delta.Y, owner30.DragLast().Z + delta.Z))
+        viewValue7.SetMeshes(owner30.Scene(), false)
+    })
+    const owner31 = made.Clone()
+    discard viewValue.OnToolReleased(fn(x f64, y f64) void capture($owner31) {
+        if !owner31.Dragging() return
+        owner31.SetDragging(false)
+        owner31.Editor().EndDrag()
+    })
+    const owner32 = made.Clone()
+    discard viewValue.OnPlanePoint(fn(value1 f64, value2 f64, value3 bool) void capture($owner32) { discard owner32.OnPlanePoint(value1, value2, value3) })
+    const owner33 = made.Clone()
+    const viewValue8 = viewValue.Clone()
+    discard viewValue.OnPlaneStrokeDone(fn() void capture($owner33, $viewValue8) {
+        if owner33.Editor().EndStroke() {
+            owner33.Refresh()
+        } else {
+            viewValue8.SetMeshes(owner33.Scene(), false)
+        }
+    })
+    const owner34 = made.Clone()
+    discard history.OnRestored(fn() void capture($owner34) {
+        owner34.SetSelectedFace(-1)
+    })
+    if made.Model().IsEmpty() && made.Model().Surfaces().Size() == 0 && made.Model().Sketches().Size() == 0 {
+        made.Model().MakeCube(200.0)
+    }
+    made.Refresh()
+    made
+}
+
+@threadlocal
+var productPanelPlanesKept cells.List<String> = cells.TextsOf(["xy", "yz", "xz"])
+
+fn ProductPanelPlanes() cells.List<String> { productPanelPlanesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }

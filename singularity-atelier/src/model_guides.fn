@@ -1,0 +1,782 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+enum SymmetryMode {
+    None
+    Vertical
+    Horizontal
+    Both
+    Radial
+}
+
+methods SymmetryMode {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Vertical: 1
+            Horizontal: 2
+            Both: 3
+            Radial: 4
+        }
+    }
+
+    fn ToId(self) String {
+        match self {
+            Vertical: {
+                return "vertical"
+            }
+            Horizontal: {
+                return "horizontal"
+            }
+            Both: {
+                return "both"
+            }
+            Radial: {
+                return "radial"
+            }
+            _: {
+                return "none"
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn SymmetryModeOf(value i32) SymmetryMode {
+    if value == 1 return SymmetryMode.Vertical
+    if value == 2 return SymmetryMode.Horizontal
+    if value == 3 return SymmetryMode.Both
+    if value == 4 return SymmetryMode.Radial
+    SymmetryMode.None
+}
+
+fn SymmetryModeFromId(id Option<String>) SymmetryMode {
+    if cells.IsText(id, "vertical") return SymmetryMode.Vertical
+    if cells.IsText(id, "horizontal") return SymmetryMode.Horizontal
+    if cells.IsText(id, "both") return SymmetryMode.Both
+    if cells.IsText(id, "radial") return SymmetryMode.Radial
+    return SymmetryMode.None
+}
+
+enum ShapeGuess {
+    None
+    Line
+    Arc
+    Ellipse
+}
+
+methods ShapeGuess {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Line: 1
+            Arc: 2
+            Ellipse: 3
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ShapeGuessOf(value i32) ShapeGuess {
+    if value == 1 return ShapeGuess.Line
+    if value == 2 return ShapeGuess.Arc
+    if value == 3 return ShapeGuess.Ellipse
+    ShapeGuess.None
+}
+
+struct guidesData {
+    rulerOn bool
+    rulerA shapes.Point
+    rulerB shapes.Point
+    ellipseOn bool
+    ellipseCenter shapes.Point
+    ellipseRx f64
+    ellipseRy f64
+    ellipseAngle f64
+    curveOn bool
+    curveTemplate String
+    curvePos shapes.Point
+    curveScale f64
+    curveAngle f64
+    customCurve shapes.PathData
+    perspective i32
+    horizonA shapes.Point
+    vp1 shapes.Point
+    vp2 shapes.Point
+    vp3 shapes.Point
+    symmetry SymmetryMode
+    symmetryCenter shapes.Point
+    radialCount i32
+    snapDistance f64
+    snapEnabled bool
+}
+
+struct Guides implements cells.Handle<Guides> {
+    cell cells.Cell<guidesData>
+
+    fn Clone(self) Guides { Guides { cell = self.cell.Clone() } }
+
+    fn Same(self, other Guides) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn RulerOn(self) bool { cells.Read(self.cell, fn(data guidesData) bool { data.rulerOn }) }
+
+    fn SetRulerOn(self, value bool) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.rulerOn = value }) }
+
+    fn RulerA(self) shapes.Point { cells.Read(self.cell, fn(data guidesData) shapes.Point { data.rulerA }) }
+
+    fn SetRulerA(self, value shapes.Point) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.rulerA = value }) }
+
+    fn RulerB(self) shapes.Point { cells.Read(self.cell, fn(data guidesData) shapes.Point { data.rulerB }) }
+
+    fn SetRulerB(self, value shapes.Point) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.rulerB = value }) }
+
+    fn EllipseOn(self) bool { cells.Read(self.cell, fn(data guidesData) bool { data.ellipseOn }) }
+
+    fn SetEllipseOn(self, value bool) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.ellipseOn = value }) }
+
+    fn EllipseCenter(self) shapes.Point { cells.Read(self.cell, fn(data guidesData) shapes.Point { data.ellipseCenter }) }
+
+    fn SetEllipseCenter(self, value shapes.Point) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.ellipseCenter = value }) }
+
+    fn EllipseRx(self) f64 { cells.Read(self.cell, fn(data guidesData) f64 { data.ellipseRx }) }
+
+    fn SetEllipseRx(self, value f64) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.ellipseRx = value }) }
+
+    fn EllipseRy(self) f64 { cells.Read(self.cell, fn(data guidesData) f64 { data.ellipseRy }) }
+
+    fn SetEllipseRy(self, value f64) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.ellipseRy = value }) }
+
+    fn EllipseAngle(self) f64 { cells.Read(self.cell, fn(data guidesData) f64 { data.ellipseAngle }) }
+
+    fn SetEllipseAngle(self, value f64) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.ellipseAngle = value }) }
+
+    fn CurveOn(self) bool { cells.Read(self.cell, fn(data guidesData) bool { data.curveOn }) }
+
+    fn SetCurveOn(self, value bool) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.curveOn = value }) }
+
+    fn CurveTemplate(self) String { cells.Read(self.cell, fn(data guidesData) String { strings.Copy(data.curveTemplate) }) }
+
+    fn SetCurveTemplate(self, value String) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.curveTemplate = strings.Copy(value) }) }
+
+    fn CurvePos(self) shapes.Point { cells.Read(self.cell, fn(data guidesData) shapes.Point { data.curvePos }) }
+
+    fn SetCurvePos(self, value shapes.Point) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.curvePos = value }) }
+
+    fn CurveScale(self) f64 { cells.Read(self.cell, fn(data guidesData) f64 { data.curveScale }) }
+
+    fn SetCurveScale(self, value f64) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.curveScale = value }) }
+
+    fn CurveAngle(self) f64 { cells.Read(self.cell, fn(data guidesData) f64 { data.curveAngle }) }
+
+    fn SetCurveAngle(self, value f64) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.curveAngle = value }) }
+
+    fn CustomCurve(self) shapes.PathData { cells.Read(self.cell, fn(data guidesData) shapes.PathData { data.customCurve.Clone() }) }
+
+    fn SetCustomCurve(self, value shapes.PathData) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.customCurve = value.Clone() }) }
+
+    fn Perspective(self) i32 { cells.Read(self.cell, fn(data guidesData) i32 { data.perspective }) }
+
+    fn SetPerspective(self, value i32) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.perspective = value }) }
+
+    fn HorizonA(self) shapes.Point { cells.Read(self.cell, fn(data guidesData) shapes.Point { data.horizonA }) }
+
+    fn SetHorizonA(self, value shapes.Point) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.horizonA = value }) }
+
+    fn Vp1(self) shapes.Point { cells.Read(self.cell, fn(data guidesData) shapes.Point { data.vp1 }) }
+
+    fn SetVp1(self, value shapes.Point) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.vp1 = value }) }
+
+    fn Vp2(self) shapes.Point { cells.Read(self.cell, fn(data guidesData) shapes.Point { data.vp2 }) }
+
+    fn SetVp2(self, value shapes.Point) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.vp2 = value }) }
+
+    fn Vp3(self) shapes.Point { cells.Read(self.cell, fn(data guidesData) shapes.Point { data.vp3 }) }
+
+    fn SetVp3(self, value shapes.Point) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.vp3 = value }) }
+
+    fn Symmetry(self) SymmetryMode { cells.Read(self.cell, fn(data guidesData) SymmetryMode { data.symmetry }) }
+
+    fn SetSymmetry(self, value SymmetryMode) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.symmetry = value }) }
+
+    fn SymmetryCenter(self) shapes.Point { cells.Read(self.cell, fn(data guidesData) shapes.Point { data.symmetryCenter }) }
+
+    fn SetSymmetryCenter(self, value shapes.Point) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.symmetryCenter = value }) }
+
+    fn RadialCount(self) i32 { cells.Read(self.cell, fn(data guidesData) i32 { data.radialCount }) }
+
+    fn SetRadialCount(self, value i32) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.radialCount = value }) }
+
+    fn SnapDistance(self) f64 { cells.Read(self.cell, fn(data guidesData) f64 { data.snapDistance }) }
+
+    fn SetSnapDistance(self, value f64) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.snapDistance = value }) }
+
+    fn SnapEnabled(self) bool { cells.Read(self.cell, fn(data guidesData) bool { data.snapEnabled }) }
+
+    fn SetSnapEnabled(self, value bool) void { self.cell.Edit(fn(&data guidesData) void capture(value) { data.snapEnabled = value }) }
+
+    fn CurvePath(self) shapes.PathData {
+        var p = shapes.NoPathData()
+        if self.CurveTemplate() == "custom" && !self.CustomCurve().IsNull() {
+            p = self.CustomCurve().Copy()
+        } else {
+            p = Template(self.CurveTemplate())
+        }
+        var m = sit.IdentityMatrix()
+        m.Translate(self.CurvePos().X, self.CurvePos().Y)
+        m.Rotate(self.CurveAngle() * numeric.Pi() / 180.0)
+        m.Scale(self.CurveScale(), self.CurveScale())
+        p.Transform(m)
+        return p
+    }
+
+    fn AnySnap(self) bool {
+        return self.SnapEnabled() && (self.RulerOn() || self.EllipseOn() || self.CurveOn() || self.Perspective() > 0)
+    }
+
+    fn PickGuide(self, start shapes.Point, dirHint shapes.Point, scale f64) Option<String> {
+        const tol = self.SnapDistance() / numeric.Max(scale, 1e-6)
+        if self.RulerOn() && shapes.PathDataSegmentDistance(GuidesExtend(self.RulerA(), self.RulerB(), -1e5), GuidesExtend(self.RulerA(), self.RulerB(), 1e5), start.X, start.Y) < tol return .Some("ruler")
+        if self.EllipseOn() && self.EllipseDistance(start) < tol return .Some("ellipse")
+        if self.CurveOn() {
+            const cp = self.CurvePath()
+            if !cp.IsNull() && cp.DistanceTo(start.X, start.Y) < tol return .Some("curve")
+        }
+        if self.Perspective() > 0 return .Some("perspective")
+        return .None
+    }
+
+    fn ToEllipseLocal(self, p shapes.Point) shapes.Point {
+        const r = -self.EllipseAngle() * numeric.Pi() / 180.0
+        const dx = p.X - self.EllipseCenter().X
+        const dy = p.Y - self.EllipseCenter().Y
+        return shapes.NewPoint(dx * numeric.Cos(r) - dy * numeric.Sin(r), dx * numeric.Sin(r) + dy * numeric.Cos(r))
+    }
+
+    fn FromEllipseLocal(self, p shapes.Point) shapes.Point {
+        const r = self.EllipseAngle() * numeric.Pi() / 180.0
+        return shapes.NewPoint(self.EllipseCenter().X + p.X * numeric.Cos(r) - p.Y * numeric.Sin(r), self.EllipseCenter().Y + p.X * numeric.Sin(r) + p.Y * numeric.Cos(r))
+    }
+
+    fn EllipseDistance(self, p shapes.Point) f64 {
+        const q = self.ProjectEllipse(p)
+        return q.Distance(p)
+    }
+
+    fn ProjectEllipse(self, p shapes.Point) shapes.Point {
+        const l = self.ToEllipseLocal(p)
+        var ang = numeric.Atan2(l.Y * self.EllipseRx(), l.X * self.EllipseRy())
+        for i in range(0, 6, 1) {
+            const c = numeric.Cos(ang)
+            const s = numeric.Sin(ang)
+            const ex = self.EllipseRx() * c
+            const ey = self.EllipseRy() * s
+            const dx = -self.EllipseRx() * s
+            const dy = self.EllipseRy() * c
+            const ddx = -self.EllipseRx() * c
+            const ddy = -self.EllipseRy() * s
+            const f = (ex - l.X) * dx + (ey - l.Y) * dy
+            const df = dx * dx + dy * dy + (ex - l.X) * ddx + (ey - l.Y) * ddy
+            if numeric.Abs(df) < 1e-12 break
+            ang -= f / df
+        }
+        return self.FromEllipseLocal(shapes.NewPoint(self.EllipseRx() * numeric.Cos(ang), self.EllipseRy() * numeric.Sin(ang)))
+    }
+
+    fn ProjectLine(self, a shapes.Point, b shapes.Point, p shapes.Point) shapes.Point {
+        const dx = b.X - a.X
+        const dy = b.Y - a.Y
+        const l2 = dx * dx + dy * dy
+        if l2 < 1e-12 return a
+        const t = ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / l2
+        return shapes.NewPoint(a.X + dx * t, a.Y + dy * t)
+    }
+
+    fn ProjectPath(self, path shapes.PathData, p shapes.Point) shapes.Point {
+        var best = p
+        var bd = numeric.Infinity()
+        for poly in path.Flatten(0.3).Items() {
+            const n = poly.Pts().Size()
+            const lim = n if poly.Closed() else n - 1
+            for i in range(0, lim, 1) {
+                var q = self.ProjectLine(poly.Pts().At(i), poly.Pts().At((i + 1) % n), p)
+                const dx = poly.Pts().At((i + 1) % n).X - poly.Pts().At(i).X
+                const dy = poly.Pts().At((i + 1) % n).Y - poly.Pts().At(i).Y
+                const l2 = dx * dx + dy * dy
+                const t = ((p.X - poly.Pts().At(i).X) * dx + (p.Y - poly.Pts().At(i).Y) * dy) / l2 if l2 > 0.0 else 0.0
+                if t < 0.0 {
+                    q = poly.Pts().At(i)
+                } else {
+                    if t > 1.0 {
+                        q = poly.Pts().At((i + 1) % n)
+                    }
+                }
+                const d = q.Distance(p)
+                if d < bd {
+                    bd = d
+                    best = q
+                }
+            }
+        }
+        return best
+    }
+
+    fn VanishingPoints(self) cells.List<shapes.Point> {
+        var v = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        if self.Perspective() >= 1 {
+            v.Add(self.Vp1())
+        }
+        if self.Perspective() >= 2 {
+            v.Add(self.Vp2())
+        }
+        if self.Perspective() >= 3 {
+            v.Add(self.Vp3())
+        }
+        return v.Copy()
+    }
+
+    fn PerspectiveAxis(self, start shapes.Point, probe shapes.Point, &a shapes.Point, &b shapes.Point) void {
+        const dx = probe.X - start.X
+        const dy = probe.Y - start.Y
+        const dl = numeric.Hypot(dx, dy)
+        a = start
+        b = shapes.NewPoint(start.X + 1.0, start.Y)
+        var best = -1.0
+        var candidates = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        for v in self.VanishingPoints().Items() {
+            candidates.Add(v)
+        }
+        if self.Perspective() == 1 {
+            candidates.Add(shapes.NewPoint(start.X + 1000.0, start.Y))
+            candidates.Add(shapes.NewPoint(start.X, start.Y + 1000.0))
+        } else {
+            if self.Perspective() == 2 {
+                candidates.Add(shapes.NewPoint(start.X, start.Y + 1000.0))
+            }
+        }
+        for c in candidates.Items() {
+            const cx = c.X - start.X
+            const cy = c.Y - start.Y
+            const cl = numeric.Hypot(cx, cy)
+            if cl < 1e-9 || dl < 1e-9 continue
+            const score = numeric.Abs((cx * dx + cy * dy) / (cl * dl))
+            if score > best {
+                best = score
+                b = c
+            }
+        }
+    }
+
+    fn SymmetryTransforms(self) cells.List<sit.Matrix> {
+        const list = cells.NewList<sit.Matrix>(fn(value sit.Matrix) sit.Matrix { value }, fn(left sit.Matrix, right sit.Matrix) bool { false })
+        const cx = self.SymmetryCenter().X
+        const cy = self.SymmetryCenter().Y
+        const subject = self.Symmetry()
+        match subject {
+            Vertical: {
+                list.Add(sit.NewMatrix(-1.0, 0.0, 0.0, 1.0, 2.0 * cx, 0.0))
+            }
+            Horizontal: {
+                list.Add(sit.NewMatrix(1.0, 0.0, 0.0, -1.0, 0.0, 2.0 * cy))
+            }
+            Both: {
+                list.Add(sit.NewMatrix(-1.0, 0.0, 0.0, 1.0, 2.0 * cx, 0.0))
+                list.Add(sit.NewMatrix(1.0, 0.0, 0.0, -1.0, 0.0, 2.0 * cy))
+                list.Add(sit.NewMatrix(-1.0, 0.0, 0.0, -1.0, 2.0 * cx, 2.0 * cy))
+            }
+            Radial: {
+                const n = numeric.MaxInt(2, self.RadialCount())
+                for i in range(1, n, 1) {
+                    var m = sit.IdentityMatrix()
+                    m.Translate(cx, cy)
+                    m.Rotate(2.0 * numeric.Pi() * f64.From(i) / f64.From(n))
+                    m.Translate(-cx, -cy)
+                    list.Add(m)
+                }
+            }
+            _: {
+            }
+        }
+        return list
+    }
+}
+
+fn NoGuides() Guides { Guides { cell = cells.NullCell<guidesData>() } }
+
+fn guidesFields() guidesData {
+
+    guidesData {
+        rulerOn = false
+        rulerA = shapes.NewPoint(100.0, 300.0)
+        rulerB = shapes.NewPoint(500.0, 300.0)
+        ellipseOn = false
+        ellipseCenter = shapes.NewPoint(300.0, 300.0)
+        ellipseRx = 160.0
+        ellipseRy = 80.0
+        ellipseAngle = 0.0
+        curveOn = false
+        curveTemplate = "french-1"
+        curvePos = shapes.NewPoint(300.0, 300.0)
+        curveScale = 1.0
+        curveAngle = 0.0
+        customCurve = shapes.NoPathData()
+        perspective = 0
+        horizonA = shapes.NewPoint(0.0, 250.0)
+        vp1 = shapes.NewPoint(-200.0, 250.0)
+        vp2 = shapes.NewPoint(900.0, 250.0)
+        vp3 = shapes.NewPoint(350.0, 2000.0)
+        symmetry = SymmetryMode.None
+        symmetryCenter = shapes.NewPoint(350.0, 350.0)
+        radialCount = 6
+        snapDistance = 24.0
+        snapEnabled = true
+    }
+}
+
+fn freshGuides() Guides {
+
+    Guides { cell = cells.NewCell(guidesFields()) }
+}
+
+fn NewGuides() Guides {
+    const made = freshGuides()
+    made
+}
+
+fn GuidesExtend(a shapes.Point, b shapes.Point, t f64) shapes.Point {
+    const dx = b.X - a.X
+    const dy = b.Y - a.Y
+    const l = numeric.Hypot(dx, dy)
+    if l < 1e-9 return a
+    return shapes.NewPoint(a.X + dx / l * t, a.Y + dy / l * t)
+}
+
+struct guideSnapperData {
+    guides Guides
+    mode Option<String>
+    start shapes.Point
+    axisA shapes.Point
+    axisB shapes.Point
+    axisReady bool
+    scale f64
+    early cells.List<shapes.Point>
+    noticeEvent cells.Signal<String>
+}
+
+struct GuideSnapper implements cells.Handle<GuideSnapper> {
+    cell cells.Cell<guideSnapperData>
+
+    fn Clone(self) GuideSnapper { GuideSnapper { cell = self.cell.Clone() } }
+
+    fn Same(self, other GuideSnapper) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Guides(self) Guides { cells.Read(self.cell, fn(data guideSnapperData) Guides { data.guides.Clone() }) }
+
+    fn SetGuides(self, value Guides) void { self.cell.Edit(fn(&data guideSnapperData) void capture(value) { data.guides = value.Clone() }) }
+
+    fn Mode(self) Option<String> { cells.Read(self.cell, fn(data guideSnapperData) Option<String> { cells.CopyOption(data.mode) }) }
+
+    fn SetMode(self, value Option<String>) void { self.cell.Edit(fn(&data guideSnapperData) void capture(value) { data.mode = cells.CopyOption(value) }) }
+
+    fn Start(self) shapes.Point { cells.Read(self.cell, fn(data guideSnapperData) shapes.Point { data.start }) }
+
+    fn SetStart(self, value shapes.Point) void { self.cell.Edit(fn(&data guideSnapperData) void capture(value) { data.start = value }) }
+
+    fn AxisA(self) shapes.Point { cells.Read(self.cell, fn(data guideSnapperData) shapes.Point { data.axisA }) }
+
+    fn SetAxisA(self, value shapes.Point) void { self.cell.Edit(fn(&data guideSnapperData) void capture(value) { data.axisA = value }) }
+
+    fn AxisB(self) shapes.Point { cells.Read(self.cell, fn(data guideSnapperData) shapes.Point { data.axisB }) }
+
+    fn SetAxisB(self, value shapes.Point) void { self.cell.Edit(fn(&data guideSnapperData) void capture(value) { data.axisB = value }) }
+
+    fn AxisReady(self) bool { cells.Read(self.cell, fn(data guideSnapperData) bool { data.axisReady }) }
+
+    fn SetAxisReady(self, value bool) void { self.cell.Edit(fn(&data guideSnapperData) void capture(value) { data.axisReady = value }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data guideSnapperData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data guideSnapperData) void capture(value) { data.scale = value }) }
+
+    fn Early(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data guideSnapperData) cells.List<shapes.Point> { data.early.Clone() }) }
+
+    fn SetEarly(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data guideSnapperData) void capture(value) { data.early = value.Clone() }) }
+
+    fn OnNotice(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data guideSnapperData) cells.Signal<String> { data.noticeEvent.Clone() }).Connect($handler) }
+
+    fn EmitNotice(self, property String) void { cells.Read(self.cell, fn(data guideSnapperData) cells.Signal<String> { data.noticeEvent.Clone() }).Emit(property) }
+
+    fn ForgetNotice(self, id u64) void { cells.Read(self.cell, fn(data guideSnapperData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id) }
+
+    /// Calls the handler each time this property is set.
+    fn OnNotify(self, name String, $handler fn() void) u64 {
+        const wanted = strings.Copy(name)
+        self.OnNotice(fn(property String) void capture($handler, $wanted) { if property == wanted { handler() } })
+    }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data guideSnapperData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Active(self) bool {
+        return !self.Mode().IsNone()
+    }
+
+    fn Apply(self, p shapes.Point) shapes.Point {
+        if self.Mode().IsNone() return p
+        const subject = self.Mode()
+        if cells.IsText(subject, "ruler") {
+            return self.Guides().ProjectLine(self.Guides().RulerA(), self.Guides().RulerB(), p)
+        }
+        if cells.IsText(subject, "ellipse") return self.Guides().ProjectEllipse(p)
+        if cells.IsText(subject, "curve") {
+            const cp = self.Guides().CurvePath()
+            return self.Guides().ProjectPath(cp, p) if !cp.IsNull() else p
+        }
+        if cells.IsText(subject, "perspective") {
+            if !self.AxisReady() {
+                self.Early().Add(p)
+                if p.Distance(self.Start()) < 6.0 / numeric.Max(self.Scale(), 1e-6) return self.Start()
+                var result shapes.Point = shapes.ZeroPoint()
+                var result2 shapes.Point = shapes.ZeroPoint()
+                self.Guides().PerspectiveAxis(self.Start(), p, &result, &result2)
+                self.SetAxisA(result)
+                self.SetAxisB(result2)
+                self.SetAxisReady(true)
+            }
+            return self.Guides().ProjectLine(self.AxisA(), self.AxisB(), p)
+        }
+        return p
+    }
+}
+
+fn NoGuideSnapper() GuideSnapper { GuideSnapper { cell = cells.NullCell<guideSnapperData>() } }
+
+fn guideSnapperFields() guideSnapperData {
+
+    guideSnapperData {
+        guides = NoGuides()
+        mode = .None
+        start = shapes.ZeroPoint()
+        axisA = shapes.ZeroPoint()
+        axisB = shapes.ZeroPoint()
+        axisReady = false
+        scale = 0.0
+        early = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        noticeEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshGuideSnapper() GuideSnapper {
+
+    GuideSnapper { cell = cells.NewCell(guideSnapperFields()) }
+}
+
+fn NewGuideSnapper(guides Guides, start shapes.Point, scale f64) GuideSnapper {
+    const made = freshGuideSnapper()
+    made.SetGuides(guides.Clone())
+    made.SetStart(start)
+    made.SetScale(scale)
+    made.SetMode(guides.PickGuide(start, start, scale) if guides.SnapEnabled() else .None)
+    made
+}
+
+struct strokeRecognizerData {
+    made bool
+}
+
+struct StrokeRecognizer implements cells.Handle<StrokeRecognizer> {
+    cell cells.Cell<strokeRecognizerData>
+
+    fn Clone(self) StrokeRecognizer { StrokeRecognizer { cell = self.cell.Clone() } }
+
+    fn Same(self, other StrokeRecognizer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoStrokeRecognizer() StrokeRecognizer { StrokeRecognizer { cell = cells.NullCell<strokeRecognizerData>() } }
+
+fn strokeRecognizerFields() strokeRecognizerData {
+
+    strokeRecognizerData {
+        made = true
+    }
+}
+
+fn freshStrokeRecognizer() StrokeRecognizer {
+
+    StrokeRecognizer { cell = cells.NewCell(strokeRecognizerFields()) }
+}
+
+fn NewStrokeRecognizer() StrokeRecognizer {
+    const made = freshStrokeRecognizer()
+    made
+}
+
+fn StrokeRecognizerGuess(pts cells.List<shapes.Point>, &result cells.List<shapes.Point>) ShapeGuess {
+    result = pts.Copy()
+    if pts.Size() < 4 return ShapeGuess.None
+    const len = shapes.Length(pts, false)
+    if len < 8.0 return ShapeGuess.None
+    const a = pts.At(0)
+    const b = pts.At(pts.Size() - 1)
+    const chord = a.Distance(b)
+    var maxd = 0.0
+    for p in pts.Items() {
+        maxd = numeric.Max(maxd, shapes.PathDataSegmentDistance(a, b, p.X, p.Y))
+    }
+    if chord > len * 0.9 && maxd < numeric.Max(2.0, chord * 0.035) {
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(a)
+        items.Add(b)
+        result = items.Clone()
+        return ShapeGuess.Line
+    }
+    if chord < len * 0.15 {
+        var r = shapes.NewRectEmpty()
+        for p2 in pts.Items() {
+            r = r.Include(p2.X, p2.Y)
+        }
+        const cx = r.Cx()
+        const cy = r.Cy()
+        const rx = r.W / 2.0
+        const ry = r.H / 2.0
+        var err = 0.0
+        for p3 in pts.Items() {
+            const nx = (p3.X - cx) / numeric.Max(rx, 1e-6)
+            const ny = (p3.Y - cy) / numeric.Max(ry, 1e-6)
+            err += numeric.Abs(numeric.Hypot(nx, ny) - 1.0)
+        }
+        err = err / f64.From(pts.Size())
+        if err < 0.12 {
+            var e = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            for i in range(0, 72 + 1, 1) {
+                const t = 2.0 * numeric.Pi() * f64.From(i) / 72.0
+                e.Add(shapes.NewPoint(cx + rx * numeric.Cos(t), cy + ry * numeric.Sin(t)))
+            }
+            result = e.Copy()
+            return ShapeGuess.Ellipse
+        }
+        return ShapeGuess.None
+    }
+    const m = pts.At(pts.Size() / 2)
+    var center = shapes.ZeroPoint()
+    var radius = 0.0
+    if StrokeRecognizerCircle3(a, m, b, &center, &radius) && radius < len * 4.0 {
+        var err = 0.0
+        for p2 in pts.Items() {
+            err += numeric.Abs(p2.Distance(center) - radius)
+        }
+        err = err / f64.From(pts.Size())
+        if err < numeric.Max(1.5, radius * 0.04) {
+            const a0 = numeric.Atan2(a.Y - center.Y, a.X - center.X)
+            const am = numeric.Atan2(m.Y - center.Y, m.X - center.X)
+            const a1 = numeric.Atan2(b.Y - center.Y, b.X - center.X)
+            var sweep = StrokeRecognizerNorm(a1 - a0)
+            const half = StrokeRecognizerNorm(am - a0)
+            if sweep > 0.0 != half > 0.0 || numeric.Abs(half) > numeric.Abs(sweep) {
+                sweep = sweep - 2.0 * numeric.Pi() if sweep > 0.0 else sweep + 2.0 * numeric.Pi()
+            }
+            var arc = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            var steps = numeric.MaxInt(8, values.IntOfF64(numeric.Abs(sweep) * radius / 3.0))
+            steps = numeric.MinInt(steps, 240)
+            for i in range(0, steps + 1, 1) {
+                const t = a0 + sweep * f64.From(i) / f64.From(steps)
+                arc.Add(shapes.NewPoint(center.X + radius * numeric.Cos(t), center.Y + radius * numeric.Sin(t)))
+            }
+            result = arc.Copy()
+            return ShapeGuess.Arc
+        }
+    }
+    return ShapeGuess.None
+}
+
+fn StrokeRecognizerNorm(a f64) f64 {
+    var a2 = a
+    while a2 > numeric.Pi() {
+        a2 -= 2.0 * numeric.Pi()
+    }
+    while a2 < -numeric.Pi() {
+        a2 += 2.0 * numeric.Pi()
+    }
+    return a2
+}
+
+fn StrokeRecognizerCircle3(a shapes.Point, b shapes.Point, c shapes.Point, &center shapes.Point, &radius f64) bool {
+    center = shapes.NewPoint(0.0, 0.0)
+    radius = 0.0
+    const d = 2.0 * (a.X * (b.Y - c.Y) + b.X * (c.Y - a.Y) + c.X * (a.Y - b.Y))
+    if numeric.Abs(d) < 1e-9 return false
+    const a2 = a.X * a.X + a.Y * a.Y
+    const b2 = b.X * b.X + b.Y * b.Y
+    const c2 = c.X * c.X + c.Y * c.Y
+    const ux = (a2 * (b.Y - c.Y) + b2 * (c.Y - a.Y) + c2 * (a.Y - b.Y)) / d
+    const uy = (a2 * (c.X - b.X) + b2 * (a.X - c.X) + c2 * (b.X - a.X)) / d
+    center = shapes.NewPoint(ux, uy)
+    radius = center.Distance(a)
+    return true
+}
+
+fn StrokeRecognizerPredictive(pts cells.List<shapes.Point>, tolerance f64) cells.List<shapes.Point> {
+    if pts.Size() < 3 return pts.Copy()
+    const fit = shapes.CurveFitFit(shapes.Simplify(pts, tolerance * 0.5), tolerance)
+    var outPts = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    for bz in fit.Items() {
+        const f = bz.Flatten(0.3)
+        for i in range(0 if outPts.Size() == 0 else 1, f.Size(), 1) {
+            outPts.Add(f.At(i))
+        }
+    }
+    return outPts.Copy()
+}
+
+fn StrokeRecognizerResampleTo(shape cells.List<shapes.Point>, count i32) cells.List<shapes.Point> {
+    if shape.Size() < 2 return shape.Copy()
+    return shapes.Resample(shape, shapes.Length(shape, false) / f64.From(numeric.MaxInt(1, count)))
+}
+
+@threadlocal
+var idsKept cells.List<String> = cells.TextsOf(["french-1", "french-2", "hip-curve", "armhole", "sleeve-cap"])
+
+fn Ids() cells.List<String> { idsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn FrenchCurvesLabel(id String) String {
+    if id == "french-1" return i18n.Tr("French Curve")
+    if id == "french-2" return i18n.Tr("Small French Curve")
+    if id == "hip-curve" return i18n.Tr("Hip Curve")
+    if id == "armhole" return i18n.Tr("Armhole Curve")
+    if id == "sleeve-cap" return i18n.Tr("Sleeve Cap Curve")
+    if id == "custom" return i18n.Tr("Custom Curve")
+    return strings.Copy(id)
+}
+
+fn Template(id String) shapes.PathData {
+    if id == "french-2" {
+        return shapes.PathDataParseSvg("M0 0 C30 -40 90 -60 130 -30 C160 -8 150 40 110 50 C80 58 60 40 70 20")
+    }
+    if id == "hip-curve" {
+        return shapes.PathDataParseSvg("M0 0 C80 -4 180 -20 260 -60 C300 -80 330 -110 350 -150")
+    }
+    if id == "armhole" return shapes.PathDataParseSvg("M0 0 C0 60 20 110 70 130 C100 142 130 140 150 130")
+    if id == "sleeve-cap" {
+        return shapes.PathDataParseSvg("M0 0 C40 -10 70 -80 130 -90 C190 -80 220 -10 260 0")
+    }
+    return shapes.PathDataParseSvg("M0 0 C20 -60 80 -110 160 -100 C230 -90 260 -30 230 20 C210 55 160 70 120 50 C90 35 80 10 100 -10")
+}

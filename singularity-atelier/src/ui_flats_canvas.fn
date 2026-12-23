@@ -1,0 +1,1005 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct flatsCanvasData {
+    project Project
+    history History
+    sheet FlatSheet
+    selection cells.Set<String>
+    stitch StitchStyle
+    trimKind String
+    trimAsset String
+    proofProfile String
+    building shapes.PathData
+    clicks cells.List<shapes.Point>
+    dragMode String
+    dragStart shapes.Point
+    dragOrig cells.Map<String, FlatItem>
+    nodeIndex i32
+    nodePart i32
+    band shapes.Rect
+    banding bool
+    hoverPt shapes.Point
+    tool String
+    selectionChangedEvent cells.Signal<bool>
+    messageEvent cells.Signal<String>
+    sheetsChangedEvent cells.Signal<bool>
+}
+
+struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
+    base ZoomCanvas
+    cell cells.Cell<flatsCanvasData>
+
+    fn Clone(self) FlatsCanvas { FlatsCanvas { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other FlatsCanvas) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Project(self) Project { cells.Read(self.cell, fn(data flatsCanvasData) Project { data.project.Clone() }) }
+
+    fn SetProject(self, value Project) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.project = value.Clone() }) }
+
+    fn History(self) History { cells.Read(self.cell, fn(data flatsCanvasData) History { data.history.Clone() }) }
+
+    fn SetHistory(self, value History) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.history = value.Clone() }) }
+
+    fn Sheet(self) FlatSheet { cells.Read(self.cell, fn(data flatsCanvasData) FlatSheet { data.sheet.Clone() }) }
+
+    fn SetSheet(self, value FlatSheet) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.sheet = value.Clone() }) }
+
+    fn Selection(self) cells.Set<String> { cells.Read(self.cell, fn(data flatsCanvasData) cells.Set<String> { data.selection.Clone() }) }
+
+    fn SetSelection(self, value cells.Set<String>) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.selection = value.Clone() }) }
+
+    fn Stitch(self) StitchStyle { cells.Read(self.cell, fn(data flatsCanvasData) StitchStyle { data.stitch.Clone() }) }
+
+    fn SetStitch(self, value StitchStyle) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.stitch = value.Clone() }) }
+
+    fn TrimKind(self) String { cells.Read(self.cell, fn(data flatsCanvasData) String { strings.Copy(data.trimKind) }) }
+
+    fn SetTrimKind(self, value String) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.trimKind = strings.Copy(value) }) }
+
+    fn TrimAsset(self) String { cells.Read(self.cell, fn(data flatsCanvasData) String { strings.Copy(data.trimAsset) }) }
+
+    fn SetTrimAsset(self, value String) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.trimAsset = strings.Copy(value) }) }
+
+    fn ProofProfile(self) String { cells.Read(self.cell, fn(data flatsCanvasData) String { strings.Copy(data.proofProfile) }) }
+
+    fn SetProofProfile(self, value String) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.proofProfile = strings.Copy(value) }) }
+
+    fn Building(self) shapes.PathData { cells.Read(self.cell, fn(data flatsCanvasData) shapes.PathData { data.building.Clone() }) }
+
+    fn SetBuilding(self, value shapes.PathData) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.building = value.Clone() }) }
+
+    fn Clicks(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data flatsCanvasData) cells.List<shapes.Point> { data.clicks.Clone() }) }
+
+    fn SetClicks(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.clicks = value.Clone() }) }
+
+    fn DragMode(self) String { cells.Read(self.cell, fn(data flatsCanvasData) String { strings.Copy(data.dragMode) }) }
+
+    fn SetDragMode(self, value String) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.dragMode = strings.Copy(value) }) }
+
+    fn DragStart(self) shapes.Point { cells.Read(self.cell, fn(data flatsCanvasData) shapes.Point { data.dragStart }) }
+
+    fn SetDragStart(self, value shapes.Point) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.dragStart = value }) }
+
+    fn DragOrig(self) cells.Map<String, FlatItem> { cells.Read(self.cell, fn(data flatsCanvasData) cells.Map<String, FlatItem> { data.dragOrig.Clone() }) }
+
+    fn SetDragOrig(self, value cells.Map<String, FlatItem>) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.dragOrig = value.Clone() }) }
+
+    fn NodeIndex(self) i32 { cells.Read(self.cell, fn(data flatsCanvasData) i32 { data.nodeIndex }) }
+
+    fn SetNodeIndex(self, value i32) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.nodeIndex = value }) }
+
+    fn NodePart(self) i32 { cells.Read(self.cell, fn(data flatsCanvasData) i32 { data.nodePart }) }
+
+    fn SetNodePart(self, value i32) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.nodePart = value }) }
+
+    fn Band(self) shapes.Rect { cells.Read(self.cell, fn(data flatsCanvasData) shapes.Rect { data.band }) }
+
+    fn SetBand(self, value shapes.Rect) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.band = value }) }
+
+    fn Banding(self) bool { cells.Read(self.cell, fn(data flatsCanvasData) bool { data.banding }) }
+
+    fn SetBanding(self, value bool) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.banding = value }) }
+
+    fn HoverPt(self) shapes.Point { cells.Read(self.cell, fn(data flatsCanvasData) shapes.Point { data.hoverPt }) }
+
+    fn SetHoverPt(self, value shapes.Point) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.hoverPt = value }) }
+
+    fn Tool(self) String { cells.Read(self.cell, fn(data flatsCanvasData) String { strings.Copy(data.tool) }) }
+
+    fn SetTool(self, value String) void { self.cell.Edit(fn(&data flatsCanvasData) void capture(value) { data.tool = strings.Copy(value) }) }
+
+    fn OnSelectionChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitSelectionChanged(self) void { cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetSelectionChanged(self, id u64) void { cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnMessage(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<String> { data.messageEvent.Clone() }).Connect($handler) }
+
+    fn EmitMessage(self, text String) void { cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<String> { data.messageEvent.Clone() }).Emit(text) }
+
+    fn ForgetMessage(self, id u64) void { cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id) }
+
+    fn OnSheetsChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<bool> { data.sheetsChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitSheetsChanged(self) void { cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<bool> { data.sheetsChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetSheetsChanged(self, id u64) void { cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<bool> { data.sheetsChangedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data flatsCanvasData) cells.Signal<bool> { data.sheetsChangedEvent.Clone() }).Disconnect(id)
+        self.base.DisconnectHandler(id)
+    }
+
+    fn ShownColorway(self) Colorway {
+        const cw = self.Project().Colorway()
+        if self.ProofProfile() == "" return cw
+        const c = cw.Copy(cw.Name())
+        const table = c.Colors()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            var outOfGamut = false
+            entry.SetColor(ColorManagerSoftProof(entry.Color(), .Some(self.ProofProfile()), &outOfGamut))
+        }
+        return c
+    }
+
+    fn ResetProject(self, p Project) void {
+        self.SetProject(p.Clone())
+        if self.Sheet().IsNull() || p.FindSheet(self.Sheet().IdValue()).IsNull() {
+            self.SetSheet(p.Flats().At(0) if p.Flats().Size() > 0 else NoFlatSheet())
+        } else {
+            self.SetSheet(p.FindSheet(self.Sheet().IdValue()))
+        }
+        self.Selection().Clear()
+        self.base.base().QueueDraw()
+    }
+
+    fn StatusText(self) String {
+        return self.Sheet().Name() if !self.Sheet().IsNull() else i18n.Tr("No Drawing")
+    }
+
+    fn FitAll(self) void {
+        if self.Sheet().IsNull() return
+        self.base.Fit(FlatRendererSheetBounds(self.Sheet()))
+    }
+
+    fn DrawBackground(self, cr sit.Canvas, w i32, h i32) void {
+        self.base.PaintPasteboard(cr, 0.9)
+    }
+
+    fn DrawContent(self, cr sit.Canvas) void {
+        if self.Sheet().IsNull() return
+        const b = FlatRendererSheetBounds(self.Sheet())
+        cr.Rectangle(b.X, b.Y, b.W, b.H)
+        cr.SetSourceRgb(1.0, 1.0, 1.0)
+        cr.Fill()
+        const sel = cells.TextSet()
+        values.AddKeys(sel, self.Selection().Keys())
+        FlatRendererDrawSheet(cr, self.Sheet(), self.ShownColorway(), self.base.Zoom(), sel, true)
+        for c in self.Project().Techpack().Comments().Items() {
+            if c.Sheet() != self.Sheet().IdValue() continue
+            cr.Save()
+            cr.Translate(c.X(), c.Y())
+            cr.Scale(1.0 / self.base.Zoom(), 1.0 / self.base.Zoom())
+            cr.MoveTo(0.0, 0.0)
+            cr.LineTo(-8.0, -16.0)
+            cr.Arc(0.0, -20.0, 9.0, numeric.Pi() * 0.8, numeric.Pi() * 0.2)
+            cr.ClosePath()
+            cr.SetSourceRgba(0.4 if c.Resolved() else 0.95, 0.7 if c.Resolved() else 0.65, 0.1, 0.95)
+            cr.Fill()
+            cr.Restore()
+        }
+        if !self.Building().IsNull() && !self.Building().IsEmpty() {
+            cr.NewPath()
+            self.Building().ToCairo(cr)
+            cr.LineTo(self.HoverPt().X, self.HoverPt().Y)
+            cr.SetSourceRgba(0.1, 0.45, 0.9, 0.9)
+            cr.SetLineWidth(1.2 / self.base.Zoom())
+            cr.Stroke()
+            for s in self.Building().Segs().Items() {
+                if s.Kind() == shapes.SegKind.Close continue
+                cr.Rectangle(s.X() - 3.0 / self.base.Zoom(), s.Y() - 3.0 / self.base.Zoom(), 6.0 / self.base.Zoom(), 6.0 / self.base.Zoom())
+                cr.Fill()
+            }
+        }
+        if self.Clicks().Size() > 0 {
+            cr.SetSourceRgba(0.1, 0.45, 0.9, 0.9)
+            cr.SetLineWidth(1.0 / self.base.Zoom())
+            cr.MoveTo(self.Clicks().At(0).X, self.Clicks().At(0).Y)
+            cr.LineTo(self.HoverPt().X, self.HoverPt().Y)
+            cr.Stroke()
+        }
+        if self.Banding() {
+            cr.Rectangle(self.Band().X, self.Band().Y, self.Band().W, self.Band().H)
+            cr.SetSourceRgba(0.1, 0.45, 0.9, 0.12)
+            cr.FillPreserve()
+            cr.SetSourceRgba(0.1, 0.45, 0.9, 0.8)
+            cr.SetLineWidth(1.0 / self.base.Zoom())
+            cr.Stroke()
+        }
+        for id in self.Selection().Keys().Items() {
+            const it = self.Sheet().Find(id)
+            if it.IsNull() || it.Kind() != FlatItemKind.Shape || self.Tool() != "select" continue
+            cr.SetLineWidth(0.8 / self.base.Zoom())
+            var prev = shapes.NewPoint(0.0, 0.0)
+            for s in it.Path().Segs().Items() {
+                if s.Kind() == shapes.SegKind.Curve {
+                    cr.SetSourceRgba(0.95, 0.45, 0.1, 0.7)
+                    cr.MoveTo(prev.X, prev.Y)
+                    cr.LineTo(s.X1(), s.Y1())
+                    cr.MoveTo(s.X(), s.Y())
+                    cr.LineTo(s.X2(), s.Y2())
+                    cr.Stroke()
+                    cr.Arc(s.X1(), s.Y1(), 2.5 / self.base.Zoom(), 0.0, 2.0 * numeric.Pi())
+                    cr.Fill()
+                    cr.Arc(s.X2(), s.Y2(), 2.5 / self.base.Zoom(), 0.0, 2.0 * numeric.Pi())
+                    cr.Fill()
+                }
+                if s.Kind() != shapes.SegKind.Close {
+                    prev = shapes.NewPoint(s.X(), s.Y())
+                }
+            }
+        }
+    }
+
+    fn Snap(self, p shapes.Point, mods u32) shapes.Point {
+        if (mods & sit.ModifierTypeShiftMask()) != 0 && !self.Building().IsNull() && self.Building().Segs().Size() > 0 {
+            const last = self.Building().Segs().At(self.Building().Segs().Size() - 1)
+            const dx = p.X - last.X()
+            const dy = p.Y - last.Y()
+            if numeric.Abs(dx) > numeric.Abs(dy) return shapes.NewPoint(p.X, last.Y())
+            return shapes.NewPoint(last.X(), p.Y)
+        }
+        if !self.Sheet().IsNull() && numeric.Abs(p.X - self.Sheet().AxisX()) < 6.0 / self.base.Zoom() return shapes.NewPoint(self.Sheet().AxisX(), p.Y)
+        return p
+    }
+
+    fn Hover(self, p shapes.Point) void {
+        self.SetHoverPt(p)
+        if !self.Building().IsNull() || self.Clicks().Size() > 0 {
+            self.base.base().QueueDraw()
+        }
+    }
+
+    fn ItemAt(self, p shapes.Point) FlatItem {
+        if self.Sheet().IsNull() return NoFlatItem()
+        for i in range(self.Sheet().Items().Size() - 1, 0 - 1, -1) {
+            const it = self.Sheet().Items().At(i)
+            const tol = 6.0 / self.base.Zoom()
+            const subject = it.Kind()
+            match subject {
+                Shape: {
+                    const full = self.Sheet().FullPath(it)
+                    if full.DistanceTo(p.X, p.Y) < tol + it.LineWidth() return it
+                }
+                Trim: {
+                    if p.Distance(it.At()) < it.Size() / 2.0 + tol return it
+                }
+                Callout: {
+                    if p.Distance(it.At2()) < 10.0 || shapes.PathDataSegmentDistance(it.At(), it.At2(), p.X, p.Y) < tol return it
+                }
+                Dimension: {
+                    if it.Path().DistanceTo(p.X, p.Y) < tol if !it.Path().IsEmpty() else shapes.PathDataSegmentDistance(it.At(), it.At2(), p.X, p.Y) < tol + numeric.Abs(it.Offset()) return it
+                }
+                Text: {
+                    if p.X >= it.At().X - 2.0 && p.Y >= it.At().Y - 2.0 && p.X <= it.At().X + f64.From(cells.Length(it.Text())) * it.Size() * 0.6 && p.Y <= it.At().Y + it.Size() * 1.4 return it
+                }
+            }
+        }
+        for i in range(self.Sheet().Items().Size() - 1, 0 - 1, -1) {
+            const it = self.Sheet().Items().At(i)
+            if it.Kind() == FlatItemKind.Shape && self.Sheet().FullPath(it).HasClosedSubpath() && self.Sheet().FullPath(it).Contains(p.X, p.Y, false) return it
+        }
+        return NoFlatItem()
+    }
+
+    fn AddItem(self, it FlatItem) void {
+        self.History().Checkpoint()
+        self.Sheet().Items().Add(it.Clone())
+        self.Selection().Clear()
+        discard self.Selection().Add(it.IdValue())
+        self.Project().Touch("flats")
+        self.EmitSelectionChanged()
+        self.base.base().QueueDraw()
+    }
+
+    fn Press(self, p shapes.Point, button u32, mods u32, s shapes.StrokeSample) void {
+        if self.Sheet().IsNull() || button == 3 return
+        self.SetDragStart(p)
+        const q = self.Snap(p, mods)
+        const subject = self.Tool()
+        if subject == "pen" || subject == "stitch" || subject == "line" {
+            if self.Building().IsNull() {
+                self.SetBuilding(shapes.NewPathData())
+                self.Building().MoveTo(q.X, q.Y)
+            } else {
+                const first = self.Building().Segs().At(0)
+                if self.Tool() == "pen" && numeric.Hypot(q.X - first.X(), q.Y - first.Y()) < 8.0 / self.base.Zoom() && self.Building().Segs().Size() > 2 {
+                    self.Building().Close()
+                    self.FinishPath()
+                    return
+                }
+                self.Building().LineTo(q.X, q.Y)
+                if self.Tool() == "line" {
+                    self.FinishPath()
+                }
+            }
+            self.SetDragMode("handle")
+            self.base.base().QueueDraw()
+            return
+        }
+        if subject == "trim" {
+            const it = NewFlatItem(self.Sheet().NewId(), FlatItemKind.Trim)
+            it.SetTrim(self.TrimKind())
+            it.SetAssetId(self.TrimAsset())
+            it.SetName(TrimsLabel(self.TrimKind()))
+            if self.TrimAsset() != "" {
+                const a = unported(\"232\", "function Singularity.Assets.AssetLibrary.get_default").Find(self.TrimAsset())
+                if !a.IsNone() {
+                    it.SetName(values.Must(a).Name())
+                    it.SetTrim(values.Must(a).Field("trim", self.TrimKind()))
+                    it.SetSize(values.Must(a).Number("size", 10.0))
+                }
+            } else {
+                it.SetSize(80.0 if self.TrimKind() == "zipper" else f64.From(50 if self.TrimKind() == "cord" else 10))
+            }
+            it.SetAt(q)
+            it.SetFillSlot("Trim")
+            self.AddItem(it)
+            return
+        }
+        if subject == "dimension" || subject == "callout" {
+            if self.Clicks().Size() == 0 {
+                const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+                items.Add(q)
+                self.SetClicks(items.Clone())
+                return
+            }
+            const it = NewFlatItem(self.Sheet().NewId(), FlatItemKind.Dimension if self.Tool() == "dimension" else FlatItemKind.Callout)
+            it.SetAt(self.Clicks().At(0))
+            it.SetAt2(q)
+            it.SetOffset(12.0)
+            if self.Tool() == "callout" {
+                it.SetNumber(self.Sheet().NextCallout())
+                it.SetText(i18n.Fill1(i18n.Tr("Detail %d"), format.I32(it.Number())))
+            }
+            self.SetClicks(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
+            self.AddItem(it)
+            return
+        }
+        if subject == "curve-dimension" {
+            const hit = self.ItemAt(p)
+            if hit.IsNull() || hit.Kind() != FlatItemKind.Shape {
+                self.EmitMessage(i18n.Tr("Click a line or seam to measure along it"))
+                return
+            }
+            const it = NewFlatItem(self.Sheet().NewId(), FlatItemKind.Dimension)
+            it.SetPath(self.OffsetPath(hit.Path(), -10.0) if shapes.OffsetPolyline(FlatRendererPathPoints(hit.Path()), -10.0).Size() > 1 else hit.Path().Copy())
+            it.SetAt(p)
+            it.SetAt2(p)
+            self.AddItem(it)
+            return
+        }
+        if subject == "text" {
+            const it = NewFlatItem(self.Sheet().NewId(), FlatItemKind.Text)
+            it.SetAt(q)
+            it.SetText(i18n.Tr("Note"))
+            it.SetSize(10.0)
+            self.AddItem(it)
+            return
+        }
+        if subject == "comment" {
+            self.History().Checkpoint()
+            const c = NewComment(self.Project().Techpack().NewId("k"), i18n.Tr("New comment"))
+            c.SetAuthor(values.RealName() if values.RealName() != "Unknown" else values.UserName())
+            c.SetSheet(self.Sheet().IdValue())
+            c.SetX(p.X)
+            c.SetY(p.Y)
+            self.Project().Techpack().Comments().Add(c.Clone())
+            self.Project().Touch("techpack")
+            self.EmitMessage(i18n.Tr("Comment added; write it in the Tech Pack"))
+            self.base.base().QueueDraw()
+            return
+        }
+        self.SelectPress(p, mods)
+    }
+
+    fn OffsetPath(self, src shapes.PathData, d f64) shapes.PathData {
+        const outPath = shapes.NewPathData()
+        for poly in src.Flatten(0.3).Items() {
+            var pts = poly.Pts().Copy()
+            if poly.Closed() && pts.Size() > 0 {
+                pts.Add(pts.At(0))
+            }
+            outPath.AddPolygon(shapes.OffsetPolyline(pts, d), false)
+        }
+        return outPath
+    }
+
+    fn SelectPress(self, p shapes.Point, mods u32) void {
+        self.SetDragMode("")
+        self.SetNodeIndex(-1)
+        if self.Selection().Size() == 1 {
+            const it = self.Sheet().Find(self.Selection().Keys().At(0))
+            if !it.IsNull() && it.Kind() == FlatItemKind.Shape {
+                for i in range(0, it.Path().Segs().Size(), 1) {
+                    const s = it.Path().Segs().At(i)
+                    if s.Kind() == shapes.SegKind.Close continue
+                    if numeric.Hypot(s.X() - p.X, s.Y() - p.Y) < 6.0 / self.base.Zoom() {
+                        self.SetNodeIndex(i)
+                        self.SetNodePart(0)
+                    } else {
+                        if s.Kind() == shapes.SegKind.Curve && numeric.Hypot(s.X1() - p.X, s.Y1() - p.Y) < 6.0 / self.base.Zoom() {
+                            self.SetNodeIndex(i)
+                            self.SetNodePart(1)
+                        } else {
+                            if s.Kind() == shapes.SegKind.Curve && numeric.Hypot(s.X2() - p.X, s.Y2() - p.Y) < 6.0 / self.base.Zoom() {
+                                self.SetNodeIndex(i)
+                                self.SetNodePart(2)
+                            }
+                        }
+                    }
+                    if self.NodeIndex() >= 0 break
+                }
+                if self.NodeIndex() >= 0 {
+                    self.History().Checkpoint()
+                    self.SetDragMode("node")
+                    return
+                }
+            }
+            if !it.IsNull() && (it.Kind() == FlatItemKind.Callout || it.Kind() == FlatItemKind.Dimension) {
+                if p.Distance(it.At()) < 7.0 / self.base.Zoom() {
+                    self.History().Checkpoint()
+                    self.SetDragMode("at")
+                    return
+                }
+                if p.Distance(it.At2()) < 9.0 / self.base.Zoom() {
+                    self.History().Checkpoint()
+                    self.SetDragMode("at2")
+                    return
+                }
+            }
+        }
+        const hit = self.ItemAt(p)
+        if hit.IsNull() {
+            if (mods & sit.ModifierTypeShiftMask()) == 0 {
+                self.Selection().Clear()
+            }
+            self.SetBanding(true)
+            self.SetBand(shapes.NewRect(p.X, p.Y, 0.0, 0.0))
+            self.EmitSelectionChanged()
+            self.base.base().QueueDraw()
+            return
+        }
+        if (mods & sit.ModifierTypeShiftMask()) != 0 {
+            if self.Selection().Has(hit.IdValue()) {
+                discard self.Selection().Remove(hit.IdValue())
+            } else {
+                discard self.Selection().Add(hit.IdValue())
+            }
+        } else {
+            if !self.Selection().Has(hit.IdValue()) {
+                self.Selection().Clear()
+                discard self.Selection().Add(hit.IdValue())
+            }
+        }
+        self.History().Checkpoint()
+        self.SetDragMode("move")
+        self.DragOrig().Clear()
+        for id in self.Selection().Keys().Items() {
+            const it = self.Sheet().Find(id)
+            if !it.IsNull() {
+                self.DragOrig().Set(strings.Copy(id), it.Copy())
+            }
+        }
+        self.EmitSelectionChanged()
+        self.base.base().QueueDraw()
+    }
+
+    fn Move(self, p shapes.Point, mods u32, s shapes.StrokeSample) void {
+        if self.Sheet().IsNull() return
+        self.SetHoverPt(p)
+        const dx = p.X - self.DragStart().X
+        const dy = p.Y - self.DragStart().Y
+        if self.DragMode() == "handle" && !self.Building().IsNull() && self.Tool() == "pen" {
+            const last = self.Building().Segs().At(self.Building().Segs().Size() - 1)
+            if numeric.Hypot(dx, dy) > 3.0 / self.base.Zoom() {
+                const prev = shapes.NewPoint(self.Building().Segs().At(self.Building().Segs().Size() - 2).X(), self.Building().Segs().At(self.Building().Segs().Size() - 2).Y()) if self.Building().Segs().Size() > 1 else shapes.NewPoint(last.X(), last.Y())
+                if self.Building().Segs().Size() > 1 {
+                    last.SetKind(shapes.SegKind.Curve)
+                    last.SetX1(prev.X + (last.X() - prev.X) / 3.0)
+                    last.SetY1(prev.Y + (last.Y() - prev.Y) / 3.0)
+                    last.SetX2(last.X() - dx)
+                    last.SetY2(last.Y() - dy)
+                }
+            }
+            self.base.base().QueueDraw()
+            return
+        }
+        if self.Banding() {
+            self.SetBand(shapes.RectFromPoints(self.DragStart().X, self.DragStart().Y, p.X, p.Y))
+            self.base.base().QueueDraw()
+            return
+        }
+        if self.DragMode() == "node" && self.Selection().Size() == 1 {
+            const it = self.Sheet().Find(self.Selection().Keys().At(0))
+            const sg = it.Path().Segs().At(self.NodeIndex())
+            if self.NodePart() == 0 {
+                const ox = sg.X()
+                const oy = sg.Y()
+                sg.SetX(p.X)
+                sg.SetY(p.Y)
+                if sg.Kind() == shapes.SegKind.Curve {
+                    sg.SetX2(sg.X2() + (p.X - ox))
+                    sg.SetY2(sg.Y2() + (p.Y - oy))
+                }
+                if self.NodeIndex() + 1 < it.Path().Segs().Size() && it.Path().Segs().At(self.NodeIndex() + 1).Kind() == shapes.SegKind.Curve {
+                    const held = it.Path().Segs().At(self.NodeIndex() + 1)
+                    held.SetX1(held.X1() + (p.X - ox))
+                    const held2 = it.Path().Segs().At(self.NodeIndex() + 1)
+                    held2.SetY1(held2.Y1() + (p.Y - oy))
+                }
+            } else {
+                if self.NodePart() == 1 {
+                    sg.SetX1(p.X)
+                    sg.SetY1(p.Y)
+                } else {
+                    sg.SetX2(p.X)
+                    sg.SetY2(p.Y)
+                }
+            }
+            self.base.base().QueueDraw()
+            return
+        }
+        if self.DragMode() == "at" || self.DragMode() == "at2" {
+            const it = self.Sheet().Find(self.Selection().Keys().At(0))
+            if self.DragMode() == "at" {
+                it.SetAt(p)
+            } else {
+                it.SetAt2(p)
+            }
+            self.base.base().QueueDraw()
+            return
+        }
+        if self.DragMode() == "move" {
+            const table = self.DragOrig()
+            for key in table.Keys().Items() {
+                const entry = table.At(key)
+                const it = self.Sheet().Find(key)
+                if it.IsNull() continue
+                const o = entry.Clone()
+                it.SetPath(o.Path().Transformed(sit.NewMatrix(1.0, 0.0, 0.0, 1.0, dx, dy)))
+                it.SetAt(shapes.NewPoint(o.At().X + dx, o.At().Y + dy))
+                it.SetAt2(shapes.NewPoint(o.At2().X + dx, o.At2().Y + dy))
+            }
+            self.base.base().QueueDraw()
+        }
+    }
+
+    fn Release(self, p shapes.Point, mods u32) void {
+        if self.Banding() {
+            self.SetBanding(false)
+            for it in self.Sheet().Items().Items() {
+                const r = it.Path().Bounds() if it.Kind() == FlatItemKind.Shape else shapes.RectFromPoints(it.At().X, it.At().Y, it.At2().X, it.At2().Y)
+                if !r.IsEmpty() && self.Band().ContainsRect(r) {
+                    discard self.Selection().Add(it.IdValue())
+                }
+            }
+            self.EmitSelectionChanged()
+            self.base.base().QueueDraw()
+            return
+        }
+        if self.DragMode() != "" && self.DragMode() != "handle" {
+            self.Project().Touch("flats")
+        }
+        self.SetDragMode("")
+    }
+
+    fn FinishPath(self) void {
+        if self.Building().IsNull() || self.Sheet().IsNull() return
+        const path = self.Building()
+        self.SetBuilding(shapes.NoPathData())
+        if path.NodeCount() < 2 {
+            self.base.base().QueueDraw()
+            return
+        }
+        const it = NewFlatItem(self.Sheet().NewId(), FlatItemKind.Shape)
+        it.SetPath(path.Clone())
+        const closed = path.HasClosedSubpath()
+        const first = path.Segs().At(0)
+        const last = path.Segs().At(path.Segs().Size() - 1)
+        if self.Tool() == "stitch" {
+            it.SetName(self.Stitch().Kind().Label())
+            it.SetStitch(self.Stitch().Copy())
+            it.SetLineWidth(0.0)
+            it.SetLineSlot("Stitching")
+        } else {
+            it.SetName(i18n.Tr("Shape") if closed else i18n.Tr("Line"))
+            it.SetFillSlot("Body" if closed else "")
+        }
+        if !closed && numeric.Abs(first.X() - self.Sheet().AxisX()) < 0.5 && numeric.Abs(last.X() - self.Sheet().AxisX()) < 0.5 && self.Tool() == "pen" {
+            it.SetMirror(true)
+            it.SetFillSlot("Body")
+        }
+        self.AddItem(it)
+    }
+
+    fn KeyPressed(self, keyval u32, stateValue u32) bool {
+        if keyval == sit.KeyReturn() || keyval == sit.KeyKP_Enter() {
+            self.FinishPath()
+            return true
+        }
+        if keyval == sit.KeyEscape() {
+            self.SetBuilding(shapes.NoPathData())
+            self.SetClicks(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
+            self.base.base().QueueDraw()
+            return true
+        }
+        if keyval == sit.KeyDelete() || keyval == sit.KeyBackSpace() {
+            self.DeleteSelection()
+            return true
+        }
+        return false
+    }
+
+    fn ContextMenu(self, p shapes.Point, x f64, y f64) void {
+        if !self.Building().IsNull() {
+            self.FinishPath()
+            return
+        }
+        const hit = self.ItemAt(p)
+        if hit.IsNull() return
+        self.Selection().Clear()
+        discard self.Selection().Add(hit.IdValue())
+        self.EmitSelectionChanged()
+        const m = sinty.NewContextMenu(self.base.base())
+        const owner = self.Clone()
+        m.AddItem(i18n.Tr("Duplicate"), "edit-copy-symbolic", fn() void capture($owner) {
+            owner.Duplicate()
+        })
+        const owner2 = self.Clone()
+        const hit2 = hit.Clone()
+        m.AddItem(i18n.Tr("Stop Mirroring") if hit.Mirror() else i18n.Tr("Mirror on the Centre Line"), "atelier-symmetry-symbolic", fn() void capture($owner2, $hit2) {
+            owner2.History().Checkpoint()
+            hit2.SetMirror(!hit2.Mirror())
+            owner2.Project().Touch("flats")
+            owner2.base.base().QueueDraw()
+        })
+        const owner3 = self.Clone()
+        const hit3 = hit.Clone()
+        m.AddItem(i18n.Tr("Bring to Front"), "go-top-symbolic", fn() void capture($owner3, $hit3) {
+            owner3.History().Checkpoint()
+            discard owner3.Sheet().Items().Remove(hit3)
+            owner3.Sheet().Items().Add(hit3.Clone())
+            owner3.Project().Touch("flats")
+            owner3.base.base().QueueDraw()
+        })
+        const owner4 = self.Clone()
+        const hit4 = hit.Clone()
+        m.AddItem(i18n.Tr("Send to Back"), "go-bottom-symbolic", fn() void capture($owner4, $hit4) {
+            owner4.History().Checkpoint()
+            discard owner4.Sheet().Items().Remove(hit4)
+            owner4.Sheet().Items().Insert(0, hit4.Clone())
+            owner4.Project().Touch("flats")
+            owner4.base.base().QueueDraw()
+        })
+        m.AddSeparator()
+        const owner5 = self.Clone()
+        m.AddItem(i18n.Tr("Delete"), "user-trash-symbolic", fn() void capture($owner5) {
+            owner5.DeleteSelection()
+        })
+        const r = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+        r.X = values.IntOfF64(x)
+        r.Y = values.IntOfF64(y)
+        r.Width = 1
+        r.Height = 1
+        m.Popover.SetPointingTo(.Some(r))
+        discard m.Popover.OnClosed(fn() void capture(m) {
+            discard sit.AddIdle(200, fn() bool capture(m) {
+                m.Popover.Unparent()
+                return false
+            })
+        })
+        m.Popup()
+    }
+
+    fn Duplicate(self) void {
+        if self.Sheet().IsNull() || self.Selection().Size() == 0 return
+        self.History().Checkpoint()
+        const fresh = cells.TextSet()
+        for id in self.Selection().Keys().Items() {
+            const it = self.Sheet().Find(id)
+            if it.IsNull() continue
+            const c = it.Copy()
+            c.SetIdValue(self.Sheet().NewId())
+            c.Path().Translate(10.0, 10.0)
+            c.SetAt(shapes.NewPoint(c.At().X + 10.0, c.At().Y + 10.0))
+            c.SetAt2(shapes.NewPoint(c.At2().X + 10.0, c.At2().Y + 10.0))
+            if c.Kind() == FlatItemKind.Callout {
+                c.SetNumber(self.Sheet().NextCallout())
+            }
+            self.Sheet().Items().Add(c.Clone())
+            discard fresh.Add(c.IdValue())
+        }
+        self.Selection().Clear()
+        values.AddKeys(self.Selection(), fresh.Keys())
+        self.Project().Touch("flats")
+        self.EmitSelectionChanged()
+        self.base.base().QueueDraw()
+    }
+
+    fn DeleteSelection(self) void {
+        if self.Sheet().IsNull() || self.Selection().Size() == 0 return
+        self.History().Checkpoint()
+        const doomed = cells.Handles<FlatItem>()
+        for it in self.Sheet().Items().Items() {
+            if self.Selection().Has(it.IdValue()) {
+                doomed.Add(it.Clone())
+            }
+        }
+        self.Sheet().Items().RemoveAll(doomed)
+        self.Selection().Clear()
+        self.Project().Touch("flats")
+        self.EmitSelectionChanged()
+        self.base.base().QueueDraw()
+    }
+
+    fn ChooseTool(self, t String) void {
+        if !self.Building().IsNull() {
+            self.FinishPath()
+        }
+        self.SetClicks(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
+        self.SetTool(strings.Copy(t))
+        self.base.base().QueueDraw()
+    }
+}
+
+fn NoFlatsCanvas() FlatsCanvas { FlatsCanvas { base = NoZoomCanvas() cell = cells.NullCell<flatsCanvasData>() } }
+
+fn flatsCanvasFields() flatsCanvasData {
+
+    flatsCanvasData {
+        project = NoProject()
+        history = NoHistory()
+        sheet = NoFlatSheet()
+        selection = cells.TextSet()
+        stitch = NewStitchStyle()
+        trimKind = "button"
+        trimAsset = ""
+        proofProfile = ""
+        building = shapes.NoPathData()
+        clicks = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        dragMode = ""
+        dragStart = shapes.ZeroPoint()
+        dragOrig = cells.TextMap<FlatItem>(fn(value FlatItem) FlatItem { value.Clone() })
+        nodeIndex = -1
+        nodePart = 0
+        band = shapes.ZeroRect()
+        banding = false
+        hoverPt = shapes.ZeroPoint()
+        tool = "select"
+        selectionChangedEvent = cells.NewSignal<bool>()
+        messageEvent = cells.NewSignal<String>()
+        sheetsChangedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshFlatsCanvas() FlatsCanvas {
+    const cell0 = cells.NewCell(flatsCanvasFields())
+    const base = sit.NewDrawingArea()
+    FlatsCanvas { base = ZoomCanvas { native = .Some(base) cell = cells.NewCell(zoomCanvasFields()) sort = .FlatsCanvas(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewFlatsCanvas(project Project, history History) FlatsCanvas {
+    const made = freshFlatsCanvas()
+    made.base.base().SetHexpand(true)
+    made.base.base().SetVexpand(true)
+    made.base.base().SetFocusable(true)
+    made.base.base().SetCanFocus(true)
+    const owner = made.Clone()
+    made.base.base().SetDrawFunc(fn(value1 sit.DrawingArea, value2 sit.Canvas, value3 i32, value4 i32) void capture($owner) { discard owner.base.OnDraw(value1, value2, value3, value4) })
+    const scroll = sit.NewEventControllerScroll(sit.EventControllerScrollFlagsBothAxes())
+    const owner2 = made.base.Clone()
+    discard scroll.OnScroll(fn(dx f64, dy f64) bool capture(scroll, $owner2) {
+        const st = scroll.GetCurrentEventState()
+        if owner2.WheelZooms() || (st & sit.ModifierTypeControlMask()) != 0 {
+            owner2.ZoomAt(owner2.PointerX(), owner2.PointerY(), 1.15 if dy < 0.0 else 1.0 / 1.15)
+        } else {
+            if (st & sit.ModifierTypeShiftMask()) != 0 {
+                owner2.SetPanX(owner2.PanX() - dy * 30.0)
+                owner2.ChangedView()
+            } else {
+                owner2.SetPanX(owner2.PanX() - dx * 30.0)
+                owner2.SetPanY(owner2.PanY() - dy * 30.0)
+                owner2.ChangedView()
+            }
+        }
+        return true
+    })
+    made.base.base().AddController(scroll)
+    const motion = sit.NewEventControllerMotion()
+    const owner3 = made.base.Clone()
+    discard motion.OnMotion(fn(x f64, y f64) void capture($owner3) {
+        owner3.SetPointerX(x)
+        owner3.SetPointerY(y)
+        owner3.Hover(owner3.ToDoc(x, y))
+    })
+    made.base.base().AddController(motion)
+    const mid = sit.NewGestureDrag()
+    mid.SetButton(2)
+    const owner4 = made.base.Clone()
+    discard mid.OnDragBegin(fn(x f64, y f64) void capture($owner4) {
+        owner4.SetPanStartX(owner4.PanX())
+        owner4.SetPanStartY(owner4.PanY())
+    })
+    const owner5 = made.base.Clone()
+    discard mid.OnDragUpdate(fn(dx f64, dy f64) void capture($owner5) {
+        owner5.SetPanX(owner5.PanStartX() + dx)
+        owner5.SetPanY(owner5.PanStartY() + dy)
+        owner5.ChangedView()
+    })
+    made.base.base().AddController(mid)
+    const zg = sit.NewGestureZoom()
+    const owner6 = made.base.Clone()
+    discard zg.OnBegin(fn(seq sit.EventSequence) void capture($owner6, zg) {
+        owner6.SetZoomStart(owner6.Zoom())
+        owner6.SetPanStartX(owner6.PanX())
+        owner6.SetPanStartY(owner6.PanY())
+        var cx = 0.0
+        var cy = 0.0
+        const found = zg.GetBoundingBoxCenter()
+        match found {
+            Some(place): {
+                cx = place.X
+                cy = place.Y
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        owner6.SetPinchDoc(owner6.ToDoc(cx, cy))
+    })
+    const owner7 = made.base.Clone()
+    discard zg.OnScaleChanged(fn(s f64) void capture(zg, $owner7) {
+        var cx = 0.0
+        var cy = 0.0
+        const found = zg.GetBoundingBoxCenter()
+        match found {
+            Some(place): {
+                cx = place.X
+                cy = place.Y
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        owner7.SetZoom(numeric.Clamp(owner7.ZoomStart() * s, 0.02, 64.0))
+        const now = owner7.FromDoc(owner7.PinchDoc().X, owner7.PinchDoc().Y)
+        owner7.SetPanX(owner7.PanX() + (cx - now.X))
+        owner7.SetPanY(owner7.PanY() + (cy - now.Y))
+        owner7.ChangedView()
+    })
+    made.base.base().AddController(zg)
+    const rg = unported(\"85\", "new Sit.GestureRotate (Sit.GestureRotate)")
+    unported(\"86\", "signal Sit.Gesture.begin")
+    unported(\"87\", "signal Sit.GestureRotate.angle_changed")
+    made.base.base().AddController(rg)
+    unported(\"99\", "call Sit.Gesture.group on Sit.GestureRotate")
+    const keys = sit.NewEventControllerKey()
+    const owner8 = made.base.Clone()
+    discard keys.OnKeyPressed(fn(kv u32, code u32, st u32) bool capture($owner8) {
+        if kv == sit.Keyspace() {
+            owner8.SetSpaceDown(true)
+            return true
+        }
+        return owner8.KeyPressed(kv, st)
+    })
+    const owner9 = made.base.Clone()
+    discard keys.OnKeyReleased(fn(kv u32, code u32, st u32) void capture($owner9) {
+        if kv == sit.Keyspace() {
+            owner9.SetSpaceDown(false)
+        }
+    })
+    made.base.base().AddController(keys)
+    const drag = sit.NewGestureDrag()
+    drag.SetButton(0)
+    const owner10 = made.base.Clone()
+    discard drag.OnDragBegin(fn(x f64, y f64) void capture($owner10, drag) {
+        discard owner10.base().GrabFocus()
+        const ev = drag.GetCurrentEvent()
+        const b = drag.GetCurrentButton()
+        if b == 2 {
+            discard drag.SetState(sit.EventSequenceState.Denied)
+            return
+        }
+        if owner10.SpaceDown() {
+            owner10.SetPanning(true)
+            owner10.SetPanStartX(owner10.PanX())
+            owner10.SetPanStartY(owner10.PanY())
+            return
+        }
+        owner10.SetPanning(false)
+        const dev = unported(\"129\", "call Sit.Event.get_device on Sit.Event?") if !ev.IsNone() else .None
+        const touch = !dev.IsNone() && values.Must(dev).GetSource() == sit.InputSource.Touchscreen
+        if touch && !owner10.TouchDraws() {
+            owner10.SetPanning(true)
+            owner10.SetPanStartX(owner10.PanX())
+            owner10.SetPanStartY(owner10.PanY())
+            return
+        }
+        owner10.Press(owner10.ToDoc(x, y), b, unported(\"137\", "call Sit.Event.get_modifier_state on Sit.Event?") if !ev.IsNone() else 0, owner10.ReadSample(ev, x, y))
+    })
+    const owner11 = made.base.Clone()
+    discard drag.OnDragUpdate(fn(dx f64, dy f64) void capture(drag, $owner11) {
+        var sx = 0.0
+        var sy = 0.0
+        const found = drag.GetStartPoint()
+        match found {
+            Some(place): {
+                sx = place[0]
+                sy = place[1]
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        if owner11.Panning() {
+            owner11.SetPanX(owner11.PanStartX() + dx)
+            owner11.SetPanY(owner11.PanStartY() + dy)
+            owner11.ChangedView()
+            return
+        }
+        const ev = drag.GetCurrentEvent()
+        owner11.Move(owner11.ToDoc(sx + dx, sy + dy), unported(\"149\", "call Sit.Event.get_modifier_state on Sit.Event?") if !ev.IsNone() else 0, owner11.ReadSample(ev, sx + dx, sy + dy))
+    })
+    const owner12 = made.base.Clone()
+    discard drag.OnDragEnd(fn(dx f64, dy f64) void capture(drag, $owner12) {
+        var sx = 0.0
+        var sy = 0.0
+        const found = drag.GetStartPoint()
+        match found {
+            Some(place): {
+                sx = place[0]
+                sy = place[1]
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        if owner12.Panning() {
+            owner12.SetPanning(false)
+            return
+        }
+        const ev = drag.GetCurrentEvent()
+        owner12.Release(owner12.ToDoc(sx + dx, sy + dy), unported(\"159\", "call Sit.Event.get_modifier_state on Sit.Event?") if !ev.IsNone() else 0)
+    })
+    made.base.base().AddController(drag)
+    const ctx = sit.NewGestureClick()
+    ctx.SetButton(3)
+    const owner13 = made.base.Clone()
+    discard ctx.OnPressed(fn(n i32, x f64, y f64) void capture($owner13) {
+        owner13.ContextMenu(owner13.ToDoc(x, y), x, y)
+    })
+    made.base.base().AddController(ctx)
+    made.SetProject(project.Clone())
+    made.SetHistory(history.Clone())
+    made.base.SetAllowRotation(false)
+    made.SetSheet(project.Flats().At(0) if project.Flats().Size() > 0 else NoFlatSheet())
+    made.Stitch().SetKind(StitchKind.Single)
+    made.Stitch().SetOffset(3.0)
+    made
+}

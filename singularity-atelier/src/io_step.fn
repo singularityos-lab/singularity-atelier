@@ -1,0 +1,633 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.platform
+import sinty.samples
+import sinty.values
+import std.format
+import std.text as strings
+
+struct recordData {
+    typeValue String
+    parts cells.List<String>
+    partNames cells.List<String>
+}
+
+struct Record implements cells.Handle<Record> {
+    cell cells.Cell<recordData>
+
+    fn Clone(self) Record { Record { cell = self.cell.Clone() } }
+
+    fn Same(self, other Record) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Type(self) String { cells.Read(self.cell, fn(data recordData) String { strings.Copy(data.typeValue) }) }
+
+    fn SetType(self, value String) void { self.cell.Edit(fn(&data recordData) void capture(value) { data.typeValue = strings.Copy(value) }) }
+
+    fn Parts(self) cells.List<String> { cells.Read(self.cell, fn(data recordData) cells.List<String> { data.parts.Clone() }) }
+
+    fn SetParts(self, value cells.List<String>) void { self.cell.Edit(fn(&data recordData) void capture(value) { data.parts = value.Clone() }) }
+
+    fn PartNames(self) cells.List<String> { cells.Read(self.cell, fn(data recordData) cells.List<String> { data.partNames.Clone() }) }
+
+    fn SetPartNames(self, value cells.List<String>) void { self.cell.Edit(fn(&data recordData) void capture(value) { data.partNames = value.Clone() }) }
+}
+
+fn NoRecord() Record { Record { cell = cells.NullCell<recordData>() } }
+
+fn recordFields() recordData {
+
+    recordData {
+        typeValue = ""
+        parts = cells.Texts()
+        partNames = cells.Texts()
+    }
+}
+
+fn freshRecord() Record {
+
+    Record { cell = cells.NewCell(recordFields()) }
+}
+
+fn NewRecord() Record {
+    const made = freshRecord()
+    made
+}
+
+struct stepData {
+    data cells.Writer
+    nextId i32
+}
+
+struct Step implements cells.Handle<Step> {
+    cell cells.Cell<stepData>
+
+    fn Clone(self) Step { Step { cell = self.cell.Clone() } }
+
+    fn Same(self, other Step) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Data(self) cells.Writer { cells.Read(self.cell, fn(data stepData) cells.Writer { data.data.Clone() }) }
+
+    fn SetData(self, value cells.Writer) void { self.cell.Edit(fn(&data stepData) void capture(value) { data.data = value.Clone() }) }
+
+    fn NextId(self) i32 { cells.Read(self.cell, fn(data stepData) i32 { data.nextId }) }
+
+    fn SetNextId(self, value i32) void { self.cell.Edit(fn(&data stepData) void capture(value) { data.nextId = value }) }
+
+    fn Add(self, entity String) i32 {
+        const before = self.NextId()
+        self.SetNextId(self.NextId() + 1)
+        const id = before
+        self.Data().Append("#" + format.I32(id) + "=" + entity + ";\n")
+        return id
+    }
+
+    fn Point(self, p Vec3) i32 {
+        return self.Add("CARTESIAN_POINT('',(" + StepReal(p.X) + "," + StepReal(p.Y) + "," + StepReal(p.Z) + "))")
+    }
+
+    fn Curve(self, c NurbsCurve) i32 {
+        var pts = cells.Ints()
+        for p in c.Ctrl().Items() {
+            pts.Add(self.Point(p))
+        }
+        var mults Option<String> = .None
+        var valuesValue Option<String> = .None
+        var result String = ""
+        var result2 String = ""
+        StepCompress(c.Knots(), &result, &result2)
+        mults = .Some(strings.Copy(result))
+        valuesValue = .Some(strings.Copy(result2))
+        var rational = false
+        for w in c.Weights().Items() {
+            if numeric.Abs(w - 1.0) > 1e-12 {
+                rational = true
+            }
+        }
+        if !rational return self.Add("B_SPLINE_CURVE_WITH_KNOTS(''," + format.I32(c.Degree()) + "," + StepRefs(pts) + ",.UNSPECIFIED.,.F.,.F.," + cells.OrEmpty(mults) + "," + cells.OrEmpty(valuesValue) + ",.UNSPECIFIED.)")
+        const w2 = cells.NewWriterWith("(")
+        var i = 0
+        while i < c.Weights().Size() {
+            if i > 0 {
+                w2.Append(",")
+            }
+            w2.Append(StepReal(c.Weights().At(i)))
+            i += 1
+        }
+        w2.Append(")")
+        return self.Add("(BOUNDED_CURVE() B_SPLINE_CURVE(" + format.I32(c.Degree()) + "," + StepRefs(pts) + ",.UNSPECIFIED.,.F.,.F.) B_SPLINE_CURVE_WITH_KNOTS(" + cells.OrEmpty(mults) + "," + cells.OrEmpty(valuesValue) + ",.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_CURVE(" + w2.Text() + ") REPRESENTATION_ITEM(''))")
+    }
+
+    fn Surface(self, s NurbsSurface) i32 {
+        const grid = cells.NewWriterWith("(")
+        const wgrid = cells.NewWriterWith("(")
+        var i = 0
+        while i < s.CountU() {
+            var row = cells.Ints()
+            var j = 0
+            while j < s.CountV() {
+                row.Add(self.Point(s.Point(i, j)))
+                j += 1
+            }
+            if i > 0 {
+                grid.Append(",")
+                wgrid.Append(",")
+            }
+            grid.Append(StepRefs(row))
+            wgrid.Append("(")
+            var j2 = 0
+            while j2 < s.CountV() {
+                if j2 > 0 {
+                    wgrid.Append(",")
+                }
+                wgrid.Append(StepReal(s.Weight(i, j2)))
+                j2 += 1
+            }
+            wgrid.Append(")")
+            i += 1
+        }
+        grid.Append(")")
+        wgrid.Append(")")
+        var um Option<String> = .None
+        var uv Option<String> = .None
+        var vm Option<String> = .None
+        var vv Option<String> = .None
+        var result String = ""
+        var result2 String = ""
+        StepCompress(s.KnotsU(), &result, &result2)
+        um = .Some(strings.Copy(result))
+        uv = .Some(strings.Copy(result2))
+        var result3 String = ""
+        var result4 String = ""
+        StepCompress(s.KnotsV(), &result3, &result4)
+        vm = .Some(strings.Copy(result3))
+        vv = .Some(strings.Copy(result4))
+        if !s.IsRational() return self.Add("B_SPLINE_SURFACE_WITH_KNOTS(" + StepText(s.Name()) + "," + format.I32(s.DegreeU()) + "," + format.I32(s.DegreeV()) + "," + grid.Text() + ",.UNSPECIFIED.,.F.,.F.,.F.," + cells.OrEmpty(um) + "," + cells.OrEmpty(vm) + "," + cells.OrEmpty(uv) + "," + cells.OrEmpty(vv) + ",.UNSPECIFIED.)")
+        return self.Add("(BOUNDED_SURFACE() B_SPLINE_SURFACE(" + format.I32(s.DegreeU()) + "," + format.I32(s.DegreeV()) + "," + grid.Text() + ",.UNSPECIFIED.,.F.,.F.,.F.) B_SPLINE_SURFACE_WITH_KNOTS(" + cells.OrEmpty(um) + "," + cells.OrEmpty(vm) + "," + cells.OrEmpty(uv) + "," + cells.OrEmpty(vv) + ",.UNSPECIFIED.) GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_SURFACE(" + wgrid.Text() + ") REPRESENTATION_ITEM(" + StepText(s.Name()) + ") SURFACE())")
+    }
+}
+
+fn NoStep() Step { Step { cell = cells.NullCell<stepData>() } }
+
+fn stepFields() stepData {
+
+    stepData {
+        data = cells.NewWriter()
+        nextId = 0
+    }
+}
+
+fn freshStep() Step {
+
+    Step { cell = cells.NewCell(stepFields()) }
+}
+
+fn NewStep() Step {
+    const made = freshStep()
+    made.SetData(cells.NewWriter())
+    made.SetNextId(1)
+    made
+}
+
+fn StepReal(v f64) String {
+    var v2 = v
+    if numeric.IsNaN(v2) || values.InfinitySign(v2) != 0 {
+        v2 = 0.0
+    }
+    if numeric.Abs(v2) < 1e-300 return "0."
+    const s = values.General(v2, 15)
+    var mant = strings.Copy(s)
+    var exp = ""
+    const e = cells.IndexOf(s, "E", 0)
+    if e >= 0 {
+        mant = cells.Substring(s, 0, e)
+        exp = cells.Substring(s, e, -1)
+    }
+    if !strings.Contains(mant, ".") {
+        mant += "."
+    }
+    return mant + exp
+}
+
+fn StepText(s String) String {
+    const b = cells.NewWriter()
+    var c u32 = 0
+    var i = 0
+    while cells.NextChar(s, &i, &c) {
+        if c == 39 {
+            b.Append("''")
+        } else {
+            if c == 92 {
+                b.Append("\\\\")
+            } else {
+                if c >= 32 && c < 127 {
+                    b.AppendChar(c)
+                } else {
+                    if c <= 0xFFFF {
+                        b.Append("\\X2\\" + values.HexUpper(u64.From(c), 4) + "\\X0\\")
+                    } else {
+                        b.Append("\\X4\\" + values.HexUpper(u64.From(c), 8) + "\\X0\\")
+                    }
+                }
+            }
+        }
+    }
+    return "'" + b.Text() + "'"
+}
+
+fn StepRefs(ids cells.List<i32>) String {
+    const b = cells.NewWriterWith("(")
+    for i in range(0, ids.Size(), 1) {
+        if i > 0 {
+            b.Append(",")
+        }
+        b.Append("#" + format.I32(ids.At(i)))
+    }
+    b.Append(")")
+    return b.Text()
+}
+
+fn StepCompress(knots samples.Doubles, &mults String, &valuesValue String) void {
+    const m = cells.NewWriterWith("(")
+    const v = cells.NewWriterWith("(")
+    var i = 0
+    var first = true
+    while i < knots.Size() {
+        var j = i
+        while j + 1 < knots.Size() && numeric.Abs(knots.At(j + 1) - knots.At(i)) < 1e-12 {
+            j += 1
+        }
+        if !first {
+            m.Append(",")
+            v.Append(",")
+        }
+        first = false
+        m.Append(format.I32(j - i + 1))
+        v.Append(StepReal(knots.At(i)))
+        i = j + 1
+    }
+    m.Append(")")
+    v.Append(")")
+    mults = m.Text()
+    valuesValue = v.Text()
+}
+
+fn StepWrite(name String, surfaces cells.List<NurbsSurface>, curves cells.List<NurbsCurve>) String {
+    const w = NewStep()
+    const app = w.Add("APPLICATION_CONTEXT('core data for automotive mechanical design processes')")
+    discard w.Add("APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,#" + format.I32(app) + ")")
+    const pctx = w.Add("PRODUCT_CONTEXT('',#" + format.I32(app) + ",'mechanical')")
+    const prod = w.Add("PRODUCT(" + StepText(name) + "," + StepText(name) + ",'',(#" + format.I32(pctx) + "))")
+    discard w.Add("PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(#" + format.I32(prod) + "))")
+    const form = w.Add("PRODUCT_DEFINITION_FORMATION('','',#" + format.I32(prod) + ")")
+    const pdctx = w.Add("PRODUCT_DEFINITION_CONTEXT('part definition',#" + format.I32(app) + ",'design')")
+    const pdef = w.Add("PRODUCT_DEFINITION('design','',#" + format.I32(form) + ",#" + format.I32(pdctx) + ")")
+    const pds = w.Add("PRODUCT_DEFINITION_SHAPE('','',#" + format.I32(pdef) + ")")
+    const len = w.Add("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))")
+    const ang = w.Add("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))")
+    const sol = w.Add("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())")
+    const unc = w.Add("UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-07),#" + format.I32(len) + ",'distance_accuracy_value','confusion accuracy')")
+    const ctx = w.Add("(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#" + format.I32(unc) + ")) GLOBAL_UNIT_ASSIGNED_CONTEXT((#" + format.I32(len) + ",#" + format.I32(ang) + ",#" + format.I32(sol) + ")) REPRESENTATION_CONTEXT('Context #1','3D Context with UNIT and UNCERTAINTY'))")
+    const origin = w.Point(NewVec3(0.0, 0.0, 0.0))
+    const dz = w.Add("DIRECTION('',(0.,0.,1.))")
+    const dx = w.Add("DIRECTION('',(1.,0.,0.))")
+    const axis = w.Add("AXIS2_PLACEMENT_3D('',#" + format.I32(origin) + ",#" + format.I32(dz) + ",#" + format.I32(dx) + ")")
+    var items = cells.Ints()
+    for s in surfaces.Items() {
+        items.Add(w.Surface(s))
+    }
+    for c in curves.Items() {
+        items.Add(w.Curve(c))
+    }
+    var repItems = cells.IntsOf([axis])
+    if items.Size() > 0 {
+        repItems.Add(w.Add("GEOMETRIC_SET(''," + StepRefs(items) + ")"))
+    }
+    const rep = w.Add("GEOMETRICALLY_BOUNDED_SURFACE_SHAPE_REPRESENTATION(" + StepText(name) + "," + StepRefs(repItems) + ",#" + format.I32(ctx) + ")")
+    discard w.Add("SHAPE_DEFINITION_REPRESENTATION(#" + format.I32(pds) + ",#" + format.I32(rep) + ")")
+    const now = platform.DateTimeNowUtc()
+    const head = cells.NewWriter()
+    head.Append("ISO-10303-21;\nHEADER;\n")
+    head.Append("FILE_DESCRIPTION(('Atelier surfaces and curves'),'2;1');\n")
+    head.Append("FILE_NAME(" + StepText(name + ".stp") + ",'" + now.Format("%Y-%m-%dT%H:%M:%S") + "',(''),(''),'Atelier','Atelier','');\n")
+    head.Append("FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n")
+    head.Append(w.Data().Text())
+    head.Append("ENDSEC;\nEND-ISO-10303-21;\n")
+    return head.Text()
+}
+
+fn StepSave(path String, name String, surfaces cells.List<NurbsSurface>, curves cells.List<NurbsCurve>) Result<bool, values.Fault> {
+    const done = values.WriteFile(path, values.OctetsOfText(StepWrite(name, surfaces, curves))) else fault { return .Err(fault) }
+    discard done
+    .Ok(true)
+}
+
+fn StepSplitArgs(body String) cells.List<String> {
+    const list = cells.Texts()
+    var depth = 0
+    var quote = false
+    var start = 0
+    var i = 0
+    while i < cells.Length(body) {
+        const c = cells.ByteAt(body, i)
+        if quote {
+            if c == 39 {
+                if i + 1 < cells.Length(body) && cells.ByteAt(body, i + 1) == 39 {
+                    i += 1
+                } else {
+                    quote = false
+                }
+            }
+            i += 1
+            continue
+        }
+        if c == 39 {
+            quote = true
+        } else {
+            if c == 40 {
+                depth += 1
+            } else {
+                if c == 41 {
+                    depth -= 1
+                } else {
+                    if c == 44 && depth == 0 {
+                        list.Add(cells.Strip(cells.Substring(body, start, i - start)))
+                        start = i + 1
+                    }
+                }
+            }
+        }
+        i += 1
+    }
+    const last = cells.Strip(cells.Substring(body, start, -1))
+    if last != "" || list.Size() > 0 {
+        list.Add(strings.Copy(last))
+    }
+    return list
+}
+
+fn StepInner(s String) String {
+    const t = cells.Strip(s)
+    if strings.StartsWith(t, "(") && strings.EndsWith(t, ")") return cells.Substring(t, 1, cells.Length(t) - 2)
+    return t
+}
+
+fn StepParseRecords(entity String) cells.List<Record> {
+    const list = cells.Handles<Record>()
+    const e = cells.Strip(entity)
+    const complex = strings.StartsWith(e, "(")
+    const body = StepInner(e) if complex else strings.Copy(e)
+    var i = 0
+    while i < cells.Length(body) {
+        while i < cells.Length(body) && (cells.ByteAt(body, i) == 32 || cells.ByteAt(body, i) == 10 || cells.ByteAt(body, i) == 13 || cells.ByteAt(body, i) == 9) {
+            i += 1
+        }
+        if i >= cells.Length(body) break
+        const nameStart = i
+        while i < cells.Length(body) && cells.ByteAt(body, i) != 40 {
+            i += 1
+        }
+        const name = cells.Strip(cells.Substring(body, nameStart, i - nameStart))
+        var depth = 0
+        var quote = false
+        const argStart = i + 1
+        while i < cells.Length(body) {
+            const c = cells.ByteAt(body, i)
+            if quote {
+                if c == 39 {
+                    if i + 1 < cells.Length(body) && cells.ByteAt(body, i + 1) == 39 {
+                        i += 1
+                    } else {
+                        quote = false
+                    }
+                }
+                i += 1
+                continue
+            }
+            if c == 39 {
+                quote = true
+            } else {
+                if c == 40 {
+                    depth += 1
+                } else {
+                    if c == 41 {
+                        depth -= 1
+                        if depth == 0 break
+                    }
+                }
+            }
+            i += 1
+        }
+        const r = NewRecord()
+        r.SetType(strings.Copy(name))
+        r.SetParts(StepSplitArgs(cells.Substring(body, argStart, i - argStart)))
+        list.Add(r.Clone())
+        i += 1
+        if !complex break
+    }
+    return list
+}
+
+fn StepRefId(s String) i32 {
+    const t = cells.Strip(s)
+    return numeric.ParseInt(cells.Substring(t, 1, -1)) if strings.StartsWith(t, "#") else -1
+}
+
+fn StepExpandKnots(mults String, valuesValue String) samples.Doubles {
+    const m = StepSplitArgs(StepInner(mults))
+    const v = StepSplitArgs(StepInner(valuesValue))
+    var k = samples.NewDoubles(0)
+    var i = 0
+    while i < numeric.MinInt(m.Size(), v.Size()) {
+        const count = numeric.ParseInt(m.At(i))
+        const valueValue = values.ParseReal(v.At(i))
+        for c in range(0, count, 1) {
+            k.Add(valueValue)
+        }
+        i += 1
+    }
+    return k.Copy()
+}
+
+fn StepRead(content String, surfaces cells.List<NurbsSurface>, curves cells.List<NurbsCurve>, &schema String) Result<bool, values.Fault> {
+    schema = ""
+    const ds = cells.IndexOf(content, "DATA;", 0)
+    if !strings.StartsWith(content, "ISO-10303-21;") || ds < 0 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "Not an ISO 10303-21 file"))
+    }
+    const fs = cells.IndexOf(content, "FILE_SCHEMA", 0)
+    if fs >= 0 {
+        const q1 = cells.IndexOf(content, "'", fs)
+        const q2 = cells.IndexOf(content, "'", q1 + 1)
+        if q1 >= 0 && q2 > q1 {
+            schema = cells.Substring(content, q1 + 1, q2 - q1 - 1)
+        }
+    }
+    const entities = cells.IntMap<String>(fn(value String) String { strings.Copy(value) })
+    const order = cells.Ints()
+    var pos = ds + 5
+    while true {
+        const hash = cells.IndexOf(content, "#", pos)
+        if hash < 0 break
+        const eq = cells.IndexOf(content, "=", hash)
+        const endSec = cells.IndexOf(content, "ENDSEC;", pos)
+        if eq < 0 || endSec >= 0 && endSec < hash break
+        const id = numeric.ParseInt(cells.Substring(content, hash + 1, eq - hash - 1))
+        var i = eq + 1
+        var quote = false
+        while i < cells.Length(content) {
+            const c = cells.ByteAt(content, i)
+            if quote {
+                if c == 39 {
+                    if i + 1 < cells.Length(content) && cells.ByteAt(content, i + 1) == 39 {
+                        i += 1
+                    } else {
+                        quote = false
+                    }
+                }
+            } else {
+                if c == 39 {
+                    quote = true
+                } else {
+                    if c == 59 break
+                }
+            }
+            i += 1
+        }
+        entities.Set(id, values.Replaced(values.Replaced(cells.Substring(content, eq + 1, i - eq - 1), "\n", ""), "\r", ""))
+        order.Add(id)
+        pos = i + 1
+    }
+    const points = cells.IntMap<Vec3>(fn(value Vec3) Vec3 { value })
+    for id in order.Items() {
+        const e = cells.Strip(cells.OrEmpty(entities.Get(id)))
+        if !strings.StartsWith(e, "CARTESIAN_POINT") continue
+        const r = StepParseRecords(e).At(0)
+        const c = StepSplitArgs(StepInner(r.Parts().At(1)))
+        points.Set(id, NewVec3(values.ParseReal(c.At(0)), values.ParseReal(c.At(1) if c.Size() > 1 else "0"), values.ParseReal(c.At(2) if c.Size() > 2 else "0")))
+    }
+    for id2 in order.Items() {
+        const recs = StepParseRecords(cells.OrEmpty(entities.Get(id2)))
+        var bsc = NoRecord()
+        var bsck = NoRecord()
+        var rat = NoRecord()
+        var bss = NoRecord()
+        var bssk = NoRecord()
+        var rats = NoRecord()
+        for r in recs.Items() {
+            const subject = r.Type()
+            if subject == "B_SPLINE_CURVE" {
+                bsc = r.Clone()
+            }
+            if subject == "B_SPLINE_CURVE_WITH_KNOTS" {
+                bsck = r.Clone()
+            }
+            if subject == "RATIONAL_B_SPLINE_CURVE" {
+                rat = r.Clone()
+            }
+            if subject == "B_SPLINE_SURFACE" {
+                bss = r.Clone()
+            }
+            if subject == "B_SPLINE_SURFACE_WITH_KNOTS" {
+                bssk = r.Clone()
+            }
+            if subject == "RATIONAL_B_SPLINE_SURFACE" {
+                rats = r.Clone()
+            }
+        }
+        if !bsck.IsNull() {
+            var deg Option<String> = .None
+            var pts Option<String> = .None
+            var mults Option<String> = .None
+            var valuesValue Option<String> = .None
+            if bsc.IsNull() {
+                deg = .Some(bsck.Parts().At(1))
+                pts = .Some(bsck.Parts().At(2))
+                mults = .Some(bsck.Parts().At(6))
+                valuesValue = .Some(bsck.Parts().At(7))
+            } else {
+                deg = .Some(bsc.Parts().At(0))
+                pts = .Some(bsc.Parts().At(1))
+                mults = .Some(bsck.Parts().At(0))
+                valuesValue = .Some(bsck.Parts().At(1))
+            }
+            const c = NewNurbsCurve(numeric.ParseInt(cells.OrEmpty(deg)))
+            for p in StepSplitArgs(StepInner(cells.OrEmpty(pts))).Items() {
+                c.Ctrl().Add(values.ValueOr<Vec3>(points.Get(StepRefId(p)), ZeroVec3()))
+            }
+            if !rat.IsNull() {
+                for w in StepSplitArgs(StepInner(rat.Parts().At(0))).Items() {
+                    c.Weights().Add(values.ParseReal(w))
+                }
+            } else {
+                for k in range(0, c.Ctrl().Size(), 1) {
+                    c.Weights().Add(1.0)
+                }
+            }
+            c.SetKnots(StepExpandKnots(cells.OrEmpty(mults), cells.OrEmpty(valuesValue)))
+            curves.Add(c.Clone())
+        } else {
+            if !bssk.IsNull() {
+                var du Option<String> = .None
+                var dv Option<String> = .None
+                var grid Option<String> = .None
+                var um Option<String> = .None
+                var vm Option<String> = .None
+                var uv Option<String> = .None
+                var vv Option<String> = .None
+                var name Option<String> = .Some("")
+                if bss.IsNull() {
+                    name = .Some(bssk.Parts().At(0))
+                    du = .Some(bssk.Parts().At(1))
+                    dv = .Some(bssk.Parts().At(2))
+                    grid = .Some(bssk.Parts().At(3))
+                    um = .Some(bssk.Parts().At(8))
+                    vm = .Some(bssk.Parts().At(9))
+                    uv = .Some(bssk.Parts().At(10))
+                    vv = .Some(bssk.Parts().At(11))
+                } else {
+                    du = .Some(bss.Parts().At(0))
+                    dv = .Some(bss.Parts().At(1))
+                    grid = .Some(bss.Parts().At(2))
+                    um = .Some(bssk.Parts().At(0))
+                    vm = .Some(bssk.Parts().At(1))
+                    uv = .Some(bssk.Parts().At(2))
+                    vv = .Some(bssk.Parts().At(3))
+                    for r2 in recs.Items() {
+                        if r2.Type() == "REPRESENTATION_ITEM" && r2.Parts().Size() > 0 {
+                            name = .Some(r2.Parts().At(0))
+                        }
+                    }
+                }
+                const rows = StepSplitArgs(StepInner(cells.OrEmpty(grid)))
+                const nu = rows.Size()
+                const nv = StepSplitArgs(StepInner(rows.At(0))).Size()
+                const s = NewNurbsSurface(numeric.ParseInt(cells.OrEmpty(du)), numeric.ParseInt(cells.OrEmpty(dv)), nu, nv)
+                const wrows = StepSplitArgs(StepInner(rats.Parts().At(0))) if !rats.IsNull() else cells.NullList<String>()
+                for i in range(0, nu, 1) {
+                    const row = StepSplitArgs(StepInner(rows.At(i)))
+                    const wr = StepSplitArgs(StepInner(wrows.At(i))) if !wrows.IsNull() else cells.NullList<String>()
+                    for j in range(0, nv, 1) {
+                        s.SetPoint(i, j, values.ValueOr<Vec3>(points.Get(StepRefId(row.At(j))), ZeroVec3()), values.ParseReal(wr.At(j)) if !wr.IsNull() else 1.0)
+                    }
+                }
+                s.SetKnotsU(StepExpandKnots(cells.OrEmpty(um), cells.OrEmpty(uv)))
+                s.SetKnotsV(StepExpandKnots(cells.OrEmpty(vm), cells.OrEmpty(vv)))
+                if cells.Length(cells.OrEmpty(name)) >= 2 {
+                    s.SetName(values.Replaced(cells.Substring(cells.OrEmpty(name), 1, cells.Length(cells.OrEmpty(name)) - 2), "''", "'"))
+                }
+                surfaces.Add(s.Clone())
+            }
+        }
+    }
+    .Ok(true)
+}

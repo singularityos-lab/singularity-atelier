@@ -1,0 +1,716 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.format
+import std.text as strings
+
+struct pomData {
+    code String
+    description String
+    method String
+    tolPlus f64
+    tolMinus f64
+    link String
+    values cells.Map<String, f64>
+}
+
+struct Pom implements cells.Handle<Pom> {
+    cell cells.Cell<pomData>
+
+    fn Clone(self) Pom { Pom { cell = self.cell.Clone() } }
+
+    fn Same(self, other Pom) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Code(self) String { cells.Read(self.cell, fn(data pomData) String { strings.Copy(data.code) }) }
+
+    fn SetCode(self, value String) void { self.cell.Edit(fn(&data pomData) void capture(value) { data.code = strings.Copy(value) }) }
+
+    fn Description(self) String { cells.Read(self.cell, fn(data pomData) String { strings.Copy(data.description) }) }
+
+    fn SetDescription(self, value String) void { self.cell.Edit(fn(&data pomData) void capture(value) { data.description = strings.Copy(value) }) }
+
+    fn Method(self) String { cells.Read(self.cell, fn(data pomData) String { strings.Copy(data.method) }) }
+
+    fn SetMethod(self, value String) void { self.cell.Edit(fn(&data pomData) void capture(value) { data.method = strings.Copy(value) }) }
+
+    fn TolPlus(self) f64 { cells.Read(self.cell, fn(data pomData) f64 { data.tolPlus }) }
+
+    fn SetTolPlus(self, value f64) void { self.cell.Edit(fn(&data pomData) void capture(value) { data.tolPlus = value }) }
+
+    fn TolMinus(self) f64 { cells.Read(self.cell, fn(data pomData) f64 { data.tolMinus }) }
+
+    fn SetTolMinus(self, value f64) void { self.cell.Edit(fn(&data pomData) void capture(value) { data.tolMinus = value }) }
+
+    fn Link(self) String { cells.Read(self.cell, fn(data pomData) String { strings.Copy(data.link) }) }
+
+    fn SetLink(self, value String) void { self.cell.Edit(fn(&data pomData) void capture(value) { data.link = strings.Copy(value) }) }
+
+    fn Values(self) cells.Map<String, f64> { cells.Read(self.cell, fn(data pomData) cells.Map<String, f64> { data.values.Clone() }) }
+
+    fn SetValues(self, value cells.Map<String, f64>) void { self.cell.Edit(fn(&data pomData) void capture(value) { data.values = value.Clone() }) }
+
+    fn ValueFor(self, pattern Pattern, size String, &error Option<String>) f64 {
+        error = .None
+        if self.Values().Has(size) return values.ValueOr<f64>(self.Values().Get(size), values.Gap())
+        if self.Link() == "" return 0.0
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = pattern.EvalFormula(self.Link(), size) else fault {
+                failure = .Some(fault)
+                break
+            }
+            return got
+        }
+        match failure {
+            Some(raised): {
+                if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                    const e = raised.Clone()
+                    error = .Some(strings.Copy(e.Message))
+                    return 0.0
+                } else {
+                }
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+}
+
+fn NoPom() Pom { Pom { cell = cells.NullCell<pomData>() } }
+
+fn pomFields() pomData {
+
+    pomData {
+        code = ""
+        description = ""
+        method = ""
+        tolPlus = 0.5
+        tolMinus = 0.5
+        link = ""
+        values = cells.TextMap<f64>(fn(value f64) f64 { value })
+    }
+}
+
+fn freshPom() Pom {
+
+    Pom { cell = cells.NewCell(pomFields()) }
+}
+
+fn NewPom(code String, description String) Pom {
+    const made = freshPom()
+    made.SetCode(strings.Copy(code))
+    made.SetDescription(strings.Copy(description))
+    made
+}
+
+struct bomItemData {
+    id String
+    category String
+    name String
+    code String
+    supplier String
+    assetId String
+    placement String
+    composition String
+    quantity f64
+    unit String
+    fromMarker bool
+    waste f64
+    unitCost f64
+    currency String
+    widthCm f64
+    colors cells.Map<String, String>
+}
+
+struct BomItem implements cells.Handle<BomItem> {
+    cell cells.Cell<bomItemData>
+
+    fn Clone(self) BomItem { BomItem { cell = self.cell.Clone() } }
+
+    fn Same(self, other BomItem) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data bomItemData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Category(self) String { cells.Read(self.cell, fn(data bomItemData) String { strings.Copy(data.category) }) }
+
+    fn SetCategory(self, value String) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.category = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data bomItemData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Code(self) String { cells.Read(self.cell, fn(data bomItemData) String { strings.Copy(data.code) }) }
+
+    fn SetCode(self, value String) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.code = strings.Copy(value) }) }
+
+    fn Supplier(self) String { cells.Read(self.cell, fn(data bomItemData) String { strings.Copy(data.supplier) }) }
+
+    fn SetSupplier(self, value String) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.supplier = strings.Copy(value) }) }
+
+    fn AssetId(self) String { cells.Read(self.cell, fn(data bomItemData) String { strings.Copy(data.assetId) }) }
+
+    fn SetAssetId(self, value String) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.assetId = strings.Copy(value) }) }
+
+    fn Placement(self) String { cells.Read(self.cell, fn(data bomItemData) String { strings.Copy(data.placement) }) }
+
+    fn SetPlacement(self, value String) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.placement = strings.Copy(value) }) }
+
+    fn Composition(self) String { cells.Read(self.cell, fn(data bomItemData) String { strings.Copy(data.composition) }) }
+
+    fn SetComposition(self, value String) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.composition = strings.Copy(value) }) }
+
+    fn Quantity(self) f64 { cells.Read(self.cell, fn(data bomItemData) f64 { data.quantity }) }
+
+    fn SetQuantity(self, value f64) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.quantity = value }) }
+
+    fn Unit(self) String { cells.Read(self.cell, fn(data bomItemData) String { strings.Copy(data.unit) }) }
+
+    fn SetUnit(self, value String) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.unit = strings.Copy(value) }) }
+
+    fn FromMarker(self) bool { cells.Read(self.cell, fn(data bomItemData) bool { data.fromMarker }) }
+
+    fn SetFromMarker(self, value bool) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.fromMarker = value }) }
+
+    fn Waste(self) f64 { cells.Read(self.cell, fn(data bomItemData) f64 { data.waste }) }
+
+    fn SetWaste(self, value f64) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.waste = value }) }
+
+    fn UnitCost(self) f64 { cells.Read(self.cell, fn(data bomItemData) f64 { data.unitCost }) }
+
+    fn SetUnitCost(self, value f64) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.unitCost = value }) }
+
+    fn Currency(self) String { cells.Read(self.cell, fn(data bomItemData) String { strings.Copy(data.currency) }) }
+
+    fn SetCurrency(self, value String) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.currency = strings.Copy(value) }) }
+
+    fn WidthCm(self) f64 { cells.Read(self.cell, fn(data bomItemData) f64 { data.widthCm }) }
+
+    fn SetWidthCm(self, value f64) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.widthCm = value }) }
+
+    fn Colors(self) cells.Map<String, String> { cells.Read(self.cell, fn(data bomItemData) cells.Map<String, String> { data.colors.Clone() }) }
+
+    fn SetColors(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data bomItemData) void capture(value) { data.colors = value.Clone() }) }
+
+    fn TotalQuantity(self) f64 {
+        return self.Quantity() * (1.0 + self.Waste() / 100.0)
+    }
+
+    fn Cost(self) f64 {
+        return self.TotalQuantity() * self.UnitCost()
+    }
+}
+
+fn NoBomItem() BomItem { BomItem { cell = cells.NullCell<bomItemData>() } }
+
+fn bomItemFields() bomItemData {
+
+    bomItemData {
+        id = ""
+        category = "fabric"
+        name = ""
+        code = ""
+        supplier = ""
+        assetId = ""
+        placement = ""
+        composition = ""
+        quantity = 1.0
+        unit = "pcs"
+        fromMarker = false
+        waste = 0.0
+        unitCost = 0.0
+        currency = "EUR"
+        widthCm = 0.0
+        colors = cells.TextTable()
+    }
+}
+
+fn freshBomItem() BomItem {
+
+    BomItem { cell = cells.NewCell(bomItemFields()) }
+}
+
+fn NewBomItem(id String) BomItem {
+    const made = freshBomItem()
+    made.SetIdValue(strings.Copy(id))
+    made
+}
+
+struct operationData {
+    seq i32
+    description String
+    stitch String
+    spi f64
+    machine String
+    seam String
+    callout i32
+    minutes f64
+    notes String
+}
+
+struct Operation implements cells.Handle<Operation> {
+    cell cells.Cell<operationData>
+
+    fn Clone(self) Operation { Operation { cell = self.cell.Clone() } }
+
+    fn Same(self, other Operation) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Seq(self) i32 { cells.Read(self.cell, fn(data operationData) i32 { data.seq }) }
+
+    fn SetSeq(self, value i32) void { self.cell.Edit(fn(&data operationData) void capture(value) { data.seq = value }) }
+
+    fn Description(self) String { cells.Read(self.cell, fn(data operationData) String { strings.Copy(data.description) }) }
+
+    fn SetDescription(self, value String) void { self.cell.Edit(fn(&data operationData) void capture(value) { data.description = strings.Copy(value) }) }
+
+    fn Stitch(self) String { cells.Read(self.cell, fn(data operationData) String { strings.Copy(data.stitch) }) }
+
+    fn SetStitch(self, value String) void { self.cell.Edit(fn(&data operationData) void capture(value) { data.stitch = strings.Copy(value) }) }
+
+    fn Spi(self) f64 { cells.Read(self.cell, fn(data operationData) f64 { data.spi }) }
+
+    fn SetSpi(self, value f64) void { self.cell.Edit(fn(&data operationData) void capture(value) { data.spi = value }) }
+
+    fn Machine(self) String { cells.Read(self.cell, fn(data operationData) String { strings.Copy(data.machine) }) }
+
+    fn SetMachine(self, value String) void { self.cell.Edit(fn(&data operationData) void capture(value) { data.machine = strings.Copy(value) }) }
+
+    fn Seam(self) String { cells.Read(self.cell, fn(data operationData) String { strings.Copy(data.seam) }) }
+
+    fn SetSeam(self, value String) void { self.cell.Edit(fn(&data operationData) void capture(value) { data.seam = strings.Copy(value) }) }
+
+    fn Callout(self) i32 { cells.Read(self.cell, fn(data operationData) i32 { data.callout }) }
+
+    fn SetCallout(self, value i32) void { self.cell.Edit(fn(&data operationData) void capture(value) { data.callout = value }) }
+
+    fn Minutes(self) f64 { cells.Read(self.cell, fn(data operationData) f64 { data.minutes }) }
+
+    fn SetMinutes(self, value f64) void { self.cell.Edit(fn(&data operationData) void capture(value) { data.minutes = value }) }
+
+    fn Notes(self) String { cells.Read(self.cell, fn(data operationData) String { strings.Copy(data.notes) }) }
+
+    fn SetNotes(self, value String) void { self.cell.Edit(fn(&data operationData) void capture(value) { data.notes = strings.Copy(value) }) }
+}
+
+fn NoOperation() Operation { Operation { cell = cells.NullCell<operationData>() } }
+
+fn operationFields() operationData {
+
+    operationData {
+        seq = 0
+        description = ""
+        stitch = ""
+        spi = 10.0
+        machine = ""
+        seam = ""
+        callout = 0
+        minutes = 0.0
+        notes = ""
+    }
+}
+
+fn freshOperation() Operation {
+
+    Operation { cell = cells.NewCell(operationFields()) }
+}
+
+fn NewOperation(seq i32, description String) Operation {
+    const made = freshOperation()
+    made.SetSeq(seq)
+    made.SetDescription(strings.Copy(description))
+    made
+}
+
+struct revisionData {
+    number i32
+    date String
+    author String
+    note String
+    snapshot String
+}
+
+struct Revision implements cells.Handle<Revision> {
+    cell cells.Cell<revisionData>
+
+    fn Clone(self) Revision { Revision { cell = self.cell.Clone() } }
+
+    fn Same(self, other Revision) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Number(self) i32 { cells.Read(self.cell, fn(data revisionData) i32 { data.number }) }
+
+    fn SetNumber(self, value i32) void { self.cell.Edit(fn(&data revisionData) void capture(value) { data.number = value }) }
+
+    fn Date(self) String { cells.Read(self.cell, fn(data revisionData) String { strings.Copy(data.date) }) }
+
+    fn SetDate(self, value String) void { self.cell.Edit(fn(&data revisionData) void capture(value) { data.date = strings.Copy(value) }) }
+
+    fn Author(self) String { cells.Read(self.cell, fn(data revisionData) String { strings.Copy(data.author) }) }
+
+    fn SetAuthor(self, value String) void { self.cell.Edit(fn(&data revisionData) void capture(value) { data.author = strings.Copy(value) }) }
+
+    fn Note(self) String { cells.Read(self.cell, fn(data revisionData) String { strings.Copy(data.note) }) }
+
+    fn SetNote(self, value String) void { self.cell.Edit(fn(&data revisionData) void capture(value) { data.note = strings.Copy(value) }) }
+
+    fn Snapshot(self) String { cells.Read(self.cell, fn(data revisionData) String { strings.Copy(data.snapshot) }) }
+
+    fn SetSnapshot(self, value String) void { self.cell.Edit(fn(&data revisionData) void capture(value) { data.snapshot = strings.Copy(value) }) }
+}
+
+fn NoRevision() Revision { Revision { cell = cells.NullCell<revisionData>() } }
+
+fn revisionFields() revisionData {
+
+    revisionData {
+        number = 0
+        date = ""
+        author = ""
+        note = ""
+        snapshot = ""
+    }
+}
+
+fn freshRevision() Revision {
+
+    Revision { cell = cells.NewCell(revisionFields()) }
+}
+
+fn NewRevision(number i32, note String) Revision {
+    const made = freshRevision()
+    made.SetNumber(number)
+    made.SetNote(strings.Copy(note))
+    made.SetDate(platform.DateTimeNowLocal().Format("%Y-%m-%d %H:%M"))
+    made
+}
+
+struct commentData {
+    id String
+    author String
+    date String
+    text String
+    sheet String
+    x f64
+    y f64
+    resolved bool
+    replies cells.List<Comment>
+}
+
+struct Comment implements cells.Handle<Comment> {
+    cell cells.Cell<commentData>
+
+    fn Clone(self) Comment { Comment { cell = self.cell.Clone() } }
+
+    fn Same(self, other Comment) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Author(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.author) }) }
+
+    fn SetAuthor(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.author = strings.Copy(value) }) }
+
+    fn Date(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.date) }) }
+
+    fn SetDate(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.date = strings.Copy(value) }) }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn Sheet(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.sheet) }) }
+
+    fn SetSheet(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.sheet = strings.Copy(value) }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data commentData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data commentData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.y = value }) }
+
+    fn Resolved(self) bool { cells.Read(self.cell, fn(data commentData) bool { data.resolved }) }
+
+    fn SetResolved(self, value bool) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.resolved = value }) }
+
+    fn Replies(self) cells.List<Comment> { cells.Read(self.cell, fn(data commentData) cells.List<Comment> { data.replies.Clone() }) }
+
+    fn SetReplies(self, value cells.List<Comment>) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.replies = value.Clone() }) }
+}
+
+fn NoComment() Comment { Comment { cell = cells.NullCell<commentData>() } }
+
+fn commentFields() commentData {
+
+    commentData {
+        id = ""
+        author = ""
+        date = ""
+        text = ""
+        sheet = ""
+        x = 0.0
+        y = 0.0
+        resolved = false
+        replies = cells.Handles<Comment>()
+    }
+}
+
+fn freshComment() Comment {
+
+    Comment { cell = cells.NewCell(commentFields()) }
+}
+
+fn NewComment(id String, text String) Comment {
+    const made = freshComment()
+    made.SetIdValue(strings.Copy(id))
+    made.SetText(strings.Copy(text))
+    made.SetDate(platform.DateTimeNowLocal().Format("%Y-%m-%d %H:%M"))
+    made
+}
+
+struct techPackData {
+    styleNumber String
+    styleName String
+    season String
+    brand String
+    designer String
+    category String
+    status String
+    notes String
+    poms cells.List<Pom>
+    bom cells.List<BomItem>
+    operations cells.List<Operation>
+    revisions cells.List<Revision>
+    comments cells.List<Comment>
+    nextId i32
+}
+
+struct TechPack implements cells.Handle<TechPack> {
+    cell cells.Cell<techPackData>
+
+    fn Clone(self) TechPack { TechPack { cell = self.cell.Clone() } }
+
+    fn Same(self, other TechPack) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn StyleNumber(self) String { cells.Read(self.cell, fn(data techPackData) String { strings.Copy(data.styleNumber) }) }
+
+    fn SetStyleNumber(self, value String) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.styleNumber = strings.Copy(value) }) }
+
+    fn StyleName(self) String { cells.Read(self.cell, fn(data techPackData) String { strings.Copy(data.styleName) }) }
+
+    fn SetStyleName(self, value String) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.styleName = strings.Copy(value) }) }
+
+    fn Season(self) String { cells.Read(self.cell, fn(data techPackData) String { strings.Copy(data.season) }) }
+
+    fn SetSeason(self, value String) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.season = strings.Copy(value) }) }
+
+    fn Brand(self) String { cells.Read(self.cell, fn(data techPackData) String { strings.Copy(data.brand) }) }
+
+    fn SetBrand(self, value String) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.brand = strings.Copy(value) }) }
+
+    fn Designer(self) String { cells.Read(self.cell, fn(data techPackData) String { strings.Copy(data.designer) }) }
+
+    fn SetDesigner(self, value String) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.designer = strings.Copy(value) }) }
+
+    fn Category(self) String { cells.Read(self.cell, fn(data techPackData) String { strings.Copy(data.category) }) }
+
+    fn SetCategory(self, value String) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.category = strings.Copy(value) }) }
+
+    fn Status(self) String { cells.Read(self.cell, fn(data techPackData) String { strings.Copy(data.status) }) }
+
+    fn SetStatus(self, value String) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.status = strings.Copy(value) }) }
+
+    fn Notes(self) String { cells.Read(self.cell, fn(data techPackData) String { strings.Copy(data.notes) }) }
+
+    fn SetNotes(self, value String) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.notes = strings.Copy(value) }) }
+
+    fn Poms(self) cells.List<Pom> { cells.Read(self.cell, fn(data techPackData) cells.List<Pom> { data.poms.Clone() }) }
+
+    fn SetPoms(self, value cells.List<Pom>) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.poms = value.Clone() }) }
+
+    fn Bom(self) cells.List<BomItem> { cells.Read(self.cell, fn(data techPackData) cells.List<BomItem> { data.bom.Clone() }) }
+
+    fn SetBom(self, value cells.List<BomItem>) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.bom = value.Clone() }) }
+
+    fn Operations(self) cells.List<Operation> { cells.Read(self.cell, fn(data techPackData) cells.List<Operation> { data.operations.Clone() }) }
+
+    fn SetOperations(self, value cells.List<Operation>) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.operations = value.Clone() }) }
+
+    fn Revisions(self) cells.List<Revision> { cells.Read(self.cell, fn(data techPackData) cells.List<Revision> { data.revisions.Clone() }) }
+
+    fn SetRevisions(self, value cells.List<Revision>) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.revisions = value.Clone() }) }
+
+    fn Comments(self) cells.List<Comment> { cells.Read(self.cell, fn(data techPackData) cells.List<Comment> { data.comments.Clone() }) }
+
+    fn SetComments(self, value cells.List<Comment>) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.comments = value.Clone() }) }
+
+    fn NextId(self) i32 { cells.Read(self.cell, fn(data techPackData) i32 { data.nextId }) }
+
+    fn SetNextId(self, value i32) void { self.cell.Edit(fn(&data techPackData) void capture(value) { data.nextId = value }) }
+
+    fn NewId(self, prefix String) String {
+        const before = self.NextId()
+        self.SetNextId(self.NextId() + 1)
+        return prefix + format.I32(before)
+    }
+
+    fn Bump(self, id String) void {
+        var i = 0
+        while i < cells.Length(id) && !cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(id, i)))) {
+            i += 1
+        }
+        const n = numeric.ParseInt(cells.Substring(id, i, -1))
+        if n >= self.NextId() {
+            self.SetNextId(n + 1)
+        }
+    }
+
+    fn TotalCost(self) f64 {
+        var t = 0.0
+        for b in self.Bom().Items() {
+            t += b.Cost()
+        }
+        return t
+    }
+
+    fn TotalMinutes(self) f64 {
+        var t = 0.0
+        for o in self.Operations().Items() {
+            t += o.Minutes()
+        }
+        return t
+    }
+
+    fn FindBom(self, id String) BomItem {
+        for b in self.Bom().Items() {
+            if b.IdValue() == id return b
+        }
+        return NoBomItem()
+    }
+}
+
+fn NoTechPack() TechPack { TechPack { cell = cells.NullCell<techPackData>() } }
+
+fn techPackFields() techPackData {
+
+    techPackData {
+        styleNumber = ""
+        styleName = ""
+        season = ""
+        brand = ""
+        designer = ""
+        category = ""
+        status = "Development"
+        notes = ""
+        poms = cells.Handles<Pom>()
+        bom = cells.Handles<BomItem>()
+        operations = cells.Handles<Operation>()
+        revisions = cells.Handles<Revision>()
+        comments = cells.Handles<Comment>()
+        nextId = 1
+    }
+}
+
+fn freshTechPack() TechPack {
+
+    TechPack { cell = cells.NewCell(techPackFields()) }
+}
+
+fn NewTechPack() TechPack {
+    const made = freshTechPack()
+    made
+}
+
+fn TechPackSample() TechPack {
+    const t = NewTechPack()
+    t.SetStyleName(i18n.Tr("New Style"))
+    t.SetSeason(platform.DateTimeNowLocal().Format("%Y"))
+    const p1 = NewPom("A", i18n.Tr("Chest width"))
+    p1.SetMethod(i18n.Tr("1 cm below the armhole, edge to edge"))
+    p1.SetLink("bust_circ / 2 + 5")
+    t.Poms().Add(p1.Clone())
+    const p2 = NewPom("B", i18n.Tr("Waist width"))
+    p2.SetMethod(i18n.Tr("At the narrowest point"))
+    p2.SetLink("waist_circ / 2 + 5")
+    t.Poms().Add(p2.Clone())
+    const p3 = NewPom("C", i18n.Tr("Body length from HPS"))
+    p3.SetMethod(i18n.Tr("From the high point of the shoulder to the hem"))
+    p3.SetLink("back_waist_length + waist_to_hip + 8")
+    p3.SetTolPlus(1.0)
+    p3.SetTolMinus(1.0)
+    t.Poms().Add(p3.Clone())
+    const b = NewBomItem(t.NewId("b"))
+    b.SetCategory("fabric")
+    b.SetName(i18n.Tr("Main fabric"))
+    b.SetUnit("m")
+    b.SetFromMarker(true)
+    b.SetWidthCm(150.0)
+    b.SetQuantity(1.2)
+    b.SetWaste(5.0)
+    b.SetUnitCost(9.5)
+    t.Bom().Add(b.Clone())
+    const th = NewBomItem(t.NewId("b"))
+    th.SetCategory("trim")
+    th.SetName(i18n.Tr("Sewing thread"))
+    th.SetUnit("m")
+    th.SetQuantity(180.0)
+    th.SetUnitCost(0.004)
+    t.Bom().Add(th.Clone())
+    const lb = NewBomItem(t.NewId("b"))
+    lb.SetCategory("label")
+    lb.SetName(i18n.Tr("Main label"))
+    lb.SetQuantity(1.0)
+    lb.SetUnitCost(0.12)
+    t.Bom().Add(lb.Clone())
+    const o1 = NewOperation(1, i18n.Tr("Join shoulders"))
+    o1.SetStitch("504")
+    o1.SetMachine(i18n.Tr("Overlock"))
+    o1.SetMinutes(0.6)
+    t.Operations().Add(o1.Clone())
+    const o2 = NewOperation(2, i18n.Tr("Attach sleeves"))
+    o2.SetStitch("504")
+    o2.SetMachine(i18n.Tr("Overlock"))
+    o2.SetMinutes(1.1)
+    t.Operations().Add(o2.Clone())
+    const o3 = NewOperation(3, i18n.Tr("Close side seams"))
+    o3.SetStitch("504")
+    o3.SetMachine(i18n.Tr("Overlock"))
+    o3.SetMinutes(0.9)
+    t.Operations().Add(o3.Clone())
+    const o4 = NewOperation(4, i18n.Tr("Hem with coverstitch"))
+    o4.SetStitch("406")
+    o4.SetMachine(i18n.Tr("Coverstitch"))
+    o4.SetMinutes(0.8)
+    t.Operations().Add(o4.Clone())
+    return t
+}

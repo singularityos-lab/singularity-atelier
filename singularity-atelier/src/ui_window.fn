@@ -1,0 +1,1885 @@
+package main
+
+import gvariant
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct saveFuncData {
+    run fn(String) void
+}
+
+struct SaveFunc implements cells.Handle<SaveFunc> {
+    cell cells.Cell<saveFuncData>
+
+    fn Clone(self) SaveFunc { SaveFunc { cell = self.cell.Clone() } }
+
+    fn Same(self, other SaveFunc) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, path String) void { self.cell.With(fn(data saveFuncData) void capture(path) { runSaveFunc(data.run, path) }) }
+}
+
+fn NoSaveFunc() SaveFunc { SaveFunc { cell = cells.NullCell<saveFuncData>() } }
+
+fn NewSaveFunc($run fn(String) void) SaveFunc { SaveFunc { cell = cells.NewCell<saveFuncData>(saveFuncData { run = run }) } }
+
+fn runSaveFunc(call fn(String) void, path String) void { call(path) }
+
+struct atelierWindowData {
+    history History
+    app AtelierApp
+    contentStack Option<sit.Stack>
+    workStack Option<sit.Stack>
+    sideStack Option<sit.Stack>
+    sidebar Option<sinty.AppSidebar>
+    wsSwitch sinty.Switcher
+    patternRibbon PatternRibbon
+    mode3dSwitch Option<sinty.SidebarTabs>
+    docBubbles cells.List<sit.WidgetRef>
+    recentGroup Option<sinty.PreferencesGroup>
+    recentWrap Option<sit.Box>
+    welcomePage Option<sinty.WelcomePage>
+    sketchCanvas SketchCanvas
+    sketchPanel SketchPanel
+    patternCanvas PatternCanvas
+    patternPanel PatternPanel
+    flatsCanvas FlatsCanvas
+    flatsPanel FlatsPanel
+    techpackView TechPackView
+    view3d View3D
+    garmentCanvas GarmentCanvas
+    split3d Option<sit.Paned>
+    patternSide Option<sit.WidgetRef>
+    garmentPanel GarmentPanel
+    productPanel ProductPanel
+    panel3dStack Option<sit.Stack>
+    closeConfirmed bool
+    exportPath Option<String>
+    exportError values.Fault
+    patternDirty bool
+    project Project
+    workspace String
+}
+
+struct AtelierWindow implements cells.Handle<AtelierWindow> {
+    native Option<sinty.AppWindow>
+    cell cells.Cell<atelierWindowData>
+
+    fn Clone(self) AtelierWindow { AtelierWindow { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other AtelierWindow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppWindow { values.Must(self.native) }
+
+    fn History(self) History { cells.Read(self.cell, fn(data atelierWindowData) History { data.history.Clone() }) }
+
+    fn SetHistory(self, value History) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.history = value.Clone() }) }
+
+    fn App(self) AtelierApp { cells.Read(self.cell, fn(data atelierWindowData) AtelierApp { data.app.Clone() }) }
+
+    fn SetApp(self, value AtelierApp) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.app = value.Clone() }) }
+
+    fn ContentStack(self) sit.Stack { cells.Read(self.cell, fn(data atelierWindowData) sit.Stack { values.Must(data.contentStack) }) }
+
+    fn SetContentStack(self, value sit.Stack) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.contentStack = .Some(value) }) }
+
+    fn WorkStack(self) sit.Stack { cells.Read(self.cell, fn(data atelierWindowData) sit.Stack { values.Must(data.workStack) }) }
+
+    fn SetWorkStack(self, value sit.Stack) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.workStack = .Some(value) }) }
+
+    fn SideStack(self) sit.Stack { cells.Read(self.cell, fn(data atelierWindowData) sit.Stack { values.Must(data.sideStack) }) }
+
+    fn SetSideStack(self, value sit.Stack) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.sideStack = .Some(value) }) }
+
+    fn Sidebar(self) sinty.AppSidebar { cells.Read(self.cell, fn(data atelierWindowData) sinty.AppSidebar { values.Must(data.sidebar) }) }
+
+    fn SetSidebar(self, value sinty.AppSidebar) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.sidebar = .Some(value) }) }
+
+    fn WsSwitch(self) sinty.Switcher { cells.Read(self.cell, fn(data atelierWindowData) sinty.Switcher { data.wsSwitch }) }
+
+    fn SetWsSwitch(self, value sinty.Switcher) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.wsSwitch = value }) }
+
+    fn PatternRibbon(self) PatternRibbon { cells.Read(self.cell, fn(data atelierWindowData) PatternRibbon { data.patternRibbon.Clone() }) }
+
+    fn SetPatternRibbon(self, value PatternRibbon) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.patternRibbon = value.Clone() }) }
+
+    fn Mode3dSwitch(self) sinty.SidebarTabs { cells.Read(self.cell, fn(data atelierWindowData) sinty.SidebarTabs { values.Must(data.mode3dSwitch) }) }
+
+    fn SetMode3dSwitch(self, value sinty.SidebarTabs) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.mode3dSwitch = .Some(value) }) }
+
+    fn DocBubbles(self) cells.List<sit.WidgetRef> { cells.Read(self.cell, fn(data atelierWindowData) cells.List<sit.WidgetRef> { data.docBubbles.Clone() }) }
+
+    fn SetDocBubbles(self, value cells.List<sit.WidgetRef>) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.docBubbles = value.Clone() }) }
+
+    fn RecentGroup(self) sinty.PreferencesGroup { cells.Read(self.cell, fn(data atelierWindowData) sinty.PreferencesGroup { values.Must(data.recentGroup) }) }
+
+    fn SetRecentGroup(self, value sinty.PreferencesGroup) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.recentGroup = .Some(value) }) }
+
+    fn RecentWrap(self) sit.Box { cells.Read(self.cell, fn(data atelierWindowData) sit.Box { values.Must(data.recentWrap) }) }
+
+    fn SetRecentWrap(self, value sit.Box) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.recentWrap = .Some(value) }) }
+
+    fn WelcomePage(self) sinty.WelcomePage { cells.Read(self.cell, fn(data atelierWindowData) sinty.WelcomePage { values.Must(data.welcomePage) }) }
+
+    fn SetWelcomePage(self, value sinty.WelcomePage) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.welcomePage = .Some(value) }) }
+
+    fn SketchCanvas(self) SketchCanvas { cells.Read(self.cell, fn(data atelierWindowData) SketchCanvas { data.sketchCanvas.Clone() }) }
+
+    fn SetSketchCanvas(self, value SketchCanvas) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.sketchCanvas = value.Clone() }) }
+
+    fn SketchPanel(self) SketchPanel { cells.Read(self.cell, fn(data atelierWindowData) SketchPanel { data.sketchPanel.Clone() }) }
+
+    fn SetSketchPanel(self, value SketchPanel) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.sketchPanel = value.Clone() }) }
+
+    fn PatternCanvas(self) PatternCanvas { cells.Read(self.cell, fn(data atelierWindowData) PatternCanvas { data.patternCanvas.Clone() }) }
+
+    fn SetPatternCanvas(self, value PatternCanvas) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.patternCanvas = value.Clone() }) }
+
+    fn PatternPanel(self) PatternPanel { cells.Read(self.cell, fn(data atelierWindowData) PatternPanel { data.patternPanel.Clone() }) }
+
+    fn SetPatternPanel(self, value PatternPanel) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.patternPanel = value.Clone() }) }
+
+    fn FlatsCanvas(self) FlatsCanvas { cells.Read(self.cell, fn(data atelierWindowData) FlatsCanvas { data.flatsCanvas.Clone() }) }
+
+    fn SetFlatsCanvas(self, value FlatsCanvas) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.flatsCanvas = value.Clone() }) }
+
+    fn FlatsPanel(self) FlatsPanel { cells.Read(self.cell, fn(data atelierWindowData) FlatsPanel { data.flatsPanel.Clone() }) }
+
+    fn SetFlatsPanel(self, value FlatsPanel) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.flatsPanel = value.Clone() }) }
+
+    fn TechpackView(self) TechPackView { cells.Read(self.cell, fn(data atelierWindowData) TechPackView { data.techpackView.Clone() }) }
+
+    fn SetTechpackView(self, value TechPackView) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.techpackView = value.Clone() }) }
+
+    fn View3d(self) View3D { cells.Read(self.cell, fn(data atelierWindowData) View3D { data.view3d.Clone() }) }
+
+    fn SetView3d(self, value View3D) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.view3d = value.Clone() }) }
+
+    fn GarmentCanvas(self) GarmentCanvas { cells.Read(self.cell, fn(data atelierWindowData) GarmentCanvas { data.garmentCanvas.Clone() }) }
+
+    fn SetGarmentCanvas(self, value GarmentCanvas) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.garmentCanvas = value.Clone() }) }
+
+    fn Split3d(self) Option<sit.Paned> { cells.Read(self.cell, fn(data atelierWindowData) Option<sit.Paned> { data.split3d }) }
+
+    fn SetSplit3d(self, value Option<sit.Paned>) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.split3d = value }) }
+
+    fn PatternSide(self) Option<sit.WidgetRef> { cells.Read(self.cell, fn(data atelierWindowData) Option<sit.WidgetRef> { data.patternSide }) }
+
+    fn SetPatternSide(self, value Option<sit.WidgetRef>) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.patternSide = value }) }
+
+    fn GarmentPanel(self) GarmentPanel { cells.Read(self.cell, fn(data atelierWindowData) GarmentPanel { data.garmentPanel.Clone() }) }
+
+    fn SetGarmentPanel(self, value GarmentPanel) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.garmentPanel = value.Clone() }) }
+
+    fn ProductPanel(self) ProductPanel { cells.Read(self.cell, fn(data atelierWindowData) ProductPanel { data.productPanel.Clone() }) }
+
+    fn SetProductPanel(self, value ProductPanel) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.productPanel = value.Clone() }) }
+
+    fn Panel3dStack(self) Option<sit.Stack> { cells.Read(self.cell, fn(data atelierWindowData) Option<sit.Stack> { data.panel3dStack }) }
+
+    fn SetPanel3dStack(self, value Option<sit.Stack>) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.panel3dStack = value }) }
+
+    fn CloseConfirmed(self) bool { cells.Read(self.cell, fn(data atelierWindowData) bool { data.closeConfirmed }) }
+
+    fn SetCloseConfirmed(self, value bool) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.closeConfirmed = value }) }
+
+    fn ExportPath(self) Option<String> { cells.Read(self.cell, fn(data atelierWindowData) Option<String> { cells.CopyOption(data.exportPath) }) }
+
+    fn SetExportPath(self, value Option<String>) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.exportPath = cells.CopyOption(value) }) }
+
+    fn ExportError(self) values.Fault { cells.Read(self.cell, fn(data atelierWindowData) values.Fault { data.exportError.Clone() }) }
+
+    fn SetExportError(self, value values.Fault) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.exportError = value.Clone() }) }
+
+    fn PatternDirty(self) bool { cells.Read(self.cell, fn(data atelierWindowData) bool { data.patternDirty }) }
+
+    fn SetPatternDirty(self, value bool) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.patternDirty = value }) }
+
+    fn Project(self) Project { cells.Read(self.cell, fn(data atelierWindowData) Project { data.project.Clone() }) }
+
+    fn SetProject(self, value Project) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.project = value.Clone() }) }
+
+    fn Workspace(self) String { cells.Read(self.cell, fn(data atelierWindowData) String { strings.Copy(data.workspace) }) }
+
+    fn SetWorkspace(self, value String) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.workspace = strings.Copy(value) }) }
+
+    fn Mode3d(self) String {
+        return values.Must(self.Panel3dStack()).GetVisibleChildName() if !self.Panel3dStack().IsNone() else "garment"
+    }
+
+    fn BuildWelcome(self) sit.WidgetRef {
+        const wp = sinty.NewWelcomePage("", "", "")
+        self.SetWelcomePage(wp)
+        unported(\"80\", "assignment to Singularity.Widgets.WelcomePage.app_icon_name")
+        wp.SetTitle(i18n.Tr("Atelier"))
+        wp.SetSubtitle(i18n.Tr("Sketch, make patterns, grade sizes and prepare tech packs"))
+        const owner = self.Clone()
+        wp.AddAction("atelier-new-garment", i18n.Tr("New Garment"), i18n.Tr("Sketch, pattern with sizes, flats, tech pack and 3D fitting"), fn() void capture($owner) {
+            owner.NewProject("fashion")
+        })
+        const owner2 = self.Clone()
+        wp.AddAction("atelier-new-leather", i18n.Tr("New Leather Goods"), i18n.Tr("Bags and small leather goods with thickness, turn allowances and developed pieces"), fn() void capture($owner2) {
+            owner2.NewProject("leather")
+        })
+        const owner3 = self.Clone()
+        wp.AddAction("atelier-new-product", i18n.Tr("New Product Concept"), i18n.Tr("Concept sketches, perspective grids and subdivision models"), fn() void capture($owner3) {
+            owner3.NewProject("product")
+        })
+        const owner4 = self.Clone()
+        wp.AddAction("atelier-new-automotive", i18n.Tr("New Automotive Concept"), i18n.Tr("Side view templates with proportions, tape drawing and sketching"), fn() void capture($owner4) {
+            owner4.NewProject("automotive")
+        })
+        const owner5 = self.Clone()
+        wp.AddAction("folder-open", i18n.Tr("Open"), i18n.Tr("Atelier projects, DXF AAMA and ASTM, Seamly2D and Valentina"), fn() void capture($owner5) {
+            owner5.ChooseOpen()
+        })
+        self.SetRecentWrap(sit.NewBox(sit.Orientation.Vertical, 0))
+        self.SetRecentGroup(sinty.NewPreferencesGroup(i18n.Tr("Recent")))
+        self.RecentWrap().Append(self.RecentGroup().AsWidget())
+        sinty.ApplyViewEdge(self.RecentWrap())
+        wp.SetExtraWidget(self.RecentWrap())
+        return wp.AsWidget()
+    }
+
+    fn FillRecent(self) void {
+        self.RecentGroup().Clear()
+        const items = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { false })
+        const found = values.Must(sit.RecentManagerGetDefault()).GetItems()
+        const each = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value })
+        for at in range(0, found.Len()) {
+            const taken = found.At(at, fn(value sit.RecentInfo) sit.RecentInfo { value }) else { break }
+            each.Add(taken)
+        }
+        for info in each.Items() {
+            const u = values.Down(info.GetUri())
+            if (strings.EndsWith(u, ".atelier") || strings.EndsWith(u, ".dxf") || strings.EndsWith(u, ".sm2d") || strings.EndsWith(u, ".val")) && info.Exists() {
+                items.Add(info)
+            }
+        }
+        items.Sort(fn(a sit.RecentInfo, b sit.RecentInfo) i32 {
+            unported(\"103\", "call Sit.RecentInfo.get_modified on Sit.RecentInfo").Compare(unported(\"103\", "call Sit.RecentInfo.get_modified on Sit.RecentInfo"))
+        })
+        var count = 0
+        for info2 in items.Items() {
+            const before = count
+            count += 1
+            if before >= 6 break
+            const file = platform.FileForUri(info2.GetUri())
+            const parent = file.GetParent()
+            var p = cells.Or(parent.GetPath(), "") if !parent.IsNull() else ""
+            const home = values.HomeDirectory()
+            if strings.StartsWith(p, home) {
+                p = "~" + cells.Substring(p, cells.Length(home), -1)
+            }
+            const row = sinty.NewActionRow(cells.OrEmpty(file.GetBasename()), p)
+            row.SetIconName("dev.sinty.atelier")
+            const row2 = row
+            row2.Row.SetActivatable(true)
+            const owner = self.Clone()
+            const file2 = file.Clone()
+            discard row2.OnActivated(fn() void capture($owner, $file2) {
+                owner.OpenFile(file2)
+            })
+            self.RecentGroup().AddRow(row2.AsWidget())
+        }
+        self.RecentWrap().SetVisible(count > 0)
+        self.WelcomePage().SetExtraWidget(values.Must((.Some(self.RecentWrap()) if count > 0 else .None)))
+    }
+
+    fn ShowWelcome(self) void {
+        self.FillRecent()
+        self.ContentStack().SetVisibleChildName("welcome")
+        for b in self.DocBubbles().Items() {
+            b.SetVisible(false)
+        }
+        self.PatternRibbon().base().Tabs().Root.SetVisible(false)
+        unported(\"126\", "assignment to Sit.Widget.visible")
+        self.base().SetSidebarVisible(false)
+        self.base().SetTitle(i18n.Tr("Atelier"))
+    }
+
+    fn Track(self, w sit.WidgetRef) sit.WidgetRef {
+        self.DocBubbles().Add(w)
+        return w
+    }
+
+    fn PopupAt(self, menu sinty.ContextMenu, bubble sit.WidgetRef) void {
+        var bounds = sit.WidgetBounds { X = 0.0 Y = 0.0 Width = 0.0 Height = 0.0 }
+        const found = bubble.ComputeBounds(self.ContentStack())
+        match found {
+            Some(place): {
+                bounds = place
+            }
+            None: {}
+        }
+        if !found.IsNone() {
+            const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+            rect.X = values.IntOfF64(unported(\"140\", "member Graphene.Rect.origin of Graphene.Rect").X)
+            rect.Y = values.IntOfF64(unported(\"141\", "member Graphene.Rect.origin of Graphene.Rect").Y)
+            rect.Width = values.IntOfF64(unported(\"142\", "member Graphene.Size.width of Graphene.Size"))
+            rect.Height = values.IntOfF64(unported(\"143\", "member Graphene.Size.height of Graphene.Size"))
+            menu.Popover.SetPointingTo(.Some(rect))
+        }
+        menu.Popover.SetPosition(sit.PositionType.Bottom)
+        discard menu.Popover.OnClosed(fn() void capture(menu) {
+            discard sit.AddIdle(200, fn() bool capture(menu) {
+                menu.Popover.Unparent()
+                return false
+            })
+        })
+        menu.Popup()
+    }
+
+    fn Run(self, actionValue String, param appcore.Variant) void {
+        values.Must(self.base().Window.AsApplicationWindow()).ActivateAction(actionValue, appcore.PlainVariant(param))
+    }
+
+    fn BuildBubbles(self) void {
+        const owner = self.Clone()
+        discard self.Track(self.base().AddBubbleIcon("go-previous-symbolic", i18n.Tr("Close Project (Ctrl+W)"), fn() void capture($owner) {
+            owner.Run("close-project", appcore.NoVariant())
+        }).AsWidget())
+        const owner2 = self.Clone()
+        discard self.Track(self.base().AddBubbleIcon("sidebar-show-symbolic", i18n.Tr("Side Panel (F9)"), fn() void capture($owner2) {
+            owner2.base().SetSidebarVisible(!owner2.base().SidebarVisible())
+        }).AsWidget())
+        const save = self.base().AddBubbleIcon("document-save-symbolic", i18n.Tr("Save and Export"), fn() void {
+
+        })
+        const owner3 = self.Clone()
+        discard save.OnClicked(fn() void capture($owner3, save) {
+            const m = sinty.NewContextMenu(owner3.ContentStack())
+            const owner3 = owner3.Clone()
+            m.AddItem(i18n.Tr("Save"), "document-save-symbolic", fn() void capture($owner3) {
+                owner3.Run("save", appcore.NoVariant())
+            })
+            const owner4 = owner3.Clone()
+            m.AddItem(i18n.Tr("Save As"), "document-save-as-symbolic", fn() void capture($owner4) {
+                owner4.Run("save-as", appcore.NoVariant())
+            })
+            const owner5 = owner3.Clone()
+            m.AddItem(i18n.Tr("Save to Online Account"), "folder-remote-symbolic", fn() void capture($owner5) {
+                owner5.Run("save-online", appcore.NoVariant())
+            })
+            m.AddSeparator()
+            const t = owner3.ExportTable()
+            var i = 0
+            while i < t.Rows() {
+                if !(strings.Equal(t.At(i, 3), owner3.Workspace()) || owner3.Workspace() == "3d" && strings.Equal(t.At(i, 3), "3d-" + owner3.Mode3d())) {
+                    i += 1
+                    continue
+                }
+                const id = t.At(i, 0)
+                const owner6 = owner3.Clone()
+                const id2 = strings.Copy(id)
+                m.AddItem(t.At(i, 1), t.At(i, 2), fn() void capture($owner6, $id2) {
+                    owner6.Run("export", appcore.VariantString(id2))
+                })
+                i += 1
+            }
+            for ex in PluginHostGetDefault().Exporters().Items() {
+                const pid = "plugin:" + unported(\"175\", "member AtelierPlugin.Exporter.id of AtelierPlugin.Exporter")
+                const owner6 = owner3.Clone()
+                const pid2 = strings.Copy(pid)
+                m.AddItem(unported(\"176\", "member AtelierPlugin.Exporter.title of AtelierPlugin.Exporter"), "application-x-addon-symbolic", fn() void capture($owner6, $pid2) {
+                    owner6.Run("export", appcore.VariantString(pid2))
+                })
+            }
+            owner3.PopupAt(m, save.AsWidget())
+        })
+        discard self.Track(save.AsWidget())
+        const owner4 = self.Clone()
+        discard self.Track(self.base().AddBubbleIcon("edit-undo-symbolic", i18n.Tr("Undo (Ctrl+Z)"), fn() void capture($owner4) {
+            owner4.Run("undo", appcore.NoVariant())
+        }).AsWidget())
+        const owner5 = self.Clone()
+        discard self.Track(self.base().AddBubbleIcon("edit-redo-symbolic", i18n.Tr("Redo (Ctrl+Shift+Z)"), fn() void capture($owner5) {
+            owner5.Run("redo", appcore.NoVariant())
+        }).AsWidget())
+        self.SetWsSwitch(unported(\"183\", "new Singularity.Widgets.BubbleSwitcher (Singularity.Widgets.BubbleSwitcher)"))
+        self.WsSwitch().AddOption("sketch", i18n.Tr("Sketch"))
+        self.WsSwitch().AddOption("pattern", i18n.Tr("Pattern"))
+        self.WsSwitch().AddOption("flats", i18n.Tr("Flats"))
+        self.WsSwitch().AddOption("techpack", i18n.Tr("Tech Pack"))
+        self.WsSwitch().AddOption("3d", i18n.Tr("3D"))
+        const owner6 = self.Clone()
+        discard self.WsSwitch().OnSelected(fn(name String) void capture($owner6) {
+            owner6.ShowWorkspace(name)
+        })
+        self.base().AddBubbleWidget(self.WsSwitch().Root)
+        discard self.Track(self.WsSwitch().AsWidget())
+        self.SetPatternRibbon(NewPatternRibbon(self))
+        const owner7 = self.Clone()
+        discard self.PatternRibbon().base().OnContextChanged(fn(n String) void capture($owner7) {
+            if !owner7.PatternCanvas().IsNull() && !strings.Equal(owner7.PatternCanvas().Mode(), n) {
+                owner7.PatternCanvas().SwitchMode(n)
+            }
+        })
+        self.PatternRibbon().base().Attach(self.Clone())
+        self.PatternRibbon().base().Tabs().Root.SetVisible(false)
+        self.SetMode3dSwitch(sinty.NewSidebarTabs(.None))
+        unported(\"199\", "call Singularity.Widgets.BubbleSwitcher.add_option on Singularity.Widgets.SidebarTabs")
+        unported(\"200\", "call Singularity.Widgets.BubbleSwitcher.add_option on Singularity.Widgets.SidebarTabs")
+        unported(\"201\", "assignment to Sit.Widget.tooltip_text")
+        unported(\"202\", "signal Singularity.Widgets.BubbleSwitcher.selected")
+        self.Sidebar().Root.Prepend(self.Mode3dSwitch())
+        unported(\"204\", "assignment to Sit.Widget.visible")
+        const owner8 = self.Clone()
+        discard self.Track(self.base().AddBubbleIcon("document-print-symbolic", i18n.Tr("Print (Ctrl+P)"), fn() void capture($owner8) {
+            owner8.Run("print", appcore.NoVariant())
+        }).AsWidget())
+    }
+
+    fn ExportTable(self) values.Grid<String> {
+        return values.GridOf<String>(cells.TextsOf(["sketch-image", i18n.Tr("Export Sketch as Image"), "image-x-generic-symbolic", "sketch", "sketch-svg", i18n.Tr("Export Sketch as SVG"), "image-x-generic-symbolic", "sketch", "sketch-pdf", i18n.Tr("Export Sketch as PDF"), "x-office-document-symbolic", "sketch", "ora", i18n.Tr("Export Sketch as OpenRaster"), "image-x-generic-symbolic", "sketch", "timelapse", i18n.Tr("Export Time-Lapse"), "video-x-generic-symbolic", "sketch", "aama", i18n.Tr("Export DXF AAMA"), "x-office-drawing-symbolic", "pattern", "astm", i18n.Tr("Export DXF ASTM and Grade Rules"), "x-office-drawing-symbolic", "pattern", "seamly", i18n.Tr("Export for Seamly2D"), "x-office-drawing-symbolic", "pattern", "measurements", i18n.Tr("Export Measurements"), "x-office-spreadsheet-symbolic", "pattern", "hpgl", i18n.Tr("Export for Plotter (HPGL)"), "printer-symbolic", "pattern", "pdf-large", i18n.Tr("Export Large Format PDF"), "x-office-document-symbolic", "pattern", "pdf-tiled", i18n.Tr("Export Tiled PDF"), "x-office-document-symbolic", "pattern", "pattern-svg", i18n.Tr("Export Pattern as SVG"), "image-x-generic-symbolic", "pattern", "flats-svg", i18n.Tr("Export Flats as SVG"), "image-x-generic-symbolic", "flats", "flats-pdf", i18n.Tr("Export Flats as PDF"), "x-office-document-symbolic", "flats", "flats-image", i18n.Tr("Export Flats as Image"), "image-x-generic-symbolic", "flats", "techpack-pdf", i18n.Tr("Export Tech Pack as PDF"), "x-office-document-symbolic", "techpack", "odt", i18n.Tr("Export Tech Pack for Write (ODT)"), "x-office-document-symbolic", "techpack", "xlsx", i18n.Tr("Export Tables as Spreadsheet (XLSX)"), "x-office-spreadsheet-symbolic", "techpack", "ods", i18n.Tr("Export Tables as OpenDocument Spreadsheet"), "x-office-spreadsheet-symbolic", "techpack", "bom-csv", i18n.Tr("Export Bill of Materials as CSV"), "x-office-spreadsheet-symbolic", "techpack", "garment-gltf", i18n.Tr("Export Garment as glTF Scene"), "x-office-drawing-symbolic", "3d-garment", "garment-glb", i18n.Tr("Export Garment as Binary glTF"), "x-office-drawing-symbolic", "3d-garment", "garment-obj", i18n.Tr("Export Garment as OBJ"), "x-office-drawing-symbolic", "3d-garment", "garment-fbx", i18n.Tr("Export Garment as FBX"), "x-office-drawing-symbolic", "3d-garment", "garment-fbxbin", i18n.Tr("Export Garment as Binary FBX"), "x-office-drawing-symbolic", "3d-garment", "garment-png", i18n.Tr("Export Render as Image"), "image-x-generic-symbolic", "3d-garment", "garment-turntable", i18n.Tr("Export Turntable Frames"), "image-x-generic-symbolic", "3d-garment", "product-glb", i18n.Tr("Export Product as Binary glTF"), "x-office-drawing-symbolic", "3d-product", "product-gltf", i18n.Tr("Export Product as glTF Scene"), "x-office-drawing-symbolic", "3d-product", "product-obj", i18n.Tr("Export Product as OBJ"), "x-office-drawing-symbolic", "3d-product", "product-fbx", i18n.Tr("Export Product as FBX"), "x-office-drawing-symbolic", "3d-product", "product-fbxbin", i18n.Tr("Export Product as Binary FBX"), "x-office-drawing-symbolic", "3d-product", "product-stp", i18n.Tr("Export Product as STEP"), "x-office-drawing-symbolic", "3d-product"]), 4)
+    }
+
+    fn IsEmpty(self) bool {
+        return self.Project().IsNull()
+    }
+
+    fn NewProject(self, trade String) void {
+        const p = ProjectCreate(trade)
+        self.LoadProject(p)
+        self.ShowWorkspace("sketch" if trade == "product" || trade == "automotive" else "pattern")
+        if trade == "automotive" && !self.SketchCanvas().IsNull() {
+            const owner = self.Clone()
+            discard sit.AddIdle(200, fn() bool capture($owner) {
+                owner.SketchCanvas().AddVehicleUnderlay("sedan")
+                owner.History().Clear()
+                owner.Project().SetModified(false)
+                return false
+            })
+        }
+    }
+
+    fn LoadProject(self, p Project) void {
+        self.SetProject(p.Clone())
+        self.SetHistory(NewHistory(p))
+        const owner = self.Clone()
+        discard self.History().OnRestored(fn() void capture($owner) {
+            owner.RefreshAll()
+        })
+        const owner2 = self.Clone()
+        discard p.OnChanged(fn(what String) void capture($owner2) {
+            owner2.UpdateTitle()
+            if what == "pattern" || what == "measurements" {
+                owner2.SetPatternDirty(true)
+                if owner2.Workspace() == "3d" && !owner2.GarmentPanel().IsNull() {
+                    owner2.SetPatternDirty(false)
+                    owner2.GarmentPanel().SyncPattern()
+                }
+            }
+        })
+        self.BuildWorkspaces()
+        self.ContentStack().SetVisibleChildName("work")
+        for b in self.DocBubbles().Items() {
+            b.SetVisible(true)
+        }
+        self.base().SetSidebarVisible(true)
+        self.ShowWorkspace(self.Workspace())
+        self.UpdateTitle()
+    }
+
+    fn BuildWorkspaces(self) void {
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = self.WorkStack().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.WorkStack().Remove(values.Must(c))
+        }
+        while true {
+            c = self.SideStack().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.SideStack().Remove(values.Must(c))
+        }
+        self.SetSketchCanvas(NewSketchCanvas(self.Project(), self.History()))
+        self.SketchCanvas().SetStabilizer(f64.From(self.App().GetInt("stabilizer", 35)) / 100.0)
+        self.SketchCanvas().SetHoldToShape(self.App().GetBool("hold-to-shape", true))
+        self.SketchCanvas().SetHoldDelay(self.App().GetInt("hold-delay", 600))
+        self.SketchCanvas().SetPredictive(self.App().GetBool("predictive-stroke", false))
+        self.SketchCanvas().SetTouchDrawing(self.App().GetBool("touch-draws", false))
+        self.Project().Sketch().SetRecordTimelapse(self.App().GetBool("record-timelapse", true))
+        const owner = self.Clone()
+        discard self.SketchCanvas().OnBucketFailed(fn() void capture($owner) {
+            owner.base().AddToast(sinty.NewToast(i18n.Tr("Click inside a closed area to fill it")))
+        })
+        const owner2 = self.Clone()
+        discard self.SketchCanvas().OnLayerNeeded(fn() void capture($owner2) {
+            owner2.base().AddToast(sinty.NewToast(i18n.Tr("Choose an unlocked drawing layer first")))
+        })
+        self.SetSketchPanel(NewSketchPanel(self, self.SketchCanvas()))
+        discard self.WorkStack().AddNamed(self.WithPalette(self.SketchCanvas().base, self.SketchPanel().Palette().base().AsWidget(), .None), "sketch")
+        discard self.SideStack().AddNamed(self.SketchPanel().base.base(), "sketch")
+        self.SetPatternCanvas(NewPatternCanvas(self.Project(), self.History()))
+        self.SetPatternPanel(NewPatternPanel(self, self.PatternCanvas()))
+        const ribbonParent = values.Must(self.PatternRibbon().base().Root.GetParent()).AsBox()
+        if !ribbonParent.IsNone() {
+            values.Must(ribbonParent).Remove(self.PatternRibbon().base().Root)
+        }
+        discard self.WorkStack().AddNamed(self.WithPalette(self.PatternCanvas().base, self.PatternPanel().Palette().base().AsWidget(), .Some(self.PatternRibbon().base().Root)), "pattern")
+        discard self.SideStack().AddNamed(self.PatternPanel().base.base(), "pattern")
+        const found = self.PatternRibbon().base().ActiveContext()
+        const startMode = strings.Copy(found) if !false else "draft"
+        if startMode != self.PatternCanvas().Mode() {
+            self.PatternCanvas().SwitchMode(startMode)
+        }
+        self.PatternRibbon().Sync()
+        const owner3 = self.Clone()
+        discard self.PatternPanel().OnRefreshed(fn() void capture($owner3) {
+            owner3.PatternRibbon().Sync()
+        })
+        const owner4 = self.Clone()
+        discard values.Must(self.PatternCanvas()).OnNotify("mode", fn() void capture($owner4) {
+            const n = owner4.PatternCanvas().Mode()
+            if !strings.Equal(owner4.PatternRibbon().base().ActiveContext(), n) && n != "walk" {
+                owner4.PatternRibbon().base().SetActiveContext(n)
+            }
+        })
+        self.SetFlatsCanvas(NewFlatsCanvas(self.Project(), self.History()))
+        self.SetFlatsPanel(NewFlatsPanel(self.Project(), self.History(), self.FlatsCanvas()))
+        const owner5 = self.Clone()
+        discard self.FlatsPanel().OnMessage(fn(m String) void capture($owner5) {
+            owner5.base().AddToast(sinty.NewToast(m))
+        })
+        discard self.WorkStack().AddNamed(self.WithPalette(self.FlatsCanvas().base, self.FlatsPanel().Palette().base().AsWidget(), .None), "flats")
+        discard self.SideStack().AddNamed(self.FlatsPanel().base.base(), "flats")
+        self.SetTechpackView(NewTechPackView(self.Project(), self.History()))
+        const owner6 = self.Clone()
+        discard self.TechpackView().OnMessage(fn(m String) void capture($owner6) {
+            owner6.base().AddToast(sinty.NewToast(m))
+        })
+        discard self.WorkStack().AddNamed(self.TechpackView().base(), "techpack")
+        discard self.SideStack().AddNamed(self.TechpackView().Nav(), "techpack")
+        self.SetView3d(NewView3D())
+        self.SetGarmentCanvas(NewGarmentCanvas(self.Project()))
+        self.SetSplit3d(.Some(sit.NewPaned(sit.Orientation.Horizontal)))
+        values.Must(self.Split3d()).SetWideHandle(false)
+        values.Must(self.Split3d()).SetResizeStartChild(true)
+        values.Must(self.Split3d()).SetResizeEndChild(true)
+        values.Must(self.Split3d()).SetShrinkStartChild(false)
+        values.Must(self.Split3d()).SetShrinkEndChild(false)
+        values.Must(self.Split3d()).SetStartChild(self.View3d().base.Base())
+        self.View3d().base.Base().SetSizeRequest(360, -1)
+        const autoPosition = values.NewIntVar(-1)
+        const autoPosition2 = autoPosition.Clone()
+        const owner7 = self.Clone()
+        discard values.Must(self.Split3d()).OnNotify("max-position", fn() void capture($autoPosition2, $owner7) {
+            if autoPosition2.Get() >= 0 && values.Must(owner7.Split3d()).GetPosition() != autoPosition2.Get() return
+            autoPosition2.Set(values.IntOfF64(f64.From(unported(\"339\", "member Sit.Paned.max_position of Sit.Paned?")) * 0.54))
+            values.Must(owner7.Split3d()).SetPosition(autoPosition2.Get())
+        })
+        discard self.WorkStack().AddNamed(values.Must(self.Split3d()), "3d")
+        const box3d = sit.NewBox(sit.Orientation.Vertical, 0)
+        self.SetPanel3dStack(.Some(sit.NewStack()))
+        values.Must(self.Panel3dStack()).SetVhomogeneous(false)
+        self.SetGarmentPanel(NewGarmentPanel(self.Project(), self.View3d(), self.GarmentCanvas()))
+        self.SetPatternSide(.Some(self.WithPalette(self.GarmentCanvas().base, self.GarmentPanel().Palette().base().AsWidget(), .None)))
+        values.Must(self.PatternSide()).SetSizeRequest(360, -1)
+        values.Must(self.Split3d()).SetEndChild(values.Must(self.PatternSide()))
+        const owner8 = self.Clone()
+        discard self.GarmentCanvas().OnMessage(fn(m String) void capture($owner8) {
+            owner8.base().AddToast(sinty.NewToast(m))
+        })
+        const owner9 = self.Clone()
+        discard self.GarmentPanel().OnMessage(fn(m String) void capture($owner9) {
+            owner9.base().AddToast(sinty.NewToast(m))
+        })
+        self.SetProductPanel(NewProductPanel(self.Project(), self.History(), self.View3d()))
+        const owner10 = self.Clone()
+        discard self.ProductPanel().OnMessage(fn(m String) void capture($owner10) {
+            owner10.base().AddToast(sinty.NewToast(m))
+        })
+        discard values.Must(self.Panel3dStack()).AddNamed(self.GarmentPanel().base.base(), "garment")
+        discard values.Must(self.Panel3dStack()).AddNamed(self.ProductPanel().base.base(), "product")
+        box3d.Append(values.Must(self.Panel3dStack()))
+        const start3d = "product" if self.Project().Trade() == "product" || self.Project().Trade() == "automotive" else "garment"
+        unported(\"358\", "call Singularity.Widgets.BubbleSwitcher.set_active on Singularity.Widgets.SidebarTabs")
+        values.Must(self.Panel3dStack()).SetVisibleChildName(start3d)
+        values.Must(self.PatternSide()).SetVisible(start3d == "garment")
+        discard self.SideStack().AddNamed(box3d, "3d")
+        const owner11 = self.Clone()
+        discard sit.AddIdle(200, fn() bool capture($owner11) {
+            owner11.SketchCanvas().FitAll()
+            owner11.PatternCanvas().FitAll()
+            owner11.FlatsCanvas().FitAll()
+            return false
+        })
+    }
+
+    fn WithPalette(self, canvas ZoomCanvas, palette sit.WidgetRef, ribbon Option<sinty.ContextRibbon>) sit.WidgetRef {
+        const overlay = sit.NewOverlay()
+        overlay.SetChild(canvas.base())
+        overlay.SetHexpand(true)
+        overlay.SetVexpand(true)
+        overlay.AddOverlay(palette)
+        const box = sit.NewBox(sit.Orientation.Vertical, 0)
+        if !ribbon.IsNone() {
+            sinty.ApplyViewEdge(box)
+            box.Append(values.Must(ribbon).Root)
+        }
+        box.Append(overlay)
+        const strip = NewControlStrip(4, 4)
+        const bar = sit.NewBox(sit.Orientation.Vertical, 0)
+        bar.AddCssClass("sx-control-strip-bar")
+        bar.Append(strip.base())
+        const status = strip.AddStatusLabel()
+        const outBtn = strip.AddIconButton("zoom-out-symbolic", i18n.Tr("Zoom Out (Ctrl+Minus)"))
+        const canvas2 = canvas.Clone()
+        discard outBtn.OnClicked(fn() void capture($canvas2) {
+            canvas2.ZoomOut()
+        })
+        const zoom = strip.AddNumericLabel()
+        zoom.SetWidthChars(5)
+        const inBtn = strip.AddIconButton("zoom-in-symbolic", i18n.Tr("Zoom In (Ctrl+Plus)"))
+        const canvas3 = canvas.Clone()
+        discard inBtn.OnClicked(fn() void capture($canvas3) {
+            canvas3.ZoomIn()
+        })
+        const fit = strip.AddTextButton(i18n.Tr("Fit"), .Some(i18n.Tr("Fit to Window (Ctrl+0)")))
+        const owner = self.Clone()
+        discard fit.OnClicked(fn() void capture($owner) {
+            values.Must(owner.base().Window.AsApplicationWindow()).ActivateAction("zoom-fit", .None)
+        })
+        const labelsPending = values.NewVar<u32>(0, fn(value u32) u32 { value })
+        const labelsPending2 = labelsPending.Clone()
+        const canvas4 = canvas.Clone()
+        discard canvas.OnDrawn(fn() void capture($labelsPending2, $canvas4, status, zoom) {
+            if labelsPending2.Get() != 0 return
+            const labelsPending2 = labelsPending2.Clone()
+            const canvas4 = canvas4.Clone()
+            labelsPending2.Set(sit.AddIdle(200, fn() bool capture($labelsPending2, $canvas4, status, zoom) {
+                labelsPending2.Set(0)
+                const t = canvas4.StatusText()
+                if !strings.Equal(status.GetLabel(), t) {
+                    status.SetLabel(t)
+                }
+                const z = format.I32(values.IntOfF64(numeric.Round(canvas4.Zoom() * 100.0))) + "%"
+                if !strings.Equal(zoom.GetLabel(), z) {
+                    zoom.SetLabel(z)
+                }
+                return false
+            }))
+        })
+        box.Append(bar)
+        return box.AsWidget()
+    }
+
+    fn Show3dMode(self, n String) void {
+        if self.Panel3dStack().IsNone() || self.Project().IsNull() return
+        if !cells.IsText(unported(\"413\", "member Singularity.Widgets.BubbleSwitcher.active_option of Singularity.Widgets.SidebarTabs"), n) {
+            unported(\"413\", "call Singularity.Widgets.BubbleSwitcher.set_active on Singularity.Widgets.SidebarTabs")
+        }
+        if values.Must(self.Panel3dStack()).GetVisibleChildName() == n return
+        values.Must(self.Panel3dStack()).SetVisibleChildName(n)
+        values.Must(self.PatternSide()).SetVisible(n == "garment")
+        if n == "garment" {
+            self.GarmentPanel().Refresh()
+        } else {
+            self.ProductPanel().Refresh()
+        }
+        self.View3d().ResetCamera()
+    }
+
+    fn RefreshAll(self) void {
+        if self.Project().IsNull() return
+        self.SketchCanvas().ResetProject(self.Project())
+        self.SketchPanel().Refresh()
+        self.PatternCanvas().ResetProject(self.Project())
+        self.PatternPanel().Refresh()
+        self.FlatsCanvas().ResetProject(self.Project())
+        self.FlatsPanel().Refresh()
+        self.TechpackView().Refresh()
+        if self.Workspace() == "3d" && values.Must(self.Panel3dStack()).GetVisibleChildName() == "product" {
+            self.ProductPanel().Refresh()
+        }
+        self.UpdateTitle()
+    }
+
+    fn ShowWorkspace(self, name String) void {
+        self.SetWorkspace(strings.Copy(name))
+        if self.Project().IsNull() return
+        self.WorkStack().SetVisibleChildName(name)
+        self.SideStack().SetVisibleChildName(name)
+        if !cells.IsText(unported(\"444\", "member Singularity.Widgets.BubbleSwitcher.active_option of Singularity.Widgets.BubbleSwitcher"), name) {
+            self.WsSwitch().SetActive(name)
+        }
+        self.PatternRibbon().base().Tabs().Root.SetVisible(name == "pattern")
+        unported(\"446\", "assignment to Sit.Widget.visible")
+        if name == "techpack" {
+            self.TechpackView().Refresh()
+        }
+        if name == "pattern" {
+            self.PatternPanel().Refresh()
+        }
+        if name == "3d" {
+            if values.Must(self.Panel3dStack()).GetVisibleChildName() == "garment" {
+                self.GarmentPanel().Refresh()
+                const owner = self.Clone()
+                discard sit.AddIdle(200, fn() bool capture($owner) {
+                    owner.GarmentCanvas().FitAll()
+                    return false
+                })
+                if self.PatternDirty() {
+                    self.SetPatternDirty(false)
+                    self.GarmentPanel().SyncPattern()
+                }
+            } else {
+                self.ProductPanel().Refresh()
+            }
+        }
+        const a = values.Must(self.base().Window.AsApplicationWindow()).LookupAction("workspace")
+        if !a.IsNone() {
+            values.Must(a).SetState(appcore.VariantString(name).Value())
+        }
+    }
+
+    fn UpdateTitle(self) void {
+        if self.Project().IsNull() return
+        self.base().SetTitle(self.Project().Title() if self.Project().Title() != "" else i18n.Tr("Untitled"))
+    }
+
+    fn ShowError(self, title String, message String) void {
+        const dlg = unported(\"474\", "new Singularity.Widgets.ConfirmDialog (Singularity.Widgets.ConfirmDialog.message)")
+        dlg.Dialog.Window.SetTransientFor(self.Clone())
+        dlg.Present()
+    }
+
+    fn ChooseOpen(self) void {
+        const owner = self.Clone()
+        fibers.Start(fn() void capture($owner) {
+            const outcome = DialogsOpen(owner.base().Window, i18n.Tr("Open"), i18n.Tr("Atelier and pattern files"), cells.TextsOf(["atelier", "dxf", "sm2d", "val"]))
+            const f = outcome.Clone()
+            if !f.IsNull() {
+                owner.OpenFile(f)
+            }
+        })
+    }
+
+    fn OpenFile(self, file platform.File) void {
+        const path = file.GetPath()
+        if path.IsNone() return
+        const lower = values.Down(cells.OrEmpty(path))
+        var failure Option<values.Fault> = .None
+        while true {
+            var p = NoProject()
+            if strings.EndsWith(lower, ".dxf") {
+                var text Option<String> = .None
+                const got = values.ReadFile(cells.OrEmpty(path)) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                text = .Some(got.Text())
+                p = NewProject()
+                p.Pattern().Points().Clear()
+                const done = AamaImportInto(cells.OrEmpty(text), p, true) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                p.SetTitle(NativeFormatTitleFromPath(cells.OrEmpty(path)))
+                p.Flats().AddAll(Build("tshirt"))
+                p.SetTechpack(TechPackSample())
+                p.SetModified(false)
+                self.LoadProject(p)
+                self.ShowWorkspace("pattern")
+            } else {
+                if strings.EndsWith(lower, ".sm2d") || strings.EndsWith(lower, ".val") {
+                    p = NewProject()
+                    const done = self.LoadSeamly(p, cells.OrEmpty(path)) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                    p.SetTitle(NativeFormatTitleFromPath(cells.OrEmpty(path)))
+                    p.SetModified(false)
+                    self.LoadProject(p)
+                    self.ShowWorkspace("pattern")
+                } else {
+                    const got = NativeFormatLoad(cells.OrEmpty(path)) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    p = got.Clone()
+                    self.LoadProject(p)
+                }
+            }
+            discard values.Must(sit.RecentManagerGetDefault()).AddItem(file.GetUri())
+            break
+        }
+        match failure {
+            Some(e): {
+                self.ShowError(i18n.Tr("Can't Open"), i18n.Fill2(i18n.Tr("Can't open \"%s\": %s"), cells.OrEmpty(file.GetBasename()), e.Message))
+            }
+            None: {}
+        }
+    }
+
+    fn LoadSeamly(self, p Project, path String) Result<bool, values.Fault> {
+        var text Option<String> = .None
+        const got = values.ReadFile(path) else fault { return .Err(fault) }
+        text = .Some(got.Text())
+        var rep = NoSeamlyReport()
+        const got2 = SeamlyReadPattern(cells.OrEmpty(text), &rep, NoMeasurementTable()) else fault { return .Err(fault) }
+        var pat = got2.Clone()
+        if rep.MeasurementsFile() != "" {
+            const mp = rep.MeasurementsFile() if strings.StartsWith(rep.MeasurementsFile(), "/") else values.JoinPath([values.DirectoryName(path), rep.MeasurementsFile()])
+            if values.FileExists(mp) {
+                var mt Option<String> = .None
+                const got3 = values.ReadFile(mp) else fault { return .Err(fault) }
+                mt = .Some(got3.Text())
+                const got4 = SeamlyReadMeasurements(cells.OrEmpty(mt)) else fault { return .Err(fault) }
+                const table = got4.Clone()
+                const got5 = SeamlyReadPattern(cells.OrEmpty(text), &rep, table) else fault { return .Err(fault) }
+                pat = got5.Clone()
+            }
+        }
+        p.SetPattern(pat.Clone())
+        p.Flats().AddAll(Build("shirt"))
+        p.SetTechpack(TechPackSample())
+        if rep.Skipped().Size() > 0 {
+            self.base().AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Some Seamly2D tools are not supported yet and were skipped: %s"), cells.Join(", ", rep.Skipped().Copy()))))
+        }
+        .Ok(true)
+    }
+
+    fn WriteProject(self, path String) Result<bool, values.Fault> {
+        const done = NativeFormatSaveTo(self.Project(), path) else fault { return .Err(fault) }
+        discard done
+        self.Project().SetPath(.Some(strings.Copy(path)))
+        self.Project().SetTitle(NativeFormatTitleFromPath(path))
+        self.Project().SetModified(false)
+        self.UpdateTitle()
+        discard values.Must(sit.RecentManagerGetDefault()).AddItem(platform.FileForPath(path).GetUri())
+        .Ok(true)
+    }
+
+    fn Save(self, asNew bool) void {
+        if self.Project().IsNull() return
+        if !asNew && !self.Project().Path().IsNone() && strings.EndsWith(values.Down(cells.OrEmpty(self.Project().Path())), ".atelier") {
+            var failure Option<values.Fault> = .None
+            while true {
+                const done = self.WriteProject(cells.OrEmpty(self.Project().Path())) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                CloudActionsSyncBack(self.base().Window, platform.FileForPath(cells.OrEmpty(self.Project().Path())))
+                break
+            }
+            match failure {
+                Some(e): {
+                    self.ShowError(i18n.Tr("Can't Save"), e.Message)
+                }
+                None: {}
+            }
+            return
+        }
+        const owner = self.Clone()
+        fibers.Start(fn() void capture($owner) {
+            const outcome = DialogsSave(owner.base().Window, i18n.Tr("Save Project"), (owner.Project().Title() if owner.Project().Title() != "" else i18n.Tr("Untitled")) + ".atelier", i18n.Tr("Atelier projects"), cells.TextsOf(["atelier"]))
+            const f = outcome.Clone()
+            if f.IsNull() return
+            var failure Option<values.Fault> = .None
+            while true {
+                const done = owner.WriteProject(DialogsEnsureSuffix(cells.OrEmpty(f.GetPath()), "atelier")) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                break
+            }
+            match failure {
+                Some(e): {
+                    owner.ShowError(i18n.Tr("Can't Save"), e.Message)
+                }
+                None: {}
+            }
+        })
+    }
+
+    fn SaveMigration(self) appcore.Variant {
+        const d = appcore.NewVariantDict(appcore.NoVariant())
+        d.InsertValue("workspace", appcore.VariantString(self.Workspace()))
+        if self.Project().IsNull() return d.End()
+        const layers = cells.Handles<SketchLayer>()
+        for l in self.Project().Sketch().AllLayers().Items() {
+            if l.Kind() == LayerKind.Image && !l.ImageData().IsNull() {
+                layers.Add(l.Clone())
+            }
+        }
+        layers.Sort(fn(a SketchLayer, b SketchLayer) i32 {
+            strings.Compare(a.IdValue(), b.IdValue())
+        })
+        const images = appcore.NewVariantBuilder("a{say}")
+        for l2 in layers.Items() {
+            images.AddEntry(appcore.VariantString(l2.IdValue()), unported(\"580\", "new GLib.Variant (GLib.Variant.from_bytes)"))
+        }
+        const path = sinty.MigrationPortablePath(platform.FileForPath(cells.OrEmpty(self.Project().Path()))) if !self.Project().Path().IsNone() else ""
+        d.InsertValue("project", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(NativeFormatToJson(self.Project())), images.End(), appcore.VariantString(path), appcore.VariantString(self.Project().Title()), appcore.VariantBoolean(self.Project().Modified())])))
+        d.InsertValue("history", self.History().SaveState())
+        d.InsertValue("pattern-mode", appcore.VariantString(self.PatternCanvas().Mode()))
+        d.InsertValue("mode-3d", appcore.VariantString(self.Mode3d()))
+        const views = appcore.NewVariantBuilder("a(sdddds)")
+        views.AddValue(appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString("sketch"), appcore.VariantDouble(self.SketchCanvas().base.Zoom()), appcore.VariantDouble(self.SketchCanvas().base.PanX()), appcore.VariantDouble(self.SketchCanvas().base.PanY()), appcore.VariantDouble(self.SketchCanvas().base.Rotation()), appcore.VariantString(self.SketchCanvas().Tool())])))
+        views.AddValue(appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString("pattern"), appcore.VariantDouble(self.PatternCanvas().base.Zoom()), appcore.VariantDouble(self.PatternCanvas().base.PanX()), appcore.VariantDouble(self.PatternCanvas().base.PanY()), appcore.VariantDouble(self.PatternCanvas().base.Rotation()), appcore.VariantString(self.PatternCanvas().Tool())])))
+        views.AddValue(appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString("flats"), appcore.VariantDouble(self.FlatsCanvas().base.Zoom()), appcore.VariantDouble(self.FlatsCanvas().base.PanX()), appcore.VariantDouble(self.FlatsCanvas().base.PanY()), appcore.VariantDouble(self.FlatsCanvas().base.Rotation()), appcore.VariantString(self.FlatsCanvas().Tool())])))
+        views.AddValue(appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString("garment"), appcore.VariantDouble(self.GarmentCanvas().base.Zoom()), appcore.VariantDouble(self.GarmentCanvas().base.PanX()), appcore.VariantDouble(self.GarmentCanvas().base.PanY()), appcore.VariantDouble(self.GarmentCanvas().base.Rotation()), appcore.VariantString(self.GarmentCanvas().Tool())])))
+        d.InsertValue("views", views.End())
+        return d.End()
+    }
+
+    fn MigrationFiles(self) cells.List<String> {
+        if self.Project().IsNull() || self.Project().Path().IsNone() return cells.Texts()
+        return cells.TextsOf([sinty.MigrationPortablePath(platform.FileForPath(cells.OrEmpty(self.Project().Path())))])
+    }
+
+    fn RestoreMigration(self, data appcore.Variant) Result<bool, values.Fault> {
+        const d = appcore.NewVariantDict(data)
+        const found = d.LookupValue("workspace", "s")
+        const ws = (found.Clone() if !found.IsNull() else appcore.VariantString("sketch")).GetString()
+        const saved = d.LookupValue("project", "(sa{say}ssb)")
+        if saved.IsNull() {
+            self.SetWorkspace(strings.Copy(ws))
+            return .Ok(true)
+        }
+        const got = NativeFormatFromJson(saved.GetChildValue(0).GetString()) else fault { return .Err(fault) }
+        const p = got.Clone()
+        const images = saved.GetChildValue(1)
+        for l in p.Sketch().AllLayers().Items() {
+            const bytes = images.LookupValue(l.IdValue(), "ay")
+            if l.Kind() == LayerKind.Image && !bytes.IsNull() {
+                l.SetImageData(unported(\"612\", "call GLib.Variant.get_data_as_bytes on GLib.Variant?"))
+            }
+        }
+        const path = saved.GetChildValue(2).GetString()
+        p.SetPath(unported(\"615\", "function Singularity.Migration.local_file").GetPath() if path != "" else .None)
+        p.SetTitle(saved.GetChildValue(3).GetString())
+        self.SetWorkspace(strings.Copy(ws))
+        self.LoadProject(p)
+        const past = d.LookupValue("history", "(asasa{say})")
+        if !past.IsNull() {
+            self.History().RestoreState(past)
+        }
+        p.SetModified(saved.GetChildValue(4).GetBoolean())
+        self.UpdateTitle()
+        const found2 = d.LookupValue("pattern-mode", "s")
+        const mode = (found2.Clone() if !found2.IsNull() else appcore.VariantString(self.PatternCanvas().Mode())).GetString()
+        if mode != self.PatternCanvas().Mode() {
+            self.PatternCanvas().SwitchMode(mode)
+        }
+        const found3 = d.LookupValue("mode-3d", "s")
+        self.Show3dMode((found3.Clone() if !found3.IsNull() else appcore.VariantString(self.Mode3d())).GetString())
+        const views = d.LookupValue("views", "a(sdddds)")
+        if views.IsNull() return .Ok(true)
+        const views2 = views.Clone()
+        const owner = self.Clone()
+        discard sit.AddIdle(200, fn() bool capture($views2, $owner) {
+            const it = appcore.NewVariantIter(views2)
+            var name Option<String> = .None
+            var tool Option<String> = .None
+            var zoom = 0.0
+            var panX = 0.0
+            var panY = 0.0
+            var rotation = 0.0
+            while true {
+                const entry = it.NextValue()
+                if !entry.IsNull() {
+                    name = .Some(entry.GetChildValue(0).GetString())
+                    zoom = entry.GetChildValue(1).GetDouble()
+                    panX = entry.GetChildValue(2).GetDouble()
+                    panY = entry.GetChildValue(3).GetDouble()
+                    rotation = entry.GetChildValue(4).GetDouble()
+                    tool = .Some(entry.GetChildValue(5).GetString())
+                }
+                if !(!entry.IsNull()) break
+                var canvas = NoZoomCanvas()
+                if cells.IsText(name, "sketch") {
+                    canvas = owner.SketchCanvas().base.Clone()
+                    owner.SketchCanvas().SetTool(cells.OrEmpty(tool))
+                }
+                if cells.IsText(name, "pattern") {
+                    canvas = owner.PatternCanvas().base.Clone()
+                    owner.PatternCanvas().SetTool(cells.OrEmpty(tool))
+                }
+                if cells.IsText(name, "flats") {
+                    canvas = owner.FlatsCanvas().base.Clone()
+                    owner.FlatsCanvas().SetTool(cells.OrEmpty(tool))
+                }
+                if cells.IsText(name, "garment") {
+                    canvas = owner.GarmentCanvas().base.Clone()
+                    owner.GarmentCanvas().SetTool(cells.OrEmpty(tool))
+                }
+                if canvas.IsNull() continue
+                canvas.SetZoom(zoom)
+                canvas.SetPanX(panX)
+                canvas.SetPanY(panY)
+                canvas.SetRotation(rotation)
+                canvas.base().QueueDraw()
+            }
+            return false
+        })
+        .Ok(true)
+    }
+
+    fn WriteTo(self, path String) Result<bool, values.Fault> {
+        const done = self.WriteProject(path) else fault { return .Err(fault) }
+        discard done
+        .Ok(true)
+    }
+
+    fn OnCloseRequest(self) bool {
+        if self.CloseConfirmed() || self.Project().IsNull() || !self.Project().Modified() return false
+        const owner = self.Clone()
+        DialogsConfirm(self.base().Window, i18n.Tr("Save Changes?"), i18n.Tr("Unsaved changes will be lost."), i18n.Tr("Close Without Saving"), NewConfirmedFunc(fn() void capture($owner) {
+            owner.SetCloseConfirmed(true)
+            owner.base().Window.Close()
+        }), true)
+        return true
+    }
+
+    fn CloseProject(self) void {
+        if self.Project().IsNull() return
+        if self.Project().Modified() {
+            const owner = self.Clone()
+            DialogsConfirm(self.base().Window, i18n.Tr("Close Without Saving?"), i18n.Tr("Unsaved changes will be lost."), i18n.Tr("Close"), NewConfirmedFunc(fn() void capture($owner) {
+                owner.SetProject(NoProject())
+                owner.ShowWelcome()
+            }), true)
+            return
+        }
+        self.SetProject(NoProject())
+        self.ShowWelcome()
+    }
+
+    fn InstallActions(self) void {
+        var a = sit.NewSimpleAction("save", .None)
+        const owner = self.Clone()
+        const chosen = fn(parameter appcore.Variant) void capture($owner) {
+            owner.Save(false)
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("save-as", .None)
+        const owner2 = self.Clone()
+        const chosen2 = fn(parameter appcore.Variant) void capture($owner2) {
+            owner2.Save(true)
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("save-online", .None)
+        const owner3 = self.Clone()
+        const chosen3 = fn(parameter appcore.Variant) void capture($owner3) {
+            CloudActionsSaveProject(owner3)
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen3) { chosen3(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("open-online", .None)
+        const owner4 = self.Clone()
+        const chosen4 = fn(parameter appcore.Variant) void capture($owner4) {
+            const owner4 = owner4.Clone()
+            fibers.Start(fn() void capture($owner4) {
+                const owner4 = owner4.Clone()
+                CloudActionsOpen(owner4.base().Window, NewCloudFileFunc(fn(f platform.File) void capture($owner4) {
+                    owner4.OpenFile(f)
+                }))
+            })
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen4) { chosen4(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("close-project", .None)
+        const owner5 = self.Clone()
+        const chosen5 = fn(parameter appcore.Variant) void capture($owner5) {
+            owner5.CloseProject()
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen5) { chosen5(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("undo", .None)
+        const owner6 = self.Clone()
+        const chosen6 = fn(parameter appcore.Variant) void capture($owner6) {
+            if !owner6.History().IsNull() {
+                owner6.History().Undo()
+            }
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen6) { chosen6(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("redo", .None)
+        const owner7 = self.Clone()
+        const chosen7 = fn(parameter appcore.Variant) void capture($owner7) {
+            if !owner7.History().IsNull() {
+                owner7.History().Redo()
+            }
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen7) { chosen7(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("delete", .None)
+        const owner8 = self.Clone()
+        const chosen8 = fn(parameter appcore.Variant) void capture($owner8) {
+            if owner8.Project().IsNull() return
+            if owner8.Workspace() == "sketch" {
+                owner8.SketchCanvas().DeleteSelection()
+            } else {
+                if owner8.Workspace() == "pattern" {
+                    owner8.PatternCanvas().DeleteSelection()
+                } else {
+                    if owner8.Workspace() == "flats" {
+                        owner8.FlatsCanvas().DeleteSelection()
+                    }
+                }
+            }
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen8) { chosen8(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        const ws = sit.NewSimpleActionStateful("workspace", .Some("s"), appcore.VariantString("sketch").Value())
+        const owner9 = self.Clone()
+        const chosen9 = fn(v appcore.Variant) void capture($owner9) {
+            owner9.ShowWorkspace(v.GetString())
+        }
+        discard ws.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen9) { chosen9(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(ws)
+        const tool = sit.NewSimpleAction("tool", .Some("s"))
+        const owner10 = self.Clone()
+        const chosen10 = fn(v appcore.Variant) void capture($owner10) {
+            if owner10.Project().IsNull() || owner10.Workspace() != "sketch" return
+            owner10.SketchCanvas().SetTool(v.GetString())
+            owner10.SketchPanel().SyncTool()
+        }
+        discard tool.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen10) { chosen10(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(tool)
+        a = sit.NewSimpleAction("zoom-in", .None)
+        const owner11 = self.Clone()
+        const chosen11 = fn(parameter appcore.Variant) void capture($owner11) {
+            const c = owner11.CurrentCanvas()
+            if !c.IsNull() {
+                c.ZoomIn()
+            }
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen11) { chosen11(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("zoom-out", .None)
+        const owner12 = self.Clone()
+        const chosen12 = fn(parameter appcore.Variant) void capture($owner12) {
+            const c = owner12.CurrentCanvas()
+            if !c.IsNull() {
+                c.ZoomOut()
+            }
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen12) { chosen12(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("zoom-fit", .None)
+        const owner13 = self.Clone()
+        const chosen13 = fn(parameter appcore.Variant) void capture($owner13) {
+            if owner13.Workspace() == "sketch" {
+                owner13.SketchCanvas().FitAll()
+            } else {
+                if owner13.Workspace() == "pattern" {
+                    owner13.PatternCanvas().FitAll()
+                } else {
+                    if owner13.Workspace() == "flats" {
+                        owner13.FlatsCanvas().FitAll()
+                    } else {
+                        if owner13.Workspace() == "3d" {
+                            owner13.View3d().ResetCamera()
+                        }
+                    }
+                }
+            }
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen13) { chosen13(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("fullscreen", .None)
+        const owner14 = self.Clone()
+        const chosen14 = fn(parameter appcore.Variant) void capture($owner14) {
+            if unported(\"755\", "member Sit.Window.fullscreened of Singularity.Widgets.Window") {
+                owner14.base().Window.Unfullscreen()
+            } else {
+                owner14.base().Window.Fullscreen()
+            }
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen14) { chosen14(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("toggle-sidebar", .None)
+        const owner15 = self.Clone()
+        const chosen15 = fn(parameter appcore.Variant) void capture($owner15) {
+            owner15.base().SetSidebarVisible(!owner15.base().SidebarVisible())
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen15) { chosen15(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("print", .None)
+        const owner16 = self.Clone()
+        const chosen16 = fn(parameter appcore.Variant) void capture($owner16) {
+            const owner16 = owner16.Clone()
+            fibers.Start(fn() void capture($owner16) {
+                owner16.PrintCurrent()
+            })
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen16) { chosen16(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("export-pdf", .None)
+        const owner17 = self.Clone()
+        const chosen17 = fn(parameter appcore.Variant) void capture($owner17) {
+            owner17.Export("techpack-pdf")
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen17) { chosen17(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("export", .Some("s"))
+        const owner18 = self.Clone()
+        const chosen18 = fn(v appcore.Variant) void capture($owner18) {
+            owner18.Export(v.GetString())
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen18) { chosen18(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+        a = sit.NewSimpleAction("import", .Some("s"))
+        const owner19 = self.Clone()
+        const chosen19 = fn(v appcore.Variant) void capture($owner19) {
+            owner19.Import(v.GetString())
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen19) { chosen19(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+    }
+
+    fn CurrentCanvas(self) ZoomCanvas {
+        if self.Project().IsNull() return NoZoomCanvas()
+        const subject = self.Workspace()
+        if subject == "sketch" return self.SketchCanvas().base.Clone()
+        if subject == "pattern" return self.PatternCanvas().base.Clone()
+        if subject == "flats" return self.FlatsCanvas().base.Clone()
+        return NoZoomCanvas()
+    }
+
+    fn PrintCurrent(self) void {
+        if self.Project().IsNull() return
+        var src Unported_Singularity_Print_PageSource_ = .None
+        const subject = self.Workspace()
+        if subject == "sketch" {
+            src = unported(\"791\", "conversion from Singularity.Apps.Atelier.SketchPrintSource to Singularity.Print.PageSource?")
+        }
+        if subject == "pattern" {
+            src = unported(\"794\", "conversion from Singularity.Apps.Atelier.PatternPrintSource to Singularity.Print.PageSource?")
+        }
+        if subject == "flats" {
+            src = unported(\"797\", "conversion from Singularity.Apps.Atelier.FlatsPrintSource to Singularity.Print.PageSource?")
+        }
+        if subject != "sketch" && subject != "pattern" && subject != "flats" {
+            src = unported(\"800\", "conversion from Singularity.Apps.Atelier.TechPackPrintSource to Singularity.Print.PageSource?")
+        }
+        unported(\"803\", "function Singularity.Print.run_source")
+    }
+
+    fn BaseName(self) String {
+        return self.Project().Title() if self.Project().Title() != "" else i18n.Tr("Untitled")
+    }
+
+    fn SaveAs(self, title String, ext String, filter String, writer SaveFunc) void {
+        if !self.ExportPath().IsNone() {
+            var failure Option<values.Fault> = .None
+            while true {
+                writer.Call(DialogsEnsureSuffix(cells.OrEmpty(self.ExportPath()), ext))
+                break
+            }
+            match failure {
+                Some(e): {
+                    self.SetExportError(e.Clone())
+                }
+                None: {}
+            }
+            return
+        }
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const ext2 = strings.Copy(ext)
+        const filter2 = strings.Copy(filter)
+        const writer2 = writer.Clone()
+        fibers.Start(fn() void capture($owner, $title2, $ext2, $filter2, $writer2) {
+            const outcome = DialogsSave(owner.base().Window, title2, owner.BaseName() + "." + ext2, filter2, cells.TextsOf([strings.Copy(ext2)]))
+            const f = outcome.Clone()
+            if f.IsNull() return
+            const path = DialogsEnsureSuffix(cells.OrEmpty(f.GetPath()), ext2)
+            var failure Option<values.Fault> = .None
+            while true {
+                writer2.Call(path)
+                owner.base().AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Exported %s"), values.BaseName(path))))
+                break
+            }
+            match failure {
+                Some(e): {
+                    owner.ShowError(i18n.Tr("Can't Export"), e.Message)
+                }
+                None: {}
+            }
+        })
+    }
+
+    fn ExportTo(self, what String, path String) Result<bool, values.Fault> {
+        self.SetExportPath(.Some(strings.Copy(path)))
+        self.SetExportError(values.NoFault())
+        self.Export(what)
+        self.SetExportPath(.None)
+        if !self.ExportError().IsNull() {
+            return .Err(self.ExportError())
+        }
+        .Ok(true)
+    }
+
+    fn Export(self, what String) void {
+        if self.Project().IsNull() return
+        const p = self.Project()
+        if strings.StartsWith(what, "garment-") {
+            self.GarmentPanel().ExportAs(cells.Substring(what, 8, -1))
+            return
+        }
+        if strings.StartsWith(what, "product-") {
+            self.ProductPanel().ExportAs(cells.Substring(what, 8, -1))
+            return
+        }
+        if strings.StartsWith(what, "plugin:") {
+            const ex = PluginHostGetDefault().FindExporter(cells.Substring(what, 7, -1))
+            if ex.IsNone() return
+            self.SaveAs(unported(\"856\", "member AtelierPlugin.Exporter.title of AtelierPlugin.Exporter?"), unported(\"856\", "member AtelierPlugin.Exporter.suffix of AtelierPlugin.Exporter?"), unported(\"856\", "member AtelierPlugin.Exporter.title of AtelierPlugin.Exporter?"), NewSaveFunc(fn(path String) void {
+                const done = values.WriteFile(path, unported(\"856\", "interface call AtelierPlugin.Exporter.export")) else fault { panic(fault.Message) }
+                discard done
+            }))
+            return
+        }
+        if what == "sketch-image" {
+            const owner = self.Clone()
+            const p2 = p.Clone()
+            fibers.Start(fn() void capture($owner, $p2) {
+                const outcome = DialogsSave(owner.base().Window, i18n.Tr("Export Sketch as Image"), owner.BaseName() + ".png", i18n.Tr("Images"), cells.TextsOf(["png", "jpg", "jpeg", "tif", "tiff", "webp"]))
+                const f = outcome.Clone()
+                if f.IsNull() return
+                var path = f.GetPath()
+                if !strings.Contains(cells.OrEmpty(path), ".") {
+                    path = .Some(cells.OrEmpty(path) + ".png")
+                }
+                var failure Option<values.Fault> = .None
+                while true {
+                    var area = shapes.ZeroRect()
+                    const done = ExportSaveRaster(SketchRendererRenderImage(p2.Sketch(), 3.0, &area, 8192), cells.OrEmpty(path)) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                    owner.base().AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Exported %s"), values.BaseName(cells.OrEmpty(path)))))
+                    break
+                }
+                match failure {
+                    Some(e): {
+                        owner.ShowError(i18n.Tr("Can't Export"), e.Message)
+                    }
+                    None: {}
+                }
+            })
+        }
+        if what == "sketch-svg" {
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Sketch as SVG"), "svg", i18n.Tr("SVG drawings"), NewSaveFunc(fn(path String) void capture($p2) {
+                const done = ExportWriteText(path, SvgExportSketch(p2.Sketch())) else fault { panic(fault.Message) }
+                discard done
+            }))
+        }
+        if what == "sketch-pdf" {
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Sketch as PDF"), "pdf", i18n.Tr("PDF documents"), NewSaveFunc(fn(path String) void capture($p2) {
+                ExportSketchPdf(p2.Sketch(), path)
+            }))
+        }
+        if what == "ora" {
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Sketch as OpenRaster"), "ora", i18n.Tr("OpenRaster images"), NewSaveFunc(fn(path String) void capture($p2) {
+                const got = OraFormatExport(p2.Sketch(), 2.0) else fault { panic(fault.Message) }
+                const done = values.WriteFile(path, got) else fault { panic(fault.Message) }
+                discard done
+            }))
+        }
+        if what == "timelapse" {
+            const owner = self.Clone()
+            const p2 = p.Clone()
+            fibers.Start(fn() void capture($owner, $p2) {
+                const outcome = DialogsFolder(owner.base().Window, i18n.Tr("Choose a Folder for the Time-Lapse"))
+                const f = outcome.Clone()
+                if f.IsNull() return
+                const p2 = p2.Clone()
+                const f2 = f.Clone()
+                const owner = owner.Clone()
+                fibers.Start(fn() void capture($p2, $f2, $owner) {
+                    const outcome2 = TimelapseExport(p2.Sketch(), cells.OrEmpty(f2.GetPath()), .Some(owner.base().Window))
+                    var failure Option<values.Fault> = .None
+                    while true {
+                        const got = outcome2 else fault {
+                            failure = .Some(fault)
+                            break
+                        }
+                        const result = strings.Copy(got)
+                        owner.base().AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Time-lapse saved as %s"), values.BaseName(result))))
+                        break
+                    }
+                    match failure {
+                        Some(e): {
+                            owner.ShowError(i18n.Tr("Can't Export"), e.Message)
+                        }
+                        None: {}
+                    }
+                })
+            })
+        }
+        if what == "aama" || what == "astm" {
+            const astm = what == "astm"
+            const p2 = p.Clone()
+            const owner = self.Clone()
+            self.SaveAs(i18n.Tr("Export DXF ASTM") if astm else i18n.Tr("Export DXF AAMA"), "dxf", i18n.Tr("DXF patterns"), NewSaveFunc(fn(path String) void capture(astm, $p2, $owner) {
+                const o = NewAamaExportOptions()
+                o.SetFlavor(DxfFlavor.Astm if astm else DxfFlavor.Aama)
+                o.SetStyle(p2.Techpack().StyleNumber() if p2.Techpack().StyleNumber() != "" else owner.BaseName())
+                o.SetMetric(p2.Pattern().Unit() != "inch")
+                const done = ExportWriteText(path, AamaExport(p2.Pattern(), o)) else fault { panic(fault.Message) }
+                discard done
+                if astm {
+                    if p2.Pattern().Rules().Rules().Size() == 0 {
+                        GradingDeriveRules(p2.Pattern(), GradingNestByMeasurements(p2.Pattern()))
+                    }
+                    const done2 = ExportWriteText(cells.Substring(path, 0, cells.Length(path) - 4) + ".rul", AamaExportRules(p2.Pattern(), o.Metric())) else fault { panic(fault.Message) }
+                    discard done2
+                }
+            }))
+        }
+        if what == "seamly" {
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export for Seamly2D"), "sm2d", i18n.Tr("Seamly2D patterns"), NewSaveFunc(fn(path String) void capture($p2) {
+                const mname = values.Replaced(values.BaseName(path), ".sm2d", ".smis" if p2.Pattern().Table().Kind() == TableKind.Individual else ".smms")
+                const done = ExportWriteText(values.JoinPath([values.DirectoryName(path), strings.Copy(mname)]), SeamlyWriteMeasurements(p2.Pattern().Table())) else fault { panic(fault.Message) }
+                discard done
+                const done2 = ExportWriteText(path, SeamlyWritePattern(p2.Pattern(), mname)) else fault { panic(fault.Message) }
+                discard done2
+            }))
+        }
+        if what == "measurements" {
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Measurements"), "smis" if p.Pattern().Table().Kind() == TableKind.Individual else "smms", i18n.Tr("Seamly2D measurements"), NewSaveFunc(fn(path String) void capture($p2) {
+                const done = ExportWriteText(path, SeamlyWriteMeasurements(p2.Pattern().Table())) else fault { panic(fault.Message) }
+                discard done
+            }))
+        }
+        if what == "hpgl" {
+            const owner = self.Clone()
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export for Plotter"), "plt", i18n.Tr("HPGL plot files"), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+                const o = NewOptions()
+                o.SetPaperWidthMm(f64.From(owner.App().GetInt("plotter-width", 91) * 10))
+                const done = ExportWriteText(path, HpglExport(p2.Pattern().Evaluate(.None), o)) else fault { panic(fault.Message) }
+                discard done
+            }))
+        }
+        if what == "pdf-large" {
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Large Format PDF"), "pdf", i18n.Tr("PDF documents"), NewSaveFunc(fn(path String) void capture($p2) {
+                PatternPrintWriteLargePdf(p2.Pattern().Evaluate(.None), path, true, 10.0)
+            }))
+        }
+        if what == "pdf-tiled" {
+            const p2 = p.Clone()
+            const owner = self.Clone()
+            self.SaveAs(i18n.Tr("Export Tiled PDF"), "pdf", i18n.Tr("PDF documents"), NewSaveFunc(fn(path String) void capture($p2, $owner) {
+                PatternPrintWriteTiledPdf(p2.Pattern().Evaluate(.None), path, true, 595.28, 841.89, 28.0, f64.From(owner.App().GetInt("print-overlap", 10)))
+            }))
+        }
+        if what == "pattern-svg" {
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Pattern as SVG"), "svg", i18n.Tr("SVG drawings"), NewSaveFunc(fn(path String) void capture($p2) {
+                const done = ExportWriteText(path, SvgExportPattern(p2.Pattern(), p2.Pattern().Evaluate(.None))) else fault { panic(fault.Message) }
+                discard done
+            }))
+        }
+        if what == "flats-svg" {
+            const owner = self.Clone()
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Flats as SVG"), "svg", i18n.Tr("SVG drawings"), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+                const found = owner.FlatsCanvas().Sheet()
+                const sheet = found.Clone() if !found.IsNull() else p2.Flats().At(0) if p2.Flats().Size() > 0 else NoFlatSheet()
+                if sheet.IsNull() {
+                    return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("There is no technical drawing")))
+                }
+                const done = ExportWriteText(path, SvgExportFlatSheet(sheet, p2.Colorway())) else fault { panic(fault.Message) }
+                discard done
+            }))
+        }
+        if what == "flats-pdf" {
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Flats as PDF"), "pdf", i18n.Tr("PDF documents"), NewSaveFunc(fn(path String) void capture($p2) {
+                ExportFlatsPdf(p2, path)
+            }))
+        }
+        if what == "flats-image" {
+            const owner = self.Clone()
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Flats as Image"), "png", i18n.Tr("PNG images"), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+                const found = owner.FlatsCanvas().Sheet()
+                const sheet = found.Clone() if !found.IsNull() else p2.Flats().At(0) if p2.Flats().Size() > 0 else NoFlatSheet()
+                if sheet.IsNull() {
+                    return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("There is no technical drawing")))
+                }
+                const done = ExportSaveRaster(FlatRendererRenderSheet(sheet, p2.Colorway(), 2400), path) else fault { panic(fault.Message) }
+                discard done
+            }))
+        }
+        if what == "techpack-pdf" {
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Tech Pack as PDF"), "pdf", i18n.Tr("PDF documents"), NewSaveFunc(fn(path String) void capture($p2) {
+                NewTechPackLayout(p2).WritePdf(path, 841.89, 595.28, 32.0)
+            }))
+        }
+        if what == "odt" {
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Tech Pack for Write"), "odt", i18n.Tr("OpenDocument text"), NewSaveFunc(fn(path String) void capture($p2) {
+                const got = TechPackOdtExport(p2, "") else fault { panic(fault.Message) }
+                const done = values.WriteFile(path, got) else fault { panic(fault.Message) }
+                discard done
+            }))
+        }
+        if what == "xlsx" || what == "ods" {
+            const x = what == "xlsx"
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Tables"), what, i18n.Tr("Excel workbooks") if x else i18n.Tr("OpenDocument spreadsheets"), NewSaveFunc(fn(path String) void capture($p2, x) {
+                const sheets = cells.Handles<Sheet>()
+                sheets.Add(TablesBomSheet(p2.Techpack(), p2.Colorways()))
+                sheets.Add(TablesPomSheet(p2.Techpack(), p2.Pattern()))
+                sheets.Add(TablesOperationsSheet(p2.Techpack()))
+                sheets.Add(TablesMeasurementsSheet(p2.Pattern().Table()))
+                var chosen values.Octets = values.NoOctets()
+                if x {
+                    const got = TablesXlsx(sheets) else fault { panic(fault.Message) }
+                    chosen = got.Clone()
+                } else {
+                    const got2 = TablesOds(sheets) else fault { panic(fault.Message) }
+                    chosen = got2.Clone()
+                }
+                const done = values.WriteFile(path, chosen) else fault { panic(fault.Message) }
+                discard done
+            }))
+        }
+        if what == "bom-csv" {
+            const p2 = p.Clone()
+            self.SaveAs(i18n.Tr("Export Bill of Materials"), "csv", i18n.Tr("CSV tables"), NewSaveFunc(fn(path String) void capture($p2) {
+                const done = ExportWriteText(path, TablesBomCsv(p2.Techpack(), p2.Colorways())) else fault { panic(fault.Message) }
+                discard done
+            }))
+        }
+    }
+
+    fn OpenFor(self, title String, filter String, suffixes cells.List<String>, reader SaveFunc) void {
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const filter2 = strings.Copy(filter)
+        const suffixes2 = suffixes.Clone()
+        const reader2 = reader.Clone()
+        fibers.Start(fn() void capture($owner, $title2, $filter2, $suffixes2, $reader2) {
+            const outcome = DialogsOpen(owner.base().Window, title2, filter2, suffixes2)
+            const f = outcome.Clone()
+            if f.IsNull() return
+            var failure Option<values.Fault> = .None
+            while true {
+                reader2.Call(cells.OrEmpty(f.GetPath()))
+                owner.RefreshAll()
+                break
+            }
+            match failure {
+                Some(e): {
+                    owner.ShowError(i18n.Tr("Can't Import"), e.Message)
+                }
+                None: {}
+            }
+        })
+    }
+
+    fn Import(self, what String) void {
+        if self.Project().IsNull() {
+            if what == "dxf" || what == "seamly" {
+                self.ChooseOpen()
+            }
+            return
+        }
+        const p = self.Project()
+        if what == "dxf" {
+            const owner = self.Clone()
+            const p2 = p.Clone()
+            self.OpenFor(i18n.Tr("Import DXF Pattern"), i18n.Tr("DXF patterns"), cells.TextsOf(["dxf"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+                var text Option<String> = .None
+                const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                text = .Some(got.Text())
+                owner.History().Checkpoint()
+                const done = AamaImportInto(cells.OrEmpty(text), p2, false) else fault { panic(fault.Message) }
+                discard done
+                p2.Touch("pattern")
+                owner.ShowWorkspace("pattern")
+            }))
+        }
+        if what == "seamly" {
+            const owner = self.Clone()
+            const p2 = p.Clone()
+            self.OpenFor(i18n.Tr("Import Seamly2D Pattern"), i18n.Tr("Seamly2D and Valentina patterns"), cells.TextsOf(["sm2d", "val"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+                owner.History().Checkpoint()
+                const tmp = NewProject()
+                const done = owner.LoadSeamly(tmp, path) else fault { panic(fault.Message) }
+                discard done
+                p2.SetPattern(tmp.Pattern())
+                p2.Touch("pattern")
+                owner.ShowWorkspace("pattern")
+            }))
+        }
+        if what == "measurements" {
+            const owner = self.Clone()
+            const p2 = p.Clone()
+            self.OpenFor(i18n.Tr("Import Measurements"), i18n.Tr("Measurement tables"), cells.TextsOf(["vit", "vst", "smis", "smms", "csv", "xlsx"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+                owner.History().Checkpoint()
+                const got = MeasurementsViewReadTableFile(path) else fault { panic(fault.Message) }
+                p2.Pattern().SetTable(got.Clone())
+                p2.Pattern().SetActiveSize(p2.Pattern().Table().BaseSize())
+                p2.Touch("measurements")
+            }))
+        }
+        if what == "rul" {
+            const owner = self.Clone()
+            const p2 = p.Clone()
+            self.OpenFor(i18n.Tr("Import Grade Rules"), i18n.Tr("ASTM grade rules"), cells.TextsOf(["rul"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+                var text Option<String> = .None
+                const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                text = .Some(got.Text())
+                owner.History().Checkpoint()
+                AamaImportRules(cells.OrEmpty(text), p2.Pattern())
+                p2.Touch("pattern")
+            }))
+        }
+        if what == "image" {
+            const owner = self.Clone()
+            self.OpenFor(i18n.Tr("Import Reference Image"), i18n.Tr("Images"), cells.TextsOf(["png", "jpg", "jpeg", "tif", "tiff", "webp", "bmp"]), NewSaveFunc(fn(path String) void capture($owner) {
+                const done = owner.SketchCanvas().AddReference(path) else fault { panic(fault.Message) }
+                discard done
+                owner.ShowWorkspace("sketch")
+            }))
+        }
+        if what == "ora" {
+            const owner = self.Clone()
+            const p2 = p.Clone()
+            self.OpenFor(i18n.Tr("Import OpenRaster Layers"), i18n.Tr("OpenRaster images"), cells.TextsOf(["ora"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+                var data = values.NoOctets()
+                const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                data = got.Clone()
+                owner.History().Checkpoint()
+                const got2 = OraFormatImport(data, p2.Sketch()) else fault { panic(fault.Message) }
+                for l in got2.Items() {
+                    p2.Sketch().Layers().Insert(0, l.Clone())
+                }
+                p2.Touch("layers")
+                owner.ShowWorkspace("sketch")
+            }))
+        }
+        if what == "photo" {
+            const owner = self.Clone()
+            self.OpenFor(i18n.Tr("Pattern from Photo"), i18n.Tr("Images"), cells.TextsOf(["png", "jpg", "jpeg", "tif", "tiff", "webp"]), NewSaveFunc(fn(path String) void capture($owner) {
+                const got = drawing.OpenPicture(path) else fault { panic(fault.Message) }
+                const pb = got.Clone()
+                const k = numeric.Min(1.0, 2400.0 / f64.From(numeric.MaxInt(pb.Width(), pb.Height())))
+                const sc = pb.Scaled(values.IntOfF64(f64.From(pb.Width()) * k), values.IntOfF64(f64.From(pb.Height()) * k))
+                const surf = drawing.NewPicture(sc.Width(), sc.Height())
+                const cr = surf.Canvas()
+                cr.SetSourceSurface(sc.Surface(), 0.0, 0.0)
+                cr.Paint()
+                NewDigitizeDialog(owner, surf).base().OpenDialog()
+            }))
+        }
+        if what == "psd" {
+            const p2 = p.Clone()
+            const owner = self.Clone()
+            self.OpenFor(i18n.Tr("Import Photoshop Layers"), i18n.Tr("Photoshop documents"), cells.TextsOf(["psd"]), NewSaveFunc(fn(path String) void capture($p2, $owner) {
+                var data = values.NoOctets()
+                const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                data = got.Clone()
+                const got2 = PsdRead(data, p2.Sketch()) else fault { panic(fault.Message) }
+                const layers = got2.Clone()
+                owner.History().Checkpoint()
+                for l in layers.Items() {
+                    p2.Sketch().Layers().Insert(0, l.Clone())
+                }
+                p2.Touch("layers")
+                owner.ShowWorkspace("sketch")
+            }))
+        }
+        if what == "svg" {
+            const owner = self.Clone()
+            const p2 = p.Clone()
+            self.OpenFor(i18n.Tr("Import SVG Drawing"), i18n.Tr("SVG drawings"), cells.TextsOf(["svg"]), NewSaveFunc(fn(path String) void capture($owner, $p2) {
+                var text Option<String> = .None
+                const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                text = .Some(got.Text())
+                var b = shapes.ZeroRect()
+                const got2 = SvgImportPaths(cells.OrEmpty(text), &b) else fault { panic(fault.Message) }
+                const paths = got2.Clone()
+                owner.History().Checkpoint()
+                if owner.Workspace() == "flats" && !owner.FlatsCanvas().Sheet().IsNull() {
+                    for pd in paths.Items() {
+                        const it = NewFlatItem(owner.FlatsCanvas().Sheet().NewId(), FlatItemKind.Shape)
+                        it.SetPath(pd.Clone())
+                        it.SetName(i18n.Tr("Imported"))
+                        owner.FlatsCanvas().Sheet().Items().Add(it.Clone())
+                    }
+                    p2.Touch("flats")
+                } else {
+                    p2.Sketch().Layers().Add(SvgImportToLayer(paths, p2.Sketch().NewId(), values.BaseName(path)))
+                    p2.Touch("layers")
+                    owner.ShowWorkspace("sketch")
+                }
+            }))
+        }
+        if what == "palette" {
+            const owner = self.Clone()
+            self.OpenFor(i18n.Tr("Import Colour Palette"), i18n.Tr("Colour palettes"), cells.TextsOf(["gpl", "ase"]), NewSaveFunc(fn(path String) void capture($owner) {
+                var book = NoColorBook()
+                if strings.EndsWith(values.Down(path), ".ase") {
+                    var data = values.NoOctets()
+                    const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                    data = got.Clone()
+                    const got2 = ColorBookParseAse(data, NativeFormatTitleFromPath(path)) else fault { panic(fault.Message) }
+                    book = got2.Clone()
+                } else {
+                    var text Option<String> = .None
+                    const got = values.ReadFile(path) else fault { panic(fault.Message) }
+                    text = .Some(got.Text())
+                    book = ColorBookParseGpl(cells.OrEmpty(text), NativeFormatTitleFromPath(path))
+                }
+                const lib = unported(\"1114\", "function Singularity.Assets.AssetLibrary.get_default")
+                for c in book.Colors().Items() {
+                    const asset = sinty.NewAsset()
+                    asset.SetKind("color")
+                    asset.SetName(c.Name())
+                    asset.SetApp("dev.sinty.atelier")
+                    asset.SetField("color", c.Color().ToHex(false))
+                    asset.SetField("code", c.Code())
+                    asset.SetField("book", book.Name())
+                    discard lib.Add(asset.Clone())
+                }
+                owner.base().AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Added %d colours to the library"), format.I32(book.Colors().Size()))))
+            }))
+        }
+        if what == "mesh" {
+            const owner = self.Clone()
+            self.OpenFor(i18n.Tr("Import 3D Model"), i18n.Tr("3D models"), cells.TextsOf(["gltf", "glb", "obj"]), NewSaveFunc(fn(path String) void capture($owner) {
+                var chosen cells.List<Mesh> = cells.NullList<Mesh>()
+                if strings.EndsWith(values.Down(path), ".obj") {
+                    const got = ObjLoad(path) else fault { panic(fault.Message) }
+                    chosen = got.Clone()
+                } else {
+                    const got2 = GltfLoad(path) else fault { panic(fault.Message) }
+                    chosen = got2.Clone()
+                }
+                const meshes = chosen.Clone()
+                owner.View3d().SetMeshes(meshes, true)
+                owner.ShowWorkspace("3d")
+            }))
+        }
+    }
+}
+
+fn NoAtelierWindow() AtelierWindow { AtelierWindow { native = .None cell = cells.NullCell<atelierWindowData>() } }
+
+fn atelierWindowFields() atelierWindowData {
+
+    atelierWindowData {
+        history = NoHistory()
+        app = NoAtelierApp()
+        contentStack = .None
+        workStack = .None
+        sideStack = .None
+        sidebar = .None
+        wsSwitch = sinty.Switcher { Root = sit.NoWidget() }
+        patternRibbon = NoPatternRibbon()
+        mode3dSwitch = .None
+        docBubbles = cells.NewList<sit.WidgetRef>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { false })
+        recentGroup = .None
+        recentWrap = .None
+        welcomePage = .None
+        sketchCanvas = NoSketchCanvas()
+        sketchPanel = NoSketchPanel()
+        patternCanvas = NoPatternCanvas()
+        patternPanel = NoPatternPanel()
+        flatsCanvas = NoFlatsCanvas()
+        flatsPanel = NoFlatsPanel()
+        techpackView = NoTechPackView()
+        view3d = NoView3D()
+        garmentCanvas = NoGarmentCanvas()
+        split3d = .None
+        patternSide = .None
+        garmentPanel = NoGarmentPanel()
+        productPanel = NoProductPanel()
+        panel3dStack = .None
+        closeConfirmed = false
+        exportPath = .None
+        exportError = values.NoFault()
+        patternDirty = false
+        project = NoProject()
+        workspace = "sketch"
+    }
+}
+
+fn freshAtelierWindow() AtelierWindow {
+    const base = unported("ui_window.vala", "base widget Singularity.Widgets.Window")
+    AtelierWindow { native = .Some(base) cell = cells.NewCell(atelierWindowFields()) }
+}
+
+fn NewAtelierWindow(app AtelierApp) AtelierWindow {
+    const made = freshAtelierWindow()
+    made.base().Window.SetApplication(app.Clone())
+    made.SetApp(app.Clone())
+    made.base().Window.SetDefaultSize(1360, 860)
+    made.base().SetTitle(i18n.Tr("Atelier"))
+    made.SetContentStack(sit.NewStack())
+    made.ContentStack().SetTransitionType(sit.StackTransitionType.Crossfade)
+    discard made.ContentStack().AddNamed(made.BuildWelcome(), "welcome")
+    made.SetWorkStack(sit.NewStack())
+    made.WorkStack().SetTransitionType(sit.StackTransitionType.Crossfade)
+    made.WorkStack().SetHexpand(true)
+    made.WorkStack().SetVexpand(true)
+    discard made.ContentStack().AddNamed(made.WorkStack(), "work")
+    made.base().SetContent(made.ContentStack())
+    made.SetSidebar(sinty.NewAppSidebar(310))
+    made.SetSideStack(sit.NewStack())
+    made.SideStack().SetTransitionType(sit.StackTransitionType.Crossfade)
+    made.SideStack().SetVhomogeneous(false)
+    made.SideStack().SetHhomogeneous(true)
+    made.Sidebar().Content.Append(made.SideStack())
+    made.base().SetSidebar(made.Sidebar().Root)
+    made.base().SetSidebarVisible(false)
+    made.BuildBubbles()
+    made.InstallActions()
+    const owner = made.Clone()
+    discard made.base().Window.OnCloseRequest(fn() bool capture($owner) { owner.OnCloseRequest() })
+    const drop = sit.NewDropTarget(unported(\"67\", "typeof"), sit.DragActionCopy())
+    const owner2 = made.Clone()
+    discard drop.OnDrop(fn(valueValue sit.ContentValue, x f64, y f64) bool capture($owner2) {
+        const list = valueValue
+        for f in unported(\"70\", "call Sit.FileList.get_files on Sit.FileList").Items() {
+            owner2.OpenFile(f)
+        }
+        return true
+    })
+    unported(\"73\", "cast from Singularity.Apps.Atelier.AtelierWindow to Sit.Widget").AddController(drop)
+    made.ShowWelcome()
+    made
+}

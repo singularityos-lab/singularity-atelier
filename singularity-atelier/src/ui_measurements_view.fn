@@ -1,0 +1,484 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct measurementsViewData {
+    win AtelierWindow
+    project Project
+    history History
+    grid Option<sit.Grid>
+    changedAny bool
+    closedEvent cells.Signal<bool>
+}
+
+struct MeasurementsView implements cells.Handle<MeasurementsView> {
+    native Option<sinty.AppDialog>
+    cell cells.Cell<measurementsViewData>
+
+    fn Clone(self) MeasurementsView { MeasurementsView { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other MeasurementsView) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppDialog { values.Must(self.native) }
+
+    fn Win(self) AtelierWindow { cells.Read(self.cell, fn(data measurementsViewData) AtelierWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value AtelierWindow) void { self.cell.Edit(fn(&data measurementsViewData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Project(self) Project { cells.Read(self.cell, fn(data measurementsViewData) Project { data.project.Clone() }) }
+
+    fn SetProject(self, value Project) void { self.cell.Edit(fn(&data measurementsViewData) void capture(value) { data.project = value.Clone() }) }
+
+    fn History(self) History { cells.Read(self.cell, fn(data measurementsViewData) History { data.history.Clone() }) }
+
+    fn SetHistory(self, value History) void { self.cell.Edit(fn(&data measurementsViewData) void capture(value) { data.history = value.Clone() }) }
+
+    fn Grid(self) sit.Grid { cells.Read(self.cell, fn(data measurementsViewData) sit.Grid { values.Must(data.grid) }) }
+
+    fn SetGrid(self, value sit.Grid) void { self.cell.Edit(fn(&data measurementsViewData) void capture(value) { data.grid = .Some(value) }) }
+
+    fn ChangedAny(self) bool { cells.Read(self.cell, fn(data measurementsViewData) bool { data.changedAny }) }
+
+    fn SetChangedAny(self, value bool) void { self.cell.Edit(fn(&data measurementsViewData) void capture(value) { data.changedAny = value }) }
+
+    fn OnClosed(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data measurementsViewData) cells.Signal<bool> { data.closedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitClosed(self) void { cells.Read(self.cell, fn(data measurementsViewData) cells.Signal<bool> { data.closedEvent.Clone() }).Emit(true) }
+
+    fn ForgetClosed(self, id u64) void { cells.Read(self.cell, fn(data measurementsViewData) cells.Signal<bool> { data.closedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data measurementsViewData) cells.Signal<bool> { data.closedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn CloseDialog(self) void {
+        if self.ChangedAny() {
+            self.Project().Touch("measurements")
+        }
+        self.EmitClosed()
+        self.base().CloseDialog()
+    }
+
+    fn Table(self) MeasurementTable {
+        return self.Project().Pattern().Table()
+    }
+
+    fn Replace(self, t MeasurementTable) void {
+        self.Project().Pattern().SetTable(t.Clone())
+        self.Project().Pattern().SetActiveSize(t.BaseSize())
+        self.SetChangedAny(true)
+        self.Fill()
+    }
+
+    fn AddSize(self) void {
+        var body Option<sit.Box> = .None
+        const e = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
+        var result sit.Box = unported("", "no empty value for Sit.Box")
+        const e2 = e.Clone()
+        const owner = self.Clone()
+        const outcome = DialogsForm(self.Win().base().Window, i18n.Tr("Add Size"), i18n.Tr("Add"), &result, NewConfirmedFunc(fn() void capture($e2, $owner) {
+            const s = cells.Strip(values.Must(e2.Get()).GetText())
+            const t = owner.Table()
+            if s == "" || t.Sizes().Contains(s) return
+            var v = 0.0
+            var last = 0.0
+            if t.Sizes().Size() > 0 && values.TryReal(s, &v) && values.TryReal(t.Sizes().At(t.Sizes().Size() - 1), &last) && v < last {
+                var i = 0
+                while i < t.Sizes().Size() && values.TryReal(t.Sizes().At(i), &last) && last < v {
+                    i += 1
+                }
+                t.Sizes().Insert(i, strings.Copy(s))
+            } else {
+                t.Sizes().Add(strings.Copy(s))
+            }
+            if t.BaseSize() == "" || t.BaseSize() == "base" {
+                t.SetBaseSize(strings.Copy(s))
+            }
+            discard t.Sizes().Remove("base")
+            t.SetKind(TableKind.Multisize)
+            owner.SetChangedAny(true)
+            owner.Fill()
+        }))
+        body = .Some(result)
+        const dlg = outcome
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Size"))
+        e.Set(.Some(DialogsEntryRow(g, i18n.Tr("Name"), "", .Some(i18n.Tr("For example 40 or M")))))
+        values.Must(body).Append(g.AsWidget())
+        dlg.OpenDialog()
+    }
+
+    fn Head(self, text String) sit.Label {
+        const l = sit.NewLabel(text)
+        l.AddCssClass("heading")
+        l.SetHalign(sit.Align.Start)
+        l.SetMarginTop(6)
+        l.SetMarginBottom(4)
+        return l
+    }
+
+    fn Fill(self) void {
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = self.Grid().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.Grid().Remove(values.Must(c))
+        }
+        const t = self.Table()
+        self.Grid().Attach(self.Head(i18n.Tr("Name")), 0, 0, 1, 1)
+        self.Grid().Attach(self.Head(i18n.Tr("Description")), 1, 0, 1, 1)
+        var i = 0
+        while i < t.Sizes().Size() {
+            const s = t.Sizes().At(i)
+            var hl Option<String> = .Some(strings.Copy(s))
+            if s == t.BaseSize() {
+                hl = .Some(i18n.Fill1(i18n.Tr("%s base"), s))
+            }
+            const hb = sit.NewButtonWithLabel(cells.OrEmpty(hl))
+            hb.AddCssClass("flat")
+            hb.SetTooltipText(i18n.Tr("Make this the base size"))
+            const t2 = t.Clone()
+            const s2 = strings.Copy(s)
+            const owner = self.Clone()
+            discard hb.OnClicked(fn() void capture($t2, $s2, $owner) {
+                t2.SetBaseSize(strings.Copy(s2))
+                owner.Project().Pattern().SetActiveSize(strings.Copy(s2))
+                owner.SetChangedAny(true)
+                owner.Fill()
+            })
+            self.Grid().Attach(hb, 2 + i, 0, 1, 1)
+            i += 1
+        }
+        const fcol = 2 + t.Sizes().Size()
+        self.Grid().Attach(self.Head(i18n.Tr("Step")), fcol, 0, 1, 1)
+        self.Grid().Attach(self.Head(i18n.Tr("Formula")), fcol + 1, 0, 1, 1)
+        var row = 1
+        for m in t.Items().Items() {
+            const mm = m.Clone()
+            const name = sit.NewEntry()
+            name.SetText(m.Name())
+            name.SetWidthChars(16)
+            const t2 = t.Clone()
+            const mm2 = mm.Clone()
+            const owner = self.Clone()
+            discard name.OnChanged(fn() void capture(name, $t2, $mm2, $owner) {
+                const n = values.Replaced(cells.Strip(name.GetText()), " ", "_")
+                if n != "" && (t2.Find(n).IsNull() || t2.Find(n).Same(mm2)) {
+                    mm2.SetName(strings.Copy(n))
+                    owner.SetChangedAny(true)
+                }
+            })
+            self.Grid().Attach(name, 0, row, 1, 1)
+            const full = sit.NewEntry()
+            full.SetText(m.FullName())
+            full.SetWidthChars(20)
+            const mm3 = mm.Clone()
+            discard full.OnChanged(fn() void capture($mm3, full) {
+                mm3.SetFullName(full.GetText())
+            })
+            self.Grid().Attach(full, 1, row, 1, 1)
+            var i2 = 0
+            while i2 < t.Sizes().Size() {
+                const s = t.Sizes().At(i2)
+                const e = sit.NewEntry()
+                e.SetWidthChars(6)
+                unported(\"193\", "assignment to Sit.Editable.xalign")
+                e.AddCssClass("atelier-value")
+                var v = 0.0
+                var failure Option<values.Fault> = .None
+                while true {
+                    const got = t.Value(m.Name(), .Some(strings.Copy(s))) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    v = got
+                    break
+                }
+                match failure {
+                    Some(raised): {
+                        if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                        } else {
+                        }
+                    }
+                    None: {}
+                }
+                e.SetText(shapes.PathDataFmt(v, 2))
+                const explicitValue = m.PerSize().Has(s)
+                if !explicitValue {
+                    e.AddCssClass("dim-label")
+                }
+                e.SetSensitive(m.Formula() == "")
+                const s2 = strings.Copy(s)
+                const t3 = t.Clone()
+                const mm4 = mm.Clone()
+                const owner2 = self.Clone()
+                discard e.OnChanged(fn() void capture(e, $s2, $t3, $mm4, $owner2) {
+                    var nv = 0.0
+                    if !values.TryReal(values.Replaced(cells.Strip(e.GetText()), ",", "."), &nv) return
+                    if strings.Equal(s2, t3.BaseSize()) {
+                        mm4.SetBaseValue(nv)
+                    }
+                    mm4.PerSize().Set(strings.Copy(s2), nv)
+                    e.RemoveCssClass("dim-label")
+                    owner2.SetChangedAny(true)
+                })
+                self.Grid().Attach(e, 2 + i2, row, 1, 1)
+                i2 += 1
+            }
+            const step = sit.NewEntry()
+            step.SetWidthChars(5)
+            unported(\"216\", "assignment to Sit.Editable.xalign")
+            step.SetText(shapes.PathDataFmt(m.SizeStep(), 2))
+            step.SetTooltipText(i18n.Tr("Change per size for sizes without their own value"))
+            const mm4 = mm.Clone()
+            const owner2 = self.Clone()
+            discard step.OnChanged(fn() void capture(step, $mm4, $owner2) {
+                var nv = 0.0
+                if values.TryReal(values.Replaced(cells.Strip(step.GetText()), ",", "."), &nv) {
+                    mm4.SetSizeStep(nv)
+                    owner2.SetChangedAny(true)
+                }
+            })
+            self.Grid().Attach(step, fcol, row, 1, 1)
+            const f = sit.NewEntry()
+            f.SetWidthChars(14)
+            f.SetText(m.Formula())
+            const mm5 = mm.Clone()
+            const owner3 = self.Clone()
+            discard f.OnChanged(fn() void capture($mm5, f, $owner3) {
+                mm5.SetFormula(cells.Strip(f.GetText()))
+                owner3.SetChangedAny(true)
+            })
+            self.Grid().Attach(f, fcol + 1, row, 1, 1)
+            const del = sit.NewButtonFromIconName("user-trash-symbolic")
+            del.AddCssClass("flat")
+            del.SetTooltipText(i18n.Tr("Remove"))
+            const t3 = t.Clone()
+            const mm6 = mm.Clone()
+            const owner4 = self.Clone()
+            discard del.OnClicked(fn() void capture($t3, $mm6, $owner4) {
+                discard t3.Items().Remove(mm6)
+                owner4.SetChangedAny(true)
+                owner4.Fill()
+            })
+            self.Grid().Attach(del, fcol + 2, row, 1, 1)
+            row += 1
+        }
+    }
+
+    fn ExportTable(self) void {
+        const owner = self.Clone()
+        fibers.Start(fn() void capture($owner) {
+            const outcome = DialogsSave(owner.Win().base().Window, i18n.Tr("Export Measurements"), (owner.Table().Name() if owner.Table().Name() != "" else i18n.Tr("Measurements")) + ".csv", i18n.Tr("Tables"), cells.TextsOf(["csv", "xlsx", "smis", "smms"]))
+            const f = outcome.Clone()
+            if f.IsNull() return
+            const path = f.GetPath()
+            var failure Option<values.Fault> = .None
+            while true {
+                const lower = values.Down(cells.OrEmpty(path))
+                if strings.EndsWith(lower, ".xlsx") {
+                    const sheets = cells.Handles<Sheet>()
+                    sheets.Add(TablesMeasurementsSheet(owner.Table()))
+                    const got = TablesXlsx(sheets) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    const done = values.WriteFile(cells.OrEmpty(path), got) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                } else {
+                    if strings.EndsWith(lower, ".smis") || strings.EndsWith(lower, ".smms") {
+                        const done = values.WriteFile(cells.OrEmpty(path), values.OctetsOfText(SeamlyWriteMeasurements(owner.Table()))) else fault {
+                            failure = .Some(fault)
+                            break
+                        }
+                        discard done
+                    } else {
+                        const done = values.WriteFile(DialogsEnsureSuffix(cells.OrEmpty(path), "csv"), values.OctetsOfText(TablesMeasurementsCsv(owner.Table()))) else fault {
+                            failure = .Some(fault)
+                            break
+                        }
+                        discard done
+                    }
+                }
+                break
+            }
+            match failure {
+                Some(e): {
+                    owner.Win().ShowError(i18n.Tr("Can't Export"), e.Message)
+                }
+                None: {}
+            }
+        })
+    }
+}
+
+fn NoMeasurementsView() MeasurementsView { MeasurementsView { native = .None cell = cells.NullCell<measurementsViewData>() } }
+
+fn measurementsViewFields() measurementsViewData {
+
+    measurementsViewData {
+        win = NoAtelierWindow()
+        project = NoProject()
+        history = NoHistory()
+        grid = .None
+        changedAny = false
+        closedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshMeasurementsView() MeasurementsView {
+    const base = unported("ui_measurements_view.vala", "base widget Singularity.Widgets.AppDialog")
+    MeasurementsView { native = .Some(base) cell = cells.NewCell(measurementsViewFields()) }
+}
+
+fn NewMeasurementsView(win AtelierWindow, project Project, history History) MeasurementsView {
+    const made = freshMeasurementsView()
+    unported(\"16\", "base constructor")
+    made.SetWin(win.Clone())
+    made.SetProject(project.Clone())
+    made.SetHistory(history.Clone())
+    made.base().Window.SetTitle(i18n.Tr("Measurements"))
+    made.base().Window.SetTransientFor(win.Clone())
+    made.base().Window.SetDefaultSize(980, 640)
+    history.Checkpoint()
+    const t = made.Table()
+    const body = sit.NewBox(sit.Orientation.Vertical, 12)
+    body.SetMarginStart(18)
+    body.SetMarginEnd(18)
+    body.SetVexpand(true)
+    const tg = sinty.NewPreferencesGroup(i18n.Tr("Table"))
+    const name = DialogsEntryRow(tg, i18n.Tr("Name"), t.Name(), .None)
+    const t2 = t.Clone()
+    discard name.OnChanged(fn() void capture($t2, name) {
+        t2.SetName(name.GetText())
+    })
+    const unit = DialogsChoiceRow(tg, i18n.Tr("Units"), cells.TextsOf([i18n.Tr("Centimetres"), i18n.Tr("Millimetres"), i18n.Tr("Inches")]), 1 if t.Unit() == "mm" else (2 if t.Unit() == "inch" else 0))
+    const t3 = t.Clone()
+    const unit2 = unit.Clone()
+    const owner = made.Clone()
+    discard unit.OnNotify("selected", fn() void capture($t3, $unit2, $owner) {
+        t3.SetUnit("mm" if unit2.Selected() == 1 else ("inch" if unit2.Selected() == 2 else "cm"))
+        owner.SetChangedAny(true)
+    })
+    const std = DialogsHeaderButton(tg, i18n.Tr("Standard Table"), NewConfirmedFunc(fn() void {
+
+    }), false)
+    const owner2 = made.Clone()
+    discard std.OnClicked(fn() void capture(std, $owner2) {
+        const m = sinty.NewContextMenu(std)
+        const owner2 = owner2.Clone()
+        m.AddItem(i18n.Tr("Women EU 34 to 46"), "", fn() void capture($owner2) {
+            owner2.Replace(MeasurementTableStandardWomen())
+        })
+        const owner3 = owner2.Clone()
+        m.AddItem(i18n.Tr("Men EU 44 to 56"), "", fn() void capture($owner3) {
+            owner3.Replace(MeasurementTableStandardMen())
+        })
+        const owner4 = owner2.Clone()
+        m.AddItem(i18n.Tr("Girls EU 104 to 152"), "", fn() void capture($owner4) {
+            owner4.Replace(MeasurementTableStandardKids(true))
+        })
+        const owner5 = owner2.Clone()
+        m.AddItem(i18n.Tr("Boys EU 104 to 152"), "", fn() void capture($owner5) {
+            owner5.Replace(MeasurementTableStandardKids(false))
+        })
+        DialogsPopup(m)
+    })
+    body.Append(tg.AsWidget())
+    const mg = sinty.NewDescribedPreferencesGroup(i18n.Tr("Measurements"), i18n.Tr("Values in the table units. A formula overrides the values and can use other measurements. Click a size to make it the base size."))
+    mg.Root.SetVexpand(true)
+    const owner3 = made.Clone()
+    discard DialogsHeaderButton(mg, i18n.Tr("Add Size"), NewConfirmedFunc(fn() void capture($owner3) {
+        owner3.AddSize()
+    }), false)
+    const t4 = t.Clone()
+    const owner4 = made.Clone()
+    discard DialogsHeaderButton(mg, i18n.Tr("Add Measurement"), NewConfirmedFunc(fn() void capture($t4, $owner4) {
+        var n = t4.Items().Size() + 1
+        while !t4.Find("m" + format.I32(n)).IsNull() {
+            n += 1
+        }
+        t4.Items().Add(NewMeasurement("m" + format.I32(n), 0.0))
+        owner4.SetChangedAny(true)
+        owner4.Fill()
+    }), false)
+    const scroll = sit.NewScrolledWindow()
+    scroll.SetVexpand(true)
+    scroll.SetHexpand(true)
+    scroll.SetMinContentHeight(340)
+    scroll.SetOverlayScrolling(false)
+    made.SetGrid(sit.NewGrid())
+    made.Grid().SetRowSpacing(2)
+    made.Grid().SetColumnSpacing(4)
+    made.Grid().SetMarginStart(12)
+    made.Grid().SetMarginEnd(12)
+    made.Grid().SetMarginTop(8)
+    made.Grid().SetMarginBottom(12)
+    scroll.SetChild(made.Grid())
+    mg.AddRow(scroll)
+    body.Append(mg.AsWidget())
+    made.base().Content.Append(body)
+    const bottom = sit.NewBox(sit.Orientation.Horizontal, 8)
+    bottom.SetMarginStart(18)
+    bottom.SetMarginEnd(18)
+    bottom.SetMarginTop(8)
+    bottom.SetMarginBottom(18)
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    bottom.Append(spacer)
+    const exportCsv = sit.NewButtonWithLabel(i18n.Tr("Export…"))
+    const owner5 = made.Clone()
+    discard exportCsv.OnClicked(fn() void capture($owner5) {
+        owner5.ExportTable()
+    })
+    bottom.Append(exportCsv)
+    const done = sit.NewButtonWithLabel(i18n.Tr("Done"))
+    done.AddCssClass("suggested-action")
+    const owner6 = made.Clone()
+    discard done.OnClicked(fn() void capture($owner6) {
+        owner6.base().CloseDialog()
+    })
+    made.base().SetCancelButton(done)
+    bottom.Append(done)
+    made.base().Content.Append(bottom)
+    made.Fill()
+    made
+}
+
+fn MeasurementsViewReadTableFile(path String) Result<MeasurementTable, values.Fault> {
+    const lower = values.Down(path)
+    if strings.EndsWith(lower, ".csv") {
+        var text Option<String> = .None
+        const got = values.ReadFile(path) else fault { return .Err(fault) }
+        text = .Some(got.Text())
+        const got2 = TablesMeasurementsFromRows(TablesParseCsv(cells.OrEmpty(text)), "cm") else fault { return .Err(fault) }
+        return .Ok(got2.Clone())
+    }
+    if strings.EndsWith(lower, ".xlsx") {
+        var data = values.NoOctets()
+        const got = values.ReadFile(path) else fault { return .Err(fault) }
+        data = got.Clone()
+        const got2 = TablesReadXlsx(data, 0) else fault { return .Err(fault) }
+        const got3 = TablesMeasurementsFromRows(got2, "cm") else fault { return .Err(fault) }
+        return .Ok(got3.Clone())
+    }
+    var xml Option<String> = .None
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    xml = .Some(got.Text())
+    const got2 = SeamlyReadMeasurements(cells.OrEmpty(xml)) else fault { return .Err(fault) }
+    return .Ok(got2.Clone())
+}

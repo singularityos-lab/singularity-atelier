@@ -1,0 +1,315 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.samples
+import sinty.values
+import std.text as strings
+
+fn BasePt(p Pattern, name String, x String, y String) PatternPoint {
+    const pt = p.AddPoint(PointKind.Base, .Some(strings.Copy(name)))
+    pt.SetFx(strings.Copy(x))
+    pt.SetFy(strings.Copy(y))
+    return pt
+}
+
+fn EndLine(p Pattern, name String, from PatternPoint, length String, angle String) PatternPoint {
+    const pt = p.AddPoint(PointKind.EndLine, .Some(strings.Copy(name)))
+    pt.SetA(from.IdValue())
+    pt.SetFlength(strings.Copy(length))
+    pt.SetFangle(strings.Copy(angle))
+    return pt
+}
+
+fn Offset(p Pattern, name String, from PatternPoint, dx String, dy String) PatternPoint {
+    const pt = p.AddPoint(PointKind.Offset, .Some(strings.Copy(name)))
+    pt.SetA(from.IdValue())
+    pt.SetFx(strings.Copy(dx))
+    pt.SetFy(strings.Copy(dy))
+    return pt
+}
+
+fn Path(p Pattern, a PatternPoint, aOut String, lOut String, b PatternPoint, bIn String, lIn String) PatternCurve {
+    const c = p.AddCurve(cells.TextsOf([a.IdValue(), b.IdValue()]), CurveKind.Path)
+    c.Knots().At(0).SetAngleOut(strings.Copy(aOut))
+    c.Knots().At(0).SetLenOut(strings.Copy(lOut))
+    c.Knots().At(1).SetAngleIn(strings.Copy(bIn))
+    c.Knots().At(1).SetLenIn(strings.Copy(lIn))
+    return c
+}
+
+fn Piece(p Pattern, name String, refs cells.List<String>, curves cells.List<bool>) Piece {
+    const pc = NewPiece(p.NewId("d"), name)
+    for i in range(0, refs.Size(), 1) {
+        pc.Nodes().Add(NewPieceNode(refs.At(i), curves.At(i)))
+    }
+    p.Pieces().Add(pc.Clone())
+    return pc
+}
+
+fn TshirtPattern(p Pattern) void {
+    p.Increments().Add(NewIncrement("ease", "9"))
+    p.Increments().Add(NewIncrement("armhole", "bust_circ / 8 + 11.5"))
+    p.Increments().Add(NewIncrement("length", "back_waist_length + waist_to_hip + 4"))
+    const a = BasePt(p, "A", "0", "0")
+    const c = EndLine(p, "C", a, "neck_circ / 6 + 4", "270")
+    const d = EndLine(p, "D", a, "neck_circ / 6 + 2", "0")
+    const e = EndLine(p, "E", d, "shoulder_length + 1", "340")
+    const f = EndLine(p, "F", a, "#armhole", "270")
+    const g = EndLine(p, "G", f, "bust_circ / 4 + #ease / 4", "0")
+    const h = EndLine(p, "H", a, "#length", "270")
+    const i = EndLine(p, "I", h, "hip_circ / 4 + #ease / 4", "0")
+    const neck = Path(p, d, "270", "neck_circ / 14", c, "0", "neck_circ / 12")
+    neck.SetName("Front_Neck")
+    const arm = Path(p, e, "255", "#armhole / 3", g, "180", "3")
+    arm.SetName("Front_Armhole")
+    const front = Piece(p, i18n.Tr("Front"), cells.TextsOf([h.IdValue(), c.IdValue(), neck.IdValue(), e.IdValue(), arm.IdValue(), i.IdValue()]), values.FlagsOf([false, false, true, false, true, false]))
+    front.SetCode("01")
+    front.SetOnFold(true)
+    front.SetFoldEdge(0)
+    front.SetQuantity(1)
+    front.Nodes().At(5).SetSaAfter("2.5")
+    front.Nodes().At(1).SetNotch(true)
+    front.SetPlacement("front")
+    const ba = BasePt(p, "A1", "40", "0")
+    const bc = EndLine(p, "C1", ba, "2.5", "270")
+    const bd = EndLine(p, "D1", ba, "neck_circ / 6 + 2", "0")
+    const be = EndLine(p, "E1", bd, "shoulder_length + 1", "340")
+    const bf = EndLine(p, "F1", ba, "#armhole", "270")
+    const bg = EndLine(p, "G1", bf, "bust_circ / 4 + #ease / 4", "0")
+    const bh = EndLine(p, "H1", ba, "#length", "270")
+    const bi = EndLine(p, "I1", bh, "hip_circ / 4 + #ease / 4", "0")
+    const bneck = Path(p, bd, "250", "1", bc, "0", "neck_circ / 10")
+    bneck.SetName("Back_Neck")
+    const barm = Path(p, be, "260", "#armhole / 3", bg, "180", "4")
+    barm.SetName("Back_Armhole")
+    const back = Piece(p, i18n.Tr("Back"), cells.TextsOf([bh.IdValue(), bc.IdValue(), bneck.IdValue(), be.IdValue(), barm.IdValue(), bi.IdValue()]), values.FlagsOf([false, false, true, false, true, false]))
+    back.SetCode("02")
+    back.SetOnFold(true)
+    back.SetFoldEdge(0)
+    back.Nodes().At(5).SetSaAfter("2.5")
+    back.SetPlacement("back")
+    p.Increments().Add(NewIncrement("cap", "#armhole * 0.46"))
+    p.Increments().Add(NewIncrement("bicep", "upper_arm_circ + 5"))
+    const t = BasePt(p, "T", "80", "0")
+    const lb = Offset(p, "L", t, "-#bicep / 2", "#cap")
+    const rb = Offset(p, "R", t, "#bicep / 2", "#cap")
+    const lh = Offset(p, "LH", t, "-#bicep / 2 + 1.5", "#cap + 12")
+    const rh = Offset(p, "RH", t, "#bicep / 2 - 1.5", "#cap + 12")
+    const cap = p.AddCurve(cells.TextsOf([lb.IdValue(), t.IdValue(), rb.IdValue()]), CurveKind.Path)
+    cap.SetName("Sleeve_Cap")
+    cap.Knots().At(0).SetAngleOut("20")
+    cap.Knots().At(0).SetLenOut("#cap / 2")
+    cap.Knots().At(1).SetAngleIn("180")
+    cap.Knots().At(1).SetLenIn("#bicep / 6")
+    cap.Knots().At(1).SetAngleOut("0")
+    cap.Knots().At(1).SetLenOut("#bicep / 6")
+    cap.Knots().At(2).SetAngleIn("160")
+    cap.Knots().At(2).SetLenIn("#cap / 2")
+    const sleeve = Piece(p, i18n.Tr("Sleeve"), cells.TextsOf([lh.IdValue(), lb.IdValue(), cap.IdValue(), rb.IdValue(), rh.IdValue()]), values.FlagsOf([false, false, true, false, false]))
+    sleeve.SetCode("03")
+    sleeve.SetQuantity(2)
+    sleeve.SetPair(true)
+    sleeve.Nodes().At(4).SetSaAfter("2.5")
+    sleeve.SetPlacement("sleeve")
+    sleeve.SetGrainA(t.IdValue())
+    const mid = p.AddPoint(PointKind.Midpoint, .Some("M"))
+    mid.SetA(lh.IdValue())
+    mid.SetB(rh.IdValue())
+    sleeve.SetGrainB(mid.IdValue())
+    const n = p.AddPoint(PointKind.AlongCurve, .Some("N"))
+    n.SetA(cap.IdValue())
+    n.SetFlength("Sleeve_Cap / 2")
+    n.SetHidden(true)
+}
+
+fn Clear(project Project) void {
+    const p = project.Pattern()
+    p.Increments().Clear()
+    p.Points().Clear()
+    p.Curves().Clear()
+    p.Pieces().Clear()
+    project.Garment().Seams().Clear()
+    project.Garment().PieceFabrics().Clear()
+}
+
+fn Seam(project Project, a Piece, ea i32, b Piece, eb i32) void {
+    const sp = NewSeamPair(a.IdValue(), ea, b.IdValue(), eb)
+    sp.SetReverseB(false)
+    project.Garment().Seams().Add(sp.Clone())
+}
+
+fn Garments() cells.List<String> {
+    return cells.TextsOf(["tshirt", "skirt", "trousers"])
+}
+
+fn GarmentLabel(id String) String {
+    if id == "skirt" return i18n.Tr("Straight Skirt")
+    if id == "trousers" return i18n.Tr("Trousers")
+    return i18n.Tr("T-Shirt")
+}
+
+fn Garment(project Project, id String) void {
+    Clear(project)
+    project.Garment().SetAutoSew(id == "tshirt")
+    if id == "skirt" {
+        SkirtPattern(project)
+    }
+    if id == "trousers" {
+        TrousersPattern(project)
+    }
+    if id != "skirt" && id != "trousers" {
+        TshirtPattern(project.Pattern())
+    }
+    project.Touch("pattern")
+}
+
+fn SkirtHalf(p Pattern, name String, tag String, x0 String, placement String) Piece {
+    const a = BasePt(p, "A" + tag, x0, "0")
+    const h = EndLine(p, "H" + tag, a, "#skirt", "270")
+    const s = Offset(p, "S" + tag, a, "waist_circ / 4 + 1", "-1.2")
+    const q = Offset(p, "P" + tag, a, "hip_circ / 4 + 1", "waist_to_hip")
+    const e = Offset(p, "Q" + tag, a, "hip_circ / 4 + 1", "#skirt")
+    const waist = Path(p, a, "0", "waist_circ / 12", s, "187", "waist_circ / 12")
+    waist.SetName(name + "_Waist")
+    const side = Path(p, s, "282", "waist_to_hip / 3", q, "90", "waist_to_hip / 3")
+    side.SetName(name + "_Side")
+    const pc = Piece(p, name, cells.TextsOf([h.IdValue(), a.IdValue(), waist.IdValue(), side.IdValue(), e.IdValue()]), values.FlagsOf([false, false, true, true, false]))
+    pc.SetOnFold(true)
+    pc.SetFoldEdge(0)
+    pc.SetPlacement(strings.Copy(placement))
+    pc.Nodes().At(4).SetSaAfter("3")
+    return pc
+}
+
+fn SkirtPattern(project Project) void {
+    const p = project.Pattern()
+    p.Increments().Add(NewIncrement("skirt", "waist_to_knee"))
+    const front = SkirtHalf(p, i18n.Tr("Front"), "", "0", "skirt-front")
+    front.SetCode("01")
+    const back = SkirtHalf(p, i18n.Tr("Back"), "1", "45", "skirt-back")
+    back.SetCode("02")
+    Seam(project, front, 2, back, 2)
+    Seam(project, front, 3, back, 3)
+}
+
+fn TrouserLeg(p Pattern, name String, tag String, x0 String, fork String, riseUp String, placement String) Piece {
+    const mid = "(" + fork + " + hip_circ / 4 + 1) / 2"
+    const wc = BasePt(p, "WC" + tag, x0 + " + " + fork + " + 1", riseUp)
+    const ws = BasePt(p, "WS" + tag, x0 + " + " + fork + " + waist_circ / 4 + 2.5", "-1")
+    const hs = BasePt(p, "HS" + tag, x0 + " + " + fork + " + hip_circ / 4 + 1", "waist_to_hip")
+    const hc = BasePt(p, "HC" + tag, x0 + " + " + fork, "waist_to_hip")
+    const cp = BasePt(p, "CP" + tag, x0, "#rise")
+    const ko = BasePt(p, "KO" + tag, x0 + " + " + mid + " + #kneew", "waist_to_knee")
+    const ki = BasePt(p, "KI" + tag, x0 + " + " + mid + " - #kneew", "waist_to_knee")
+    const ho = BasePt(p, "HO" + tag, x0 + " + " + mid + " + #hem / 2", "#rise + inseam - 7")
+    const hi = BasePt(p, "HI" + tag, x0 + " + " + mid + " - #hem / 2", "#rise + inseam - 7")
+    const side = Path(p, ws, "280", "waist_to_hip / 3", hs, "90", "waist_to_hip / 3")
+    side.SetName(name + "_Side")
+    const crotch = Path(p, cp, "5", fork + " * 0.6", hc, "270", "(#rise - waist_to_hip) * 0.6")
+    crotch.SetName(name + "_Crotch")
+    const pc = Piece(p, name, cells.TextsOf([wc.IdValue(), ws.IdValue(), side.IdValue(), ko.IdValue(), ho.IdValue(), hi.IdValue(), ki.IdValue(), cp.IdValue(), crotch.IdValue()]), values.FlagsOf([false, false, true, false, false, false, false, false, true]))
+    pc.SetPair(true)
+    pc.SetQuantity(2)
+    pc.SetPlacement(strings.Copy(placement))
+    pc.Nodes().At(4).SetSaAfter("3")
+    return pc
+}
+
+fn TrousersPattern(project Project) void {
+    const p = project.Pattern()
+    p.Increments().Add(NewIncrement("rise", "crotch_depth + 3"))
+    p.Increments().Add(NewIncrement("forkf", "hip_circ / 16 + 0.5"))
+    p.Increments().Add(NewIncrement("forkb", "hip_circ / 8 + 2"))
+    p.Increments().Add(NewIncrement("kneew", "knee_circ / 4 + 3"))
+    p.Increments().Add(NewIncrement("hem", "ankle_circ / 2 + 7"))
+    const front = TrouserLeg(p, i18n.Tr("Front"), "", "0", "#forkf", "0", "leg-front")
+    front.SetCode("01")
+    const back = TrouserLeg(p, i18n.Tr("Back"), "1", "60", "#forkb", "-2", "leg-back")
+    back.SetCode("02")
+    for e in cells.IntsOf([1, 2, 3, 5, 6]).Items() {
+        Seam(project, front, e, back, e)
+    }
+    for e2 in cells.IntsOf([7, 8]).Items() {
+        Seam(project, front, e2, front, e2)
+        Seam(project, back, e2, back, e2)
+    }
+}
+
+fn ToteSeams(project Project) void {
+    const p = project.Pattern()
+    if p.Pieces().Size() < 3 return
+    const panel = p.Pieces().At(0)
+    const gusset = p.Pieces().At(1)
+    const handle = p.Pieces().At(2)
+    const h = 38.0
+    const w = 40.0
+    const total = h * 2.0 + w
+    const front = values.GridOf<f64>(cells.RealsOf([3.0, 1.0 - h / total, 1.0, 2.0, h / total, 1.0 - h / total, 1.0, 0.0, h / total]), 3)
+    const back = values.GridOf<f64>(cells.RealsOf([3.0, (h + w) / total, 1.0, 2.0, h / total, (h + w) / total, 1.0, 0.0, h / total]), 3)
+    for i in range(0, 3, 1) {
+        const a = NewSeamPair(panel.IdValue(), values.IntOfF64(front.At(i, 0)), gusset.IdValue(), 3)
+        a.SetReverseB(false)
+        a.SetB0(front.At(i, 1))
+        a.SetB1(front.At(i, 2))
+        a.SetCopyA(0)
+        a.SetCopyB(0)
+        project.Garment().Seams().Add(a.Clone())
+        const b = NewSeamPair(panel.IdValue(), values.IntOfF64(back.At(i, 0)), gusset.IdValue(), 1)
+        b.SetReverseB(false)
+        b.SetB0(back.At(i, 1))
+        b.SetB1(back.At(i, 2))
+        b.SetCopyA(1)
+        b.SetCopyB(0)
+        project.Garment().Seams().Add(b.Clone())
+    }
+    const at = samples.DoublesOf([0.25, 0.75])
+    const ends = cells.IntsOf([0, 2])
+    for i in range(0, 2, 1) {
+        const sp = NewSeamPair(handle.IdValue(), ends.At(i), panel.IdValue(), 0)
+        sp.SetReverseB(i == 1)
+        sp.SetB0(at.At(i) - 0.0375)
+        sp.SetB1(at.At(i) + 0.0375)
+        project.Garment().Seams().Add(sp.Clone())
+    }
+}
+
+fn TotePattern(p Pattern) void {
+    p.SetUnit("cm")
+    p.Increments().Add(NewIncrement("width", "40"))
+    p.Increments().Add(NewIncrement("height", "38"))
+    p.Increments().Add(NewIncrement("depth", "12"))
+    const a = BasePt(p, "A", "0", "0")
+    const b = EndLine(p, "B", a, "#width", "0")
+    const c = EndLine(p, "C", b, "#height", "270")
+    const d = EndLine(p, "D", a, "#height", "270")
+    const panel = Piece(p, i18n.Tr("Front Panel"), cells.TextsOf([a.IdValue(), b.IdValue(), c.IdValue(), d.IdValue()]), values.FlagsOf([false, false, false, false]))
+    panel.SetMaterial("leather")
+    panel.SetQuantity(2)
+    panel.SetPair(true)
+    panel.SetPlacement("bag-panel")
+    panel.SetSeamAllowance("1")
+    panel.SetThickness(1.4)
+    panel.SetLeatherTurn("1.2")
+    const g0 = BasePt(p, "G", "50", "0")
+    const g1 = EndLine(p, "G2", g0, "#depth", "0")
+    const g2 = EndLine(p, "G3", g1, "#height * 2 + #width", "270")
+    const g3 = EndLine(p, "G4", g0, "#height * 2 + #width", "270")
+    const gusset = Piece(p, i18n.Tr("Gusset"), cells.TextsOf([g0.IdValue(), g1.IdValue(), g2.IdValue(), g3.IdValue()]), values.FlagsOf([false, false, false, false]))
+    gusset.SetMaterial("leather")
+    gusset.SetPlacement("bag-gusset")
+    gusset.SetSeamAllowance("1")
+    gusset.SetThickness(1.4)
+    const h0 = BasePt(p, "H", "70", "0")
+    const h1 = EndLine(p, "H2", h0, "3", "0")
+    const h2 = EndLine(p, "H3", h1, "60", "270")
+    const h3 = EndLine(p, "H4", h0, "60", "270")
+    const handle = Piece(p, i18n.Tr("Handle"), cells.TextsOf([h0.IdValue(), h1.IdValue(), h2.IdValue(), h3.IdValue()]), values.FlagsOf([false, false, false, false]))
+    handle.SetMaterial("leather")
+    handle.SetQuantity(2)
+    handle.SetPair(true)
+    handle.SetPlacement("bag-handle")
+    handle.SetBuiltIn(true)
+    handle.SetThickness(2.5)
+    handle.SetLeatherSkive("0.8")
+}

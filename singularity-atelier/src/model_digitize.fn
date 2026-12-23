@@ -1,0 +1,346 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.values
+
+struct digitizerData {
+    photo drawing.Picture
+    markers cells.List<shapes.Point>
+    refWidth f64
+    refHeight f64
+    resolution f64
+    threshold i32
+}
+
+struct Digitizer implements cells.Handle<Digitizer> {
+    cell cells.Cell<digitizerData>
+
+    fn Clone(self) Digitizer { Digitizer { cell = self.cell.Clone() } }
+
+    fn Same(self, other Digitizer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Photo(self) drawing.Picture { cells.Read(self.cell, fn(data digitizerData) drawing.Picture { data.photo.Clone() }) }
+
+    fn SetPhoto(self, value drawing.Picture) void { self.cell.Edit(fn(&data digitizerData) void capture(value) { data.photo = value.Clone() }) }
+
+    fn Markers(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data digitizerData) cells.List<shapes.Point> { data.markers.Clone() }) }
+
+    fn SetMarkers(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data digitizerData) void capture(value) { data.markers = value.Clone() }) }
+
+    fn RefWidth(self) f64 { cells.Read(self.cell, fn(data digitizerData) f64 { data.refWidth }) }
+
+    fn SetRefWidth(self, value f64) void { self.cell.Edit(fn(&data digitizerData) void capture(value) { data.refWidth = value }) }
+
+    fn RefHeight(self) f64 { cells.Read(self.cell, fn(data digitizerData) f64 { data.refHeight }) }
+
+    fn SetRefHeight(self, value f64) void { self.cell.Edit(fn(&data digitizerData) void capture(value) { data.refHeight = value }) }
+
+    fn Resolution(self) f64 { cells.Read(self.cell, fn(data digitizerData) f64 { data.resolution }) }
+
+    fn SetResolution(self, value f64) void { self.cell.Edit(fn(&data digitizerData) void capture(value) { data.resolution = value }) }
+
+    fn Threshold(self) i32 { cells.Read(self.cell, fn(data digitizerData) i32 { data.threshold }) }
+
+    fn SetThreshold(self, value i32) void { self.cell.Edit(fn(&data digitizerData) void capture(value) { data.threshold = value }) }
+
+    fn RefRect(self) cells.List<shapes.Point> {
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(shapes.NewPoint(0.0, 0.0))
+        items.Add(shapes.NewPoint(self.RefWidth(), 0.0))
+        items.Add(shapes.NewPoint(self.RefWidth(), self.RefHeight()))
+        items.Add(shapes.NewPoint(0.0, self.RefHeight()))
+        return items.Clone()
+    }
+
+    fn PlaneArea(self) shapes.Rect {
+        const h = DigitizerHomography(self.Markers(), self.RefRect())
+        var r = shapes.NewRectEmpty()
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(shapes.NewPoint(0.0, 0.0))
+        items.Add(shapes.NewPoint(f64.From(self.Photo().Width()), 0.0))
+        items.Add(shapes.NewPoint(f64.From(self.Photo().Width()), f64.From(self.Photo().Height())))
+        items.Add(shapes.NewPoint(0.0, f64.From(self.Photo().Height())))
+        for c in items.Items() {
+            const q = DigitizerApply(h, c)
+            if numeric.IsFinite(q.X) && numeric.IsFinite(q.Y) {
+                r = r.Include(q.X, q.Y)
+            }
+        }
+        r = r.Union(shapes.NewRect(0.0, 0.0, self.RefWidth(), self.RefHeight()))
+        const cx = self.RefWidth() / 2.0
+        const cy = self.RefHeight() / 2.0
+        const lim = 3000.0
+        const x0 = numeric.Max(r.X, cx - lim)
+        const y0 = numeric.Max(r.Y, cy - lim)
+        const x1 = numeric.Min(r.X2(), cx + lim)
+        const y1 = numeric.Min(r.Y2(), cy + lim)
+        return shapes.NewRect(x0, y0, x1 - x0, y1 - y0)
+    }
+
+    fn RectifiedLuma(self, &w i32, &h i32, &area shapes.Rect) values.Octets {
+        area = self.PlaneArea()
+        w = numeric.MaxInt(1, values.IntOfF64(area.W * self.Resolution()))
+        h = numeric.MaxInt(1, values.IntOfF64(area.H * self.Resolution()))
+        const inv = DigitizerHomography(self.RefRect(), self.Markers())
+        const d = self.Photo().Load().Octets()
+        const stride = self.Photo().Width() * 4
+        const pw = self.Photo().Width()
+        const ph = self.Photo().Height()
+        const outLuma = values.NewOctets(w * h)
+        for y in range(0, h, 1) {
+            for x in range(0, w, 1) {
+                const src = DigitizerApply(inv, shapes.NewPoint(area.X + (f64.From(x) + 0.5) / self.Resolution(), area.Y + (f64.From(y) + 0.5) / self.Resolution()))
+                const sx = values.IntOfF64(src.X)
+                const sy = values.IntOfF64(src.Y)
+                var v u8 = 255
+                if sx >= 0 && sy >= 0 && sx < pw && sy < ph {
+                    const o = sy * stride + sx * 4
+                    v = values.ByteOfI32((i32.From(d.At(o + 2)) * 299 + i32.From(d.At(o + 1)) * 587 + i32.From(d.At(o)) * 114) / 1000)
+                }
+                outLuma.Set(y * w + x, v)
+            }
+        }
+        return outLuma.Copy()
+    }
+
+    fn OutlineAt(self, seedMm shapes.Point, &error String) cells.List<shapes.Point> {
+        error = ""
+        if self.Markers().Size() != 4 {
+            error = i18n.Tr("Mark the four corners of the reference first")
+            return cells.NullList<shapes.Point>()
+        }
+        var w = 0
+        var h = 0
+        var area = shapes.ZeroRect()
+        const luma = self.RectifiedLuma(&w, &h, &area)
+        const t = self.Threshold() if self.Threshold() >= 0 else DigitizerOtsu(luma)
+        const sx = values.IntOfF64((seedMm.X - area.X) * self.Resolution())
+        const sy = values.IntOfF64((seedMm.Y - area.Y) * self.Resolution())
+        if sx < 0 || sy < 0 || sx >= w || sy >= h {
+            error = i18n.Tr("The point is outside the photo")
+            return cells.NullList<shapes.Point>()
+        }
+        const seedLight = i32.From(luma.At(sy * w + sx)) > t
+        const mask = values.NewOctets(w * h)
+        const stack = cells.Ints()
+        stack.Add(sy * w + sx)
+        var count = 0
+        while stack.Size() > 0 {
+            const idx = stack.RemoveAt(stack.Size() - 1)
+            if i32.From(mask.At(idx)) != 0 continue
+            if i32.From(luma.At(idx)) > t != seedLight continue
+            mask.Set(idx, 1)
+            count += 1
+            const x = idx % w
+            const y = idx / w
+            if x == 0 || y == 0 || x == w - 1 || y == h - 1 {
+                error = i18n.Tr("The shape touches the edge of the photo")
+                return cells.NullList<shapes.Point>()
+            }
+            stack.Add(idx + 1)
+            stack.Add(idx - 1)
+            stack.Add(idx + w)
+            stack.Add(idx - w)
+        }
+        if count < 16 {
+            error = i18n.Tr("The shape is too small")
+            return cells.NullList<shapes.Point>()
+        }
+        const rings = RegionFillTrace(mask, w, h)
+        var best = NoPointList()
+        for r in rings.Items() {
+            if best.IsNull() || numeric.Abs(shapes.SignedArea(r.Pts())) > numeric.Abs(shapes.SignedArea(best.Pts())) {
+                best = r.Clone()
+            }
+        }
+        if best.IsNull() return cells.NullList<shapes.Point>()
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Resize(best.Pts().Size(), shapes.ZeroPoint())
+        const mm = items.Clone()
+        for i in range(0, best.Pts().Size(), 1) {
+            mm.Set(i, shapes.NewPoint(area.X + best.Pts().At(i).X / self.Resolution(), area.Y + best.Pts().At(i).Y / self.Resolution()))
+        }
+        return shapes.Simplify(mm, 0.6)
+    }
+
+    fn PhotoToMm(self, p shapes.Point) shapes.Point {
+        return DigitizerApply(DigitizerHomography(self.Markers(), self.RefRect()), p)
+    }
+}
+
+fn NoDigitizer() Digitizer { Digitizer { cell = cells.NullCell<digitizerData>() } }
+
+fn digitizerFields() digitizerData {
+
+    digitizerData {
+        photo = drawing.NoPicture()
+        markers = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        refWidth = 297.0
+        refHeight = 210.0
+        resolution = 2.0
+        threshold = -1
+    }
+}
+
+fn freshDigitizer() Digitizer {
+
+    Digitizer { cell = cells.NewCell(digitizerFields()) }
+}
+
+fn NewDigitizer(photo drawing.Picture) Digitizer {
+    const made = freshDigitizer()
+    made.SetPhoto(photo.Clone())
+    made
+}
+
+fn DigitizerSolve8(a values.Grid<f64>, b samples.Doubles) samples.Doubles {
+    const n = 8
+    const m = values.NewGrid<f64>(samples.NewDoubles(0), n, n + 1, 0.0)
+    for i in range(0, n, 1) {
+        for j in range(0, n, 1) {
+            m.Set(i, j, a.At(i, j))
+        }
+        m.Set(i, n, b.At(i))
+    }
+    for c in range(0, n, 1) {
+        var piv = c
+        for r in range(c + 1, n, 1) {
+            if numeric.Abs(m.At(r, c)) > numeric.Abs(m.At(piv, c)) {
+                piv = r
+            }
+        }
+        for k in range(0, n + 1, 1) {
+            const t = m.At(c, k)
+            m.Set(c, k, m.At(piv, k))
+            m.Set(piv, k, t)
+        }
+        const d = m.At(c, c)
+        if numeric.Abs(d) < 1e-12 continue
+        for k in range(c, n + 1, 1) {
+            m.Set(c, k, m.At(c, k) / d)
+        }
+        for r in range(0, n, 1) {
+            if r == c continue
+            const f = m.At(r, c)
+            for k in range(c, n + 1, 1) {
+                m.Set(r, k, m.At(r, k) - f * m.At(c, k))
+            }
+        }
+    }
+    const x = samples.NewDoubles(n)
+    for i in range(0, n, 1) {
+        x.Set(i, m.At(i, n))
+    }
+    return x.Copy()
+}
+
+fn DigitizerHomography(src cells.List<shapes.Point>, dst cells.List<shapes.Point>) samples.Doubles {
+    const a = values.NewGrid<f64>(samples.NewDoubles(0), 8, 8, 0.0)
+    const b = samples.NewDoubles(8)
+    for i in range(0, 4, 1) {
+        const x = src.At(i).X
+        const y = src.At(i).Y
+        const u = dst.At(i).X
+        const v = dst.At(i).Y
+        a.Set(2 * i, 0, x)
+        a.Set(2 * i, 1, y)
+        a.Set(2 * i, 2, 1.0)
+        a.Set(2 * i, 6, -x * u)
+        a.Set(2 * i, 7, -y * u)
+        b.Set(2 * i, u)
+        a.Set(2 * i + 1, 3, x)
+        a.Set(2 * i + 1, 4, y)
+        a.Set(2 * i + 1, 5, 1.0)
+        a.Set(2 * i + 1, 6, -x * v)
+        a.Set(2 * i + 1, 7, -y * v)
+        b.Set(2 * i + 1, v)
+    }
+    return DigitizerSolve8(a, b)
+}
+
+fn DigitizerApply(h samples.Doubles, p shapes.Point) shapes.Point {
+    const w = h.At(6) * p.X + h.At(7) * p.Y + 1.0
+    return shapes.NewPoint((h.At(0) * p.X + h.At(1) * p.Y + h.At(2)) / w, (h.At(3) * p.X + h.At(4) * p.Y + h.At(5)) / w)
+}
+
+fn DigitizerOtsu(luma values.Octets) i32 {
+    const hist = values.IntsFilled(256, 0)
+    for v in luma.Items() {
+        hist.Set(i32.From(v), hist.At(i32.From(v)) + 1)
+    }
+    const total = luma.Size()
+    var sum = 0.0
+    for i in range(0, 256, 1) {
+        sum = sum + f64.From(i * hist.At(i))
+    }
+    var sumB = 0.0
+    var best = -1.0
+    var wb = 0
+    var t = 128
+    for i in range(0, 256, 1) {
+        wb += hist.At(i)
+        if wb == 0 continue
+        const wf = total - wb
+        if wf == 0 break
+        sumB = sumB + f64.From(i * hist.At(i))
+        const mb = sumB / f64.From(wb)
+        const mf = (sum - sumB) / f64.From(wf)
+        const between = f64.From(wb) * f64.From(wf) * (mb - mf) * (mb - mf)
+        if between > best {
+            best = between
+            t = i
+        }
+    }
+    return t
+}
+
+fn MapRectToQuad(r shapes.Rect, q cells.List<shapes.Point>, p shapes.Point) shapes.Point {
+    const u = (p.X - r.X) / r.W if r.W > 0.0 else 0.0
+    const v = (p.Y - r.Y) / r.H if r.H > 0.0 else 0.0
+    const h = Homography(q)
+    const x = h.At(0) * u + h.At(1) * v + h.At(2)
+    const y = h.At(3) * u + h.At(4) * v + h.At(5)
+    const w = h.At(6) * u + h.At(7) * v + 1.0
+    if numeric.Abs(w) < 1e-12 return p
+    return shapes.NewPoint(x / w, y / w)
+}
+
+fn Homography(q cells.List<shapes.Point>) samples.Doubles {
+    const x0 = q.At(0).X
+    const y0 = q.At(0).Y
+    const x1 = q.At(1).X
+    const y1 = q.At(1).Y
+    const x2 = q.At(2).X
+    const y2 = q.At(2).Y
+    const x3 = q.At(3).X
+    const y3 = q.At(3).Y
+    const dx1 = x1 - x2
+    const dx2 = x3 - x2
+    const dy1 = y1 - y2
+    const dy2 = y3 - y2
+    const sx = x0 - x1 + x2 - x3
+    const sy = y0 - y1 + y2 - y3
+    var g = 0.0
+    var hh = 0.0
+    const den = dx1 * dy2 - dx2 * dy1
+    if numeric.Abs(den) > 1e-12 {
+        g = (sx * dy2 - dx2 * sy) / den
+        hh = (dx1 * sy - sx * dy1) / den
+    }
+    const a = x1 - x0 + g * x1
+    const b = x3 - x0 + hh * x3
+    const c = x0
+    const d = y1 - y0 + g * y1
+    const e = y3 - y0 + hh * y3
+    const f = y0
+    return samples.DoublesOf([a, b, c, d, e, f, g, hh])
+}

@@ -1,0 +1,714 @@
+package main
+
+import gvariant
+import sinty.appcore
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import std.format
+import std.text as strings
+
+struct garmentSettingsData {
+    fabricPreset String
+    pieceFabrics cells.Map<String, String>
+    seams cells.List<SeamPair>
+    fabrics cells.List<FabricPreset>
+    avatar cells.Map<String, f64>
+    pose String
+    avatarGender String
+    autoSew bool
+    look cells.Map<String, String>
+    avatarHair String
+    avatarHairColor String
+    resolution i32
+    environment String
+}
+
+struct GarmentSettings implements cells.Handle<GarmentSettings> {
+    cell cells.Cell<garmentSettingsData>
+
+    fn Clone(self) GarmentSettings { GarmentSettings { cell = self.cell.Clone() } }
+
+    fn Same(self, other GarmentSettings) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn FabricPreset(self) String { cells.Read(self.cell, fn(data garmentSettingsData) String { strings.Copy(data.fabricPreset) }) }
+
+    fn SetFabricPreset(self, value String) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.fabricPreset = strings.Copy(value) }) }
+
+    fn PieceFabrics(self) cells.Map<String, String> { cells.Read(self.cell, fn(data garmentSettingsData) cells.Map<String, String> { data.pieceFabrics.Clone() }) }
+
+    fn SetPieceFabrics(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.pieceFabrics = value.Clone() }) }
+
+    fn Seams(self) cells.List<SeamPair> { cells.Read(self.cell, fn(data garmentSettingsData) cells.List<SeamPair> { data.seams.Clone() }) }
+
+    fn SetSeams(self, value cells.List<SeamPair>) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.seams = value.Clone() }) }
+
+    fn Fabrics(self) cells.List<FabricPreset> { cells.Read(self.cell, fn(data garmentSettingsData) cells.List<FabricPreset> { data.fabrics.Clone() }) }
+
+    fn SetFabrics(self, value cells.List<FabricPreset>) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.fabrics = value.Clone() }) }
+
+    fn Avatar(self) cells.Map<String, f64> { cells.Read(self.cell, fn(data garmentSettingsData) cells.Map<String, f64> { data.avatar.Clone() }) }
+
+    fn SetAvatar(self, value cells.Map<String, f64>) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.avatar = value.Clone() }) }
+
+    fn Pose(self) String { cells.Read(self.cell, fn(data garmentSettingsData) String { strings.Copy(data.pose) }) }
+
+    fn SetPose(self, value String) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.pose = strings.Copy(value) }) }
+
+    fn AvatarGender(self) String { cells.Read(self.cell, fn(data garmentSettingsData) String { strings.Copy(data.avatarGender) }) }
+
+    fn SetAvatarGender(self, value String) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.avatarGender = strings.Copy(value) }) }
+
+    fn AutoSew(self) bool { cells.Read(self.cell, fn(data garmentSettingsData) bool { data.autoSew }) }
+
+    fn SetAutoSew(self, value bool) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.autoSew = value }) }
+
+    fn Look(self) cells.Map<String, String> { cells.Read(self.cell, fn(data garmentSettingsData) cells.Map<String, String> { data.look.Clone() }) }
+
+    fn SetLook(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.look = value.Clone() }) }
+
+    fn AvatarHair(self) String { cells.Read(self.cell, fn(data garmentSettingsData) String { strings.Copy(data.avatarHair) }) }
+
+    fn SetAvatarHair(self, value String) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.avatarHair = strings.Copy(value) }) }
+
+    fn AvatarHairColor(self) String { cells.Read(self.cell, fn(data garmentSettingsData) String { strings.Copy(data.avatarHairColor) }) }
+
+    fn SetAvatarHairColor(self, value String) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.avatarHairColor = strings.Copy(value) }) }
+
+    fn Resolution(self) i32 { cells.Read(self.cell, fn(data garmentSettingsData) i32 { data.resolution }) }
+
+    fn SetResolution(self, value i32) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.resolution = value }) }
+
+    fn Environment(self) String { cells.Read(self.cell, fn(data garmentSettingsData) String { strings.Copy(data.environment) }) }
+
+    fn SetEnvironment(self, value String) void { self.cell.Edit(fn(&data garmentSettingsData) void capture(value) { data.environment = strings.Copy(value) }) }
+
+    fn LookText(self, key String, fallback String) String {
+        return cells.OrEmpty(self.Look().Get(key) if self.Look().Has(key) else .Some(strings.Copy(fallback)))
+    }
+
+    fn LookNumber(self, key String, fallback f64) f64 {
+        return values.ParseReal(cells.OrEmpty(self.Look().Get(key))) if self.Look().Has(key) else fallback
+    }
+
+    fn SetLookNumber(self, key String, v f64) void {
+        self.Look().Set(strings.Copy(key), values.Fixed(v, 4))
+    }
+
+    fn EnsureFabrics(self) void {
+        if self.Fabrics().Size() == 0 {
+            const basePreset = FabricPresetFind(.Some(self.FabricPreset()))
+            const first = basePreset.Copy("fabric1", basePreset.Name())
+            self.Fabrics().Add(first.Clone())
+        }
+        for key in self.PieceFabrics().Keys().Copy().Items() {
+            const id = self.PieceFabrics().Get(key)
+            if !self.FindFabric(cells.OrEmpty(id)).IsNull() continue
+            const preset = FabricPresetFind(id)
+            const made = preset.Copy(self.NewFabricId(), preset.Name())
+            self.Fabrics().Add(made.Clone())
+            self.PieceFabrics().Set(strings.Copy(key), made.IdValue())
+        }
+    }
+
+    fn NewFabricId(self) String {
+        var n = self.Fabrics().Size() + 1
+        while !self.FindFabric("fabric" + format.I32(n)).IsNull() {
+            n += 1
+        }
+        return "fabric" + format.I32(n)
+    }
+
+    fn FindFabric(self, id String) FabricPreset {
+        for f in self.Fabrics().Items() {
+            if f.IdValue() == id return f
+        }
+        return NoFabricPreset()
+    }
+
+    fn FabricFor(self, pieceId String) FabricPreset {
+        self.EnsureFabrics()
+        if self.PieceFabrics().Has(pieceId) {
+            const f = self.FindFabric(cells.OrEmpty(self.PieceFabrics().Get(pieceId)))
+            if !f.IsNull() return f
+        }
+        return self.Fabrics().At(0)
+    }
+}
+
+fn NoGarmentSettings() GarmentSettings { GarmentSettings { cell = cells.NullCell<garmentSettingsData>() } }
+
+fn garmentSettingsFields() garmentSettingsData {
+
+    garmentSettingsData {
+        fabricPreset = "cotton"
+        pieceFabrics = cells.TextTable()
+        seams = cells.Handles<SeamPair>()
+        fabrics = cells.Handles<FabricPreset>()
+        avatar = cells.TextMap<f64>(fn(value f64) f64 { value })
+        pose = "a-pose"
+        avatarGender = ""
+        autoSew = true
+        look = cells.TextTable()
+        avatarHair = "auto"
+        avatarHairColor = "#33211a"
+        resolution = 18
+        environment = "studio"
+    }
+}
+
+fn freshGarmentSettings() GarmentSettings {
+
+    GarmentSettings { cell = cells.NewCell(garmentSettingsFields()) }
+}
+
+fn NewGarmentSettings() GarmentSettings {
+    const made = freshGarmentSettings()
+    made
+}
+
+struct seamPairData {
+    pieceA String
+    edgeA i32
+    pieceB String
+    edgeB i32
+    reverseB bool
+    ease f64
+    a0 f64
+    a1 f64
+    b0 f64
+    b1 f64
+    copyA i32
+    copyB i32
+}
+
+struct SeamPair implements cells.Handle<SeamPair> {
+    cell cells.Cell<seamPairData>
+
+    fn Clone(self) SeamPair { SeamPair { cell = self.cell.Clone() } }
+
+    fn Same(self, other SeamPair) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn PieceA(self) String { cells.Read(self.cell, fn(data seamPairData) String { strings.Copy(data.pieceA) }) }
+
+    fn SetPieceA(self, value String) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.pieceA = strings.Copy(value) }) }
+
+    fn EdgeA(self) i32 { cells.Read(self.cell, fn(data seamPairData) i32 { data.edgeA }) }
+
+    fn SetEdgeA(self, value i32) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.edgeA = value }) }
+
+    fn PieceB(self) String { cells.Read(self.cell, fn(data seamPairData) String { strings.Copy(data.pieceB) }) }
+
+    fn SetPieceB(self, value String) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.pieceB = strings.Copy(value) }) }
+
+    fn EdgeB(self) i32 { cells.Read(self.cell, fn(data seamPairData) i32 { data.edgeB }) }
+
+    fn SetEdgeB(self, value i32) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.edgeB = value }) }
+
+    fn ReverseB(self) bool { cells.Read(self.cell, fn(data seamPairData) bool { data.reverseB }) }
+
+    fn SetReverseB(self, value bool) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.reverseB = value }) }
+
+    fn Ease(self) f64 { cells.Read(self.cell, fn(data seamPairData) f64 { data.ease }) }
+
+    fn SetEase(self, value f64) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.ease = value }) }
+
+    fn A0(self) f64 { cells.Read(self.cell, fn(data seamPairData) f64 { data.a0 }) }
+
+    fn SetA0(self, value f64) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.a0 = value }) }
+
+    fn A1(self) f64 { cells.Read(self.cell, fn(data seamPairData) f64 { data.a1 }) }
+
+    fn SetA1(self, value f64) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.a1 = value }) }
+
+    fn B0(self) f64 { cells.Read(self.cell, fn(data seamPairData) f64 { data.b0 }) }
+
+    fn SetB0(self, value f64) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.b0 = value }) }
+
+    fn B1(self) f64 { cells.Read(self.cell, fn(data seamPairData) f64 { data.b1 }) }
+
+    fn SetB1(self, value f64) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.b1 = value }) }
+
+    fn CopyA(self) i32 { cells.Read(self.cell, fn(data seamPairData) i32 { data.copyA }) }
+
+    fn SetCopyA(self, value i32) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.copyA = value }) }
+
+    fn CopyB(self) i32 { cells.Read(self.cell, fn(data seamPairData) i32 { data.copyB }) }
+
+    fn SetCopyB(self, value i32) void { self.cell.Edit(fn(&data seamPairData) void capture(value) { data.copyB = value }) }
+}
+
+fn NoSeamPair() SeamPair { SeamPair { cell = cells.NullCell<seamPairData>() } }
+
+fn seamPairFields() seamPairData {
+
+    seamPairData {
+        pieceA = ""
+        edgeA = 0
+        pieceB = ""
+        edgeB = 0
+        reverseB = true
+        ease = 0.0
+        a0 = 0.0
+        a1 = 1.0
+        b0 = 0.0
+        b1 = 1.0
+        copyA = -1
+        copyB = -1
+    }
+}
+
+fn freshSeamPair() SeamPair {
+
+    SeamPair { cell = cells.NewCell(seamPairFields()) }
+}
+
+fn NewSeamPair(pieceA String, edgeA i32, pieceB String, edgeB i32) SeamPair {
+    const made = freshSeamPair()
+    made.SetPieceA(strings.Copy(pieceA))
+    made.SetEdgeA(edgeA)
+    made.SetPieceB(strings.Copy(pieceB))
+    made.SetEdgeB(edgeB)
+    made
+}
+
+struct projectData {
+    trade String
+    sketch Sketch
+    pattern Pattern
+    flats cells.List<FlatSheet>
+    techpack TechPack
+    colorways cells.List<Colorway>
+    activeColorway String
+    slots cells.List<String>
+    garment GarmentSettings
+    marker MarkerSettings
+    product ProductModel
+    title String
+    path Option<String>
+    modified bool
+    changedEvent cells.Signal<String>
+}
+
+struct Project implements cells.Handle<Project> {
+    cell cells.Cell<projectData>
+
+    fn Clone(self) Project { Project { cell = self.cell.Clone() } }
+
+    fn Same(self, other Project) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Trade(self) String { cells.Read(self.cell, fn(data projectData) String { strings.Copy(data.trade) }) }
+
+    fn SetTrade(self, value String) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.trade = strings.Copy(value) }) }
+
+    fn Sketch(self) Sketch { cells.Read(self.cell, fn(data projectData) Sketch { data.sketch.Clone() }) }
+
+    fn SetSketch(self, value Sketch) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.sketch = value.Clone() }) }
+
+    fn Pattern(self) Pattern { cells.Read(self.cell, fn(data projectData) Pattern { data.pattern.Clone() }) }
+
+    fn SetPattern(self, value Pattern) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.pattern = value.Clone() }) }
+
+    fn Flats(self) cells.List<FlatSheet> { cells.Read(self.cell, fn(data projectData) cells.List<FlatSheet> { data.flats.Clone() }) }
+
+    fn SetFlats(self, value cells.List<FlatSheet>) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.flats = value.Clone() }) }
+
+    fn Techpack(self) TechPack { cells.Read(self.cell, fn(data projectData) TechPack { data.techpack.Clone() }) }
+
+    fn SetTechpack(self, value TechPack) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.techpack = value.Clone() }) }
+
+    fn Colorways(self) cells.List<Colorway> { cells.Read(self.cell, fn(data projectData) cells.List<Colorway> { data.colorways.Clone() }) }
+
+    fn SetColorways(self, value cells.List<Colorway>) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.colorways = value.Clone() }) }
+
+    fn ActiveColorway(self) String { cells.Read(self.cell, fn(data projectData) String { strings.Copy(data.activeColorway) }) }
+
+    fn SetActiveColorway(self, value String) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.activeColorway = strings.Copy(value) }) }
+
+    fn Slots(self) cells.List<String> { cells.Read(self.cell, fn(data projectData) cells.List<String> { data.slots.Clone() }) }
+
+    fn SetSlots(self, value cells.List<String>) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.slots = value.Clone() }) }
+
+    fn Garment(self) GarmentSettings { cells.Read(self.cell, fn(data projectData) GarmentSettings { data.garment.Clone() }) }
+
+    fn SetGarment(self, value GarmentSettings) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.garment = value.Clone() }) }
+
+    fn Marker(self) MarkerSettings { cells.Read(self.cell, fn(data projectData) MarkerSettings { data.marker.Clone() }) }
+
+    fn SetMarker(self, value MarkerSettings) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.marker = value.Clone() }) }
+
+    fn Product(self) ProductModel { cells.Read(self.cell, fn(data projectData) ProductModel { data.product.Clone() }) }
+
+    fn SetProduct(self, value ProductModel) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.product = value.Clone() }) }
+
+    fn Title(self) String { cells.Read(self.cell, fn(data projectData) String { strings.Copy(data.title) }) }
+
+    fn SetTitle(self, value String) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.title = strings.Copy(value) }) }
+
+    fn Path(self) Option<String> { cells.Read(self.cell, fn(data projectData) Option<String> { cells.CopyOption(data.path) }) }
+
+    fn SetPath(self, value Option<String>) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.path = cells.CopyOption(value) }) }
+
+    fn Modified(self) bool { cells.Read(self.cell, fn(data projectData) bool { data.modified }) }
+
+    fn SetModified(self, value bool) void { self.cell.Edit(fn(&data projectData) void capture(value) { data.modified = value }) }
+
+    fn OnChanged(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data projectData) cells.Signal<String> { data.changedEvent.Clone() }).Connect($handler) }
+
+    fn EmitChanged(self, what String) void { cells.Read(self.cell, fn(data projectData) cells.Signal<String> { data.changedEvent.Clone() }).Emit(what) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data projectData) cells.Signal<String> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data projectData) cells.Signal<String> { data.changedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Colorway(self) Colorway {
+        for c in self.Colorways().Items() {
+            if c.Name() == self.ActiveColorway() return c
+        }
+        if self.Colorways().Size() == 0 {
+            self.Colorways().Add(ColorwayDefaultColorway())
+        }
+        return self.Colorways().At(0)
+    }
+
+    fn FindColorway(self, name String) Colorway {
+        for c in self.Colorways().Items() {
+            if c.Name() == name return c
+        }
+        return NoColorway()
+    }
+
+    fn FindSheet(self, id String) FlatSheet {
+        for s in self.Flats().Items() {
+            if s.IdValue() == id return s
+        }
+        return NoFlatSheet()
+    }
+
+    fn Touch(self, what String) void {
+        self.SetModified(true)
+        self.EmitChanged(what)
+    }
+
+    fn AssignFrom(self, o Project) void {
+        const images = cells.TextMap<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() })
+        for l in self.Sketch().AllLayers().Items() {
+            if !l.ImageData().IsNull() {
+                images.Set(l.IdValue(), l.ImageData())
+            }
+        }
+        self.SetTrade(o.Trade())
+        self.SetSketch(o.Sketch())
+        self.SetPattern(o.Pattern())
+        self.SetFlats(o.Flats())
+        self.SetTechpack(o.Techpack())
+        self.SetColorways(o.Colorways())
+        self.SetActiveColorway(o.ActiveColorway())
+        self.SetSlots(o.Slots())
+        self.SetGarment(o.Garment())
+        self.SetMarker(o.Marker())
+        self.SetProduct(o.Product())
+        for l2 in self.Sketch().AllLayers().Items() {
+            if l2.Kind() == LayerKind.Image && l2.ImageData().IsNull() && images.Has(l2.IdValue()) {
+                l2.SetImageData(values.ValueOr<values.Octets>(images.Get(l2.IdValue()), values.NoOctets()))
+            }
+        }
+    }
+}
+
+fn NoProject() Project { Project { cell = cells.NullCell<projectData>() } }
+
+fn projectFields() projectData {
+
+    projectData {
+        trade = "fashion"
+        sketch = NewSketch()
+        pattern = NewPattern()
+        flats = cells.Handles<FlatSheet>()
+        techpack = NewTechPack()
+        colorways = cells.Handles<Colorway>()
+        activeColorway = ""
+        slots = cells.Texts()
+        garment = NewGarmentSettings()
+        marker = NewMarkerSettings()
+        product = NewProductModel()
+        title = ""
+        path = .None
+        modified = false
+        changedEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshProject() Project {
+
+    Project { cell = cells.NewCell(projectFields()) }
+}
+
+fn NewProject() Project {
+    const made = freshProject()
+    for s in cells.TextsOf(["Body", "Trim", "Stitching", "Outline", "Lining"]).Items() {
+        made.Slots().Add(strings.Copy(s))
+    }
+    const cw = ColorwayDefaultColorway()
+    made.Colorways().Add(cw.Clone())
+    made.SetActiveColorway(cw.Name())
+    made
+}
+
+fn ProjectCreate(trade String) Project {
+    const p = NewProject()
+    p.SetTrade(strings.Copy(trade))
+    p.SetTitle(i18n.Tr("Untitled"))
+    if trade == "leather" {
+        p.Flats().AddAll(Build("tote"))
+        TotePattern(p.Pattern())
+        ToteSeams(p)
+        p.Garment().SetFabricPreset("saddle")
+        p.Garment().SetAutoSew(false)
+        p.SetTechpack(TechPackSample())
+        p.Techpack().Poms().Clear()
+        p.Techpack().SetStyleName(i18n.Tr("Tote Bag"))
+    }
+    if trade == "product" || trade == "automotive" {
+        p.Flats().AddAll(Build("sneaker" if trade == "automotive" else "backpack"))
+        p.SetTechpack(TechPackSample())
+        if trade == "automotive" {
+            p.Product().MakeVehicle(VehicleTemplatePreset("sedan"))
+        }
+    }
+    if trade != "leather" && trade != "product" && trade != "automotive" {
+        p.Flats().AddAll(Build("tshirt"))
+        TshirtPattern(p.Pattern())
+        p.Garment().SetFabricPreset("jersey")
+        p.SetTechpack(TechPackSample())
+    }
+    p.SetModified(false)
+    return p
+}
+
+struct historyData {
+    project Project
+    undoStack cells.List<String>
+    redoStack cells.List<String>
+    images cells.Map<String, values.Octets>
+    limit i32
+    restoredEvent cells.Signal<bool>
+    changedEvent cells.Signal<bool>
+}
+
+struct History implements cells.Handle<History> {
+    cell cells.Cell<historyData>
+
+    fn Clone(self) History { History { cell = self.cell.Clone() } }
+
+    fn Same(self, other History) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Project(self) Project { cells.Read(self.cell, fn(data historyData) Project { data.project.Clone() }) }
+
+    fn SetProject(self, value Project) void { self.cell.Edit(fn(&data historyData) void capture(value) { data.project = value.Clone() }) }
+
+    fn UndoStack(self) cells.List<String> { cells.Read(self.cell, fn(data historyData) cells.List<String> { data.undoStack.Clone() }) }
+
+    fn SetUndoStack(self, value cells.List<String>) void { self.cell.Edit(fn(&data historyData) void capture(value) { data.undoStack = value.Clone() }) }
+
+    fn RedoStack(self) cells.List<String> { cells.Read(self.cell, fn(data historyData) cells.List<String> { data.redoStack.Clone() }) }
+
+    fn SetRedoStack(self, value cells.List<String>) void { self.cell.Edit(fn(&data historyData) void capture(value) { data.redoStack = value.Clone() }) }
+
+    fn Images(self) cells.Map<String, values.Octets> { cells.Read(self.cell, fn(data historyData) cells.Map<String, values.Octets> { data.images.Clone() }) }
+
+    fn SetImages(self, value cells.Map<String, values.Octets>) void { self.cell.Edit(fn(&data historyData) void capture(value) { data.images = value.Clone() }) }
+
+    fn Limit(self) i32 { cells.Read(self.cell, fn(data historyData) i32 { data.limit }) }
+
+    fn SetLimit(self, value i32) void { self.cell.Edit(fn(&data historyData) void capture(value) { data.limit = value }) }
+
+    fn OnRestored(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.restoredEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitRestored(self) void { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.restoredEvent.Clone() }).Emit(true) }
+
+    fn ForgetRestored(self, id u64) void { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.restoredEvent.Clone() }).Disconnect(id) }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.restoredEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn CanUndo(self) bool {
+        return self.UndoStack().Size() > 0
+    }
+
+    fn CanRedo(self) bool {
+        return self.RedoStack().Size() > 0
+    }
+
+    fn KeepImages(self) void {
+        for l in self.Project().Sketch().AllLayers().Items() {
+            if !l.ImageData().IsNull() {
+                self.Images().Set(l.IdValue(), l.ImageData())
+            }
+        }
+    }
+
+    fn Snapshot(self) String {
+        self.KeepImages()
+        return NativeFormatToJson(self.Project())
+    }
+
+    fn Checkpoint(self) void {
+        self.Commit(self.Snapshot())
+    }
+
+    fn Commit(self, stateValue String) void {
+        self.UndoStack().Add(strings.Copy(stateValue))
+        if self.UndoStack().Size() > self.Limit() {
+            discard self.UndoStack().RemoveAt(0)
+        }
+        self.RedoStack().Clear()
+        self.Project().SetModified(true)
+        self.EmitChanged()
+    }
+
+    fn Restore(self, jsonValue String) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = NativeFormatFromJson(jsonValue) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const p = got.Clone()
+            for l in p.Sketch().AllLayers().Items() {
+                if l.Kind() == LayerKind.Image && self.Images().Has(l.IdValue()) {
+                    l.SetImageData(values.ValueOr<values.Octets>(self.Images().Get(l.IdValue()), values.NoOctets()))
+                }
+            }
+            self.Project().AssignFrom(p)
+            self.Project().SetModified(true)
+            self.EmitRestored()
+            self.EmitChanged()
+            break
+        }
+        match failure {
+            Some(e): {
+                values.Warn("history: " + e.Message)
+            }
+            None: {}
+        }
+    }
+
+    fn Undo(self) void {
+        if self.UndoStack().Size() == 0 return
+        self.KeepImages()
+        self.RedoStack().Add(NativeFormatToJson(self.Project()))
+        self.Restore(self.UndoStack().RemoveAt(self.UndoStack().Size() - 1))
+    }
+
+    fn Redo(self) void {
+        if self.RedoStack().Size() == 0 return
+        self.KeepImages()
+        self.UndoStack().Add(NativeFormatToJson(self.Project()))
+        self.Restore(self.RedoStack().RemoveAt(self.RedoStack().Size() - 1))
+    }
+
+    fn Clear(self) void {
+        self.UndoStack().Clear()
+        self.RedoStack().Clear()
+        self.EmitChanged()
+    }
+
+    fn SaveState(self) appcore.Variant {
+        self.KeepImages()
+        const keys = cells.Texts()
+        keys.AddAll(self.Images().Keys())
+        keys.Sort(strings.Compare)
+        const kept = appcore.NewVariantBuilder("a{say}")
+        for k in keys.Items() {
+            kept.AddEntry(appcore.VariantString(k), variantOfOctets(values.ValueOr<values.Octets>(self.Images().Get(k), values.NewOctets(0))))
+        }
+        return appcore.VariantTuple(appcore.VariantsOf([appcore.VariantStrv(self.UndoStack().Copy()), appcore.VariantStrv(self.RedoStack().Copy()), kept.End()]))
+    }
+
+    fn RestoreState(self, stateValue appcore.Variant) void {
+        self.UndoStack().Clear()
+        self.RedoStack().Clear()
+        for s in stateValue.GetChildValue(0).GetStrv().Items() {
+            self.UndoStack().Add(strings.Copy(s))
+        }
+        for s2 in stateValue.GetChildValue(1).GetStrv().Items() {
+            self.RedoStack().Add(strings.Copy(s2))
+        }
+        const it = appcore.NewVariantIter(stateValue.GetChildValue(2))
+        var id Option<String> = .None
+        var data = appcore.NoVariant()
+        while true {
+            const entry = it.NextValue()
+            if !entry.IsNull() {
+                id = .Some(entry.GetChildValue(0).GetString())
+                data = entry.GetChildValue(1).Clone()
+            }
+            if !(!entry.IsNull()) break
+            self.Images().Set(cells.OrEmpty(id), octetsOfVariant(data))
+        }
+        self.EmitChanged()
+    }
+}
+
+fn NoHistory() History { History { cell = cells.NullCell<historyData>() } }
+
+fn historyFields() historyData {
+
+    historyData {
+        project = NoProject()
+        undoStack = cells.Texts()
+        redoStack = cells.Texts()
+        images = cells.TextMap<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() })
+        limit = 80
+        restoredEvent = cells.NewSignal<bool>()
+        changedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshHistory() History {
+
+    History { cell = cells.NewCell(historyFields()) }
+}
+
+fn NewHistory(project Project) History {
+    const made = freshHistory()
+    made.SetProject(project.Clone())
+    made
+}
+
+fn variantOfOctets(data values.Octets) appcore.Variant {
+    const plain = gvariant.FromBytes("ay", data.ToBytes()) else { return appcore.NoVariant() }
+    appcore.VariantOf(plain)
+}
+
+fn octetsOfVariant(data appcore.Variant) values.Octets {
+    if data.IsNull() return values.NewOctets(0)
+    values.OctetsOfBytes(data.Value().Bytes())
+}

@@ -1,0 +1,217 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import std.text as strings
+
+struct vehicleTemplateData {
+    kind String
+    wheelbase f64
+    length f64
+    height f64
+    wheel f64
+    frontOverhang f64
+    ground f64
+}
+
+struct VehicleTemplate implements cells.Handle<VehicleTemplate> {
+    cell cells.Cell<vehicleTemplateData>
+
+    fn Clone(self) VehicleTemplate { VehicleTemplate { cell = self.cell.Clone() } }
+
+    fn Same(self, other VehicleTemplate) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) String { cells.Read(self.cell, fn(data vehicleTemplateData) String { strings.Copy(data.kind) }) }
+
+    fn SetKind(self, value String) void { self.cell.Edit(fn(&data vehicleTemplateData) void capture(value) { data.kind = strings.Copy(value) }) }
+
+    fn Wheelbase(self) f64 { cells.Read(self.cell, fn(data vehicleTemplateData) f64 { data.wheelbase }) }
+
+    fn SetWheelbase(self, value f64) void { self.cell.Edit(fn(&data vehicleTemplateData) void capture(value) { data.wheelbase = value }) }
+
+    fn Length(self) f64 { cells.Read(self.cell, fn(data vehicleTemplateData) f64 { data.length }) }
+
+    fn SetLength(self, value f64) void { self.cell.Edit(fn(&data vehicleTemplateData) void capture(value) { data.length = value }) }
+
+    fn Height(self) f64 { cells.Read(self.cell, fn(data vehicleTemplateData) f64 { data.height }) }
+
+    fn SetHeight(self, value f64) void { self.cell.Edit(fn(&data vehicleTemplateData) void capture(value) { data.height = value }) }
+
+    fn Wheel(self) f64 { cells.Read(self.cell, fn(data vehicleTemplateData) f64 { data.wheel }) }
+
+    fn SetWheel(self, value f64) void { self.cell.Edit(fn(&data vehicleTemplateData) void capture(value) { data.wheel = value }) }
+
+    fn FrontOverhang(self) f64 { cells.Read(self.cell, fn(data vehicleTemplateData) f64 { data.frontOverhang }) }
+
+    fn SetFrontOverhang(self, value f64) void { self.cell.Edit(fn(&data vehicleTemplateData) void capture(value) { data.frontOverhang = value }) }
+
+    fn Ground(self) f64 { cells.Read(self.cell, fn(data vehicleTemplateData) f64 { data.ground }) }
+
+    fn SetGround(self, value f64) void { self.cell.Edit(fn(&data vehicleTemplateData) void capture(value) { data.ground = value }) }
+
+    fn RearOverhang(self) f64 {
+        return self.Length() - self.Wheelbase() - self.FrontOverhang()
+    }
+
+    fn GroundLine(self) shapes.PathData {
+        const p = shapes.NewPathData()
+        p.MoveTo(-200.0, 0.0)
+        p.LineTo(self.Length() + 200.0, 0.0)
+        return p
+    }
+
+    fn Wheels(self) shapes.PathData {
+        const p = shapes.NewPathData()
+        const r = self.Wheel() / 2.0
+        p.AddEllipse(self.FrontOverhang(), -r, r, r)
+        p.AddEllipse(self.FrontOverhang() + self.Wheelbase(), -r, r, r)
+        p.AddEllipse(self.FrontOverhang(), -r, r * 0.6, r * 0.6)
+        p.AddEllipse(self.FrontOverhang() + self.Wheelbase(), -r, r * 0.6, r * 0.6)
+        return p
+    }
+
+    fn Body(self) shapes.PathData {
+        const r = self.Wheel() / 2.0
+        const belt = -self.Height() * (0.62 if self.Kind() == "sports" else 0.58)
+        const roof = -self.Height()
+        const f = self.FrontOverhang()
+        const b = self.FrontOverhang() + self.Wheelbase()
+        const hoodY = belt - f64.From(120 if self.Kind() == "suv" || self.Kind() == "van" || self.Kind() == "pickup" else 40)
+        const aPillar = f + self.Wheelbase() * (0.28 if self.Kind() == "sports" else (0.02 if self.Kind() == "van" else 0.18))
+        var cPillar = b - self.Wheelbase() * (-0.05 if self.Kind() == "hatchback" || self.Kind() == "suv" else (0.05 if self.Kind() == "coupe" || self.Kind() == "sports" else 0.12))
+        if self.Kind() == "van" {
+            cPillar = self.Length() - 60.0
+        }
+        const p = shapes.NewPathData()
+        p.MoveTo(0.0, -self.Ground() - 150.0)
+        p.CurveTo(0.0, -self.Ground() - 350.0, 60.0, hoodY + 60.0, 180.0, hoodY)
+        p.LineTo(aPillar - 150.0, hoodY - 20.0)
+        p.CurveTo(aPillar + 40.0, roof + 180.0, aPillar + 120.0, roof + 30.0, aPillar + 400.0, roof)
+        if self.Kind() == "pickup" {
+            p.LineTo(b - 700.0, roof)
+            p.CurveTo(b - 600.0, roof + 20.0, b - 600.0, belt, b - 600.0, belt)
+            p.LineTo(self.Length(), belt)
+        } else {
+            p.LineTo(cPillar - 300.0, roof)
+            p.CurveTo(cPillar - 60.0, roof + 20.0, cPillar + 80.0, roof + 200.0, self.Length() - 40.0 if self.Kind() == "hatchback" || self.Kind() == "suv" || self.Kind() == "van" else cPillar + 380.0, roof + 250.0 if self.Kind() == "hatchback" || self.Kind() == "suv" || self.Kind() == "van" else belt + 20.0)
+            p.CurveTo(self.Length() - 60.0, belt, self.Length(), belt + 60.0, self.Length(), belt + 180.0)
+        }
+        p.LineTo(self.Length(), -self.Ground() - 150.0)
+        p.LineTo(b + r + 80.0, -self.Ground() - 100.0)
+        p.ArcTo(b, -r, r + 60.0, r + 60.0, 0.0, -numeric.Pi(), true)
+        p.LineTo(f + r + 60.0, -self.Ground() - 100.0)
+        p.ArcTo(f, -r, r + 60.0, r + 60.0, 0.0, -numeric.Pi(), true)
+        p.LineTo(0.0, -self.Ground() - 150.0)
+        p.Close()
+        return p
+    }
+
+    fn Guides(self) shapes.PathData {
+        const p = shapes.NewPathData()
+        p.MoveTo(self.FrontOverhang(), 50.0)
+        p.LineTo(self.FrontOverhang(), -self.Height() - 150.0)
+        p.MoveTo(self.FrontOverhang() + self.Wheelbase(), 50.0)
+        p.LineTo(self.FrontOverhang() + self.Wheelbase(), -self.Height() - 150.0)
+        p.MoveTo(-100.0, -self.Height())
+        p.LineTo(self.Length() + 100.0, -self.Height())
+        return p
+    }
+}
+
+fn NoVehicleTemplate() VehicleTemplate { VehicleTemplate { cell = cells.NullCell<vehicleTemplateData>() } }
+
+fn vehicleTemplateFields() vehicleTemplateData {
+
+    vehicleTemplateData {
+        kind = "sedan"
+        wheelbase = 2800.0
+        length = 4700.0
+        height = 1450.0
+        wheel = 680.0
+        frontOverhang = 900.0
+        ground = 140.0
+    }
+}
+
+fn freshVehicleTemplate() VehicleTemplate {
+
+    VehicleTemplate { cell = cells.NewCell(vehicleTemplateFields()) }
+}
+
+fn NewVehicleTemplate() VehicleTemplate {
+    const made = freshVehicleTemplate()
+    made
+}
+
+@threadlocal
+var vehicleTemplateKindsKept cells.List<String> = cells.TextsOf(["sedan", "hatchback", "suv", "coupe", "sports", "van", "pickup"])
+
+fn VehicleTemplateKinds() cells.List<String> { vehicleTemplateKindsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn VehicleTemplateLabel(kind String) String {
+    if kind == "hatchback" return i18n.Tr("Hatchback")
+    if kind == "suv" return i18n.Tr("SUV")
+    if kind == "coupe" return i18n.Tr("Coupé")
+    if kind == "sports" return i18n.Tr("Sports Car")
+    if kind == "van" return i18n.Tr("Van")
+    if kind == "pickup" return i18n.Tr("Pickup")
+    return i18n.Tr("Sedan")
+}
+
+fn VehicleTemplatePreset(kind String) VehicleTemplate {
+    const t = NewVehicleTemplate()
+    t.SetKind(strings.Copy(kind))
+    if kind == "hatchback" {
+        t.SetWheelbase(2600.0)
+        t.SetLength(4100.0)
+        t.SetHeight(1480.0)
+        t.SetWheel(640.0)
+        t.SetFrontOverhang(850.0)
+    }
+    if kind == "suv" {
+        t.SetWheelbase(2850.0)
+        t.SetLength(4750.0)
+        t.SetHeight(1720.0)
+        t.SetWheel(760.0)
+        t.SetFrontOverhang(920.0)
+        t.SetGround(200.0)
+    }
+    if kind == "coupe" {
+        t.SetWheelbase(2700.0)
+        t.SetLength(4600.0)
+        t.SetHeight(1360.0)
+        t.SetWheel(680.0)
+        t.SetFrontOverhang(880.0)
+    }
+    if kind == "sports" {
+        t.SetWheelbase(2450.0)
+        t.SetLength(4380.0)
+        t.SetHeight(1180.0)
+        t.SetWheel(670.0)
+        t.SetFrontOverhang(1000.0)
+        t.SetGround(110.0)
+    }
+    if kind == "van" {
+        t.SetWheelbase(3300.0)
+        t.SetLength(5300.0)
+        t.SetHeight(2000.0)
+        t.SetWheel(700.0)
+        t.SetFrontOverhang(900.0)
+        t.SetGround(180.0)
+    }
+    if kind == "pickup" {
+        t.SetWheelbase(3300.0)
+        t.SetLength(5400.0)
+        t.SetHeight(1850.0)
+        t.SetWheel(800.0)
+        t.SetFrontOverhang(950.0)
+        t.SetGround(230.0)
+    }
+    return t
+}

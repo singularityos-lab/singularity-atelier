@@ -1,0 +1,1128 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.samples
+import sinty.values
+import std.format
+import std.text as strings
+
+struct planeCurveData {
+    plane String
+    offset f64
+    points cells.List<f64>
+    closed bool
+    exact NurbsCurve
+}
+
+struct PlaneCurve implements cells.Handle<PlaneCurve> {
+    cell cells.Cell<planeCurveData>
+
+    fn Clone(self) PlaneCurve { PlaneCurve { cell = self.cell.Clone() } }
+
+    fn Same(self, other PlaneCurve) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Plane(self) String { cells.Read(self.cell, fn(data planeCurveData) String { strings.Copy(data.plane) }) }
+
+    fn SetPlane(self, value String) void { self.cell.Edit(fn(&data planeCurveData) void capture(value) { data.plane = strings.Copy(value) }) }
+
+    fn Offset(self) f64 { cells.Read(self.cell, fn(data planeCurveData) f64 { data.offset }) }
+
+    fn SetOffset(self, value f64) void { self.cell.Edit(fn(&data planeCurveData) void capture(value) { data.offset = value }) }
+
+    fn Points(self) cells.List<f64> { cells.Read(self.cell, fn(data planeCurveData) cells.List<f64> { data.points.Clone() }) }
+
+    fn SetPoints(self, value cells.List<f64>) void { self.cell.Edit(fn(&data planeCurveData) void capture(value) { data.points = value.Clone() }) }
+
+    fn Closed(self) bool { cells.Read(self.cell, fn(data planeCurveData) bool { data.closed }) }
+
+    fn SetClosed(self, value bool) void { self.cell.Edit(fn(&data planeCurveData) void capture(value) { data.closed = value }) }
+
+    fn Exact(self) NurbsCurve { cells.Read(self.cell, fn(data planeCurveData) NurbsCurve { data.exact.Clone() }) }
+
+    fn SetExact(self, value NurbsCurve) void { self.cell.Edit(fn(&data planeCurveData) void capture(value) { data.exact = value.Clone() }) }
+
+    fn Add(self, a f64, b f64) void {
+        self.Points().Add(a)
+        self.Points().Add(b)
+    }
+
+    fn Count(self) i32 {
+        return self.Points().Size() / 2
+    }
+
+    fn Point3d(self, i i32) Vec3 {
+        return PlaneCurveTo3d(self.Plane(), self.Offset(), self.Points().At(i * 2), self.Points().At(i * 2 + 1))
+    }
+
+    fn ToNurbs2d(self, maxPoints i32, sampled bool) NurbsCurve {
+        if !self.Exact().IsNull() && !sampled return self.Exact()
+        const n = self.Count()
+        const list = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        const want = maxPoints if sampled else numeric.MinInt(n, maxPoints)
+        for i in range(0, want, 1) {
+            const t = 0.0 if want == 1 else f64.From(i) / f64.From(want - 1) * f64.From(n - 1)
+            const k = numeric.MinInt(values.IntOfF64(numeric.Floor(t)), n - 1)
+            const k2 = numeric.MinInt(k + 1, n - 1)
+            const f = t - f64.From(k)
+            list.Add(NewVec3(self.Points().At(k * 2) * (1.0 - f) + self.Points().At(k2 * 2) * f, self.Points().At(k * 2 + 1) * (1.0 - f) + self.Points().At(k2 * 2 + 1) * f, 0.0))
+        }
+        return NurbsCurveThrough(list, 3)
+    }
+
+    fn ToNurbs(self, maxPoints i32, sampled bool) NurbsCurve {
+        const flat = self.ToNurbs2d(maxPoints, sampled)
+        const c = NewNurbsCurve(flat.Degree())
+        for p in flat.Ctrl().Items() {
+            c.Ctrl().Add(PlaneCurveTo3d(self.Plane(), self.Offset(), p.X, p.Y))
+        }
+        for w in flat.Weights().Items() {
+            c.Weights().Add(w)
+        }
+        c.SetKnots(flat.Knots().Copy())
+        return c
+    }
+
+    fn Normal(self) Vec3 {
+        return PlaneCurveTo3d(self.Plane(), 1.0, 0.0, 0.0).Sub(PlaneCurveTo3d(self.Plane(), 0.0, 0.0, 0.0))
+    }
+}
+
+fn NoPlaneCurve() PlaneCurve { PlaneCurve { cell = cells.NullCell<planeCurveData>() } }
+
+fn planeCurveFields() planeCurveData {
+
+    planeCurveData {
+        plane = "xy"
+        offset = 0.0
+        points = cells.Reals()
+        closed = false
+        exact = NoNurbsCurve()
+    }
+}
+
+fn freshPlaneCurve() PlaneCurve {
+
+    PlaneCurve { cell = cells.NewCell(planeCurveFields()) }
+}
+
+fn NewPlaneCurve(plane String, offset f64) PlaneCurve {
+    const made = freshPlaneCurve()
+    made.SetPlane(strings.Copy(plane))
+    made.SetOffset(offset)
+    made
+}
+
+fn PlaneCurveTo3d(plane String, offset f64, a f64, b f64) Vec3 {
+    if plane == "yz" return NewVec3(offset, b, a)
+    if plane == "xz" return NewVec3(a, offset, b)
+    return NewVec3(a, b, offset)
+}
+
+struct productModelData {
+    cage Mesh
+    faces cells.List<cells.List<i32>>
+    creases cells.Set<String>
+    levels i32
+    material String
+    vehicle String
+    sketches cells.List<PlaneCurve>
+    surfaces cells.List<Mesh>
+    nurbs cells.List<NurbsSurface>
+}
+
+struct ProductModel implements cells.Handle<ProductModel> {
+    cell cells.Cell<productModelData>
+
+    fn Clone(self) ProductModel { ProductModel { cell = self.cell.Clone() } }
+
+    fn Same(self, other ProductModel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Cage(self) Mesh { cells.Read(self.cell, fn(data productModelData) Mesh { data.cage.Clone() }) }
+
+    fn SetCage(self, value Mesh) void { self.cell.Edit(fn(&data productModelData) void capture(value) { data.cage = value.Clone() }) }
+
+    fn Faces(self) cells.List<cells.List<i32>> { cells.Read(self.cell, fn(data productModelData) cells.List<cells.List<i32>> { data.faces.Clone() }) }
+
+    fn SetFaces(self, value cells.List<cells.List<i32>>) void { self.cell.Edit(fn(&data productModelData) void capture(value) { data.faces = value.Clone() }) }
+
+    fn Creases(self) cells.Set<String> { cells.Read(self.cell, fn(data productModelData) cells.Set<String> { data.creases.Clone() }) }
+
+    fn SetCreases(self, value cells.Set<String>) void { self.cell.Edit(fn(&data productModelData) void capture(value) { data.creases = value.Clone() }) }
+
+    fn Levels(self) i32 { cells.Read(self.cell, fn(data productModelData) i32 { data.levels }) }
+
+    fn SetLevels(self, value i32) void { self.cell.Edit(fn(&data productModelData) void capture(value) { data.levels = value }) }
+
+    fn Material(self) String { cells.Read(self.cell, fn(data productModelData) String { strings.Copy(data.material) }) }
+
+    fn SetMaterial(self, value String) void { self.cell.Edit(fn(&data productModelData) void capture(value) { data.material = strings.Copy(value) }) }
+
+    fn Vehicle(self) String { cells.Read(self.cell, fn(data productModelData) String { strings.Copy(data.vehicle) }) }
+
+    fn SetVehicle(self, value String) void { self.cell.Edit(fn(&data productModelData) void capture(value) { data.vehicle = strings.Copy(value) }) }
+
+    fn Sketches(self) cells.List<PlaneCurve> { cells.Read(self.cell, fn(data productModelData) cells.List<PlaneCurve> { data.sketches.Clone() }) }
+
+    fn SetSketches(self, value cells.List<PlaneCurve>) void { self.cell.Edit(fn(&data productModelData) void capture(value) { data.sketches = value.Clone() }) }
+
+    fn Surfaces(self) cells.List<Mesh> { cells.Read(self.cell, fn(data productModelData) cells.List<Mesh> { data.surfaces.Clone() }) }
+
+    fn SetSurfaces(self, value cells.List<Mesh>) void { self.cell.Edit(fn(&data productModelData) void capture(value) { data.surfaces = value.Clone() }) }
+
+    fn Nurbs(self) cells.List<NurbsSurface> { cells.Read(self.cell, fn(data productModelData) cells.List<NurbsSurface> { data.nurbs.Clone() }) }
+
+    fn SetNurbs(self, value cells.List<NurbsSurface>) void { self.cell.Edit(fn(&data productModelData) void capture(value) { data.nurbs = value.Clone() }) }
+
+    fn Curves(self) cells.List<NurbsCurve> {
+        const list = cells.Handles<NurbsCurve>()
+        for c in self.Sketches().Items() {
+            if c.Count() >= 2 || !c.Exact().IsNull() {
+                list.Add(c.ToNurbs(60, false))
+            }
+        }
+        return list
+    }
+
+    fn IsEmpty(self) bool {
+        return self.Faces().Size() == 0
+    }
+
+    fn Clear(self) void {
+        self.SetCage(NewMesh())
+        self.Faces().Clear()
+        self.Creases().Clear()
+    }
+
+    fn AddFace(self, idx cells.List<i32>) void {
+        const f = cells.Ints()
+        for i in idx.Items() {
+            f.Add(i)
+        }
+        self.Faces().Add(f.Clone())
+    }
+
+    fn MakeCube(self, size f64) void {
+        self.Clear()
+        const h = size / 2.0
+        for i in range(0, 8, 1) {
+            discard self.Cage().AddVertex(NewVec3(h if (i & 1) != 0 else -h, h if (i & 2) != 0 else -h, h if (i & 4) != 0 else -h))
+        }
+        self.AddFace(cells.IntsOf([0, 2, 3, 1]))
+        self.AddFace(cells.IntsOf([4, 5, 7, 6]))
+        self.AddFace(cells.IntsOf([0, 1, 5, 4]))
+        self.AddFace(cells.IntsOf([2, 6, 7, 3]))
+        self.AddFace(cells.IntsOf([0, 4, 6, 2]))
+        self.AddFace(cells.IntsOf([1, 3, 7, 5]))
+    }
+
+    fn MakeVehicle(self, t VehicleTemplate) void {
+        self.Clear()
+        self.SetVehicle(t.Kind())
+        self.Surfaces().Clear()
+        self.Nurbs().Clear()
+        const ro = t.RearOverhang()
+        const wb = t.Wheelbase()
+        const len = t.Length()
+        const g = t.Ground()
+        const top = t.Height()
+        const hw = numeric.Clamp(len * 0.39, 1650.0, 2050.0) / 2.0
+        const longRoof = t.Kind() == "hatchback" || t.Kind() == "suv" || t.Kind() == "van"
+        const truck = t.Kind() == "pickup"
+        const x = samples.DoublesOf([0.0, ro * 0.85, ro * 0.55 if longRoof else ro + wb * (0.5 if truck else 0.22), ro + wb * (0.68 if truck else 0.55), ro + wb * 0.84, ro + wb + t.FrontOverhang() * 0.4, len])
+        if longRoof {
+            x.Set(1, ro * 0.3)
+        }
+        const body = top - g
+        const tail = 0.62 if longRoof else (0.5 if truck else 0.56)
+        const belt = samples.DoublesOf([tail - 0.06, tail, 0.6, 0.6, 0.58, 0.5, 0.4])
+        const sill = samples.DoublesOf([0.16, 0.04, 0.0, 0.0, 0.0, 0.04, 0.14])
+        const wide = samples.DoublesOf([0.84, 0.96, 1.0, 1.0, 1.0, 0.96, 0.82])
+        const low = values.NewGrid<i32>(cells.Ints(), 7, 3, 0)
+        const high = values.NewGrid<i32>(cells.Ints(), 7, 3, 0)
+        const roof = values.NewGrid<i32>(cells.Ints(), 7, 3, 0)
+        for i in range(0, 7, 1) {
+            for k in range(0, 3, 1) {
+                const z = f64.From(k - 1) * hw * wide.At(i)
+                const crown = 0.035 if k == 1 else 0.0
+                low.Set(i, k, self.Cage().AddVertex(NewVec3(x.At(i) - len / 2.0, g + body * sill.At(i), z * 0.94)))
+                high.Set(i, k, -1 if i == 3 && k == 1 else self.Cage().AddVertex(NewVec3(x.At(i) - len / 2.0, g + body * (belt.At(i) + crown), z)))
+                roof.Set(i, k, -1)
+            }
+        }
+        const rx = samples.DoublesOf([x.At(2) + (wb * 0.02 if longRoof else wb * 0.12), x.At(3), x.At(4) - wb * 0.2])
+        for c in range(0, 3, 1) {
+            for k in range(0, 3, 1) {
+                roof.Set(c + 2, k, self.Cage().AddVertex(NewVec3(rx.At(c) - len / 2.0, top + (body * 0.02 if k == 1 else 0.0) - (0.0 if c == 1 else body * 0.015), f64.From(k - 1) * hw * 0.74)))
+            }
+        }
+        for i in range(0, 6, 1) {
+            for k in range(0, 2, 1) {
+                self.AddFace(cells.IntsOf([low.At(i, k), low.At(i + 1, k), low.At(i + 1, k + 1), low.At(i, k + 1)]))
+                if i == 2 || i == 3 {
+                    self.AddFace(cells.IntsOf([roof.At(i, k), roof.At(i, k + 1), roof.At(i + 1, k + 1), roof.At(i + 1, k)]))
+                } else {
+                    self.AddFace(cells.IntsOf([high.At(i, k), high.At(i, k + 1), high.At(i + 1, k + 1), high.At(i + 1, k)]))
+                }
+            }
+            self.AddFace(cells.IntsOf([low.At(i, 2), low.At(i + 1, 2), high.At(i + 1, 2), high.At(i, 2)]))
+            self.AddFace(cells.IntsOf([low.At(i, 0), high.At(i, 0), high.At(i + 1, 0), low.At(i + 1, 0)]))
+            if i == 2 || i == 3 {
+                self.AddFace(cells.IntsOf([high.At(i, 2), high.At(i + 1, 2), roof.At(i + 1, 2), roof.At(i, 2)]))
+                self.AddFace(cells.IntsOf([high.At(i, 0), roof.At(i, 0), roof.At(i + 1, 0), high.At(i + 1, 0)]))
+            }
+        }
+        for k in range(0, 2, 1) {
+            self.AddFace(cells.IntsOf([low.At(0, k), low.At(0, k + 1), high.At(0, k + 1), high.At(0, k)]))
+            self.AddFace(cells.IntsOf([low.At(6, k), high.At(6, k), high.At(6, k + 1), low.At(6, k + 1)]))
+            self.AddFace(cells.IntsOf([high.At(2, k), high.At(2, k + 1), roof.At(2, k + 1), roof.At(2, k)]))
+            self.AddFace(cells.IntsOf([high.At(4, k), roof.At(4, k), roof.At(4, k + 1), high.At(4, k + 1)]))
+        }
+        self.SetLevels(3)
+        self.SetMaterial("paint")
+        const axle = samples.DoublesOf([ro, ro + wb])
+        for ax in axle.Items() {
+            for side in range(-1, 1 + 1, 2) {
+                const w = NewMesh()
+                w.SetName("wheel")
+                const seg = 40
+                const r = t.Wheel() / 2.0
+                const half = 118.0
+                const zc = f64.From(side) * (hw - 185.0)
+                const radius = samples.DoublesOf([r * 0.55, r, r, r * 0.55])
+                const zo = samples.DoublesOf([-half * 0.6, -half, half, half * 0.6])
+                for ring in range(0, 4, 1) {
+                    for q in range(0, seg, 1) {
+                        const a = 2.0 * numeric.Pi() * f64.From(q) / f64.From(seg)
+                        discard w.AddVertex(NewVec3(ax - len / 2.0 + radius.At(ring) * numeric.Cos(a), r + radius.At(ring) * numeric.Sin(a), zc + zo.At(ring)))
+                    }
+                }
+                for ring in range(0, 3, 1) {
+                    for q in range(0, seg, 1) {
+                        const a0 = ring * seg + q
+                        const a1 = ring * seg + (q + 1) % seg
+                        w.AddTriangle(a0, a1, a0 + seg)
+                        w.AddTriangle(a1, a1 + seg, a0 + seg)
+                    }
+                }
+                const hub0 = w.AddVertex(NewVec3(ax - len / 2.0, r, zc - half * 0.6))
+                const hub1 = w.AddVertex(NewVec3(ax - len / 2.0, r, zc + half * 0.6))
+                for q in range(0, seg, 1) {
+                    w.AddTriangle(hub0, (q + 1) % seg, q)
+                    w.AddTriangle(hub1, 3 * seg + q, 3 * seg + (q + 1) % seg)
+                }
+                w.ComputeNormals()
+                ProductModelApplyMaterial(w, "rubber")
+                self.Surfaces().Add(w.Clone())
+            }
+        }
+    }
+
+    fn MakeCylinder(self, radius f64, height f64, segments i32) void {
+        var segments2 = segments
+        self.Clear()
+        segments2 = numeric.MaxInt(3, segments2)
+        for ring in range(0, 2, 1) {
+            for i in range(0, segments2, 1) {
+                const a = 2.0 * numeric.Pi() * f64.From(i) / f64.From(segments2)
+                discard self.Cage().AddVertex(NewVec3(radius * numeric.Cos(a), -height / 2.0 if ring == 0 else height / 2.0, radius * numeric.Sin(a)))
+            }
+        }
+        for i in range(0, segments2, 1) {
+            const j = (i + 1) % segments2
+            self.AddFace(cells.IntsOf([i, j, segments2 + j, segments2 + i]))
+        }
+        var bottom = cells.Ints()
+        var top = cells.Ints()
+        for i in range(segments2 - 1, 0 - 1, -1) {
+            bottom.Add(i)
+        }
+        for i in range(0, segments2, 1) {
+            top.Add(segments2 + i)
+        }
+        self.AddFace(bottom)
+        self.AddFace(top)
+        for i in range(0, segments2, 1) {
+            discard self.Creases().Add(ProductModelEdgeKey(i, (i + 1) % segments2))
+            discard self.Creases().Add(ProductModelEdgeKey(segments2 + i, segments2 + (i + 1) % segments2))
+        }
+    }
+
+    fn MakeSphere(self, radius f64, segments i32) void {
+        self.MakeCube(radius * 2.0 / numeric.Sqrt(3.0) * 1.3)
+        self.SetLevels(numeric.MaxInt(self.Levels(), 2))
+    }
+
+    fn ExtrudeFace(self, f i32, distance f64) i32 {
+        if f < 0 || f >= self.Faces().Size() return -1
+        const face = self.Faces().At(f)
+        const n = self.FaceNormal(f)
+        const k = face.Size()
+        const fresh = values.IntsFilled(k, 0)
+        for i in range(0, k, 1) {
+            fresh.Set(i, self.Cage().AddVertex(self.Cage().Vertices().At(face.At(i)).Add(n.Scale(distance))))
+        }
+        for i in range(0, k, 1) {
+            const a = face.At(i)
+            const b = face.At((i + 1) % k)
+            self.AddFace(cells.IntsOf([a, b, fresh.At((i + 1) % k), fresh.At(i)]))
+        }
+        for i in range(0, k, 1) {
+            face.Set(i, fresh.At(i))
+        }
+        return f
+    }
+
+    fn InsetFace(self, f i32, amount f64) i32 {
+        if f < 0 || f >= self.Faces().Size() return -1
+        const face = self.Faces().At(f)
+        const c = self.FaceCenter(f)
+        const k = face.Size()
+        const fresh = values.IntsFilled(k, 0)
+        for i in range(0, k, 1) {
+            const v Option<Vec3> = .Some(self.Cage().Vertices().At(face.At(i)))
+            const dir = c.Sub(valueVec3(v))
+            const l = dir.Length()
+            const t = numeric.Clamp(amount / l, 0.0, 0.95) if l > 1e-9 else 0.0
+            fresh.Set(i, self.Cage().AddVertex(valueVec3(v).Lerp(c, t)))
+        }
+        for i in range(0, k, 1) {
+            const a = face.At(i)
+            const b = face.At((i + 1) % k)
+            self.AddFace(cells.IntsOf([a, b, fresh.At((i + 1) % k), fresh.At(i)]))
+        }
+        for i in range(0, k, 1) {
+            face.Set(i, fresh.At(i))
+        }
+        return f
+    }
+
+    fn MoveVertices(self, ids cells.List<i32>, delta Vec3) void {
+        for i in ids.Items() {
+            if i >= 0 && i < self.Cage().Vertices().Size() {
+                self.Cage().Vertices().Set(i, .Some(self.Cage().Vertices().At(i).Add(delta)))
+            }
+        }
+    }
+
+    fn MirrorVertex(self, i i32) i32 {
+        const v Option<Vec3> = .Some(self.Cage().Vertices().At(i))
+        for k in range(0, self.Cage().Vertices().Size(), 1) {
+            const o Option<Vec3> = .Some(self.Cage().Vertices().At(k))
+            if numeric.Abs(valueVec3(o).X - valueVec3(v).X) < 0.5 && numeric.Abs(valueVec3(o).Y - valueVec3(v).Y) < 0.5 && numeric.Abs(valueVec3(o).Z + valueVec3(v).Z) < 0.5 return k
+        }
+        return -1
+    }
+
+    fn MoveSymmetric(self, ids cells.List<i32>, delta Vec3) void {
+        const partners = values.IntsFilled(ids.Size(), 0)
+        for n in range(0, ids.Size(), 1) {
+            partners.Set(n, self.MirrorVertex(ids.At(n)))
+        }
+        for n in range(0, ids.Size(), 1) {
+            const i = ids.At(n)
+            const m = partners.At(n)
+            const d = NewVec3(delta.X, delta.Y, 0.0) if m == i else delta
+            self.Cage().Vertices().Set(i, .Some(self.Cage().Vertices().At(i).Add(d)))
+            if m < 0 || m == i || ids.Contains(m) continue
+            self.Cage().Vertices().Set(m, .Some(self.Cage().Vertices().At(m).Add(NewVec3(delta.X, delta.Y, -delta.Z))))
+        }
+    }
+
+    fn Edges(self) values.Grid<i32> {
+        const seen = cells.TextSet()
+        var flat = cells.Ints()
+        for f in self.Faces().Items() {
+            for i in range(0, f.Size(), 1) {
+                const a = f.At(i)
+                const b = f.At((i + 1) % f.Size())
+                if !seen.Add(ProductModelEdgeKey(a, b)) continue
+                flat.Add(a)
+                flat.Add(b)
+            }
+        }
+        const o = values.NewGrid<i32>(cells.Ints(), flat.Size() / 2, 2, 0)
+        for i in range(0, flat.Size() / 2, 1) {
+            o.Set(i, 0, flat.At(i * 2))
+            o.Set(i, 1, flat.At(i * 2 + 1))
+        }
+        return o.Copy()
+    }
+
+    fn FaceWithEdge(self, a i32, b i32, except i32) i32 {
+        for f in range(0, self.Faces().Size(), 1) {
+            if f == except || self.Faces().At(f).Size() != 4 continue
+            const q = self.Faces().At(f)
+            for i in range(0, 4, 1) {
+                if q.At(i) == a && q.At((i + 1) % 4) == b || q.At(i) == b && q.At((i + 1) % 4) == a return f
+            }
+        }
+        return -1
+    }
+
+    fn InsertLoop(self, a i32, b i32) bool {
+        const ring = cells.Ints()
+        const visited = cells.IntSet()
+        for dir in range(0, 2, 1) {
+            var ea = a
+            var eb = b
+            var f = self.FaceWithEdge(a, b, -1 if dir == 0 || ring.Size() == 0 else ring.At(0))
+            while f >= 0 && visited.Add(f) {
+                ring.Add(f)
+                const q = self.Faces().At(f)
+                var at = 0
+                for i in range(0, 4, 1) {
+                    if q.At(i) == ea && q.At((i + 1) % 4) == eb || q.At(i) == eb && q.At((i + 1) % 4) == ea {
+                        at = i
+                    }
+                }
+                ea = q.At((at + 2) % 4)
+                eb = q.At((at + 3) % 4)
+                f = self.FaceWithEdge(ea, eb, f)
+            }
+        }
+        if ring.Size() == 0 return false
+        const mids = cells.TextMap<i32>(fn(value i32) i32 { value })
+        const cut = cells.TextSet()
+        const sa = a
+        const sb = b
+        for f in ring.Items() {
+            const q = self.Faces().At(f)
+            for i in range(0, 4, 1) {
+                const k = ProductModelEdgeKey(q.At(i), q.At((i + 1) % 4))
+                if k == ProductModelEdgeKey(sa, sb) {
+                    discard cut.Add(strings.Copy(k))
+                }
+            }
+        }
+        var grew = true
+        while grew {
+            grew = false
+            for f2 in ring.Items() {
+                const q = self.Faces().At(f2)
+                for i in range(0, 4, 1) {
+                    const k = ProductModelEdgeKey(q.At(i), q.At((i + 1) % 4))
+                    const opposite = ProductModelEdgeKey(q.At((i + 2) % 4), q.At((i + 3) % 4))
+                    if cut.Has(k) && cut.Add(strings.Copy(opposite)) {
+                        grew = true
+                    }
+                }
+            }
+        }
+        const fresh = cells.Handles<cells.List<i32>>()
+        for f2 in ring.Items() {
+            const q = self.Faces().At(f2)
+            var at = -1
+            for i in range(0, 4, 1) {
+                if cut.Has(ProductModelEdgeKey(q.At(i), q.At((i + 1) % 4))) {
+                    at = i
+                    break
+                }
+            }
+            if at < 0 continue
+            const p0 = q.At(at)
+            const p1 = q.At((at + 1) % 4)
+            const p2 = q.At((at + 2) % 4)
+            const p3 = q.At((at + 3) % 4)
+            const pair = cells.IntsOf([p0, p1, p2, p3])
+            const made = values.IntsFilled(2, 0)
+            for e in range(0, 2, 1) {
+                const u = pair.At(e * 2)
+                const v = pair.At(e * 2 + 1)
+                const k = ProductModelEdgeKey(u, v)
+                if !mids.Has(k) {
+                    mids.Set(strings.Copy(k), self.Cage().AddVertex(self.Cage().Vertices().At(u).Lerp(self.Cage().Vertices().At(v), 0.5)))
+                    if self.Creases().Has(k) {
+                        discard self.Creases().Remove(k)
+                        discard self.Creases().Add(ProductModelEdgeKey(u, values.ValueOr<i32>(mids.Get(k), 0)))
+                        discard self.Creases().Add(ProductModelEdgeKey(values.ValueOr<i32>(mids.Get(k), 0), v))
+                    }
+                }
+                made.Set(e, values.ValueOr<i32>(mids.Get(k), 0))
+            }
+            q.Clear()
+            q.Add(p0)
+            q.Add(made.At(0))
+            q.Add(made.At(1))
+            q.Add(p3)
+            const other = cells.Ints()
+            other.Add(made.At(0))
+            other.Add(p1)
+            other.Add(p2)
+            other.Add(made.At(1))
+            fresh.Add(other.Clone())
+        }
+        self.Faces().AddAll(fresh)
+        return true
+    }
+
+    fn MoveFace(self, f i32, delta Vec3) void {
+        if f < 0 || f >= self.Faces().Size() return
+        var ids = cells.Ints()
+        for i in self.Faces().At(f).Items() {
+            ids.Add(i)
+        }
+        self.MoveVertices(ids, delta)
+    }
+
+    fn SetCrease(self, a i32, b i32, on bool) void {
+        if on {
+            discard self.Creases().Add(ProductModelEdgeKey(a, b))
+        } else {
+            discard self.Creases().Remove(ProductModelEdgeKey(a, b))
+        }
+    }
+
+    fn CreaseFace(self, f i32, on bool) void {
+        if f < 0 || f >= self.Faces().Size() return
+        const face = self.Faces().At(f)
+        for i in range(0, face.Size(), 1) {
+            self.SetCrease(face.At(i), face.At((i + 1) % face.Size()), on)
+        }
+    }
+
+    fn DeleteFace(self, f i32) void {
+        if f >= 0 && f < self.Faces().Size() {
+            discard self.Faces().RemoveAt(f)
+        }
+    }
+
+    fn FaceCenter(self, f i32) Vec3 {
+        var c = Vec3Zero()
+        for i in self.Faces().At(f).Items() {
+            c = c.Add(self.Cage().Vertices().At(i))
+        }
+        return c.Scale(1.0 / f64.From(self.Faces().At(f).Size()))
+    }
+
+    fn FaceNormal(self, f i32) Vec3 {
+        const face = self.Faces().At(f)
+        var n = Vec3Zero()
+        for i in range(0, face.Size(), 1) {
+            const a Option<Vec3> = .Some(self.Cage().Vertices().At(face.At(i)))
+            const b Option<Vec3> = .Some(self.Cage().Vertices().At(face.At((i + 1) % face.Size())))
+            n = n.Add(NewVec3((valueVec3(a).Y - valueVec3(b).Y) * (valueVec3(a).Z + valueVec3(b).Z), (valueVec3(a).Z - valueVec3(b).Z) * (valueVec3(a).X + valueVec3(b).X), (valueVec3(a).X - valueVec3(b).X) * (valueVec3(a).Y + valueVec3(b).Y)))
+        }
+        return n.Normalized()
+    }
+
+    fn Subdivide(self, level i32, &verts cells.List<Vec3>, &outFaces cells.List<cells.List<i32>>) void {
+        var v = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        v.AddAll(self.Cage().Vertices())
+        var f = cells.Handles<cells.List<i32>>()
+        f.AddAll(self.Faces())
+        var c = cells.TextSet()
+        values.AddKeys(c, self.Creases().Keys())
+        for i in range(0, level, 1) {
+            var nv = cells.NullList<Vec3>()
+            var nf = cells.NullList<cells.List<i32>>()
+            var nc = cells.NullSet<String>()
+            ProductModelCatmullClark(v, f, c, &nv, &nf, &nc)
+            v = nv.Clone()
+            f = nf.Clone()
+            c = nc.Clone()
+        }
+        verts = v.Clone()
+        outFaces = f.Clone()
+    }
+
+    fn Subdivided(self) Mesh {
+        var v = cells.NullList<Vec3>()
+        var f = cells.NullList<cells.List<i32>>()
+        self.Subdivide(self.Levels(), &v, &f)
+        const m = ProductModelPolygonsToMesh(v, f)
+        m.SetName("product")
+        ProductModelApplyMaterial(m, self.Material())
+        return m
+    }
+
+    fn CageMesh(self) Mesh {
+        const m = NewMesh()
+        m.SetName("cage")
+        m.Vertices().AddAll(self.Cage().Vertices())
+        const seen = cells.TextSet()
+        for face in self.Faces().Items() {
+            for k in range(0, face.Size(), 1) {
+                const a = face.At(k)
+                const b = face.At((k + 1) % face.Size())
+                const key = ProductModelEdgeKey(a, b)
+                if seen.Has(key) continue
+                discard seen.Add(strings.Copy(key))
+                m.AddLine(a, b)
+            }
+        }
+        m.SetColor(NewRgba(0.2, 0.45, 0.9, 1.0))
+        return m
+    }
+
+    fn SketchMesh(self) Mesh {
+        const m = NewMesh()
+        m.SetName("sketches")
+        for c in self.Sketches().Items() {
+            const baseIndex = m.Vertices().Size()
+            var i = 0
+            while i < c.Count() {
+                m.Vertices().Add(c.Point3d(i))
+                i += 1
+            }
+            var i2 = 0
+            while i2 + 1 < c.Count() {
+                m.AddLine(baseIndex + i2, baseIndex + i2 + 1)
+                i2 += 1
+            }
+            if c.Closed() && c.Count() > 2 {
+                m.AddLine(baseIndex + c.Count() - 1, baseIndex)
+            }
+        }
+        m.SetColor(NewRgba(0.9, 0.35, 0.1, 1.0))
+        return m
+    }
+
+    fn Scene(self) cells.List<Mesh> {
+        const list = cells.Handles<Mesh>()
+        if !self.IsEmpty() {
+            list.Add(self.Subdivided())
+            list.Add(self.CageMesh())
+        }
+        for s in self.Surfaces().Items() {
+            list.Add(s.Clone())
+        }
+        if self.Sketches().Size() > 0 {
+            list.Add(self.SketchMesh())
+        }
+        return list
+    }
+}
+
+fn NoProductModel() ProductModel { ProductModel { cell = cells.NullCell<productModelData>() } }
+
+fn productModelFields() productModelData {
+
+    productModelData {
+        cage = NewMesh()
+        faces = cells.Handles<cells.List<i32>>()
+        creases = cells.TextSet()
+        levels = 2
+        material = "plastic"
+        vehicle = ""
+        sketches = cells.Handles<PlaneCurve>()
+        surfaces = cells.Handles<Mesh>()
+        nurbs = cells.Handles<NurbsSurface>()
+    }
+}
+
+fn freshProductModel() ProductModel {
+
+    ProductModel { cell = cells.NewCell(productModelFields()) }
+}
+
+fn NewProductModel() ProductModel {
+    const made = freshProductModel()
+    made
+}
+
+@threadlocal
+var productModelMaterialsKept cells.List<String> = cells.TextsOf(["paint", "metal", "chrome", "plastic", "rubber", "glass", "leather", "fabric"])
+
+fn ProductModelMaterials() cells.List<String> { productModelMaterialsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn ProductModelMaterialLabel(id String) String {
+    if id == "leather" return i18n.Tr("Leather")
+    if id == "metal" return i18n.Tr("Brushed Metal")
+    if id == "paint" return i18n.Tr("Car Paint")
+    if id == "chrome" return i18n.Tr("Chrome")
+    if id == "rubber" return i18n.Tr("Rubber")
+    if id == "glass" return i18n.Tr("Glass")
+    if id == "fabric" return i18n.Tr("Fabric")
+    return i18n.Tr("Plastic")
+}
+
+fn ProductModelApplyMaterial(m Mesh, id String) void {
+    m.SetMaterial(strings.Copy(id))
+    m.SetClearcoat(0.0)
+    if id == "leather" {
+        m.SetColor(NewRgba(0.42, 0.25, 0.14, 1.0))
+        m.SetRoughness(0.5)
+        m.SetMetallic(0.0)
+    }
+    if id == "metal" {
+        m.SetColor(NewRgba(0.78, 0.78, 0.8, 1.0))
+        m.SetRoughness(0.3)
+        m.SetMetallic(1.0)
+    }
+    if id == "paint" {
+        m.SetColor(NewRgba(0.62, 0.05, 0.08, 1.0))
+        m.SetRoughness(0.36)
+        m.SetMetallic(0.55)
+        m.SetClearcoat(1.0)
+    }
+    if id == "chrome" {
+        m.SetColor(NewRgba(0.95, 0.95, 0.96, 1.0))
+        m.SetRoughness(0.06)
+        m.SetMetallic(1.0)
+    }
+    if id == "rubber" {
+        m.SetColor(NewRgba(0.06, 0.06, 0.065, 1.0))
+        m.SetRoughness(0.85)
+        m.SetMetallic(0.0)
+    }
+    if id == "glass" {
+        m.SetColor(NewRgba(0.1, 0.14, 0.17, 0.55))
+        m.SetRoughness(0.05)
+        m.SetMetallic(0.0)
+        m.SetClearcoat(1.0)
+    }
+    if id == "fabric" {
+        m.SetColor(NewRgba(0.3, 0.36, 0.48, 1.0))
+        m.SetRoughness(0.95)
+        m.SetMetallic(0.0)
+    }
+    if id != "leather" && id != "metal" && id != "paint" && id != "chrome" && id != "rubber" && id != "glass" && id != "fabric" {
+        m.SetColor(NewRgba(0.9, 0.9, 0.88, 1.0))
+        m.SetRoughness(0.4)
+        m.SetMetallic(0.0)
+    }
+}
+
+fn ProductModelEdgeKey(a i32, b i32) String {
+    return format.I32(a) + ":" + format.I32(b) if a < b else format.I32(b) + ":" + format.I32(a)
+}
+
+fn ProductModelCatmullClark(verts cells.List<Vec3>, faces cells.List<cells.List<i32>>, creases cells.Set<String>, &outVerts cells.List<Vec3>, &outFaces cells.List<cells.List<i32>>, &outCreases cells.Set<String>) void {
+    const nv = verts.Size()
+    const edgeIndex = cells.TextMap<i32>(fn(value i32) i32 { value })
+    const edgeA = cells.Ints()
+    const edgeB = cells.Ints()
+    const edgeFaces = cells.Handles<cells.List<i32>>()
+    const facePoints = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    for f in range(0, faces.Size(), 1) {
+        const face = faces.At(f)
+        var c = Vec3Zero()
+        for i in face.Items() {
+            c = c.Add(verts.At(i))
+        }
+        facePoints.Add(c.Scale(1.0 / f64.From(face.Size())))
+        for k in range(0, face.Size(), 1) {
+            const a = face.At(k)
+            const b = face.At((k + 1) % face.Size())
+            const key = ProductModelEdgeKey(a, b)
+            if !edgeIndex.Has(key) {
+                edgeIndex.Set(strings.Copy(key), edgeA.Size())
+                edgeA.Add(a)
+                edgeB.Add(b)
+                edgeFaces.Add(cells.Ints())
+            }
+            edgeFaces.At(values.ValueOr<i32>(edgeIndex.Get(key), 0)).Add(f)
+        }
+    }
+    const ne = edgeA.Size()
+    const sharp = values.FlagsFilled(ne, false)
+    const edgePoints = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    for e in range(0, ne, 1) {
+        const a Option<Vec3> = .Some(verts.At(edgeA.At(e)))
+        const b Option<Vec3> = .Some(verts.At(edgeB.At(e)))
+        sharp.Set(e, edgeFaces.At(e).Size() != 2 || creases.Has(ProductModelEdgeKey(edgeA.At(e), edgeB.At(e))))
+        if sharp.At(e) {
+            edgePoints.Add(valueVec3(a).Add(valueVec3(b)).Scale(0.5))
+        } else {
+            const f0 Option<Vec3> = .Some(facePoints.At(edgeFaces.At(e).At(0)))
+            const f1 Option<Vec3> = .Some(facePoints.At(edgeFaces.At(e).At(1)))
+            edgePoints.Add(valueVec3(a).Add(valueVec3(b)).Add(valueVec3(f0)).Add(valueVec3(f1)).Scale(0.25))
+        }
+    }
+    const items = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    items.Resize(nv, ZeroVec3())
+    const vfaceSum = items.Clone()
+    const vfaceCnt = values.IntsFilled(nv, 0)
+    const items2 = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    items2.Resize(nv, ZeroVec3())
+    const vedgeMid = items2.Clone()
+    const vedgeCnt = values.IntsFilled(nv, 0)
+    const items3 = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    items3.Resize(nv, ZeroVec3())
+    const vsharpSum = items3.Clone()
+    const vsharpCnt = values.IntsFilled(nv, 0)
+    for i in range(0, nv, 1) {
+        vfaceSum.Set(i, Vec3Zero())
+        vedgeMid.Set(i, Vec3Zero())
+        vsharpSum.Set(i, Vec3Zero())
+    }
+    for f in range(0, faces.Size(), 1) {
+        for i in faces.At(f).Items() {
+            vfaceSum.Set(i, vfaceSum.At(i).Add(facePoints.At(f)))
+            vfaceCnt.Set(i, vfaceCnt.At(i) + 1)
+        }
+    }
+    for e in range(0, ne, 1) {
+        const a = edgeA.At(e)
+        const b = edgeB.At(e)
+        const mid = verts.At(a).Add(verts.At(b)).Scale(0.5)
+        vedgeMid.Set(a, vedgeMid.At(a).Add(mid))
+        vedgeMid.Set(b, vedgeMid.At(b).Add(mid))
+        vedgeCnt.Set(a, vedgeCnt.At(a) + 1)
+        vedgeCnt.Set(b, vedgeCnt.At(b) + 1)
+        if sharp.At(e) {
+            vsharpSum.Set(a, vsharpSum.At(a).Add(verts.At(b)))
+            vsharpSum.Set(b, vsharpSum.At(b).Add(verts.At(a)))
+            vsharpCnt.Set(a, vsharpCnt.At(a) + 1)
+            vsharpCnt.Set(b, vsharpCnt.At(b) + 1)
+        }
+    }
+    outVerts = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    for i in range(0, nv, 1) {
+        const v Option<Vec3> = .Some(verts.At(i))
+        if vsharpCnt.At(i) > 2 || vfaceCnt.At(i) == 0 {
+            outVerts.Add(valueVec3(v))
+        } else {
+            if vsharpCnt.At(i) == 2 {
+                outVerts.Add(valueVec3(v).Scale(6.0).Add(vsharpSum.At(i)).Scale(1.0 / 8.0))
+            } else {
+                const n = f64.From(vedgeCnt.At(i))
+                const f = vfaceSum.At(i).Scale(1.0 / f64.From(vfaceCnt.At(i)))
+                const r = vedgeMid.At(i).Scale(1.0 / n)
+                outVerts.Add(f.Add(r.Scale(2.0)).Add(valueVec3(v).Scale(n - 3.0)).Scale(1.0 / n))
+            }
+        }
+    }
+    const fpBase = outVerts.Size()
+    outVerts.AddAll(facePoints)
+    const epBase = outVerts.Size()
+    outVerts.AddAll(edgePoints)
+    outFaces = cells.Handles<cells.List<i32>>()
+    for f in range(0, faces.Size(), 1) {
+        const face = faces.At(f)
+        const k = face.Size()
+        for j in range(0, k, 1) {
+            const v = face.At(j)
+            const eNext = values.ValueOr<i32>(edgeIndex.Get(ProductModelEdgeKey(v, face.At((j + 1) % k))), 0)
+            const ePrev = values.ValueOr<i32>(edgeIndex.Get(ProductModelEdgeKey(face.At((j - 1 + k) % k), v)), 0)
+            const q = cells.Ints()
+            q.Add(v)
+            q.Add(epBase + eNext)
+            q.Add(fpBase + f)
+            q.Add(epBase + ePrev)
+            outFaces.Add(q.Clone())
+        }
+    }
+    outCreases = cells.TextSet()
+    for e in range(0, ne, 1) {
+        if !creases.Has(ProductModelEdgeKey(edgeA.At(e), edgeB.At(e))) continue
+        discard outCreases.Add(ProductModelEdgeKey(edgeA.At(e), epBase + e))
+        discard outCreases.Add(ProductModelEdgeKey(edgeB.At(e), epBase + e))
+    }
+}
+
+fn ProductModelPolygonsToMesh(v cells.List<Vec3>, f cells.List<cells.List<i32>>) Mesh {
+    const m = NewMesh()
+    m.Vertices().AddAll(v)
+    for face in f.Items() {
+        var k = 1
+        while k + 1 < face.Size() {
+            m.AddTriangle(face.At(0), face.At(k), face.At(k + 1))
+            k += 1
+        }
+    }
+    m.ComputeNormals()
+    return m
+}
+
+struct surfacesData {
+    made bool
+}
+
+struct Surfaces implements cells.Handle<Surfaces> {
+    cell cells.Cell<surfacesData>
+
+    fn Clone(self) Surfaces { Surfaces { cell = self.cell.Clone() } }
+
+    fn Same(self, other Surfaces) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSurfaces() Surfaces { Surfaces { cell = cells.NullCell<surfacesData>() } }
+
+fn surfacesFields() surfacesData {
+
+    surfacesData {
+        made = true
+    }
+}
+
+fn freshSurfaces() Surfaces {
+
+    Surfaces { cell = cells.NewCell(surfacesFields()) }
+}
+
+fn NewSurfaces() Surfaces {
+    const made = freshSurfaces()
+    made
+}
+
+fn SurfacesBspline(pts samples.Doubles, degree i32, samplesValue i32) samples.Doubles {
+    const n = pts.Size() / 2
+    if n < 2 return pts.Copy()
+    const p = numeric.MinInt(degree, n - 1)
+    const m = n + p + 1
+    const knots = samples.NewDoubles(m)
+    for i in range(0, m, 1) {
+        if i <= p {
+            knots.Set(i, 0.0)
+        } else {
+            if i >= n {
+                knots.Set(i, 1.0)
+            } else {
+                knots.Set(i, f64.From(i - p) / f64.From(n - p))
+            }
+        }
+    }
+    var outPts = samples.NewDoubles(0)
+    for s in range(0, samplesValue + 1, 1) {
+        var t = f64.From(s) / f64.From(samplesValue)
+        if t >= 1.0 {
+            t = 1.0 - 1e-9
+        }
+        var k = p
+        while k < n - 1 && knots.At(k + 1) <= t {
+            k += 1
+        }
+        const dx = samples.NewDoubles(p + 1)
+        const dy = samples.NewDoubles(p + 1)
+        for j in range(0, p + 1, 1) {
+            dx.Set(j, pts.At((j + k - p) * 2))
+            dy.Set(j, pts.At((j + k - p) * 2 + 1))
+        }
+        for r in range(1, p + 1, 1) {
+            for j in range(p, r - 1, -1) {
+                const den = knots.At(j + 1 + k - r) - knots.At(j + k - p)
+                const alpha = (t - knots.At(j + k - p)) / den if den > 0.0 else 0.0
+                dx.Set(j, (1.0 - alpha) * dx.At(j - 1) + alpha * dx.At(j))
+                dy.Set(j, (1.0 - alpha) * dy.At(j - 1) + alpha * dy.At(j))
+            }
+        }
+        outPts.Add(dx.At(p))
+        outPts.Add(dy.At(p))
+    }
+    return outPts.Copy()
+}
+
+fn SurfacesRevolve(profile samples.Doubles, segments i32, angleDeg f64) Mesh {
+    const m = NewMesh()
+    const n = profile.Size() / 2
+    const full = angleDeg >= 359.999
+    const cols = segments if full else segments + 1
+    for s in range(0, cols, 1) {
+        const a = angleDeg * numeric.Pi() / 180.0 * f64.From(s) / f64.From(segments)
+        for i in range(0, n, 1) {
+            const r = profile.At(i * 2)
+            const y = profile.At(i * 2 + 1)
+            discard m.AddVertex(NewVec3(r * numeric.Cos(a), y, r * numeric.Sin(a)))
+            m.Uvs().Add(f64.From(s) / f64.From(segments))
+            m.Uvs().Add(f64.From(i) / numeric.Max(1.0, f64.From(n - 1)))
+        }
+    }
+    for s in range(0, segments, 1) {
+        const c0 = s * n
+        const c1 = (s + 1) % cols * n
+        for i in range(0, n - 1, 1) {
+            m.AddTriangle(c0 + i, c0 + i + 1, c1 + i)
+            m.AddTriangle(c1 + i, c0 + i + 1, c1 + i + 1)
+        }
+    }
+    m.ComputeNormals()
+    m.SetName("revolve")
+    return m
+}
+
+fn SurfacesExtrude(profile samples.Doubles, depth f64, cap bool) Mesh {
+    const m = NewMesh()
+    const n = profile.Size() / 2
+    for layer in range(0, 2, 1) {
+        for i in range(0, n, 1) {
+            discard m.AddVertex(NewVec3(profile.At(i * 2), profile.At(i * 2 + 1), 0.0 if layer == 0 else depth))
+        }
+    }
+    for i in range(0, n, 1) {
+        const j = (i + 1) % n
+        m.AddTriangle(i, j, n + i)
+        m.AddTriangle(n + i, j, n + j)
+    }
+    if cap && n >= 3 {
+        var i = 1
+        while i + 1 < n {
+            m.AddTriangle(0, i + 1, i)
+            m.AddTriangle(n, n + i, n + i + 1)
+            i += 1
+        }
+    }
+    m.ComputeNormals()
+    m.SetName("extrude")
+    return m
+}
+
+fn SurfacesLoft(sections cells.List<cells.List<Vec3>>, closed bool) Mesh {
+    const m = NewMesh()
+    const n = sections.At(0).Size()
+    for s in sections.Items() {
+        for i in range(0, n, 1) {
+            const t = f64.From(i) / numeric.Max(1.0, f64.From(s.Size() - 1)) * f64.From(s.Size() - 1)
+            var k = values.IntOfF64(numeric.Floor(t))
+            k = numeric.MinInt(k, s.Size() - 1)
+            discard m.AddVertex(s.At(k))
+        }
+    }
+    const cols = n if closed else n - 1
+    var r = 0
+    while r + 1 < sections.Size() {
+        for i in range(0, cols, 1) {
+            const j = (i + 1) % n
+            const a = r * n + i
+            const b = r * n + j
+            const c = (r + 1) * n + i
+            const d = (r + 1) * n + j
+            m.AddTriangle(a, b, c)
+            m.AddTriangle(c, b, d)
+        }
+        r += 1
+    }
+    m.ComputeNormals()
+    m.SetName("loft")
+    return m
+}
+
+fn SurfacesSweep(profile samples.Doubles, path cells.List<Vec3>, closedProfile bool) Mesh {
+    const sections = cells.Handles<cells.List<Vec3>>()
+    const np = path.Size()
+    const up = NewVec3(0.0, 1.0, 0.0)
+    for i in range(0, np, 1) {
+        var t = (path.At(i + 1).Sub(path.At(i)) if i + 1 < np else path.At(i).Sub(path.At(i - 1))).Normalized()
+        if i > 0 && i + 1 < np {
+            t = path.At(i + 1).Sub(path.At(i - 1)).Normalized()
+        }
+        var nrm = up.Sub(t.Scale(up.Dot(t)))
+        if nrm.Length() < 1e-6 {
+            nrm = t.AnyPerpendicular()
+        }
+        nrm = nrm.Normalized()
+        const bin = t.Cross(nrm).Normalized()
+        const sec = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        for k in range(0, profile.Size() / 2, 1) {
+            sec.Add(path.At(i).Add(bin.Scale(profile.At(k * 2))).Add(nrm.Scale(profile.At(k * 2 + 1))))
+        }
+        sections.Add(sec.Clone())
+    }
+    const m = SurfacesLoft(sections, closedProfile)
+    m.SetName("sweep")
+    return m
+}

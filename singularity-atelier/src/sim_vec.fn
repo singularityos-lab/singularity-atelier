@@ -1,0 +1,90 @@
+package main
+
+import sinty.numeric
+
+struct Vec3 {
+    X f64
+    Y f64
+    Z f64
+
+    fn Add(self, o Vec3) Vec3 {
+        return NewVec3(self.X + o.X, self.Y + o.Y, self.Z + o.Z)
+    }
+
+    fn Sub(self, o Vec3) Vec3 {
+        return NewVec3(self.X - o.X, self.Y - o.Y, self.Z - o.Z)
+    }
+
+    fn Scale(self, s f64) Vec3 {
+        return NewVec3(self.X * s, self.Y * s, self.Z * s)
+    }
+
+    fn Dot(self, o Vec3) f64 {
+        return self.X * o.X + self.Y * o.Y + self.Z * o.Z
+    }
+
+    fn Cross(self, o Vec3) Vec3 {
+        return NewVec3(self.Y * o.Z - self.Z * o.Y, self.Z * o.X - self.X * o.Z, self.X * o.Y - self.Y * o.X)
+    }
+
+    fn Length(self) f64 {
+        return numeric.Sqrt(self.X * self.X + self.Y * self.Y + self.Z * self.Z)
+    }
+
+    fn Normalized(self) Vec3 {
+        const l = self.Length()
+        return self.Scale(1.0 / l) if l > 1e-12 else NewVec3(0.0, 0.0, 0.0)
+    }
+
+    fn Distance(self, o Vec3) f64 {
+        return self.Sub(o).Length()
+    }
+
+    fn Lerp(self, o Vec3, t f64) Vec3 {
+        return NewVec3(self.X + (o.X - self.X) * t, self.Y + (o.Y - self.Y) * t, self.Z + (o.Z - self.Z) * t)
+    }
+
+    fn Neg(self) Vec3 {
+        return NewVec3(-self.X, -self.Y, -self.Z)
+    }
+
+    fn RotateY(self, a f64) Vec3 {
+        const c = numeric.Cos(a)
+        const s = numeric.Sin(a)
+        return NewVec3(self.X * c + self.Z * s, self.Y, -self.X * s + self.Z * c)
+    }
+
+    fn RotateX(self, a f64) Vec3 {
+        const c = numeric.Cos(a)
+        const s = numeric.Sin(a)
+        return NewVec3(self.X, self.Y * c - self.Z * s, self.Y * s + self.Z * c)
+    }
+
+    fn AnyPerpendicular(self) Vec3 {
+        const a = NewVec3(1.0, 0.0, 0.0) if numeric.Abs(self.X) < 0.9 else NewVec3(0.0, 1.0, 0.0)
+        return self.Cross(a).Normalized()
+    }
+}
+
+fn ZeroVec3() Vec3 {
+    Vec3 { X = 0.0 Y = 0.0 Z = 0.0 }
+}
+
+fn valueVec3(from Option<Vec3>) Vec3 {
+    match from {
+        Some(held): held
+        None: panic("no value")
+    }
+}
+
+fn NewVec3(x f64, y f64, z f64) Vec3 {
+    var made = ZeroVec3()
+    made.X = x
+    made.Y = y
+    made.Z = z
+    made
+}
+
+fn Vec3Zero() Vec3 {
+    return NewVec3(0.0, 0.0, 0.0)
+}

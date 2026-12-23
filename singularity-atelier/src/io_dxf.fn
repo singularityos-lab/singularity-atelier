@@ -1,0 +1,631 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import std.format
+import std.text as strings
+
+struct dxfEntityData {
+    typeValue String
+    layer String
+    points cells.List<shapes.Point>
+    closed bool
+    text String
+    angle f64
+    radius f64
+    height f64
+    block String
+    codes cells.Map<i32, String>
+}
+
+struct DxfEntity implements cells.Handle<DxfEntity> {
+    cell cells.Cell<dxfEntityData>
+
+    fn Clone(self) DxfEntity { DxfEntity { cell = self.cell.Clone() } }
+
+    fn Same(self, other DxfEntity) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Type(self) String { cells.Read(self.cell, fn(data dxfEntityData) String { strings.Copy(data.typeValue) }) }
+
+    fn SetType(self, value String) void { self.cell.Edit(fn(&data dxfEntityData) void capture(value) { data.typeValue = strings.Copy(value) }) }
+
+    fn Layer(self) String { cells.Read(self.cell, fn(data dxfEntityData) String { strings.Copy(data.layer) }) }
+
+    fn SetLayer(self, value String) void { self.cell.Edit(fn(&data dxfEntityData) void capture(value) { data.layer = strings.Copy(value) }) }
+
+    fn Points(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data dxfEntityData) cells.List<shapes.Point> { data.points.Clone() }) }
+
+    fn SetPoints(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data dxfEntityData) void capture(value) { data.points = value.Clone() }) }
+
+    fn Closed(self) bool { cells.Read(self.cell, fn(data dxfEntityData) bool { data.closed }) }
+
+    fn SetClosed(self, value bool) void { self.cell.Edit(fn(&data dxfEntityData) void capture(value) { data.closed = value }) }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data dxfEntityData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data dxfEntityData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn Angle(self) f64 { cells.Read(self.cell, fn(data dxfEntityData) f64 { data.angle }) }
+
+    fn SetAngle(self, value f64) void { self.cell.Edit(fn(&data dxfEntityData) void capture(value) { data.angle = value }) }
+
+    fn Radius(self) f64 { cells.Read(self.cell, fn(data dxfEntityData) f64 { data.radius }) }
+
+    fn SetRadius(self, value f64) void { self.cell.Edit(fn(&data dxfEntityData) void capture(value) { data.radius = value }) }
+
+    fn Height(self) f64 { cells.Read(self.cell, fn(data dxfEntityData) f64 { data.height }) }
+
+    fn SetHeight(self, value f64) void { self.cell.Edit(fn(&data dxfEntityData) void capture(value) { data.height = value }) }
+
+    fn Block(self) String { cells.Read(self.cell, fn(data dxfEntityData) String { strings.Copy(data.block) }) }
+
+    fn SetBlock(self, value String) void { self.cell.Edit(fn(&data dxfEntityData) void capture(value) { data.block = strings.Copy(value) }) }
+
+    fn Codes(self) cells.Map<i32, String> { cells.Read(self.cell, fn(data dxfEntityData) cells.Map<i32, String> { data.codes.Clone() }) }
+
+    fn SetCodes(self, value cells.Map<i32, String>) void { self.cell.Edit(fn(&data dxfEntityData) void capture(value) { data.codes = value.Clone() }) }
+}
+
+fn NoDxfEntity() DxfEntity { DxfEntity { cell = cells.NullCell<dxfEntityData>() } }
+
+fn dxfEntityFields() dxfEntityData {
+
+    dxfEntityData {
+        typeValue = ""
+        layer = "0"
+        points = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        closed = false
+        text = ""
+        angle = 0.0
+        radius = 0.0
+        height = 2.5
+        block = ""
+        codes = cells.IntMap<String>(fn(value String) String { strings.Copy(value) })
+    }
+}
+
+fn freshDxfEntity() DxfEntity {
+
+    DxfEntity { cell = cells.NewCell(dxfEntityFields()) }
+}
+
+fn NewDxfEntity(typeValue String) DxfEntity {
+    const made = freshDxfEntity()
+    made.SetType(strings.Copy(typeValue))
+    made
+}
+
+struct dxfBlockData {
+    name String
+    basePoint shapes.Point
+    entities cells.List<DxfEntity>
+}
+
+struct DxfBlock implements cells.Handle<DxfBlock> {
+    cell cells.Cell<dxfBlockData>
+
+    fn Clone(self) DxfBlock { DxfBlock { cell = self.cell.Clone() } }
+
+    fn Same(self, other DxfBlock) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data dxfBlockData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data dxfBlockData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn BasePoint(self) shapes.Point { cells.Read(self.cell, fn(data dxfBlockData) shapes.Point { data.basePoint }) }
+
+    fn SetBasePoint(self, value shapes.Point) void { self.cell.Edit(fn(&data dxfBlockData) void capture(value) { data.basePoint = value }) }
+
+    fn Entities(self) cells.List<DxfEntity> { cells.Read(self.cell, fn(data dxfBlockData) cells.List<DxfEntity> { data.entities.Clone() }) }
+
+    fn SetEntities(self, value cells.List<DxfEntity>) void { self.cell.Edit(fn(&data dxfBlockData) void capture(value) { data.entities = value.Clone() }) }
+}
+
+fn NoDxfBlock() DxfBlock { DxfBlock { cell = cells.NullCell<dxfBlockData>() } }
+
+fn dxfBlockFields() dxfBlockData {
+
+    dxfBlockData {
+        name = ""
+        basePoint = shapes.NewPoint(0.0, 0.0)
+        entities = cells.Handles<DxfEntity>()
+    }
+}
+
+fn freshDxfBlock() DxfBlock {
+
+    DxfBlock { cell = cells.NewCell(dxfBlockFields()) }
+}
+
+fn NewDxfBlock(name String) DxfBlock {
+    const made = freshDxfBlock()
+    made.SetName(strings.Copy(name))
+    made
+}
+
+struct pairData {
+    code i32
+    value String
+}
+
+struct Pair implements cells.Handle<Pair> {
+    cell cells.Cell<pairData>
+
+    fn Clone(self) Pair { Pair { cell = self.cell.Clone() } }
+
+    fn Same(self, other Pair) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Code(self) i32 { cells.Read(self.cell, fn(data pairData) i32 { data.code }) }
+
+    fn SetCode(self, value i32) void { self.cell.Edit(fn(&data pairData) void capture(value) { data.code = value }) }
+
+    fn Value(self) String { cells.Read(self.cell, fn(data pairData) String { strings.Copy(data.value) }) }
+
+    fn SetValue(self, value String) void { self.cell.Edit(fn(&data pairData) void capture(value) { data.value = strings.Copy(value) }) }
+}
+
+fn NoPair() Pair { Pair { cell = cells.NullCell<pairData>() } }
+
+fn pairFields() pairData {
+
+    pairData {
+        code = 0
+        value = ""
+    }
+}
+
+fn freshPair() Pair {
+
+    Pair { cell = cells.NewCell(pairFields()) }
+}
+
+fn NewPair(code i32, valueValue String) Pair {
+    const made = freshPair()
+    made.SetCode(code)
+    made.SetValue(strings.Copy(valueValue))
+    made
+}
+
+struct dxfDocumentData {
+    header cells.Map<String, String>
+    blocks cells.List<DxfBlock>
+    entities cells.List<DxfEntity>
+    layers cells.List<String>
+}
+
+struct DxfDocument implements cells.Handle<DxfDocument> {
+    cell cells.Cell<dxfDocumentData>
+
+    fn Clone(self) DxfDocument { DxfDocument { cell = self.cell.Clone() } }
+
+    fn Same(self, other DxfDocument) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Header(self) cells.Map<String, String> { cells.Read(self.cell, fn(data dxfDocumentData) cells.Map<String, String> { data.header.Clone() }) }
+
+    fn SetHeader(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data dxfDocumentData) void capture(value) { data.header = value.Clone() }) }
+
+    fn Blocks(self) cells.List<DxfBlock> { cells.Read(self.cell, fn(data dxfDocumentData) cells.List<DxfBlock> { data.blocks.Clone() }) }
+
+    fn SetBlocks(self, value cells.List<DxfBlock>) void { self.cell.Edit(fn(&data dxfDocumentData) void capture(value) { data.blocks = value.Clone() }) }
+
+    fn Entities(self) cells.List<DxfEntity> { cells.Read(self.cell, fn(data dxfDocumentData) cells.List<DxfEntity> { data.entities.Clone() }) }
+
+    fn SetEntities(self, value cells.List<DxfEntity>) void { self.cell.Edit(fn(&data dxfDocumentData) void capture(value) { data.entities = value.Clone() }) }
+
+    fn Layers(self) cells.List<String> { cells.Read(self.cell, fn(data dxfDocumentData) cells.List<String> { data.layers.Clone() }) }
+
+    fn SetLayers(self, value cells.List<String>) void { self.cell.Edit(fn(&data dxfDocumentData) void capture(value) { data.layers = value.Clone() }) }
+
+    fn FindBlock(self, name String) DxfBlock {
+        for b in self.Blocks().Items() {
+            if b.Name() == name return b
+        }
+        return NoDxfBlock()
+    }
+}
+
+fn NoDxfDocument() DxfDocument { DxfDocument { cell = cells.NullCell<dxfDocumentData>() } }
+
+fn dxfDocumentFields() dxfDocumentData {
+
+    dxfDocumentData {
+        header = cells.TextTable()
+        blocks = cells.Handles<DxfBlock>()
+        entities = cells.Handles<DxfEntity>()
+        layers = cells.Texts()
+    }
+}
+
+fn freshDxfDocument() DxfDocument {
+
+    DxfDocument { cell = cells.NewCell(dxfDocumentFields()) }
+}
+
+fn NewDxfDocument() DxfDocument {
+    const made = freshDxfDocument()
+    made
+}
+
+fn DxfDocumentParse(text String) Result<DxfDocument, values.Fault> {
+    const pairs = cells.Handles<Pair>()
+    const lines = cells.Split(values.Replaced(values.Replaced(text, "\r\n", "\n"), "\r", "\n"), "\n", 0)
+    var i = 0
+    while i + 1 < lines.Size() {
+        const c = cells.Strip(lines.At(i))
+        if c == "" {
+            i -= 1
+            i += 2
+            continue
+        }
+        var code = 0
+        if !values.TryInt(c, &code) {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Fill1(i18n.Tr("Line %d is not a DXF group code"), format.I32(i + 1))))
+        }
+        pairs.Add(NewPair(code, cells.Strip(lines.At(i + 1))))
+        i += 2
+    }
+    const doc = NewDxfDocument()
+    var pos = 0
+    while pos < pairs.Size() {
+        const p = pairs.At(pos)
+        if p.Code() == 0 && p.Value() == "SECTION" && pos + 1 < pairs.Size() {
+            const name = pairs.At(pos + 1).Value()
+            pos += 2
+            if name == "HEADER" {
+                var varName Option<String> = .None
+                while pos < pairs.Size() && !(pairs.At(pos).Code() == 0 && pairs.At(pos).Value() == "ENDSEC") {
+                    if pairs.At(pos).Code() == 9 {
+                        varName = .Some(pairs.At(pos).Value())
+                    } else {
+                        if !varName.IsNone() && !doc.Header().Has(cells.OrEmpty(varName)) {
+                            doc.Header().Set(cells.OrEmpty(varName), pairs.At(pos).Value())
+                        }
+                    }
+                    pos += 1
+                }
+            } else {
+                if name == "BLOCKS" {
+                    while pos < pairs.Size() && !(pairs.At(pos).Code() == 0 && pairs.At(pos).Value() == "ENDSEC") {
+                        if pairs.At(pos).Code() == 0 && pairs.At(pos).Value() == "BLOCK" {
+                            pos += 1
+                            const blk = NewDxfBlock("")
+                            while pos < pairs.Size() && pairs.At(pos).Code() != 0 {
+                                if pairs.At(pos).Code() == 2 {
+                                    blk.SetName(pairs.At(pos).Value())
+                                } else {
+                                    if pairs.At(pos).Code() == 10 {
+                                        var changed = blk.BasePoint()
+                                        changed.X = values.ParseReal(pairs.At(pos).Value())
+                                        blk.SetBasePoint(changed)
+                                    } else {
+                                        if pairs.At(pos).Code() == 20 {
+                                            var changed = blk.BasePoint()
+                                            changed.Y = values.ParseReal(pairs.At(pos).Value())
+                                            blk.SetBasePoint(changed)
+                                        }
+                                    }
+                                }
+                                pos += 1
+                            }
+                            pos = DxfDocumentReadEntities(pairs, pos, blk.Entities(), "ENDBLK")
+                            while pos < pairs.Size() && pairs.At(pos).Code() != 0 {
+                                pos += 1
+                            }
+                            doc.Blocks().Add(blk.Clone())
+                        } else {
+                            pos += 1
+                        }
+                    }
+                } else {
+                    if name == "ENTITIES" {
+                        pos = DxfDocumentReadEntities(pairs, pos, doc.Entities(), "ENDSEC")
+                    } else {
+                        if name == "TABLES" {
+                            while pos < pairs.Size() && !(pairs.At(pos).Code() == 0 && pairs.At(pos).Value() == "ENDSEC") {
+                                if pairs.At(pos).Code() == 0 && pairs.At(pos).Value() == "LAYER" {
+                                    pos += 1
+                                    while pos < pairs.Size() && pairs.At(pos).Code() != 0 {
+                                        if pairs.At(pos).Code() == 2 {
+                                            doc.Layers().Add(pairs.At(pos).Value())
+                                        }
+                                        pos += 1
+                                    }
+                                } else {
+                                    pos += 1
+                                }
+                            }
+                        } else {
+                            while pos < pairs.Size() && !(pairs.At(pos).Code() == 0 && pairs.At(pos).Value() == "ENDSEC") {
+                                pos += 1
+                            }
+                        }
+                    }
+                }
+            }
+            pos += 1
+        } else {
+            pos += 1
+        }
+    }
+    return .Ok(doc)
+}
+
+fn DxfDocumentReadEntities(pairs cells.List<Pair>, pos i32, into cells.List<DxfEntity>, end String) i32 {
+    var pos2 = pos
+    var poly = NoDxfEntity()
+    while pos2 < pairs.Size() {
+        const p = pairs.At(pos2)
+        if p.Code() == 0 && (p.Value() == end || p.Value() == "ENDSEC") break
+        if p.Code() != 0 {
+            pos2 += 1
+            continue
+        }
+        const typeValue = p.Value()
+        pos2 += 1
+        const e = NewDxfEntity(typeValue)
+        var x = 0.0
+        var y = 0.0
+        var haveX = false
+        var flags = 0
+        while pos2 < pairs.Size() && pairs.At(pos2).Code() != 0 {
+            const q = pairs.At(pos2)
+            const subject = q.Code()
+            if subject == 8 {
+                e.SetLayer(q.Value())
+            }
+            if subject == 1 {
+                e.SetText(q.Value() if e.Text() == "" else e.Text() + q.Value())
+            }
+            if subject == 3 {
+                e.SetText(e.Text() + q.Value())
+            }
+            if subject == 2 {
+                e.SetBlock(q.Value())
+            }
+            if subject == 40 {
+                e.SetRadius(values.ParseReal(q.Value()))
+                e.SetHeight(e.Radius())
+            }
+            if subject == 50 {
+                e.SetAngle(values.ParseReal(q.Value()))
+            }
+            if subject == 70 {
+                flags = numeric.ParseInt(q.Value())
+            }
+            if subject == 10 {
+                if haveX {
+                    e.Points().Add(shapes.NewPoint(x, y))
+                }
+                x = values.ParseReal(q.Value())
+                y = 0.0
+                haveX = true
+            }
+            if subject == 20 {
+                y = values.ParseReal(q.Value())
+            }
+            if subject == 11 {
+                if haveX {
+                    e.Points().Add(shapes.NewPoint(x, y))
+                }
+                x = values.ParseReal(q.Value())
+                y = 0.0
+                haveX = true
+            }
+            if subject == 21 {
+                y = values.ParseReal(q.Value())
+            }
+            if subject != 8 && subject != 1 && subject != 3 && subject != 2 && subject != 40 && subject != 50 && subject != 70 && subject != 10 && subject != 20 && subject != 11 && subject != 21 {
+                e.Codes().Set(q.Code(), q.Value())
+            }
+            pos2 += 1
+        }
+        if haveX {
+            e.Points().Add(shapes.NewPoint(x, y))
+        }
+        e.SetClosed((flags & 1) != 0)
+        if typeValue == "POLYLINE" {
+            poly = e.Clone()
+            poly.Points().Clear()
+            into.Add(poly.Clone())
+        } else {
+            if typeValue == "VERTEX" {
+                if !poly.IsNull() && e.Points().Size() > 0 {
+                    poly.Points().Add(e.Points().At(0))
+                }
+            } else {
+                if typeValue == "SEQEND" {
+                    poly = NoDxfEntity()
+                } else {
+                    into.Add(e.Clone())
+                }
+            }
+        }
+    }
+    return pos2
+}
+
+struct dxfWriterData {
+    sb cells.Writer
+}
+
+struct DxfWriter implements cells.Handle<DxfWriter> {
+    cell cells.Cell<dxfWriterData>
+
+    fn Clone(self) DxfWriter { DxfWriter { cell = self.cell.Clone() } }
+
+    fn Same(self, other DxfWriter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Sb(self) cells.Writer { cells.Read(self.cell, fn(data dxfWriterData) cells.Writer { data.sb.Clone() }) }
+
+    fn SetSb(self, value cells.Writer) void { self.cell.Edit(fn(&data dxfWriterData) void capture(value) { data.sb = value.Clone() }) }
+
+    fn Num(self, v f64) String {
+        return shapes.PathDataFmt(v, 4)
+    }
+
+    fn Pair(self, code i32, valueValue String) void {
+        self.Sb().Append(values.PadLeft(format.I32(code), 3) + "\n" + valueValue + "\n")
+    }
+
+    fn Header(self, vars cells.Map<String, String>) void {
+        self.Pair(0, "SECTION")
+        self.Pair(2, "HEADER")
+        self.Pair(9, "$ACADVER")
+        self.Pair(1, "AC1009")
+        for key in vars.Keys().Items() {
+            const entry = vars.At(key)
+            self.Pair(9, key)
+            self.Pair(70 if key == "$INSUNITS" || key == "$MEASUREMENT" else 1, entry)
+        }
+        self.Pair(0, "ENDSEC")
+    }
+
+    fn Tables(self, layers cells.List<String>) void {
+        self.Pair(0, "SECTION")
+        self.Pair(2, "TABLES")
+        self.Pair(0, "TABLE")
+        self.Pair(2, "LAYER")
+        self.Pair(70, format.I32(layers.Size()))
+        for l in layers.Items() {
+            self.Pair(0, "LAYER")
+            self.Pair(2, l)
+            self.Pair(70, "0")
+            self.Pair(62, "7")
+            self.Pair(6, "CONTINUOUS")
+        }
+        self.Pair(0, "ENDTAB")
+        self.Pair(0, "ENDSEC")
+    }
+
+    fn BeginSection(self, name String) void {
+        self.Pair(0, "SECTION")
+        self.Pair(2, name)
+    }
+
+    fn EndSection(self) void {
+        self.Pair(0, "ENDSEC")
+    }
+
+    fn BeginBlock(self, name String) void {
+        self.Pair(0, "BLOCK")
+        self.Pair(8, "0")
+        self.Pair(2, name)
+        self.Pair(70, "0")
+        self.Pair(10, "0.0")
+        self.Pair(20, "0.0")
+        self.Pair(30, "0.0")
+        self.Pair(3, name)
+    }
+
+    fn EndBlock(self) void {
+        self.Pair(0, "ENDBLK")
+        self.Pair(8, "0")
+    }
+
+    fn Polyline(self, layer String, pts cells.List<shapes.Point>, closed bool) void {
+        self.Pair(0, "POLYLINE")
+        self.Pair(8, layer)
+        self.Pair(66, "1")
+        self.Pair(10, "0.0")
+        self.Pair(20, "0.0")
+        self.Pair(30, "0.0")
+        self.Pair(70, "1" if closed else "0")
+        for p in pts.Items() {
+            self.Pair(0, "VERTEX")
+            self.Pair(8, layer)
+            self.Pair(10, self.Num(p.X))
+            self.Pair(20, self.Num(p.Y))
+            self.Pair(30, "0.0")
+        }
+        self.Pair(0, "SEQEND")
+        self.Pair(8, layer)
+    }
+
+    fn Line(self, layer String, a shapes.Point, b shapes.Point) void {
+        self.Pair(0, "LINE")
+        self.Pair(8, layer)
+        self.Pair(10, self.Num(a.X))
+        self.Pair(20, self.Num(a.Y))
+        self.Pair(30, "0.0")
+        self.Pair(11, self.Num(b.X))
+        self.Pair(21, self.Num(b.Y))
+        self.Pair(31, "0.0")
+    }
+
+    fn Point(self, layer String, p shapes.Point, angle f64) void {
+        self.Pair(0, "POINT")
+        self.Pair(8, layer)
+        self.Pair(10, self.Num(p.X))
+        self.Pair(20, self.Num(p.Y))
+        self.Pair(30, "0.0")
+        if !values.IsGap(angle) {
+            self.Pair(50, self.Num(angle))
+        }
+    }
+
+    fn Text(self, layer String, at shapes.Point, valueValue String, height f64) void {
+        self.Pair(0, "TEXT")
+        self.Pair(8, layer)
+        self.Pair(10, self.Num(at.X))
+        self.Pair(20, self.Num(at.Y))
+        self.Pair(30, "0.0")
+        self.Pair(40, self.Num(height))
+        self.Pair(1, valueValue)
+    }
+
+    fn Insert(self, block String) void {
+        self.Pair(0, "INSERT")
+        self.Pair(8, "0")
+        self.Pair(2, block)
+        self.Pair(10, "0.0")
+        self.Pair(20, "0.0")
+        self.Pair(30, "0.0")
+    }
+
+    fn Finish(self) String {
+        self.Pair(0, "EOF")
+        return self.Sb().Text()
+    }
+}
+
+fn NoDxfWriter() DxfWriter { DxfWriter { cell = cells.NullCell<dxfWriterData>() } }
+
+fn dxfWriterFields() dxfWriterData {
+
+    dxfWriterData {
+        sb = cells.NewWriter()
+    }
+}
+
+fn freshDxfWriter() DxfWriter {
+
+    DxfWriter { cell = cells.NewCell(dxfWriterFields()) }
+}
+
+fn NewDxfWriter() DxfWriter {
+    const made = freshDxfWriter()
+    made
+}

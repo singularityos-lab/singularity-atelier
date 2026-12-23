@@ -1,0 +1,1722 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.scene
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct setterData {
+    run fn(FabricPreset, f64) void
+}
+
+struct Setter implements cells.Handle<Setter> {
+    cell cells.Cell<setterData>
+
+    fn Clone(self) Setter { Setter { cell = self.cell.Clone() } }
+
+    fn Same(self, other Setter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, f FabricPreset, v f64) void { self.cell.With(fn(data setterData) void capture(f, v) { runSetter(data.run, f, v) }) }
+}
+
+fn NoSetter() Setter { Setter { cell = cells.NullCell<setterData>() } }
+
+fn NewSetter($run fn(FabricPreset, f64) void) Setter { Setter { cell = cells.NewCell<setterData>(setterData { run = run }) } }
+
+fn runSetter(call fn(FabricPreset, f64) void, f FabricPreset, v f64) void { call(f, v) }
+
+struct garmentPanelData {
+    project Project
+    viewValue View3D
+    canvas GarmentCanvas
+    sim GarmentSim
+    body Body
+    bodyKey String
+    worker Unported_GLib_Thread_void___
+    running i32
+    steps i32
+    tickId u32
+    rateTime i64
+    rateSteps i32
+    size String
+    sizeRow Option<sinty.SelectionRow>
+    ownBody Body
+    ownKey String
+    statusRow Option<sinty.ActionRow>
+    simulateButton Option<sit.Button>
+    seamBox Option<sit.Box>
+    measuring bool
+    tapeRing cells.List<Vec3>
+    tapeRow Option<sinty.ActionRow>
+    shapeBox Option<sit.Box>
+    measureBox Option<sit.Box>
+    fabricList Option<sit.Box>
+    fabricProps Option<sit.Box>
+    pieceBox Option<sit.Box>
+    pages Option<sit.Stack>
+    fitMap String
+    selectedFabric String
+    stale bool
+    grabbing bool
+    bodyTimer u32
+    grabPoint scene.Vec3
+    palette ToolPalette
+    messageEvent cells.Signal<String>
+}
+
+struct GarmentPanel implements cells.Handle<GarmentPanel> {
+    base InspectorPanel
+    cell cells.Cell<garmentPanelData>
+
+    fn Clone(self) GarmentPanel { GarmentPanel { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other GarmentPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Project(self) Project { cells.Read(self.cell, fn(data garmentPanelData) Project { data.project.Clone() }) }
+
+    fn SetProject(self, value Project) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.project = value.Clone() }) }
+
+    fn View(self) View3D { cells.Read(self.cell, fn(data garmentPanelData) View3D { data.viewValue.Clone() }) }
+
+    fn SetView(self, value View3D) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.viewValue = value.Clone() }) }
+
+    fn Canvas(self) GarmentCanvas { cells.Read(self.cell, fn(data garmentPanelData) GarmentCanvas { data.canvas.Clone() }) }
+
+    fn SetCanvas(self, value GarmentCanvas) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.canvas = value.Clone() }) }
+
+    fn Sim(self) GarmentSim { cells.Read(self.cell, fn(data garmentPanelData) GarmentSim { data.sim.Clone() }) }
+
+    fn SetSim(self, value GarmentSim) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.sim = value.Clone() }) }
+
+    fn Body(self) Body { cells.Read(self.cell, fn(data garmentPanelData) Body { data.body.Clone() }) }
+
+    fn SetBody(self, value Body) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.body = value.Clone() }) }
+
+    fn BodyKey(self) String { cells.Read(self.cell, fn(data garmentPanelData) String { strings.Copy(data.bodyKey) }) }
+
+    fn SetBodyKey(self, value String) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.bodyKey = strings.Copy(value) }) }
+
+    fn Worker(self) Unported_GLib_Thread_void___ { cells.Read(self.cell, fn(data garmentPanelData) Unported_GLib_Thread_void___ { data.worker }) }
+
+    fn SetWorker(self, value Unported_GLib_Thread_void___) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.worker = value }) }
+
+    fn Running(self) i32 { cells.Read(self.cell, fn(data garmentPanelData) i32 { data.running }) }
+
+    fn SetRunning(self, value i32) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.running = value }) }
+
+    fn Steps(self) i32 { cells.Read(self.cell, fn(data garmentPanelData) i32 { data.steps }) }
+
+    fn SetSteps(self, value i32) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.steps = value }) }
+
+    fn TickId(self) u32 { cells.Read(self.cell, fn(data garmentPanelData) u32 { data.tickId }) }
+
+    fn SetTickId(self, value u32) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.tickId = value }) }
+
+    fn RateTime(self) i64 { cells.Read(self.cell, fn(data garmentPanelData) i64 { data.rateTime }) }
+
+    fn SetRateTime(self, value i64) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.rateTime = value }) }
+
+    fn RateSteps(self) i32 { cells.Read(self.cell, fn(data garmentPanelData) i32 { data.rateSteps }) }
+
+    fn SetRateSteps(self, value i32) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.rateSteps = value }) }
+
+    fn Size(self) String { cells.Read(self.cell, fn(data garmentPanelData) String { strings.Copy(data.size) }) }
+
+    fn SetSize(self, value String) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.size = strings.Copy(value) }) }
+
+    fn SizeRow(self) Option<sinty.SelectionRow> { cells.Read(self.cell, fn(data garmentPanelData) Option<sinty.SelectionRow> { data.sizeRow }) }
+
+    fn SetSizeRow(self, value Option<sinty.SelectionRow>) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.sizeRow = value }) }
+
+    fn OwnBody(self) Body { cells.Read(self.cell, fn(data garmentPanelData) Body { data.ownBody.Clone() }) }
+
+    fn SetOwnBody(self, value Body) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.ownBody = value.Clone() }) }
+
+    fn OwnKey(self) String { cells.Read(self.cell, fn(data garmentPanelData) String { strings.Copy(data.ownKey) }) }
+
+    fn SetOwnKey(self, value String) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.ownKey = strings.Copy(value) }) }
+
+    fn StatusRow(self) sinty.ActionRow { cells.Read(self.cell, fn(data garmentPanelData) sinty.ActionRow { values.Must(data.statusRow) }) }
+
+    fn SetStatusRow(self, value sinty.ActionRow) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.statusRow = .Some(value) }) }
+
+    fn SimulateButton(self) sit.Button { cells.Read(self.cell, fn(data garmentPanelData) sit.Button { values.Must(data.simulateButton) }) }
+
+    fn SetSimulateButton(self, value sit.Button) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.simulateButton = .Some(value) }) }
+
+    fn SeamBox(self) sit.Box { cells.Read(self.cell, fn(data garmentPanelData) sit.Box { values.Must(data.seamBox) }) }
+
+    fn SetSeamBox(self, value sit.Box) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.seamBox = .Some(value) }) }
+
+    fn Measuring(self) bool { cells.Read(self.cell, fn(data garmentPanelData) bool { data.measuring }) }
+
+    fn SetMeasuring(self, value bool) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.measuring = value }) }
+
+    fn TapeRing(self) cells.List<Vec3> { cells.Read(self.cell, fn(data garmentPanelData) cells.List<Vec3> { data.tapeRing.Clone() }) }
+
+    fn SetTapeRing(self, value cells.List<Vec3>) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.tapeRing = value.Clone() }) }
+
+    fn TapeRow(self) sinty.ActionRow { cells.Read(self.cell, fn(data garmentPanelData) sinty.ActionRow { values.Must(data.tapeRow) }) }
+
+    fn SetTapeRow(self, value sinty.ActionRow) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.tapeRow = .Some(value) }) }
+
+    fn ShapeBox(self) sit.Box { cells.Read(self.cell, fn(data garmentPanelData) sit.Box { values.Must(data.shapeBox) }) }
+
+    fn SetShapeBox(self, value sit.Box) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.shapeBox = .Some(value) }) }
+
+    fn MeasureBox(self) sit.Box { cells.Read(self.cell, fn(data garmentPanelData) sit.Box { values.Must(data.measureBox) }) }
+
+    fn SetMeasureBox(self, value sit.Box) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.measureBox = .Some(value) }) }
+
+    fn FabricList(self) sit.Box { cells.Read(self.cell, fn(data garmentPanelData) sit.Box { values.Must(data.fabricList) }) }
+
+    fn SetFabricList(self, value sit.Box) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.fabricList = .Some(value) }) }
+
+    fn FabricProps(self) sit.Box { cells.Read(self.cell, fn(data garmentPanelData) sit.Box { values.Must(data.fabricProps) }) }
+
+    fn SetFabricProps(self, value sit.Box) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.fabricProps = .Some(value) }) }
+
+    fn PieceBox(self) sit.Box { cells.Read(self.cell, fn(data garmentPanelData) sit.Box { values.Must(data.pieceBox) }) }
+
+    fn SetPieceBox(self, value sit.Box) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.pieceBox = .Some(value) }) }
+
+    fn Pages(self) sit.Stack { cells.Read(self.cell, fn(data garmentPanelData) sit.Stack { values.Must(data.pages) }) }
+
+    fn SetPages(self, value sit.Stack) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.pages = .Some(value) }) }
+
+    fn FitMap(self) String { cells.Read(self.cell, fn(data garmentPanelData) String { strings.Copy(data.fitMap) }) }
+
+    fn SetFitMap(self, value String) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.fitMap = strings.Copy(value) }) }
+
+    fn SelectedFabric(self) String { cells.Read(self.cell, fn(data garmentPanelData) String { strings.Copy(data.selectedFabric) }) }
+
+    fn SetSelectedFabric(self, value String) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.selectedFabric = strings.Copy(value) }) }
+
+    fn Stale(self) bool { cells.Read(self.cell, fn(data garmentPanelData) bool { data.stale }) }
+
+    fn SetStale(self, value bool) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.stale = value }) }
+
+    fn Grabbing(self) bool { cells.Read(self.cell, fn(data garmentPanelData) bool { data.grabbing }) }
+
+    fn SetGrabbing(self, value bool) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.grabbing = value }) }
+
+    fn BodyTimer(self) u32 { cells.Read(self.cell, fn(data garmentPanelData) u32 { data.bodyTimer }) }
+
+    fn SetBodyTimer(self, value u32) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.bodyTimer = value }) }
+
+    fn GrabPoint(self) scene.Vec3 { cells.Read(self.cell, fn(data garmentPanelData) scene.Vec3 { data.grabPoint }) }
+
+    fn SetGrabPoint(self, value scene.Vec3) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.grabPoint = value }) }
+
+    fn Palette(self) ToolPalette { cells.Read(self.cell, fn(data garmentPanelData) ToolPalette { data.palette.Clone() }) }
+
+    fn SetPalette(self, value ToolPalette) void { self.cell.Edit(fn(&data garmentPanelData) void capture(value) { data.palette = value.Clone() }) }
+
+    fn OnMessage(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data garmentPanelData) cells.Signal<String> { data.messageEvent.Clone() }).Connect($handler) }
+
+    fn EmitMessage(self, text String) void { cells.Read(self.cell, fn(data garmentPanelData) cells.Signal<String> { data.messageEvent.Clone() }).Emit(text) }
+
+    fn ForgetMessage(self, id u64) void { cells.Read(self.cell, fn(data garmentPanelData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data garmentPanelData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id)
+    }
+
+    fn SimulationPage(self) sit.WidgetRef {
+        const page = sit.NewBox(sit.Orientation.Vertical, 0)
+        const simg = sinty.NewDescribedPreferencesGroup(i18n.Tr("Simulation"), i18n.Tr("Pieces are arranged around the avatar and sewn. Drag the cloth while it runs."))
+        const owner = self.Clone()
+        self.SetSimulateButton(DialogsHeaderButton(simg, i18n.Tr("Simulate"), NewConfirmedFunc(fn() void capture($owner) {
+            owner.Toggle()
+        }), true))
+        self.SetStatusRow(sinty.NewActionRow(i18n.Tr("Ready"), i18n.Tr("Not simulated yet")))
+        simg.AddRow(self.StatusRow().AsWidget())
+        const owner2 = self.Clone()
+        discard DialogsButtonRow(simg, i18n.Tr("Reset Arrangement"), .Some(i18n.Tr("Puts the pieces back around the avatar")), i18n.Tr("Reset"), NewConfirmedFunc(fn() void capture($owner2) {
+            owner2.Stop()
+            owner2.SetStale(true)
+            owner2.EnsureSim()
+            owner2.StatusRow().SetTitle(i18n.Tr("Ready"))
+            owner2.StatusRow().SetSubtitle(i18n.Tr("Not simulated yet"))
+        }))
+        const spacing = sinty.NewSpinRow(i18n.Tr("Particle Distance"), i18n.Tr("In millimetres, smaller is finer and slower"), 5.0, 60.0, 1.0, f64.From(self.Project().Garment().Resolution()))
+        const owner3 = self.Clone()
+        discard spacing.Spin.OnValueChanged(fn() void capture($owner3, spacing) {
+            owner3.Project().Garment().SetResolution(values.IntOfF64(spacing.Spin.GetValue()))
+            owner3.SetStale(true)
+        })
+        simg.AddRow(spacing.AsWidget())
+        page.Append(simg.AsWidget())
+        const start = sinty.NewDescribedPreferencesGroup(i18n.Tr("Start From"), i18n.Tr("A block replaces the current pattern and its seams."))
+        for id in Garments().Items() {
+            const kind = strings.Copy(id)
+            const owner4 = self.Clone()
+            const kind2 = strings.Copy(kind)
+            discard DialogsButtonRow(start, GarmentLabel(kind), .None, i18n.Tr("Use"), NewConfirmedFunc(fn() void capture($owner4, $kind2) {
+                owner4.UseBlock(kind2)
+            }))
+        }
+        if self.Project().Trade() != "leather" {
+            page.Append(start.AsWidget())
+        }
+        const sewing = sinty.NewDescribedPreferencesGroup(i18n.Tr("Sewing"), i18n.Tr("Sew edges in the pattern window with the sewing tools."))
+        const owner4 = self.Clone()
+        discard DialogsHeaderButton(sewing, i18n.Tr("Auto Sew"), NewConfirmedFunc(fn() void capture($owner4) {
+            if owner4.Sim().IsNull() return
+            owner4.Sim().AutoSew(owner4.Project().Pattern().Evaluate(.Some(owner4.Size())))
+            owner4.Project().Touch("garment")
+            owner4.Canvas().SetSelectedSeam(-1)
+            owner4.Canvas().base.base().QueueDraw()
+            owner4.RebuildSeamBox()
+            owner4.View().base.Base().QueueDraw()
+        }), false)
+        page.Append(sewing.AsWidget())
+        self.SetSeamBox(sit.NewBox(sit.Orientation.Vertical, 0))
+        page.Append(self.SeamBox())
+        self.SetShapeBox(sit.NewBox(sit.Orientation.Vertical, 0))
+        page.Append(self.ShapeBox())
+        const fit = sinty.NewPreferencesGroup(i18n.Tr("Fit Map"))
+        const maps = cells.TextsOf(["material", "strain", "distance", "wireframe"])
+        const mapLabels = cells.TextsOf([i18n.Tr("Fabric"), i18n.Tr("Tension"), i18n.Tr("Distance"), i18n.Tr("Mesh")])
+        const fitRow = sinty.NewSelectionRow(i18n.Tr("Show"), values.PlainTexts(mapLabels), mapLabels.At(0))
+        const maps2 = maps.Clone()
+        const mapLabels2 = mapLabels.Clone()
+        const owner5 = self.Clone()
+        discard fitRow.OnSelected(fn(label String) void capture($maps2, $mapLabels2, $owner5) {
+            var m = "material"
+            for i in range(0, maps2.Size(), 1) {
+                if strings.Equal(mapLabels2.At(i), label) {
+                    m = maps2.At(i)
+                }
+            }
+            owner5.SetFitMap(strings.Copy(m))
+            if !owner5.Sim().IsNull() {
+                owner5.Sim().SetMap(strings.Copy(m))
+                owner5.Sim().Sync()
+            }
+            owner5.View().SetShading(strings.Copy(m))
+        })
+        fit.AddRow(fitRow.AsWidget())
+        page.Append(fit.AsWidget())
+        return page.AsWidget()
+    }
+
+    fn Gender(self) String {
+        const g = self.Project().Garment().AvatarGender() if self.Project().Garment().AvatarGender() != "" else self.Project().Pattern().Table().Gender()
+        return strings.Copy(g) if cells.TextsOf(["male", "girl", "boy"]).Contains(g) else "female"
+    }
+
+    fn Pose(self) BodyPose {
+        const g = self.Project().Garment()
+        const p = BodyPoseNamed(g.Pose())
+        if g.Pose() != "custom" return p
+        p.SetArm(g.LookNumber("pose_arm", 42.0))
+        p.SetArmForward(g.LookNumber("pose_forward", 0.0))
+        p.SetElbow(g.LookNumber("pose_elbow", 6.0))
+        p.SetLeg(g.LookNumber("pose_leg", 6.0))
+        return p
+    }
+
+    fn Look(self) BodyLook {
+        const g = self.Project().Garment()
+        const l = NewBodyLook()
+        l.SetHair(self.Hair())
+        l.SetHairColor(RgbaParse(.Some(g.AvatarHairColor()), NewRgba(0.0, 0.0, 0.0, 1.0)))
+        l.SetSkin(RgbaParse(.Some(g.LookText("skin", "#cca18a")), NewRgba(0.0, 0.0, 0.0, 1.0)))
+        l.SetEyes(RgbaParse(.Some(g.LookText("eyes", "#4d3624")), NewRgba(0.0, 0.0, 0.0, 1.0)))
+        l.SetLips(RgbaParse(.Some(g.LookText("lips", "#b86b66")), NewRgba(0.0, 0.0, 0.0, 1.0)))
+        l.SetUnderwear(RgbaParse(.Some(g.LookText("underwear", "#dedbd6")), NewRgba(0.0, 0.0, 0.0, 1.0)))
+        l.SetShoes(g.LookText("shoes", "0") == "1")
+        l.SetShoesColor(RgbaParse(.Some(g.LookText("shoes_color", "#1f1c1c")), NewRgba(0.0, 0.0, 0.0, 1.0)))
+        l.SetHat(g.LookText("hat", "0") == "1")
+        l.SetHatColor(RgbaParse(.Some(g.LookText("hat_color", "#403833")), NewRgba(0.0, 0.0, 0.0, 1.0)))
+        l.SetGazeX(g.LookNumber("gaze_x", 0.0))
+        l.SetGazeY(g.LookNumber("gaze_y", 0.0))
+        return l
+    }
+
+    fn ColorRow(self, group sinty.PreferencesGroup, title String, key String, fallback String) void {
+        const row = sinty.NewActionRow(title, "")
+        const start = RgbaParse(.Some(self.Project().Garment().LookText(key, fallback)), NewRgba(0.0, 0.0, 0.0, 1.0))
+        const picker = sinty.NewColorPickerButton(sit.Rgba { Red = values.Single(start.R) Green = values.Single(start.G) Blue = values.Single(start.B) Alpha = 1.0 })
+        picker.Button.SetValign(sit.Align.Center)
+        const owner = self.Clone()
+        const key2 = strings.Copy(key)
+        discard picker.OnColorChanged(fn(colValue sinty.Color) void capture($owner, $key2) {
+            owner.Project().Garment().Look().Set(strings.Copy(key2), NewRgba(colValue.Red, colValue.Green, colValue.Blue, 1.0).ToHex(false))
+            owner.Project().Touch("garment")
+            owner.BodyChanged()
+        })
+        row.AddSuffix(picker.Button)
+        group.AddRow(row.AsWidget())
+    }
+
+    fn ToggleRow(self, group sinty.PreferencesGroup, title String, key String) void {
+        const row = unported(\"244\", "NewSwitchRow wants title String, subtitle String, active bool")
+        row.SetActive(self.Project().Garment().LookText(key, "0") == "1")
+        const owner = self.Clone()
+        const key2 = strings.Copy(key)
+        discard row.OnActiveChanged(fn() void capture($owner, $key2, row) {
+            owner.Project().Garment().Look().Set(strings.Copy(key2), "1" if row.GetActive() else "0")
+            owner.Project().Touch("garment")
+            owner.BodyChanged()
+        })
+        group.AddRow(row.AsWidget())
+    }
+
+    fn NumberRow(self, group sinty.PreferencesGroup, title String, subtitle Option<String>, key String, lo f64, hi f64, step f64, digits i32, fallback f64, customPose bool) sinty.SpinRow {
+        const row = sinty.NewSpinRow(title, cells.OrEmpty(subtitle), lo, hi, step, self.Project().Garment().LookNumber(key, fallback))
+        row.Spin.SetDigits(values.UintOfI32(digits))
+        const owner = self.Clone()
+        const key2 = strings.Copy(key)
+        discard row.Spin.OnValueChanged(fn() void capture($owner, $key2, row, customPose) {
+            owner.Project().Garment().SetLookNumber(key2, row.Spin.GetValue())
+            if customPose {
+                owner.Project().Garment().SetPose("custom")
+            }
+            owner.Project().Touch("garment")
+            if key2 == "skin_offset" {
+                owner.SetStale(true)
+            }
+            owner.BodyChanged()
+        })
+        group.AddRow(row.AsWidget())
+        return row
+    }
+
+    fn Hair(self) String {
+        const h = self.Project().Garment().AvatarHair()
+        if h == "auto" {
+            return "short02" if self.Gender() == "male" || self.Gender() == "boy" else ("ponytail01" if self.Gender() == "girl" else "long01")
+        }
+        return h
+    }
+
+    fn Dims(self) BodyDims {
+        const kid = self.Gender() == "girl" || self.Gender() == "boy"
+        const d = BodyDimsChild() if kid && self.Project().Pattern().Table().Gender() != self.Gender() else BodyDimsFromTable(self.Project().Pattern().Table(), self.Size())
+        const table = self.Project().Garment().Avatar()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            d.SetField(key, entry)
+        }
+        return d
+    }
+
+    fn MatchTable(self) void {
+        const t = self.Project().Pattern().Table()
+        if !t.IsStandard() || t.Gender() == self.Gender() return
+        const next = MeasurementTableStandardFor(self.Gender())
+        if next.IsNull() return
+        self.Project().Pattern().SetTable(next.Clone())
+        self.Project().Pattern().SetActiveSize(next.BaseSize())
+        self.SetSize(next.BaseSize())
+        self.SetStale(true)
+        if !self.SizeRow().IsNone() {
+            var sizes = cells.Texts()
+            for s in next.Sizes().Items() {
+                sizes.Add(strings.Copy(s))
+            }
+            values.Must(self.SizeRow()).SetItems(values.PlainTexts(sizes))
+            values.Must(self.SizeRow()).SetCurrentValue(self.Size())
+        }
+        self.Project().Touch("pattern")
+        self.Canvas().FitAll()
+    }
+
+    fn AvatarPage(self) sit.WidgetRef {
+        const page = sit.NewBox(sit.Orientation.Vertical, 0)
+        const avatar = sinty.NewPreferencesGroup(i18n.Tr("Avatar"))
+        const genderIds = cells.TextsOf(["female", "male", "girl", "boy"])
+        const genders = cells.TextsOf([i18n.Tr("Woman"), i18n.Tr("Man"), i18n.Tr("Girl"), i18n.Tr("Boy")])
+        var genderAt = 0
+        for i in range(0, genderIds.Size(), 1) {
+            if genderIds.At(i) == self.Gender() {
+                genderAt = i
+            }
+        }
+        const genderRow = sinty.NewSelectionRow(i18n.Tr("Body"), values.PlainTexts(genders), genders.At(genderAt))
+        const genderIds2 = genderIds.Clone()
+        const genders2 = genders.Clone()
+        const owner = self.Clone()
+        discard genderRow.OnSelected(fn(label String) void capture($genderIds2, $genders2, $owner) {
+            for i in range(0, genderIds2.Size(), 1) {
+                if strings.Equal(genders2.At(i), label) {
+                    owner.Project().Garment().SetAvatarGender(genderIds2.At(i))
+                }
+            }
+            owner.Project().Garment().Avatar().Clear()
+            discard owner.Project().Garment().Look().Unset("avatar_file")
+            owner.Project().Touch("garment")
+            owner.MatchTable()
+            owner.RebuildMeasures()
+            owner.Refresh()
+        })
+        avatar.AddRow(genderRow.AsWidget())
+        const importRow = sinty.NewActionRow(i18n.Tr("Own Body"), i18n.Tr("A scanned or modelled body from an OBJ, glTF or FBX file"))
+        const importBtn = sit.NewButtonWithLabel(i18n.Tr("Import"))
+        importBtn.SetValign(sit.Align.Center)
+        const owner2 = self.Clone()
+        discard importBtn.OnClicked(fn() void capture($owner2) {
+            const owner2 = owner2.Clone()
+            fibers.Start(fn() void capture($owner2) {
+                const outcome = DialogsOpen(values.Must(owner2.Window()), i18n.Tr("Choose a Body"), i18n.Tr("3D models"), cells.TextsOf(["obj", "gltf", "glb", "fbx"]))
+                const file = outcome.Clone()
+                if file.IsNull() || file.GetPath().IsNone() return
+                owner2.Project().Garment().Look().Set("avatar_file", cells.OrEmpty(file.GetPath()))
+                owner2.Project().Touch("garment")
+                owner2.BodyChanged()
+            })
+        })
+        importRow.AddSuffix(importBtn)
+        avatar.AddRow(importRow.AsWidget())
+        var sizes = cells.Texts()
+        for s in self.Project().Pattern().Table().Sizes().Items() {
+            sizes.Add(strings.Copy(s))
+        }
+        if sizes.Size() == 0 {
+            sizes.Add(self.Size())
+        }
+        self.SetSizeRow(.Some(sinty.NewSelectionRow(i18n.Tr("Size"), values.PlainTexts(sizes), self.Size())))
+        const owner3 = self.Clone()
+        discard values.Must(self.SizeRow()).OnSelected(fn(s2 String) void capture($owner3) {
+            owner3.SetSize(strings.Copy(s2))
+            owner3.SetStale(true)
+            owner3.RebuildMeasures()
+            owner3.Refresh()
+        })
+        avatar.AddRow(values.Must(self.SizeRow()).AsWidget())
+        var poseLabels = cells.Texts()
+        for id in BodyPoseIds().Items() {
+            poseLabels.Add(BodyPoseLabel(id))
+        }
+        const poseRow = sinty.NewSelectionRow(i18n.Tr("Pose"), values.PlainTexts(poseLabels), BodyPoseLabel(self.Project().Garment().Pose()))
+        const owner4 = self.Clone()
+        discard poseRow.OnSelected(fn(label String) void capture($owner4) {
+            for id2 in BodyPoseIds().Items() {
+                if strings.Equal(BodyPoseLabel(id2), label) {
+                    owner4.Project().Garment().SetPose(strings.Copy(id2))
+                }
+            }
+            owner4.Project().Touch("garment")
+            owner4.BodyChanged()
+        })
+        avatar.AddRow(poseRow.AsWidget())
+        const hairIds = values.NewVar<cells.List<String>>(cells.TextsOf(["none"]), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+        for h in BodyHairStyles().Items() {
+            hairIds.Get().Add(strings.Copy(h))
+        }
+        var hairLabels = cells.Texts()
+        for h2 in hairIds.Get().Items() {
+            hairLabels.Add(GarmentPanelHairLabel(h2))
+        }
+        const hairRow = sinty.NewSelectionRow(i18n.Tr("Hair"), values.PlainTexts(hairLabels), GarmentPanelHairLabel(self.Hair()))
+        const hairIds2 = hairIds.Clone()
+        const owner5 = self.Clone()
+        discard hairRow.OnSelected(fn(label String) void capture($hairIds2, $owner5) {
+            for h3 in hairIds2.Get().Items() {
+                if strings.Equal(GarmentPanelHairLabel(h3), label) {
+                    owner5.Project().Garment().SetAvatarHair(strings.Copy(h3))
+                }
+            }
+            owner5.Project().Touch("garment")
+            owner5.BodyChanged()
+        })
+        avatar.AddRow(hairRow.AsWidget())
+        const shadeNames = cells.TextsOf([i18n.Tr("Black"), i18n.Tr("Dark Brown"), i18n.Tr("Brown"), i18n.Tr("Chestnut"), i18n.Tr("Auburn"), i18n.Tr("Red"), i18n.Tr("Blonde"), i18n.Tr("Platinum"), i18n.Tr("Grey"), i18n.Tr("White"), i18n.Tr("Blue"), i18n.Tr("Pink")])
+        const shadeValues = cells.TextsOf(["#141110", "#33211a", "#5a3a26", "#7a4a2a", "#7d3320", "#a6401f", "#c9a25e", "#e6dcc4", "#8a8a8c", "#ecebe8", "#2c5fa8", "#d77aa6"])
+        var currentShade = shadeNames.At(1)
+        for i in range(0, shadeValues.Size(), 1) {
+            if shadeValues.At(i) == self.Project().Garment().AvatarHairColor() {
+                currentShade = shadeNames.At(i)
+            }
+        }
+        const startColor = RgbaParse(.Some(self.Project().Garment().AvatarHairColor()), NewRgba(0.0, 0.0, 0.0, 1.0))
+        const hairPicker = sinty.NewColorPickerButton(sit.Rgba { Red = values.Single(startColor.R) Green = values.Single(startColor.G) Blue = values.Single(startColor.B) Alpha = 1.0 })
+        const shadeRow = sinty.NewSelectionRow(i18n.Tr("Hair Colour"), values.PlainTexts(shadeNames), currentShade)
+        const shadeNames2 = shadeNames.Clone()
+        const owner6 = self.Clone()
+        const shadeValues2 = shadeValues.Clone()
+        discard shadeRow.OnSelected(fn(label String) void capture($shadeNames2, $owner6, $shadeValues2, hairPicker) {
+            for i in range(0, shadeNames2.Size(), 1) {
+                if strings.Equal(shadeNames2.At(i), label) {
+                    owner6.Project().Garment().SetAvatarHairColor(shadeValues2.At(i))
+                }
+            }
+            const c = RgbaParse(.Some(owner6.Project().Garment().AvatarHairColor()), NewRgba(0.0, 0.0, 0.0, 1.0))
+            hairPicker.SetColor(sit.Rgba { Red = values.Single(c.R) Green = values.Single(c.G) Blue = values.Single(c.B) Alpha = 1.0 })
+            owner6.Project().Touch("garment")
+            owner6.BodyChanged()
+        })
+        avatar.AddRow(shadeRow.AsWidget())
+        const customRow = sinty.NewActionRow(i18n.Tr("Custom Hair Colour"), "")
+        hairPicker.Button.SetValign(sit.Align.Center)
+        const owner7 = self.Clone()
+        discard hairPicker.OnColorChanged(fn(colValue sinty.Color) void capture($owner7) {
+            owner7.Project().Garment().SetAvatarHairColor(NewRgba(colValue.Red, colValue.Green, colValue.Blue, 1.0).ToHex(false))
+            owner7.Project().Touch("garment")
+            owner7.BodyChanged()
+        })
+        customRow.AddSuffix(hairPicker.Button)
+        avatar.AddRow(customRow.AsWidget())
+        page.Append(avatar.AsWidget())
+        const looks = sinty.NewPreferencesGroup(i18n.Tr("Appearance"))
+        self.ColorRow(looks, i18n.Tr("Skin"), "skin", "#cca18a")
+        self.ColorRow(looks, i18n.Tr("Eyes"), "eyes", "#4d3624")
+        self.ColorRow(looks, i18n.Tr("Lips"), "lips", "#b86b66")
+        self.ColorRow(looks, i18n.Tr("Underwear"), "underwear", "#dedbd6")
+        self.ToggleRow(looks, i18n.Tr("Shoes"), "shoes")
+        self.ColorRow(looks, i18n.Tr("Shoe Colour"), "shoes_color", "#1f1c1c")
+        self.ToggleRow(looks, i18n.Tr("Hat"), "hat")
+        self.ColorRow(looks, i18n.Tr("Hat Colour"), "hat_color", "#403833")
+        discard self.NumberRow(looks, i18n.Tr("Gaze Sideways"), .Some(i18n.Tr("In degrees")), "gaze_x", -30.0, 30.0, 1.0, 0, 0.0, false)
+        discard self.NumberRow(looks, i18n.Tr("Gaze Up and Down"), .Some(i18n.Tr("In degrees")), "gaze_y", -25.0, 25.0, 1.0, 0, 0.0, false)
+        page.Append(looks.AsWidget())
+        const build = sinty.NewPreferencesGroup(i18n.Tr("Build"))
+        discard self.NumberRow(build, i18n.Tr("Muscle"), .Some(i18n.Tr("From slender to athletic")), "muscle", -1.0, 1.0, 0.05, 2, 0.0, false)
+        discard self.NumberRow(build, i18n.Tr("Cup"), .Some(i18n.Tr("From flat to full")), "cup", -0.5, 1.5, 0.05, 2, 0.45, false)
+        discard self.NumberRow(build, i18n.Tr("Skin Offset"), .Some(i18n.Tr("Gap kept between cloth and body, 0 picks it from the particle distance")), "skin_offset", 0.0, 15.0, 0.5, 1, 0.0, false)
+        page.Append(build.AsWidget())
+        const posing = sinty.NewDescribedPreferencesGroup(i18n.Tr("Custom Pose"), i18n.Tr("Changing a value switches the pose to Custom."))
+        discard self.NumberRow(posing, i18n.Tr("Arms Away from the Body"), .Some(i18n.Tr("In degrees")), "pose_arm", 0.0, 150.0, 1.0, 0, 42.0, true)
+        discard self.NumberRow(posing, i18n.Tr("Arms Forward"), .Some(i18n.Tr("In degrees")), "pose_forward", -40.0, 80.0, 1.0, 0, 0.0, true)
+        discard self.NumberRow(posing, i18n.Tr("Elbow Bend"), .Some(i18n.Tr("In degrees")), "pose_elbow", 0.0, 120.0, 1.0, 0, 6.0, true)
+        discard self.NumberRow(posing, i18n.Tr("Legs Apart"), .Some(i18n.Tr("In degrees")), "pose_leg", 0.0, 35.0, 1.0, 0, 6.0, true)
+        page.Append(posing.AsWidget())
+        const tape = sinty.NewPreferencesGroup(i18n.Tr("Tape Measure"))
+        const tapeSwitch = unported(\"432\", "NewSwitchRow wants title String, subtitle String, active bool")
+        const owner8 = self.Clone()
+        discard tapeSwitch.OnActiveChanged(fn() void capture($owner8, tapeSwitch) {
+            owner8.SetMeasuring(tapeSwitch.GetActive())
+            if !owner8.Measuring() {
+                owner8.SetTapeRing(cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false }))
+            }
+            owner8.View().base.Base().QueueDraw()
+        })
+        tape.AddRow(tapeSwitch.AsWidget())
+        self.SetTapeRow(sinty.NewActionRow(i18n.Tr("No Measurement Yet"), ""))
+        tape.AddRow(self.TapeRow().AsWidget())
+        page.Append(tape.AsWidget())
+        self.SetMeasureBox(sit.NewBox(sit.Orientation.Vertical, 0))
+        page.Append(self.MeasureBox())
+        self.RebuildMeasures()
+        return page.AsWidget()
+    }
+
+    fn RebuildMeasures(self) void {
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = self.MeasureBox().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.MeasureBox().Remove(values.Must(c))
+        }
+        const unit = self.Project().Pattern().UnitMm()
+        const g = sinty.NewDescribedPreferencesGroup(i18n.Tr("Measurements"), i18n.Fill1(i18n.Tr("In %s. The avatar follows the size chart until a value is changed here."), self.Project().Pattern().Unit()))
+        const owner = self.Clone()
+        discard DialogsHeaderButton(g, i18n.Tr("Reset"), NewConfirmedFunc(fn() void capture($owner) {
+            owner.Project().Garment().Avatar().Clear()
+            owner.Project().Touch("garment")
+            owner.RebuildMeasures()
+            owner.BodyChanged()
+        }), false)
+        const d = self.Dims()
+        for name in BodyDimsFields().Items() {
+            const field = strings.Copy(name)
+            const v = d.Field(field) / unit
+            const row = sinty.NewSpinRow(BodyDimsFieldLabel(field), "", numeric.Floor(v * 0.5), numeric.Ceil(v * 1.8), 0.5 if unit >= 10.0 else 5.0, numeric.Round(v * 10.0) / 10.0)
+            row.Spin.SetDigits(1 if unit >= 10.0 else 0)
+            const owner2 = self.Clone()
+            const field2 = strings.Copy(field)
+            discard row.Spin.OnValueChanged(fn() void capture($owner2, $field2, row, unit) {
+                owner2.Project().Garment().Avatar().Set(strings.Copy(field2), row.Spin.GetValue() * unit)
+                owner2.Project().Touch("garment")
+                owner2.BodyChanged()
+            })
+            g.AddRow(row.AsWidget())
+        }
+        self.MeasureBox().Append(g.AsWidget())
+    }
+
+    fn BodyChanged(self) void {
+        if self.BodyTimer() != 0 {
+            discard sit.RemoveSource(self.BodyTimer())
+        }
+        const owner = self.Clone()
+        self.SetBodyTimer(sit.AddTimeout(0, 350, fn() bool capture($owner) {
+            owner.SetBodyTimer(0)
+            owner.EnsureBody()
+            owner.ShowScene()
+            return false
+        }))
+    }
+
+    fn FabricPage(self) sit.WidgetRef {
+        const page = sit.NewBox(sit.Orientation.Vertical, 0)
+        self.SetPieceBox(sit.NewBox(sit.Orientation.Vertical, 0))
+        page.Append(self.PieceBox())
+        self.SetFabricList(sit.NewBox(sit.Orientation.Vertical, 0))
+        page.Append(self.FabricList())
+        self.SetFabricProps(sit.NewBox(sit.Orientation.Vertical, 0))
+        page.Append(self.FabricProps())
+        self.RebuildFabricList()
+        self.RebuildFabricProps()
+        return page.AsWidget()
+    }
+
+    fn RebuildFabricList(self) void {
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = self.FabricList().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.FabricList().Remove(values.Must(c))
+        }
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Fabrics"))
+        const owner = self.Clone()
+        discard DialogsHeaderButton(g, i18n.Tr("Add"), NewConfirmedFunc(fn() void capture($owner) {
+            const found = owner.Project().Garment().FindFabric(owner.SelectedFabric())
+            const src = found.Clone() if !found.IsNull() else owner.Project().Garment().Fabrics().At(0)
+            const made = src.Copy(owner.Project().Garment().NewFabricId(), i18n.Fill1(i18n.Tr("Fabric %d"), format.I32(owner.Project().Garment().Fabrics().Size() + 1)))
+            owner.Project().Garment().Fabrics().Add(made.Clone())
+            owner.SetSelectedFabric(made.IdValue())
+            owner.Project().Touch("garment")
+            owner.RebuildFabricList()
+            owner.RebuildFabricProps()
+            owner.RebuildPieceBox()
+        }), false)
+        for f in self.Project().Garment().Fabrics().Items() {
+            const id = f.IdValue()
+            var used = 0
+            for piece in self.Project().Pattern().Pieces().Items() {
+                if self.Project().Garment().FabricFor(piece.IdValue()).IdValue() == id {
+                    used += 1
+                }
+            }
+            const row = sinty.NewActionRow(f.Name(), i18n.Tr("1 piece") if used == 1 else i18n.Fill1(i18n.Tr("%d pieces"), format.I32(used)))
+            row.AddPrefix(GarmentPanelSwatch(f))
+            const pick = sit.NewCheckButton()
+            pick.SetValign(sit.Align.Center)
+            pick.SetActive(id == self.SelectedFabric())
+            pick.SetTooltipText(i18n.Tr("Edit This Fabric"))
+            const owner2 = self.Clone()
+            const id2 = strings.Copy(id)
+            discard pick.OnToggled(fn() void capture(pick, $owner2, $id2) {
+                if !pick.GetActive() || strings.Equal(owner2.SelectedFabric(), id2) return
+                owner2.SetSelectedFabric(strings.Copy(id2))
+                owner2.RebuildFabricList()
+                owner2.RebuildFabricProps()
+            })
+            row.AddSuffix(pick)
+            g.AddRow(row.AsWidget())
+        }
+        self.FabricList().Append(g.AsWidget())
+    }
+
+    fn Number(self, g sinty.PreferencesGroup, f FabricPreset, title String, subtitle Option<String>, lo f64, hi f64, step f64, digits i32, valueValue f64, physical bool, set Setter) void {
+        const row = sinty.NewSpinRow(title, cells.OrEmpty(subtitle), lo, hi, step, valueValue)
+        row.Spin.SetDigits(values.UintOfI32(digits))
+        const f2 = f.Clone()
+        const set2 = set.Clone()
+        const owner = self.Clone()
+        discard row.Spin.OnValueChanged(fn() void capture($f2, row, $set2, $owner, physical) {
+            set2.Call(f2, row.Spin.GetValue())
+            owner.FabricChanged(f2, physical)
+        })
+        g.AddRow(row.AsWidget())
+    }
+
+    fn RebuildFabricProps(self) void {
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = self.FabricProps().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.FabricProps().Remove(values.Must(c))
+        }
+        const f = self.Project().Garment().FindFabric(self.SelectedFabric())
+        if f.IsNull() return
+        const g = sinty.NewPreferencesGroup(f.Name())
+        const nameRow = sinty.NewEntryRow(i18n.Tr("Name"), "")
+        nameRow.SetText(f.Name())
+        const f2 = f.Clone()
+        const owner = self.Clone()
+        discard nameRow.OnEntryActivated(fn() void capture(nameRow, $f2, $owner) {
+            if cells.Strip(nameRow.Text()) == "" return
+            f2.SetName(cells.Strip(nameRow.Text()))
+            owner.Project().Touch("garment")
+            owner.RebuildFabricList()
+            owner.RebuildFabricProps()
+            owner.RebuildPieceBox()
+        })
+        g.AddRow(nameRow.AsWidget())
+        var labels = cells.Texts()
+        for p in FabricPresetAll().Items() {
+            labels.Add(p.Name())
+        }
+        const typeRow = sinty.NewSelectionRow(i18n.Tr("Type"), values.PlainTexts(labels), FabricPresetFind(.Some(f.Preset())).Name())
+        const f3 = f.Clone()
+        const owner2 = self.Clone()
+        discard typeRow.OnSelected(fn(label String) void capture($f3, $owner2) {
+            for p2 in FabricPresetAll().Items() {
+                if strings.Equal(p2.Name(), label) {
+                    f3.TakePhysics(p2)
+                }
+            }
+            owner2.FabricChanged(f3, true)
+            owner2.RebuildFabricProps()
+        })
+        g.AddRow(typeRow.AsWidget())
+        const colorRow = sinty.NewActionRow(i18n.Tr("Colour"), "")
+        const picker = sinty.NewColorPickerButton(sit.Rgba { Red = values.Single(f.Color().R) Green = values.Single(f.Color().G) Blue = values.Single(f.Color().B) Alpha = 1.0 })
+        picker.Button.SetValign(sit.Align.Center)
+        const f4 = f.Clone()
+        const owner3 = self.Clone()
+        discard picker.OnColorChanged(fn(colValue sinty.Color) void capture($f4, $owner3) {
+            f4.SetColor(NewRgba(colValue.Red, colValue.Green, colValue.Blue, 1.0))
+            owner3.FabricChanged(f4, false)
+            owner3.RebuildFabricList()
+        })
+        colorRow.AddSuffix(picker.Button)
+        g.AddRow(colorRow.AsWidget())
+        const texRow = sinty.NewActionRow(i18n.Tr("Print"), values.BaseName(f.Texture()) if f.Texture() != "" else i18n.Tr("No image"))
+        const choose = sit.NewButtonWithLabel(i18n.Tr("Choose"))
+        choose.SetValign(sit.Align.Center)
+        const f5 = f.Clone()
+        const owner4 = self.Clone()
+        discard choose.OnClicked(fn() void capture($f5, $owner4) {
+            const owner4 = owner4.Clone()
+            const f5 = f5.Clone()
+            fibers.Start(fn() void capture($owner4, $f5) {
+                const outcome = DialogsOpen(values.Must(owner4.Window()), i18n.Tr("Choose an Image"), i18n.Tr("Images"), cells.TextsOf(["png", "jpg", "jpeg", "webp"]))
+                const file = outcome.Clone()
+                if file.IsNull() || file.GetPath().IsNone() return
+                f5.SetTexture(cells.OrEmpty(file.GetPath()))
+                owner4.FabricChanged(f5, false)
+                owner4.RebuildFabricList()
+                owner4.RebuildFabricProps()
+            })
+        })
+        texRow.AddSuffix(choose)
+        if f.Texture() != "" {
+            const clear = sit.NewButtonWithLabel(i18n.Tr("Remove"))
+            clear.SetValign(sit.Align.Center)
+            const f6 = f.Clone()
+            const owner5 = self.Clone()
+            discard clear.OnClicked(fn() void capture($f6, $owner5) {
+                f6.SetTexture("")
+                owner5.FabricChanged(f6, false)
+                owner5.RebuildFabricList()
+                owner5.RebuildFabricProps()
+            })
+            texRow.AddSuffix(clear)
+        }
+        g.AddRow(texRow.AsWidget())
+        self.Number(g, f, i18n.Tr("Print Size"), .Some(i18n.Tr("Width of one repeat in millimetres")), 5.0, 2000.0, 5.0, 0, f.TextureSize(), false, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetTextureSize(v)
+        }))
+        self.FabricProps().Append(g.AsWidget())
+        const p2 = sinty.NewPreferencesGroup(i18n.Tr("Physical Properties"))
+        self.Number(p2, f, i18n.Tr("Stretch Weft"), .Some(i18n.Tr("Resistance across the grain")), 50.0, 60000.0, 100.0, 0, f.StretchWeft(), true, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetStretchWeft(v)
+        }))
+        self.Number(p2, f, i18n.Tr("Stretch Warp"), .Some(i18n.Tr("Resistance along the grain")), 50.0, 60000.0, 100.0, 0, f.StretchWarp(), true, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetStretchWarp(v)
+        }))
+        self.Number(p2, f, i18n.Tr("Shear"), .Some(i18n.Tr("Resistance on the bias")), 20.0, 30000.0, 20.0, 0, f.Shear(), true, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetShear(v)
+        }))
+        self.Number(p2, f, i18n.Tr("Bending Weft"), .Some(i18n.Tr("Stiffness when folding across the grain")), 0.2, 2000.0, 0.5, 1, f.BendWeft(), true, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetBendWeft(v)
+        }))
+        self.Number(p2, f, i18n.Tr("Bending Warp"), .Some(i18n.Tr("Stiffness when folding along the grain")), 0.2, 2000.0, 0.5, 1, f.BendWarp(), true, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetBendWarp(v)
+        }))
+        self.Number(p2, f, i18n.Tr("Weight"), .Some(i18n.Tr("Grams per square metre")), 20.0, 1500.0, 5.0, 0, f.Density(), true, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetDensity(v)
+        }))
+        self.Number(p2, f, i18n.Tr("Thickness"), .Some(i18n.Tr("In millimetres")), 0.05, 10.0, 0.05, 2, f.Thickness(), true, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetThickness(v)
+        }))
+        self.Number(p2, f, i18n.Tr("Friction"), .None, 0.0, 1.0, 0.05, 2, f.Friction(), true, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetFriction(v)
+        }))
+        self.Number(p2, f, i18n.Tr("Shrinkage Weft"), .Some(i18n.Tr("Percent of the cut width")), 50.0, 150.0, 1.0, 0, f.ShrinkWeft() * 100.0, true, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetShrinkWeft(v / 100.0)
+        }))
+        self.Number(p2, f, i18n.Tr("Shrinkage Warp"), .Some(i18n.Tr("Percent of the cut length")), 50.0, 150.0, 1.0, 0, f.ShrinkWarp() * 100.0, true, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetShrinkWarp(v / 100.0)
+        }))
+        self.FabricProps().Append(p2.AsWidget())
+        const look = sinty.NewPreferencesGroup(i18n.Tr("Surface"))
+        self.Number(look, f, i18n.Tr("Roughness"), .None, 0.05, 1.0, 0.05, 2, f.Roughness(), false, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetRoughness(v)
+        }))
+        self.Number(look, f, i18n.Tr("Sheen"), .None, 0.0, 2.0, 0.05, 2, f.Sheen(), false, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetSheen(v)
+        }))
+        self.Number(look, f, i18n.Tr("Weave Depth"), .None, 0.0, 1.0, 0.05, 2, f.Weave(), false, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetWeave(v)
+        }))
+        self.Number(look, f, i18n.Tr("Threads"), .Some(i18n.Tr("Per millimetre")), 0.3, 6.0, 0.1, 1, f.WeaveScale(), false, NewSetter(fn(x FabricPreset, v f64) void {
+            x.SetWeaveScale(v)
+        }))
+        if self.Project().Garment().Fabrics().Size() > 1 {
+            const owner5 = self.Clone()
+            const f6 = f.Clone()
+            discard DialogsButtonRow(look, i18n.Tr("Remove the Fabric"), .Some(i18n.Tr("Its pieces go back to the first fabric")), i18n.Tr("Remove"), NewConfirmedFunc(fn() void capture($owner5, $f6) {
+                discard owner5.Project().Garment().Fabrics().Remove(f6)
+                for key in owner5.Project().Garment().PieceFabrics().Keys().Copy().Items() {
+                    if cells.IsText(owner5.Project().Garment().PieceFabrics().Get(key), f6.IdValue()) {
+                        discard owner5.Project().Garment().PieceFabrics().Unset(key)
+                    }
+                }
+                owner5.SetSelectedFabric(owner5.Project().Garment().Fabrics().At(0).IdValue())
+                owner5.Project().Touch("garment")
+                owner5.ApplyFabrics()
+                owner5.RebuildFabricList()
+                owner5.RebuildFabricProps()
+                owner5.RebuildPieceBox()
+            }))
+        }
+        self.FabricProps().Append(look.AsWidget())
+    }
+
+    fn FabricChanged(self, f FabricPreset, physical bool) void {
+        self.Project().Touch("garment")
+        if !self.Sim().IsNull() {
+            for p in self.Sim().Pieces().Items() {
+                if !self.Project().Garment().FabricFor(p.PieceId()).Same(f) continue
+                if physical {
+                    self.Sim().SetFabric(p, f)
+                } else {
+                    p.SetFabric(f.Clone())
+                    self.Sim().ApplyMaterial(p)
+                }
+            }
+        }
+        self.Canvas().base.base().QueueDraw()
+        self.View().base.Base().QueueDraw()
+    }
+
+    fn RebuildPieceBox(self) void {
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = self.PieceBox().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.PieceBox().Remove(values.Must(c))
+        }
+        const piece = self.Project().Pattern().FindPiece(self.Canvas().SelectedPiece())
+        const g = sinty.NewDescribedPreferencesGroup(piece.Name() if !piece.IsNull() else i18n.Tr("Pieces"), cells.OrEmpty(.None if !piece.IsNull() else .Some(i18n.Tr("Click a piece in the pattern window to change only that one."))))
+        var names = cells.Texts()
+        for f in self.Project().Garment().Fabrics().Items() {
+            names.Add(f.Name())
+        }
+        for p in self.Project().Pattern().Pieces().Items() {
+            if !piece.IsNull() && !p.Same(piece) continue
+            const id = p.IdValue()
+            const row = sinty.NewSelectionRow(i18n.Tr("Fabric") if !piece.IsNull() else p.Name(), values.PlainTexts(names), self.Project().Garment().FabricFor(id).Name())
+            const owner = self.Clone()
+            const id2 = strings.Copy(id)
+            discard row.OnSelected(fn(label String) void capture($owner, $id2) {
+                for f2 in owner.Project().Garment().Fabrics().Items() {
+                    if strings.Equal(f2.Name(), label) {
+                        owner.Project().Garment().PieceFabrics().Set(strings.Copy(id2), f2.IdValue())
+                    }
+                }
+                owner.Project().Touch("garment")
+                owner.ApplyFabrics()
+                owner.RebuildFabricList()
+            })
+            g.AddRow(row.AsWidget())
+        }
+        self.PieceBox().Append(g.AsWidget())
+    }
+
+    fn RebuildShapeBox(self) void {
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = self.ShapeBox().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.ShapeBox().Remove(values.Must(c))
+        }
+        const piece = self.Project().Pattern().FindPiece(self.Canvas().SelectedPiece())
+        if piece.IsNull() return
+        const g = sinty.NewPreferencesGroup(piece.Name())
+        const nameRow = sinty.NewEntryRow(i18n.Tr("Name"), "")
+        nameRow.SetText(piece.Name())
+        const piece2 = piece.Clone()
+        const owner = self.Clone()
+        discard nameRow.OnEntryActivated(fn() void capture(nameRow, $piece2, $owner) {
+            if cells.Strip(nameRow.Text()) == "" return
+            piece2.SetName(cells.Strip(nameRow.Text()))
+            owner.Canvas().PieceEdited()
+            owner.RebuildShapeBox()
+            owner.RebuildPieceBox()
+        })
+        g.AddRow(nameRow.AsWidget())
+        var labels = cells.Texts()
+        for id in GarmentPanelPlacements().Items() {
+            labels.Add(GarmentPanelPlacementLabel(id))
+        }
+        const placeRow = sinty.NewSelectionRow(i18n.Tr("Arrangement"), values.PlainTexts(labels), GarmentPanelPlacementLabel(piece.Placement()))
+        const piece3 = piece.Clone()
+        const owner2 = self.Clone()
+        discard placeRow.OnSelected(fn(label String) void capture($piece3, $owner2) {
+            for id2 in GarmentPanelPlacements().Items() {
+                if strings.Equal(GarmentPanelPlacementLabel(id2), label) {
+                    piece3.SetPlacement(strings.Copy(id2))
+                }
+            }
+            if piece3.Placement() == "sleeve" || strings.StartsWith(piece3.Placement(), "leg-") {
+                piece3.SetPair(true)
+            }
+            owner2.Canvas().PieceEdited()
+        })
+        g.AddRow(placeRow.AsWidget())
+        const pairRow = unported(\"748\", "NewSwitchRow wants title String, subtitle String, active bool")
+        pairRow.SetActive(piece.Pair())
+        const piece4 = piece.Clone()
+        const owner3 = self.Clone()
+        discard pairRow.OnActiveChanged(fn() void capture($piece4, pairRow, $owner3) {
+            piece4.SetPair(pairRow.GetActive())
+            owner3.Canvas().PieceEdited()
+        })
+        g.AddRow(pairRow.AsWidget())
+        const owner4 = self.Clone()
+        const piece5 = piece.Clone()
+        discard DialogsButtonRow(g, i18n.Tr("Remove the Piece"), .None, i18n.Tr("Remove"), NewConfirmedFunc(fn() void capture($owner4, $piece5) {
+            owner4.Canvas().DeletePiece(piece5.IdValue())
+        }))
+        self.ShapeBox().Append(g.AsWidget())
+    }
+
+    fn RebuildSeamBox(self) void {
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = self.SeamBox().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.SeamBox().Remove(values.Must(c))
+        }
+        const index = self.Canvas().SelectedSeam()
+        if index < 0 || index >= self.Project().Garment().Seams().Size() return
+        const g = sinty.NewPreferencesGroup(self.Canvas().SeamTitle(index))
+        const unit = self.Project().Pattern().UnitMm()
+        const lengths = sinty.NewActionRow(i18n.Tr("Lengths"), shapes.PathDataFmt(self.Canvas().SeamLength(index, false) / unit, 1) + " and " + shapes.PathDataFmt(self.Canvas().SeamLength(index, true) / unit, 1) + " " + self.Project().Pattern().Unit())
+        g.AddRow(lengths.AsWidget())
+        const owner = self.Clone()
+        discard DialogsButtonRow(g, i18n.Tr("Direction"), .Some(i18n.Tr("Swaps which ends are sewn together")), i18n.Tr("Reverse"), NewConfirmedFunc(fn() void capture($owner) {
+            owner.Canvas().ReverseSelectedSeam()
+        }))
+        const owner2 = self.Clone()
+        discard DialogsButtonRow(g, i18n.Tr("Remove the Seam"), .None, i18n.Tr("Remove"), NewConfirmedFunc(fn() void capture($owner2) {
+            owner2.Canvas().DeleteSelectedSeam()
+        }))
+        self.SeamBox().Append(g.AsWidget())
+        self.Pages().SetVisibleChildName("simulation")
+    }
+
+    fn ViewKey(self, keyval u32) bool {
+        var yaw = 0.0
+        var pitch = 0.08
+        if keyval == sit.Key2() || keyval == sit.KeyKP_2() {
+        }
+        if keyval == sit.Key8() || keyval == sit.KeyKP_8() {
+            yaw = numeric.Pi()
+        }
+        if keyval == sit.Key4() || keyval == sit.KeyKP_4() {
+            yaw = -numeric.Pi() / 2.0
+        }
+        if keyval == sit.Key6() || keyval == sit.KeyKP_6() {
+            yaw = numeric.Pi() / 2.0
+        }
+        if keyval == sit.Key5() || keyval == sit.KeyKP_5() {
+            pitch = 1.5
+        }
+        if keyval == sit.Key0() || keyval == sit.KeyKP_0() {
+            pitch = -1.5
+        }
+        if keyval == sit.Keyf() || keyval == sit.KeyF() {
+            self.View().base.FrameAll(true)
+            return true
+        }
+        if keyval != sit.Key2() && keyval != sit.KeyKP_2() && keyval != sit.Key8() && keyval != sit.KeyKP_8() && keyval != sit.Key4() && keyval != sit.KeyKP_4() && keyval != sit.Key6() && keyval != sit.KeyKP_6() && keyval != sit.Key5() && keyval != sit.KeyKP_5() && keyval != sit.Key0() && keyval != sit.KeyKP_0() && keyval != sit.Keyf() && keyval != sit.KeyF() {
+            return false
+        }
+        const c = self.View().base.Camera().Copy()
+        c.SetYaw(yaw)
+        c.SetPitch(pitch)
+        self.View().base.AnimateTo(c, 260)
+        return true
+    }
+
+    fn ApplyFabrics(self) void {
+        if !self.Sim().IsNull() {
+            for p in self.Sim().Pieces().Items() {
+                self.Sim().SetFabric(p, self.Project().Garment().FabricFor(p.PieceId()))
+            }
+        }
+        self.Canvas().base.base().QueueDraw()
+        self.View().base.Base().QueueDraw()
+    }
+
+    fn EnsureBody(self) void {
+        const d = self.Dims()
+        var key = self.Gender()
+        for name in BodyDimsFields().Items() {
+            key += " " + values.Fixed(d.Field(name), 0)
+        }
+        const g = self.Project().Garment()
+        const muscle = g.LookNumber("muscle", 0.0)
+        const cup = g.LookNumber("cup", 0.45)
+        key += " " + values.Fixed(muscle, 2) + " " + values.Fixed(cup, 2)
+        const sig = cells.NewWriterWith(key)
+        sig.Append(" " + g.Pose() + " " + self.Hair() + " " + g.AvatarHairColor())
+        for lk in g.Look().Keys().Items() {
+            sig.Append(" " + lk + "=" + cells.OrEmpty(g.Look().Get(lk)))
+        }
+        const full = sig.Text()
+        if !self.Body().IsNull() && self.BodyKey() == full return
+        if GarmentPanelFits().IsNull() {
+            SetGarmentPanelFits(cells.TextMap<BodyShape>(fn(value BodyShape) BodyShape { value.Clone() }))
+        }
+        var shape = values.ValueOr<BodyShape>(GarmentPanelFits().Get(key), NoBodyShape())
+        if shape.IsNull() {
+            shape = BodyFitFit(d, self.Gender(), muscle, cup)
+            GarmentPanelFits().Set(strings.Copy(key), shape.Clone())
+        }
+        self.SetBody(BodyBuild(shape, self.Pose(), self.Look()))
+        const ownValue = g.LookText("avatar_file", "")
+        if ownValue != "" {
+            var failure Option<values.Fault> = .None
+            while true {
+                const lower = values.Down(ownValue)
+                if self.OwnBody().IsNull() || self.OwnKey() != ownValue + self.Gender() {
+                    var chosen2 cells.List<Mesh> = cells.NullList<Mesh>()
+                    if strings.EndsWith(lower, ".obj") {
+                        const got = ObjLoad(ownValue) else fault {
+                            failure = .Some(fault)
+                            break
+                        }
+                        chosen2 = got.Clone()
+                    } else {
+                        var chosen cells.List<Mesh> = cells.NullList<Mesh>()
+                        if strings.EndsWith(lower, ".fbx") {
+                            const got2 = FbxLoad(ownValue) else fault {
+                                failure = .Some(fault)
+                                break
+                            }
+                            chosen = got2.Clone()
+                        } else {
+                            const got3 = GltfLoad(ownValue) else fault {
+                                failure = .Some(fault)
+                                break
+                            }
+                            chosen = got3.Clone()
+                        }
+                        chosen2 = chosen.Clone()
+                    }
+                    const loaded = chosen2.Clone()
+                    const got4 = BodyAdopt(loaded, self.Gender()) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    self.SetOwnBody(got4.Clone())
+                    self.SetOwnKey(ownValue + self.Gender())
+                }
+                self.SetBody(self.OwnBody())
+                break
+            }
+            match failure {
+                Some(e): {
+                    discard g.Look().Unset("avatar_file")
+                    self.EmitMessage(i18n.Fill1(i18n.Tr("The body could not be used: %s"), e.Message))
+                }
+                None: {}
+            }
+        }
+        self.SetBodyKey(strings.Copy(full))
+        if !self.Sim().IsNull() {
+            self.Sim().ApplyBody(self.Body())
+        }
+    }
+
+    fn EnsureSim(self) void {
+        self.EnsureBody()
+        if !self.Sim().IsNull() && !self.Stale() return
+        if self.Running() != 0 {
+            self.Stop()
+        }
+        self.SetStale(false)
+        self.SetSim(NoGarmentSim())
+        const result = self.Project().Pattern().Evaluate(.Some(self.Size()))
+        self.Canvas().ShowSize(self.Size())
+        if result.Pieces().Size() > 0 {
+            self.SetSim(NewGarmentSim(result, self.Project().Garment(), self.Body(), self.Project().Trade() != "leather"))
+            self.Sim().SetMap(self.FitMap())
+            self.Sim().Sync()
+        }
+        self.ShowScene()
+    }
+
+    fn Refresh(self) void {
+        self.Project().Garment().EnsureFabrics()
+        self.RebuildPieceBox()
+        self.RebuildFabricList()
+        self.EnsureSim()
+        self.ShowScene()
+    }
+
+    fn SyncPattern(self) void {
+        self.Stop()
+        self.SetStale(true)
+        self.EnsureSim()
+        self.StatusRow().SetTitle(i18n.Tr("Ready"))
+        self.StatusRow().SetSubtitle(i18n.Tr("Pattern changed, not simulated yet"))
+    }
+
+    fn ShowScene(self) void {
+        const list = cells.Handles<scene.Mesh>()
+        if !self.Body().IsNull() && self.Project().Trade() != "leather" {
+            list.Add(self.Body().Mesh())
+            for extra in self.Body().Extras().Items() {
+                list.Add(extra.Clone())
+            }
+        }
+        if !self.Sim().IsNull() {
+            for p in self.Sim().Pieces().Items() {
+                list.Add(p.Mesh())
+            }
+        }
+        self.View().SetMeshes(cells.Handles<Mesh>(), false)
+        self.View().ApplyNative(list, false)
+    }
+
+    fn Toggle(self) void {
+        if self.Running() != 0 {
+            self.Stop()
+        } else {
+            self.Start()
+        }
+    }
+
+    fn Start(self) void {
+        if self.Running() != 0 return
+        self.EnsureSim()
+        if self.Sim().IsNull() {
+            self.EmitMessage(i18n.Tr("Add pattern pieces before simulating"))
+            return
+        }
+        unported(\"913\", "function GLib.AtomicInt.set")
+        self.SimulateButton().SetLabel(i18n.Tr("Stop"))
+        self.StatusRow().SetTitle(i18n.Tr("Simulating"))
+        const local = self.Sim()
+        self.SetRateTime(values.MonotonicMicros())
+        self.SetRateSteps(unported(\"918\", "function GLib.AtomicInt.get"))
+        self.SetWorker(.Some(unported(\"919\", "new GLib.Thread<void*> (GLib.Thread)")))
+        const owner = self.Clone()
+        self.SetTickId(self.View().base.Base().AddTickCallback(fn(w sit.FrameClock) bool capture($owner) {
+            if owner.Sim().IsNull() return false
+            owner.Sim().Sync()
+            owner.View().base.Base().QueueDraw()
+            const now = values.MonotonicMicros()
+            if now - owner.RateTime() > 500000 {
+                const done = unported(\"935\", "function GLib.AtomicInt.get")
+                const fps = f64.From(done - owner.RateSteps()) * 1e6 / values.RealOfI64(now - owner.RateTime())
+                owner.SetRateSteps(done)
+                owner.SetRateTime(now)
+                owner.StatusRow().SetSubtitle(i18n.Fill3(i18n.Tr("%d particles, %.0f steps per second, seam gap %.1f mm"), format.I32(owner.Sim().ParticleCount()), values.Fixed(fps, 0), values.Fixed(owner.Sim().MaxSewGap(), 1)))
+            }
+            return true
+        }))
+    }
+
+    fn Stop(self) void {
+        if self.Running() == 0 return
+        unported(\"947\", "function GLib.AtomicInt.set")
+        if !self.Worker().IsNone() {
+            unported(\"948\", "call GLib.Thread.join on GLib.Thread<void*>?")
+        }
+        self.SetWorker(.None)
+        if self.TickId() != 0 {
+            self.View().base.Base().RemoveTickCallback(self.TickId())
+        }
+        self.SetTickId(0)
+        self.SimulateButton().SetLabel(i18n.Tr("Simulate"))
+        if !self.Sim().IsNull() {
+            self.Sim().Release()
+            self.Sim().Sync()
+            self.StatusRow().SetTitle(i18n.Tr("Draped"))
+            self.StatusRow().SetSubtitle(i18n.Fill2(i18n.Tr("Largest seam gap %.1f mm, largest stretch %.0f%%"), values.Fixed(self.Sim().MaxSewGap(), 1), values.Fixed(self.Sim().MaxStretch() * 100.0, 0)))
+        }
+        self.View().base.Base().QueueDraw()
+    }
+
+    fn SimulateFor(self, frames i32) void {
+        self.Stop()
+        self.EnsureSim()
+        if self.Sim().IsNull() return
+        self.Sim().Run(frames)
+        self.StatusRow().SetTitle(i18n.Tr("Draped"))
+        self.StatusRow().SetSubtitle(i18n.Fill2(i18n.Tr("Largest seam gap %.1f mm, largest stretch %.0f%%"), values.Fixed(self.Sim().MaxSewGap(), 1), values.Fixed(self.Sim().MaxStretch() * 100.0, 0)))
+        self.View().base.Base().QueueDraw()
+    }
+
+    fn UseBlock(self, kind String) void {
+        self.Stop()
+        Garment(self.Project(), kind)
+        self.Project().Garment().EnsureFabrics()
+        self.Canvas().SetSelectedPiece("")
+        self.Canvas().SetSelectedSeam(-1)
+        self.SetStale(true)
+        self.EnsureSim()
+        self.Canvas().FitAll()
+        self.RebuildPieceBox()
+        self.RebuildFabricList()
+        self.RebuildSeamBox()
+        self.StatusRow().SetTitle(i18n.Tr("Ready"))
+        self.StatusRow().SetSubtitle(i18n.Tr("Not simulated yet"))
+    }
+
+    fn AvatarUpdated(self) void {
+        self.MatchTable()
+        if self.Stale() {
+            self.Refresh()
+            return
+        }
+        self.EnsureBody()
+        self.ShowScene()
+    }
+
+    fn FabricsUpdated(self) void {
+        self.ApplyFabrics()
+        self.RebuildFabricList()
+        self.RebuildFabricProps()
+        self.RebuildPieceBox()
+    }
+
+    fn Report(self) String {
+        if self.Sim().IsNull() return "no garment"
+        const sb = cells.NewWriter()
+        sb.Append(format.I32(self.Sim().ParticleCount()) + " particles, gap " + values.Fixed(self.Sim().MaxSewGap(), 1) + ", stretch " + values.Fixed(self.Sim().MaxStretch(), 3) + ", body " + values.Fixed(self.Sim().MinBodyDistance(), 2) + ", motion " + values.Fixed(self.Sim().Motion(), 1) + ";")
+        const gaps = self.Sim().SeamGaps()
+        for i in range(0, gaps.Size(), 1) {
+            sb.Append(" " + self.Canvas().SeamTitle(i) + "=" + values.Fixed(gaps.At(i), 0))
+        }
+        return sb.Text()
+    }
+
+    fn ShowPage(self, name String) void {
+        self.Pages().SetVisibleChildName(name)
+    }
+
+    fn PieceOf(self, mesh scene.Mesh) ClothPiece {
+        if self.Sim().IsNull() || mesh.IsNull() return NoClothPiece()
+        for p in self.Sim().Pieces().Items() {
+            if p.Mesh().Same(mesh) return p
+        }
+        return NoClothPiece()
+    }
+
+    fn OnPress(self, x f64, y f64, stateValue u32) bool {
+        if !self.base.base().GetMapped() return false
+        if self.Measuring() && !self.Body().IsNull() {
+            var found = scene.ZeroHit()
+            const touched = self.View().NativeAt(x, y, &found)
+            if !touched.IsNull() && (touched.Same(self.Body().Mesh()) || self.Body().Extras().Contains(touched)) {
+                var ring = cells.NullList<Vec3>()
+                const girth = self.Body().Tape(NewVec3(found.Point.X, found.Point.Y, found.Point.Z), &ring)
+                self.SetTapeRing(ring.Copy())
+                const unit = self.Project().Pattern().UnitMm()
+                self.TapeRow().SetTitle(shapes.PathDataFmt(girth / unit, 1) + " " + self.Project().Pattern().Unit())
+                self.TapeRow().SetSubtitle(i18n.Fill2(i18n.Tr("Circumference at %s %s from the floor"), shapes.PathDataFmt(found.Point.Y / unit, 1), self.Project().Pattern().Unit()))
+                self.View().base.Base().QueueDraw()
+            }
+            return false
+        }
+        if self.Sim().IsNull() return false
+        var hit = scene.ZeroHit()
+        const piece = self.PieceOf(self.View().NativeAt(x, y, &hit))
+        if piece.IsNull() return false
+        if self.Running() == 0 {
+            if self.Canvas().SelectedPiece() != piece.PieceId() {
+                self.Canvas().SetSelectedPiece(piece.PieceId())
+                self.Canvas().SetSelectedSeam(-1)
+                self.Canvas().EmitSelectionChanged()
+                self.Canvas().base.base().QueueDraw()
+            }
+            return false
+        }
+        self.SetGrabbing(true)
+        self.SetGrabPoint(hit.Point)
+        self.Sim().Grab(piece, hit.NearestVertex(), NewVec3(hit.Point.X, hit.Point.Y, hit.Point.Z), 70.0)
+        return true
+    }
+
+    fn OnDrag(self, x f64, y f64, stateValue u32) void {
+        if !self.Grabbing() || self.Sim().IsNull() return
+        var r = scene.ZeroVec3()
+        var u = scene.ZeroVec3()
+        var f = scene.ZeroVec3()
+        var at = scene.ZeroVec3()
+        self.View().base.Camera().Basis(&r, &u, &f)
+        if self.View().base.Ray(x, y).Plane(self.GrabPoint(), f, &at) {
+            self.Sim().GrabMove(NewVec3(at.X, at.Y, at.Z))
+        }
+    }
+
+    fn OnRelease(self, x f64, y f64) void {
+        if !self.Grabbing() return
+        self.SetGrabbing(false)
+        if !self.Sim().IsNull() {
+            self.Sim().Release()
+        }
+    }
+
+    fn Window(self) Option<sit.Window> {
+        return values.Must(self.base.base().GetRoot()).AsWindow()
+    }
+
+    fn ExportList(self) cells.List<Mesh> {
+        if !self.Sim().IsNull() return self.Sim().ExportMeshes()
+        const list = cells.Handles<Mesh>()
+        if !self.Body().IsNull() {
+            list.Add(MeshFromScene(self.Body().Mesh()))
+        }
+        return list
+    }
+
+    fn ExportAs(self, kind String) void {
+        if kind == "turntable" {
+            const fd = sit.NewFileDialog()
+            fd.SetTitle(i18n.Tr("Choose a Folder for the Turntable"))
+            const owner = self.Clone()
+            fibers.Start(fn() void capture(fd, $owner) {
+                const outcome = fd.SelectFolder(owner.Window(), .None)
+                var failure Option<values.Fault> = .None
+                while true {
+                    const folder = outcome
+                    if !folder.IsNull() {
+                        owner.Turntable(cells.OrEmpty(folder.GetPath()))
+                    }
+                    break
+                }
+                match failure {
+                    Some(e): {
+                        if !e.Matches("Sit.DialogError.DISMISSED") {
+                            owner.EmitMessage(e.Message)
+                        }
+                    }
+                    None: {}
+                }
+            })
+            return
+        }
+        const d = sit.NewFileDialog()
+        d.SetTitle(i18n.Tr("Export"))
+        const baseName = self.Project().Title() if self.Project().Title() != "" else i18n.Tr("Garment")
+        d.SetInitialName(baseName + "." + ("fbx" if kind == "fbxbin" else strings.Copy(kind)))
+        const owner = self.Clone()
+        const kind2 = strings.Copy(kind)
+        fibers.Start(fn() void capture(d, $owner, $kind2) {
+            const outcome = d.Save(owner.Window(), .None)
+            var failure Option<values.Fault> = .None
+            while true {
+                const file = outcome
+                if file.IsNull() return
+                const path = file.GetPath()
+                const list = owner.ExportList()
+                if kind2 == "obj" {
+                    const done = ObjSave(cells.OrEmpty(path), list) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                }
+                if kind2 == "fbx" || kind2 == "fbxbin" {
+                    const done = FbxSave(cells.OrEmpty(path), list, kind2 == "fbxbin") else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                }
+                if kind2 == "png" {
+                    discard drawing.StatusOf(owner.View().SnapshotAt(1600, 1200, owner.View().base.Camera().Yaw() * 180.0 / numeric.Pi()).WritePng(cells.OrEmpty(path)))
+                }
+                if kind2 != "obj" && kind2 != "fbx" && kind2 != "fbxbin" && kind2 != "png" {
+                    const done = GltfSave(cells.OrEmpty(path), list) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                }
+                owner.EmitMessage(i18n.Fill1(i18n.Tr("Exported %s"), values.BaseName(cells.OrEmpty(path))))
+                break
+            }
+            match failure {
+                Some(e): {
+                    if !e.Matches("Sit.DialogError.DISMISSED") {
+                        owner.EmitMessage(e.Message)
+                    }
+                }
+                None: {}
+            }
+        })
+    }
+
+    fn Turntable(self, folder String) void {
+        const frames = cells.NewList<drawing.Picture>(fn(value drawing.Picture) drawing.Picture { value.Clone() }, fn(left drawing.Picture, right drawing.Picture) bool { false })
+        for i in range(0, 36, 1) {
+            const img = self.View().SnapshotAt(480, 640, f64.From(i * 10))
+            discard drawing.StatusOf(img.WritePng(values.JoinPath([strings.Copy(folder), "turntable-" + values.PadZero(format.I32(i), 2) + ".png"])))
+            frames.Add(img.Clone())
+        }
+        discard drawing.StatusOf(View3DContactSheet(frames, 6).WritePng(values.JoinPath([strings.Copy(folder), "turntable-sheet.png"])))
+        self.EmitMessage(i18n.Tr("Saved 36 frames and a contact sheet"))
+    }
+}
+
+fn NoGarmentPanel() GarmentPanel { GarmentPanel { base = NoInspectorPanel() cell = cells.NullCell<garmentPanelData>() } }
+
+fn garmentPanelFields() garmentPanelData {
+
+    garmentPanelData {
+        project = NoProject()
+        viewValue = NoView3D()
+        canvas = NoGarmentCanvas()
+        sim = NoGarmentSim()
+        body = NoBody()
+        bodyKey = ""
+        worker = .None
+        running = 0
+        steps = 0
+        tickId = 0
+        rateTime = 0
+        rateSteps = 0
+        size = ""
+        sizeRow = .None
+        ownBody = NoBody()
+        ownKey = ""
+        statusRow = .None
+        simulateButton = .None
+        seamBox = .None
+        measuring = false
+        tapeRing = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        tapeRow = .None
+        shapeBox = .None
+        measureBox = .None
+        fabricList = .None
+        fabricProps = .None
+        pieceBox = .None
+        pages = .None
+        fitMap = "material"
+        selectedFabric = ""
+        stale = true
+        grabbing = false
+        bodyTimer = 0
+        grabPoint = scene.ZeroVec3()
+        palette = NoToolPalette()
+        messageEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshGarmentPanel() GarmentPanel {
+    const cell0 = cells.NewCell(garmentPanelFields())
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    GarmentPanel { base = InspectorPanel { native = .Some(base) cell = cells.NewCell(inspectorPanelFields()) sort = .GarmentPanel(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewGarmentPanel(project Project, viewValue View3D, canvas GarmentCanvas) GarmentPanel {
+    const made = freshGarmentPanel()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.base.base().AddCssClass("sx-inspector")
+    made.base.base().SetMarginBottom(12)
+    made.base.base().SetMarginEnd(6)
+    made.SetProject(project.Clone())
+    made.SetView(viewValue.Clone())
+    made.SetCanvas(canvas.Clone())
+    made.SetSize(project.Pattern().ActiveSize() if project.Pattern().ActiveSize() != "" else project.Pattern().Table().BaseSize())
+    project.Garment().EnsureFabrics()
+    made.SetSelectedFabric(project.Garment().Fabrics().At(0).IdValue())
+    made.SetPalette(NewToolPalette())
+    discard made.Palette().AddTool("select", "atelier-pointer-symbolic", i18n.Tr("Select (A)"))
+    discard made.Palette().AddTool("edit", "atelier-point-symbolic", i18n.Tr("Edit Pattern (Z)"))
+    discard made.Palette().AddTool("rect", "atelier-piece-symbolic", i18n.Tr("Rectangle (S)"))
+    discard made.Palette().AddTool("polygon", "atelier-pen-symbolic", i18n.Tr("Polygon (H)"))
+    discard made.Palette().AddTool("sew", "atelier-stitch-symbolic", i18n.Tr("Segment Sewing (N)"))
+    discard made.Palette().AddTool("free-sew", "atelier-seam-walk-symbolic", i18n.Tr("Free Sewing (M)"))
+    discard made.Palette().AddTool("edit-sew", "atelier-transform-symbolic", i18n.Tr("Edit Sewing (B)"))
+    made.Palette().ApplyActive(canvas.Tool())
+    const canvas2 = canvas.Clone()
+    discard made.Palette().OnToolSelected(fn(id String) void capture($canvas2) {
+        canvas2.ChooseTool(id)
+    })
+    const owner = made.Clone()
+    const canvas3 = canvas.Clone()
+    discard canvas.OnToolChanged(fn() void capture($owner, $canvas3) {
+        owner.Palette().ApplyActive(canvas3.Tool())
+    })
+    const owner2 = made.Clone()
+    const viewValue2 = viewValue.Clone()
+    discard canvas.OnSeamsChanged(fn() void capture($owner2, $viewValue2) {
+        if !owner2.Sim().IsNull() {
+            owner2.Sim().Reseam()
+        }
+        viewValue2.base.Base().QueueDraw()
+    })
+    const owner3 = made.Clone()
+    discard canvas.OnPatternChanged(fn() void capture($owner3) {
+        owner3.Stop()
+        owner3.SetStale(true)
+        owner3.EnsureSim()
+        owner3.RebuildFabricList()
+        owner3.StatusRow().SetTitle(i18n.Tr("Ready"))
+        owner3.StatusRow().SetSubtitle(i18n.Tr("Pattern changed, not simulated yet"))
+    })
+    const owner4 = made.Clone()
+    const viewValue3 = viewValue.Clone()
+    discard canvas.OnSelectionChanged(fn() void capture($owner4, $viewValue3) {
+        owner4.RebuildShapeBox()
+        owner4.RebuildSeamBox()
+        owner4.RebuildPieceBox()
+        viewValue3.base.Base().QueueDraw()
+    })
+    made.SetPages(sit.NewStack())
+    made.Pages().SetVhomogeneous(false)
+    made.Pages().SetTransitionType(sit.StackTransitionType.Crossfade)
+    discard made.Pages().AddTitled(made.SimulationPage(), "simulation", i18n.Tr("Simulation"))
+    if project.Trade() != "leather" {
+        discard made.Pages().AddTitled(made.AvatarPage(), "avatar", i18n.Tr("Avatar"))
+    }
+    discard made.Pages().AddTitled(made.FabricPage(), "fabric", i18n.Tr("Fabric"))
+    const tabs = unported(\"90\", "new Singularity.Widgets.BubbleSwitcher (Singularity.Widgets.BubbleSwitcher)")
+    tabs.Root.SetMarginTop(4)
+    tabs.Root.SetMarginBottom(8)
+    made.base.base().Append(tabs.Root)
+    made.base.base().Append(made.Pages())
+    const owner5 = made.Clone()
+    const canvas4 = canvas.Clone()
+    discard viewValue.base.OnOverlay(fn(o scene.Overlay) void capture($owner5, $canvas4) {
+        if !owner5.base.base().GetMapped() return
+        if owner5.TapeRing().Size() > 2 {
+            const yellow = sit.Rgba { Red = 0.9800000190734863 Green = 0.7799999713897705 Blue = 0.11999999731779099 Alpha = 1.0 }
+            var loop = cells.NewList<scene.Vec3>(fn(value scene.Vec3) scene.Vec3 { value }, fn(left scene.Vec3, right scene.Vec3) bool { false })
+            for q in owner5.TapeRing().Items() {
+                loop.Add(scene.NewVec3(q.X, q.Y, q.Z))
+            }
+            o.Polyline(loop, yellow, 3.0, false, true)
+        }
+        if owner5.Sim().IsNull() return
+        const n = owner5.Sim().StitchCount()
+        for i in range(0, n, 1) {
+            var a = ZeroVec3()
+            var b = ZeroVec3()
+            const seam = owner5.Sim().Stitch(i, &a, &b)
+            const c = GarmentCanvasSeamColor(seam)
+            const colValue = sit.Rgba { Red = values.Single(c.R) Green = values.Single(c.G) Blue = values.Single(c.B) Alpha = 0.8999999761581421 }
+            if seam == canvas4.SelectedSeam() {
+                o.Point(scene.NewVec3(a.X, a.Y, a.Z), colValue, 7.0, false)
+            }
+            if a.Distance(b) < 6.0 continue
+            o.Line(scene.NewVec3(a.X, a.Y, a.Z), scene.NewVec3(b.X, b.Y, b.Z), colValue, 1.2, false)
+        }
+    })
+    const owner6 = made.Clone()
+    discard viewValue.OnToolPressed(fn(value1 f64, value2 f64, value3 u32) bool capture($owner6) { owner6.OnPress(value1, value2, value3) })
+    const owner7 = made.Clone()
+    discard viewValue.OnToolDragged(fn(value1 f64, value2 f64, value3 u32) void capture($owner7) { discard owner7.OnDrag(value1, value2, value3) })
+    const owner8 = made.Clone()
+    discard viewValue.OnToolReleased(fn(value1 f64, value2 f64) void capture($owner8) { discard owner8.OnRelease(value1, value2) })
+    const keys = sit.NewEventControllerKey()
+    const owner9 = made.Clone()
+    discard keys.OnKeyPressed(fn(keyval u32, code u32, stateValue u32) bool capture($owner9) {
+        if !owner9.base.base().GetMapped() return false
+        if keyval == sit.Keyspace() {
+            owner9.Toggle()
+            return true
+        }
+        return owner9.ViewKey(keyval)
+    })
+    viewValue.base.Base().AddController(keys)
+    made.Refresh()
+    made
+}
+
+@threadlocal
+var garmentPanelPlacementsKept cells.List<String> = cells.TextsOf(["front", "back", "sleeve", "skirt-front", "skirt-back", "leg-front", "leg-back"])
+
+fn GarmentPanelPlacements() cells.List<String> { garmentPanelPlacementsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var garmentPanelFitsKept cells.Map<String, BodyShape> = cells.NullMap<String, BodyShape>()
+
+fn GarmentPanelFits() cells.Map<String, BodyShape> { garmentPanelFitsKept.With(fn(value cells.Map<String, BodyShape>) cells.Map<String, BodyShape> { value.Clone() }) }
+
+fn SetGarmentPanelFits(fresh cells.Map<String, BodyShape>) void {
+    garmentPanelFitsKept.Edit(fn(&value cells.Map<String, BodyShape>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn GarmentPanelHairLabel(id String) String {
+    if id == "afro01" return i18n.Tr("Curly")
+    if id == "bob01" return i18n.Tr("Bob with a Fringe")
+    if id == "bob02" return i18n.Tr("Bob")
+    if id == "braid01" return i18n.Tr("Braid")
+    if id == "long01" return i18n.Tr("Long")
+    if id == "ponytail01" return i18n.Tr("Ponytail")
+    if id == "short01" return i18n.Tr("Short")
+    if id == "short02" return i18n.Tr("Short, Tousled")
+    if id == "short03" return i18n.Tr("Short, Side Part")
+    if id == "short04" return i18n.Tr("Cropped")
+    return i18n.Tr("None")
+}
+
+fn GarmentPanelSwatch(f FabricPreset) sit.WidgetRef {
+    const area = sit.NewDrawingArea()
+    area.SetSizeRequest(26, 26)
+    area.SetValign(sit.Align.Center)
+    const f2 = f.Clone()
+    area.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($f2) {
+        cr.Arc(f64.From(w) / 2.0, f64.From(h) / 2.0, numeric.Min(f64.From(w), f64.From(h)) / 2.0 - 1.0, 0.0, 2.0 * numeric.Pi())
+        const pix = f2.Image()
+        if !pix.IsNull() {
+            cr.Save()
+            cr.ClipPreserve()
+            const k = numeric.Max(f64.From(w) / f64.From(pix.Width()), f64.From(h) / f64.From(pix.Height()))
+            cr.Scale(k, k)
+            cr.SetSourceSurface(pix.Surface(), 0.0, 0.0)
+            cr.Paint()
+            cr.Restore()
+        } else {
+            cr.SetSourceRgb(f2.Color().R, f2.Color().G, f2.Color().B)
+            cr.FillPreserve()
+        }
+        cr.SetSourceRgba(0.0, 0.0, 0.0, 0.25)
+        cr.SetLineWidth(1.0)
+        cr.Stroke()
+    })
+    return area.AsWidget()
+}
+
+fn GarmentPanelPlacementLabel(id String) String {
+    if id == "back" return i18n.Tr("Back")
+    if id == "sleeve" return i18n.Tr("Sleeves")
+    if id == "skirt-front" return i18n.Tr("Front, from the Waist")
+    if id == "skirt-back" return i18n.Tr("Back, from the Waist")
+    if id == "leg-front" return i18n.Tr("Front of the Legs")
+    if id == "leg-back" return i18n.Tr("Back of the Legs")
+    return i18n.Tr("Front")
+}

@@ -1,0 +1,1468 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct garmentCanvasData {
+    tool String
+    selectedPiece String
+    selectedSeam i32
+    project Project
+    result PatternResult
+    size String
+    hoverPiece String
+    hoverEdge i32
+    hoverT f64
+    pendingPiece String
+    pendingEdge i32
+    pendingT f64
+    pendingT2 f64
+    freeStep i32
+    offsets cells.Map<String, shapes.Point>
+    draft cells.List<shapes.Point>
+    draftAt shapes.Point
+    draggingRect bool
+    nodePiece String
+    nodeIndex i32
+    nodeMoved bool
+    hoverAt shapes.Point
+    freeB0 f64
+    freeBPiece String
+    freeBEdge i32
+    selectionChangedEvent cells.Signal<bool>
+    seamsChangedEvent cells.Signal<bool>
+    patternChangedEvent cells.Signal<bool>
+    toolChangedEvent cells.Signal<bool>
+    messageEvent cells.Signal<String>
+}
+
+struct GarmentCanvas implements cells.Handle<GarmentCanvas> {
+    base ZoomCanvas
+    cell cells.Cell<garmentCanvasData>
+
+    fn Clone(self) GarmentCanvas { GarmentCanvas { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other GarmentCanvas) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Tool(self) String { cells.Read(self.cell, fn(data garmentCanvasData) String { strings.Copy(data.tool) }) }
+
+    fn SetTool(self, value String) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.tool = strings.Copy(value) }) }
+
+    fn SelectedPiece(self) String { cells.Read(self.cell, fn(data garmentCanvasData) String { strings.Copy(data.selectedPiece) }) }
+
+    fn SetSelectedPiece(self, value String) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.selectedPiece = strings.Copy(value) }) }
+
+    fn SelectedSeam(self) i32 { cells.Read(self.cell, fn(data garmentCanvasData) i32 { data.selectedSeam }) }
+
+    fn SetSelectedSeam(self, value i32) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.selectedSeam = value }) }
+
+    fn Project(self) Project { cells.Read(self.cell, fn(data garmentCanvasData) Project { data.project.Clone() }) }
+
+    fn SetProject(self, value Project) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.project = value.Clone() }) }
+
+    fn Result(self) PatternResult { cells.Read(self.cell, fn(data garmentCanvasData) PatternResult { data.result.Clone() }) }
+
+    fn SetResult(self, value PatternResult) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.result = value.Clone() }) }
+
+    fn Size(self) String { cells.Read(self.cell, fn(data garmentCanvasData) String { strings.Copy(data.size) }) }
+
+    fn SetSize(self, value String) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.size = strings.Copy(value) }) }
+
+    fn HoverPiece(self) String { cells.Read(self.cell, fn(data garmentCanvasData) String { strings.Copy(data.hoverPiece) }) }
+
+    fn SetHoverPiece(self, value String) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.hoverPiece = strings.Copy(value) }) }
+
+    fn HoverEdge(self) i32 { cells.Read(self.cell, fn(data garmentCanvasData) i32 { data.hoverEdge }) }
+
+    fn SetHoverEdge(self, value i32) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.hoverEdge = value }) }
+
+    fn HoverT(self) f64 { cells.Read(self.cell, fn(data garmentCanvasData) f64 { data.hoverT }) }
+
+    fn SetHoverT(self, value f64) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.hoverT = value }) }
+
+    fn PendingPiece(self) String { cells.Read(self.cell, fn(data garmentCanvasData) String { strings.Copy(data.pendingPiece) }) }
+
+    fn SetPendingPiece(self, value String) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.pendingPiece = strings.Copy(value) }) }
+
+    fn PendingEdge(self) i32 { cells.Read(self.cell, fn(data garmentCanvasData) i32 { data.pendingEdge }) }
+
+    fn SetPendingEdge(self, value i32) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.pendingEdge = value }) }
+
+    fn PendingT(self) f64 { cells.Read(self.cell, fn(data garmentCanvasData) f64 { data.pendingT }) }
+
+    fn SetPendingT(self, value f64) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.pendingT = value }) }
+
+    fn PendingT2(self) f64 { cells.Read(self.cell, fn(data garmentCanvasData) f64 { data.pendingT2 }) }
+
+    fn SetPendingT2(self, value f64) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.pendingT2 = value }) }
+
+    fn FreeStep(self) i32 { cells.Read(self.cell, fn(data garmentCanvasData) i32 { data.freeStep }) }
+
+    fn SetFreeStep(self, value i32) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.freeStep = value }) }
+
+    fn Offsets(self) cells.Map<String, shapes.Point> { cells.Read(self.cell, fn(data garmentCanvasData) cells.Map<String, shapes.Point> { data.offsets.Clone() }) }
+
+    fn SetOffsets(self, value cells.Map<String, shapes.Point>) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.offsets = value.Clone() }) }
+
+    fn Draft(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data garmentCanvasData) cells.List<shapes.Point> { data.draft.Clone() }) }
+
+    fn SetDraft(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.draft = value.Clone() }) }
+
+    fn DraftAt(self) shapes.Point { cells.Read(self.cell, fn(data garmentCanvasData) shapes.Point { data.draftAt }) }
+
+    fn SetDraftAt(self, value shapes.Point) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.draftAt = value }) }
+
+    fn DraggingRect(self) bool { cells.Read(self.cell, fn(data garmentCanvasData) bool { data.draggingRect }) }
+
+    fn SetDraggingRect(self, value bool) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.draggingRect = value }) }
+
+    fn NodePiece(self) String { cells.Read(self.cell, fn(data garmentCanvasData) String { strings.Copy(data.nodePiece) }) }
+
+    fn SetNodePiece(self, value String) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.nodePiece = strings.Copy(value) }) }
+
+    fn NodeIndex(self) i32 { cells.Read(self.cell, fn(data garmentCanvasData) i32 { data.nodeIndex }) }
+
+    fn SetNodeIndex(self, value i32) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.nodeIndex = value }) }
+
+    fn NodeMoved(self) bool { cells.Read(self.cell, fn(data garmentCanvasData) bool { data.nodeMoved }) }
+
+    fn SetNodeMoved(self, value bool) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.nodeMoved = value }) }
+
+    fn HoverAt(self) shapes.Point { cells.Read(self.cell, fn(data garmentCanvasData) shapes.Point { data.hoverAt }) }
+
+    fn SetHoverAt(self, value shapes.Point) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.hoverAt = value }) }
+
+    fn FreeB0(self) f64 { cells.Read(self.cell, fn(data garmentCanvasData) f64 { data.freeB0 }) }
+
+    fn SetFreeB0(self, value f64) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.freeB0 = value }) }
+
+    fn FreeBPiece(self) String { cells.Read(self.cell, fn(data garmentCanvasData) String { strings.Copy(data.freeBPiece) }) }
+
+    fn SetFreeBPiece(self, value String) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.freeBPiece = strings.Copy(value) }) }
+
+    fn FreeBEdge(self) i32 { cells.Read(self.cell, fn(data garmentCanvasData) i32 { data.freeBEdge }) }
+
+    fn SetFreeBEdge(self, value i32) void { self.cell.Edit(fn(&data garmentCanvasData) void capture(value) { data.freeBEdge = value }) }
+
+    fn OnSelectionChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitSelectionChanged(self) void { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetSelectionChanged(self, id u64) void { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnSeamsChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.seamsChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitSeamsChanged(self) void { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.seamsChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetSeamsChanged(self, id u64) void { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.seamsChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnPatternChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.patternChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitPatternChanged(self) void { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.patternChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetPatternChanged(self, id u64) void { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.patternChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnToolChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.toolChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitToolChanged(self) void { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.toolChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetToolChanged(self, id u64) void { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.toolChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnMessage(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<String> { data.messageEvent.Clone() }).Connect($handler) }
+
+    fn EmitMessage(self, text String) void { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<String> { data.messageEvent.Clone() }).Emit(text) }
+
+    fn ForgetMessage(self, id u64) void { cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.seamsChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.patternChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<bool> { data.toolChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data garmentCanvasData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id)
+        self.base.DisconnectHandler(id)
+    }
+
+    fn ResetProject(self, p Project) void {
+        self.SetProject(p.Clone())
+        self.SetSelectedPiece("")
+        self.SetSelectedSeam(-1)
+        self.Cancel()
+        self.SetResult(NoPatternResult())
+        self.base.base().QueueDraw()
+    }
+
+    fn ShowSize(self, s String) void {
+        self.SetSize(strings.Copy(s))
+        self.SetResult(self.Project().Pattern().Evaluate(.Some(self.Size())))
+        self.Layout()
+        self.base.base().QueueDraw()
+    }
+
+    fn FoldLine(self, g PieceGeometry, &a shapes.Point, &b shapes.Point) bool {
+        a = shapes.NewPoint(0.0, 0.0)
+        b = shapes.NewPoint(0.0, 0.0)
+        if !g.Piece().OnFold() || g.Piece().FoldEdge() < 0 || g.Piece().FoldEdge() >= g.Edges().Size() return false
+        const fe = g.Edges().At(g.Piece().FoldEdge()).Pts().Copy()
+        a = fe.At(0)
+        b = fe.At(fe.Size() - 1)
+        return true
+    }
+
+    fn FullBounds(self, g PieceGeometry) shapes.Rect {
+        var r = shapes.NewRectEmpty()
+        var fa = shapes.ZeroPoint()
+        var fb = shapes.ZeroPoint()
+        const fold = self.FoldLine(g, &fa, &fb)
+        for p in g.Seam().Items() {
+            r = r.Include(p.X, p.Y)
+            if fold {
+                const q = GarmentCanvasMirror(p, fa, fb)
+                r = r.Include(q.X, q.Y)
+            }
+        }
+        return r
+    }
+
+    fn Layout(self) void {
+        self.Offsets().Clear()
+        if self.Result().IsNull() return
+        var x = 0.0
+        for g in self.Result().Pieces().Items() {
+            if g.Seam().Size() < 3 continue
+            const b = self.FullBounds(g)
+            self.Offsets().Set(g.Piece().IdValue(), shapes.NewPoint(x - b.X, -b.Y))
+            x += b.W + 50.0
+        }
+    }
+
+    fn OffsetOf(self, id String) shapes.Point {
+        return values.ValueOr<shapes.Point>(self.Offsets().Get(id), shapes.ZeroPoint()) if self.Offsets().Has(id) else shapes.NewPoint(0.0, 0.0)
+    }
+
+    fn ToPiece(self, g PieceGeometry, p shapes.Point, &mirrored bool) shapes.Point {
+        const o = self.OffsetOf(g.Piece().IdValue())
+        var q = shapes.NewPoint(p.X - o.X, p.Y - o.Y)
+        mirrored = false
+        var fa = shapes.ZeroPoint()
+        var fb = shapes.ZeroPoint()
+        if self.FoldLine(g, &fa, &fb) {
+            const side = (fb.X - fa.X) * (q.Y - fa.Y) - (fb.Y - fa.Y) * (q.X - fa.X)
+            var ownValue = 0.0
+            for v in g.Seam().Items() {
+                ownValue += (fb.X - fa.X) * (v.Y - fa.Y) - (fb.Y - fa.Y) * (v.X - fa.X)
+            }
+            if side * ownValue < 0.0 {
+                q = GarmentCanvasMirror(q, fa, fb)
+                mirrored = true
+            }
+        }
+        return q
+    }
+
+    fn ChooseTool(self, id String) void {
+        self.SetTool(strings.Copy(id))
+        self.Cancel()
+        self.EmitToolChanged()
+        self.base.base().QueueDraw()
+    }
+
+    fn Cancel(self) void {
+        self.SetDraft(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
+        self.SetDraggingRect(false)
+        self.SetPendingPiece("")
+        self.SetPendingEdge(-1)
+        self.SetPendingT2(-1.0)
+        self.SetFreeStep(0)
+    }
+
+    fn FitAll(self) void {
+        if self.Result().IsNull() || self.Result().Pieces().Size() == 0 return
+        var r = shapes.NewRectEmpty()
+        for g in self.Result().Pieces().Items() {
+            if g.Seam().Size() < 3 continue
+            const b = self.FullBounds(g)
+            const o = self.OffsetOf(g.Piece().IdValue())
+            r = r.Include(b.X + o.X, b.Y + o.Y).Include(b.X + o.X + b.W, b.Y + o.Y + b.H)
+        }
+        if r.W > 0.0 && r.H > 0.0 {
+            self.base.Fit(shapes.NewRect(r.X - 40.0, r.Y - 40.0, r.W + 80.0, r.H + 80.0))
+        }
+    }
+
+    fn Geometry(self, id String) PieceGeometry {
+        if self.Result().IsNull() return NoPieceGeometry()
+        for g in self.Result().Pieces().Items() {
+            if g.Piece().IdValue() == id return g
+        }
+        return NoPieceGeometry()
+    }
+
+    fn EdgeUnder(self, p shapes.Point, &piece String, &edge i32, &t f64) bool {
+        piece = ""
+        edge = -1
+        t = 0.0
+        if self.Result().IsNull() return false
+        var best = 9.0 / self.base.Zoom()
+        var hit = NoPieceGeometry()
+        var local = p
+        for g in self.Result().Pieces().Items() {
+            var mirrored = false
+            const q = self.ToPiece(g, p, &mirrored)
+            var i = 0
+            while i < g.Edges().Size() {
+                if g.Piece().OnFold() && g.Piece().FoldEdge() == i {
+                    i += 1
+                    continue
+                }
+                const e = g.Edges().At(i).Pts().Copy()
+                for k in range(1, e.Size(), 1) {
+                    const d = shapes.PathDataSegmentDistance(e.At(k - 1), e.At(k), q.X, q.Y)
+                    if d < best {
+                        best = d
+                        piece = g.Piece().IdValue()
+                        edge = i
+                        hit = g.Clone()
+                        local = q
+                    }
+                }
+                i += 1
+            }
+        }
+        if hit.IsNull() return false
+        t = GarmentCanvasParamOn(hit.Edges().At(edge).Pts(), local)
+        return true
+    }
+
+    fn PieceUnder(self, at shapes.Point) String {
+        var p = at
+        if self.Result().IsNull() return ""
+        for i in range(self.Result().Pieces().Size() - 1, 0 - 1, -1) {
+            const g = self.Result().Pieces().At(i)
+            const pts = GarmentCanvasOutline(g)
+            var mirrored = false
+            p = self.ToPiece(g, p, &mirrored)
+            var inside = false
+            var a = 0
+            var b = pts.Size() - 1
+            while a < pts.Size() {
+                if pts.At(a).Y > p.Y != pts.At(b).Y > p.Y && p.X < (pts.At(b).X - pts.At(a).X) * (p.Y - pts.At(a).Y) / (pts.At(b).Y - pts.At(a).Y) + pts.At(a).X {
+                    inside = !inside
+                }
+                const before = a
+                a += 1
+                b = before
+            }
+            if inside return g.Piece().IdValue()
+            p = at
+        }
+        return ""
+    }
+
+    fn SeamUnder(self, p shapes.Point) i32 {
+        if self.Result().IsNull() return -1
+        var best = 9.0 / self.base.Zoom()
+        var found = -1
+        var s = 0
+        while s < self.Project().Garment().Seams().Size() {
+            const sp = self.Project().Garment().Seams().At(s)
+            for side in range(0, 2, 1) {
+                const g = self.Geometry(sp.PieceA() if side == 0 else sp.PieceB())
+                const e = sp.EdgeA() if side == 0 else sp.EdgeB()
+                if g.IsNull() || e < 0 || e >= g.Edges().Size() continue
+                const pts = GarmentCanvasSpan(g.Edges().At(e).Pts(), sp.A0() if side == 0 else sp.B0(), sp.A1() if side == 0 else sp.B1())
+                var mirrored = false
+                const q = self.ToPiece(g, p, &mirrored)
+                for k in range(1, pts.Size(), 1) {
+                    const d = shapes.PathDataSegmentDistance(pts.At(k - 1), pts.At(k), q.X, q.Y)
+                    if d < best {
+                        best = d
+                        found = s
+                    }
+                }
+            }
+            s += 1
+        }
+        return found
+    }
+
+    fn DrawBackground(self, cr sit.Canvas, w i32, h i32) void {
+        self.base.PaintPasteboard(cr, 0.955)
+    }
+
+    fn Path(self, cr sit.Canvas, pts cells.List<shapes.Point>, closed bool) void {
+        if pts.Size() == 0 return
+        cr.MoveTo(pts.At(0).X, pts.At(0).Y)
+        for i in range(1, pts.Size(), 1) {
+            cr.LineTo(pts.At(i).X, pts.At(i).Y)
+        }
+        if closed {
+            cr.ClosePath()
+        }
+    }
+
+    fn SeamStroke(self, cr sit.Canvas, pts cells.List<shapes.Point>, c Rgba, selected bool, flipTicks bool) void {
+        cr.SetSourceRgba(c.R, c.G, c.B, 1.0)
+        cr.SetLineWidth((4.5 if selected else 3.0) / self.base.Zoom())
+        cr.SetLineCap(sit.LineCap.Round)
+        self.Path(cr, pts, false)
+        cr.Stroke()
+        const len = shapes.Length(pts, false)
+        cr.SetLineWidth(1.6 / self.base.Zoom())
+        for i in range(1, 3 + 1, 1) {
+            var ang = 0.0
+            const at = shapes.AtLength(pts, len * f64.From(4 - i if flipTicks else i) / 4.0, &ang)
+            const reach = f64.From(5 + i * 3) / self.base.Zoom()
+            cr.MoveTo(at.X, at.Y)
+            cr.LineTo(at.X + numeric.Cos(ang + numeric.Pi() / 2.0) * reach, at.Y + numeric.Sin(ang + numeric.Pi() / 2.0) * reach)
+            cr.Stroke()
+        }
+    }
+
+    fn Both(self, cr sit.Canvas, g PieceGeometry, pts cells.List<shapes.Point>) void {
+        self.Path(cr, pts, false)
+        cr.Stroke()
+        var fa = shapes.ZeroPoint()
+        var fb = shapes.ZeroPoint()
+        if !self.FoldLine(g, &fa, &fb) return
+        self.Path(cr, GarmentCanvasMirrored(pts, fa, fb), false)
+        cr.Stroke()
+    }
+
+    fn SeamSide(self, cr sit.Canvas, g PieceGeometry, pts cells.List<shapes.Point>, c Rgba, selected bool, flip bool) void {
+        const o = self.OffsetOf(g.Piece().IdValue())
+        cr.Save()
+        cr.Translate(o.X, o.Y)
+        self.SeamStroke(cr, pts, c, selected, flip)
+        var fa = shapes.ZeroPoint()
+        var fb = shapes.ZeroPoint()
+        if self.FoldLine(g, &fa, &fb) {
+            self.SeamStroke(cr, GarmentCanvasMirrored(pts, fa, fb), c, selected, flip)
+        }
+        cr.Restore()
+    }
+
+    fn DrawContent(self, cr sit.Canvas) void {
+        if self.Result().IsNull() return
+        const dark = self.base.DarkTheme()
+        ZoomCanvasDrawGrid(cr, self.base.VisibleDoc(), 10.0, self.base.Zoom(), dark)
+        const ink = 0.86 if dark else 0.18
+        for g in self.Result().Pieces().Items() {
+            if g.Seam().Size() < 3 continue
+            const f = self.Project().Garment().FabricFor(g.Piece().IdValue())
+            const pts = GarmentCanvasOutline(g)
+            const o = self.OffsetOf(g.Piece().IdValue())
+            var fa = shapes.ZeroPoint()
+            var fb = shapes.ZeroPoint()
+            const fold = self.FoldLine(g, &fa, &fb)
+            cr.Save()
+            cr.Translate(o.X, o.Y)
+            cr.SetSourceRgba(f.Color().R, f.Color().G, f.Color().B, 0.94)
+            self.Path(cr, pts, true)
+            cr.Fill()
+            if fold {
+                self.Path(cr, GarmentCanvasMirrored(pts, fa, fb), true)
+                cr.Fill()
+            }
+            const sel = g.Piece().IdValue() == self.SelectedPiece()
+            if sel {
+                cr.SetSourceRgba(0.16, 0.5, 0.96, 1.0)
+            } else {
+                cr.SetSourceRgba(ink, ink, ink + 0.02, 1.0)
+            }
+            cr.SetLineWidth((2.4 if sel else 1.3) / self.base.Zoom())
+            cr.SetLineJoin(sit.LineJoin.Round)
+            cr.SetLineCap(sit.LineCap.Round)
+            var i = 0
+            while i < g.Edges().Size() {
+                if fold && g.Piece().FoldEdge() == i {
+                    i += 1
+                    continue
+                }
+                self.Both(cr, g, g.Edges().At(i).Pts())
+                i += 1
+            }
+            if fold {
+                cr.SetSourceRgba(ink, ink, ink + 0.02, 0.45)
+                cr.SetLineWidth(1.0 / self.base.Zoom())
+                drawing.SetDash(cr, samples.DoublesOf([6.0 / self.base.Zoom(), 4.0 / self.base.Zoom()]), 0.0)
+                cr.MoveTo(fa.X, fa.Y)
+                cr.LineTo(fb.X, fb.Y)
+                cr.Stroke()
+                drawing.SetDash(cr, samples.NewDoubles(0), 0.0)
+            }
+            const b = self.FullBounds(g)
+            const lay = drawing.NewTextLayout(cr)
+            const fd = drawing.ParseFontSpec("Sans")
+            fd.SetAbsoluteSize(12.0 / self.base.Zoom() * f64.From(1024))
+            lay.SetFont(fd)
+            lay.SetText(i18n.Fill1(i18n.Tr("%s, cut 2"), g.Piece().Name()) if g.Piece().Pair() && !g.Piece().OnFold() else g.Piece().Name())
+            var inkRect = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+            var logical = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+            unported(\"388\", "call Pango.Layout.get_extents on Pango.Layout")
+            const tw = f64.From(logical.Width) / f64.From(1024)
+            const th = f64.From(logical.Height) / f64.From(1024)
+            const lum = 0.299 * f.Color().R + 0.587 * f.Color().G + 0.114 * f.Color().B
+            const tone = 0.15 if lum > 0.55 else 0.95
+            cr.SetSourceRgba(tone, tone, tone + 0.01, 0.75)
+            cr.MoveTo(b.Cx() - tw / 2.0, b.Cy() - th / 2.0)
+            lay.Show(cr)
+            cr.Restore()
+        }
+        var s = 0
+        while s < self.Project().Garment().Seams().Size() {
+            const sp = self.Project().Garment().Seams().At(s)
+            const ga = self.Geometry(sp.PieceA())
+            const gb = self.Geometry(sp.PieceB())
+            if ga.IsNull() || gb.IsNull() || sp.EdgeA() >= ga.Edges().Size() || sp.EdgeB() >= gb.Edges().Size() {
+                s += 1
+                continue
+            }
+            const c = GarmentCanvasSeamColor(s)
+            const sel = s == self.SelectedSeam()
+            const pa = GarmentCanvasSpan(ga.Edges().At(sp.EdgeA()).Pts(), sp.A0(), sp.A1())
+            const pb = GarmentCanvasSpan(gb.Edges().At(sp.EdgeB()).Pts(), sp.B0(), sp.B1())
+            self.SeamSide(cr, ga, pa, c, sel, sp.A0() > sp.A1())
+            self.SeamSide(cr, gb, pb, c, sel, sp.B0() > sp.B1() != sp.ReverseB())
+            if sel {
+                const oa = self.OffsetOf(sp.PieceA())
+                const ob = self.OffsetOf(sp.PieceB())
+                cr.SetSourceRgba(c.R, c.G, c.B, 0.7)
+                cr.SetLineWidth(1.0 / self.base.Zoom())
+                drawing.SetDash(cr, samples.DoublesOf([4.0 / self.base.Zoom(), 4.0 / self.base.Zoom()]), 0.0)
+                const la = shapes.Length(pa, false)
+                const lb = shapes.Length(pb, false)
+                for i in range(0, 4 + 1, 1) {
+                    var ang = 0.0
+                    const qa = shapes.AtLength(pa, la * f64.From(i) / 4.0, &ang)
+                    const qb = shapes.AtLength(pb, lb * f64.From(4 - i if sp.ReverseB() else i) / 4.0, &ang)
+                    cr.MoveTo(qa.X + oa.X, qa.Y + oa.Y)
+                    cr.LineTo(qb.X + ob.X, qb.Y + ob.Y)
+                }
+                cr.Stroke()
+                drawing.SetDash(cr, samples.NewDoubles(0), 0.0)
+            }
+            s += 1
+        }
+        cr.SetLineCap(sit.LineCap.Round)
+        if self.Tool() != "select" && self.Tool() != "edit-sew" && self.HoverEdge() >= 0 {
+            const g2 = self.Geometry(self.HoverPiece())
+            if !g2.IsNull() && self.HoverEdge() < g2.Edges().Size() {
+                const o = self.OffsetOf(self.HoverPiece())
+                cr.Save()
+                cr.Translate(o.X, o.Y)
+                cr.SetSourceRgba(0.16, 0.5, 0.96, 0.85)
+                cr.SetLineWidth(4.0 / self.base.Zoom())
+                var pts = g2.Edges().At(self.HoverEdge()).Pts().Copy()
+                const ranged = self.Tool() == "free-sew" && (self.FreeStep() == 1 && self.HoverPiece() == self.PendingPiece() && self.HoverEdge() == self.PendingEdge() || self.FreeStep() == 3 && self.HoverPiece() == self.FreeBPiece() && self.HoverEdge() == self.FreeBEdge())
+                if ranged {
+                    pts = GarmentCanvasSpan(pts, self.PendingT() if self.FreeStep() == 1 else self.FreeB0(), self.HoverT())
+                }
+                if self.Tool() != "free-sew" || ranged {
+                    self.Both(cr, g2, pts)
+                }
+                if self.Tool() == "free-sew" {
+                    var ang = 0.0
+                    const at = shapes.AtLength(g2.Edges().At(self.HoverEdge()).Pts(), self.HoverT() * shapes.Length(g2.Edges().At(self.HoverEdge()).Pts(), false), &ang)
+                    cr.Arc(at.X, at.Y, 4.5 / self.base.Zoom(), 0.0, 2.0 * numeric.Pi())
+                    cr.Fill()
+                }
+                cr.Restore()
+            }
+        }
+        if self.PendingEdge() >= 0 {
+            const g2 = self.Geometry(self.PendingPiece())
+            if !g2.IsNull() && self.PendingEdge() < g2.Edges().Size() {
+                const o = self.OffsetOf(self.PendingPiece())
+                cr.Save()
+                cr.Translate(o.X, o.Y)
+                cr.SetSourceRgba(0.96, 0.55, 0.12, 1.0)
+                cr.SetLineWidth(4.0 / self.base.Zoom())
+                var pts = g2.Edges().At(self.PendingEdge()).Pts().Copy()
+                if self.Tool() == "free-sew" {
+                    pts = GarmentCanvasSpan(pts, self.PendingT(), self.PendingT2() if self.PendingT2() >= 0.0 else self.PendingT())
+                }
+                self.Both(cr, g2, pts)
+                var ang = 0.0
+                const at = shapes.AtLength(g2.Edges().At(self.PendingEdge()).Pts(), self.PendingT() * shapes.Length(g2.Edges().At(self.PendingEdge()).Pts(), false), &ang)
+                cr.Arc(at.X, at.Y, 4.5 / self.base.Zoom(), 0.0, 2.0 * numeric.Pi())
+                cr.Fill()
+                cr.Restore()
+            }
+        }
+    }
+
+    fn DrawOverlay(self, cr sit.Canvas, w i32, h i32) void {
+        cr.Save()
+        cr.Transform(self.base.ViewMatrix())
+        cr.SetSourceRgba(0.16, 0.5, 0.96, 1.0)
+        cr.SetLineWidth(1.6 / self.base.Zoom())
+        if self.Tool() == "rect" && self.DraggingRect() && self.Draft().Size() == 1 {
+            cr.Rectangle(numeric.Min(self.Draft().At(0).X, self.DraftAt().X), numeric.Min(self.Draft().At(0).Y, self.DraftAt().Y), numeric.Abs(self.DraftAt().X - self.Draft().At(0).X), numeric.Abs(self.DraftAt().Y - self.Draft().At(0).Y))
+            cr.Stroke()
+        }
+        if self.Tool() == "polygon" && self.Draft().Size() > 0 {
+            self.Path(cr, self.Draft(), false)
+            cr.LineTo(self.HoverAt().X, self.HoverAt().Y)
+            cr.Stroke()
+            for q in self.Draft().Items() {
+                cr.Arc(q.X, q.Y, 4.0 / self.base.Zoom(), 0.0, 2.0 * numeric.Pi())
+                cr.Fill()
+            }
+        }
+        if self.Tool() == "edit" && !self.Result().IsNull() {
+            for g in self.Result().Pieces().Items() {
+                const pc = self.FreePiece(g.Piece().IdValue())
+                if pc.IsNull() continue
+                const o = self.OffsetOf(pc.IdValue())
+                for i in range(0, pc.Fixed().Nodes().Size(), 1) {
+                    const q = pc.Fixed().Nodes().At(i)
+                    const active = pc.IdValue() == self.NodePiece() && i == self.NodeIndex()
+                    cr.SetSourceRgba(1.0, 1.0, 1.0, 1.0)
+                    if pc.Fixed().Smooth().At(i) {
+                        cr.Arc(q.X + o.X, q.Y + o.Y, (5.5 if active else 4.5) / self.base.Zoom(), 0.0, 2.0 * numeric.Pi())
+                    } else {
+                        cr.Rectangle(q.X + o.X - 4.5 / self.base.Zoom(), q.Y + o.Y - 4.5 / self.base.Zoom(), 9.0 / self.base.Zoom(), 9.0 / self.base.Zoom())
+                    }
+                    cr.FillPreserve()
+                    if active {
+                        cr.SetSourceRgba(0.96, 0.55, 0.12, 1.0)
+                    } else {
+                        cr.SetSourceRgba(0.16, 0.5, 0.96, 1.0)
+                    }
+                    cr.SetLineWidth(1.8 / self.base.Zoom())
+                    cr.Stroke()
+                }
+            }
+        }
+        cr.Restore()
+    }
+
+    fn Hover(self, p shapes.Point) void {
+        self.SetHoverAt(p)
+        if self.Tool() == "polygon" && self.Draft().Size() > 0 {
+            self.base.base().QueueDraw()
+        }
+        var piece Option<String> = .None
+        var edge = 0
+        var t = 0.0
+        var result String = ""
+        const outcome = self.EdgeUnder(p, &result, &edge, &t)
+        piece = .Some(strings.Copy(result))
+        if !cells.IsText(piece, self.HoverPiece()) || edge != self.HoverEdge() || t != self.HoverT() {
+            self.SetHoverPiece(cells.OrEmpty(piece))
+            self.SetHoverEdge(edge)
+            self.SetHoverT(t)
+            self.base.base().QueueDraw()
+        }
+    }
+
+    fn AddSeam(self, sp SeamPair) void {
+        self.Project().Garment().Seams().Add(sp.Clone())
+        self.SetSelectedSeam(self.Project().Garment().Seams().Size() - 1)
+        self.Project().Touch("garment")
+        self.EmitSeamsChanged()
+        self.EmitSelectionChanged()
+    }
+
+    fn Press(self, p shapes.Point, button u32, mods u32, s shapes.StrokeSample) void {
+        discard self.base.base().GrabFocus()
+        if button != 1 return
+        var piece Option<String> = .None
+        var edge = 0
+        var t = 0.0
+        var result String = ""
+        const outcome = self.EdgeUnder(p, &result, &edge, &t)
+        piece = .Some(strings.Copy(result))
+        const onEdge = outcome
+        const subject = self.Tool()
+        if subject == "sew" {
+            while true {
+                if !onEdge {
+                    self.Cancel()
+                    break
+                }
+                if self.PendingEdge() < 0 {
+                    self.SetPendingPiece(cells.OrEmpty(piece))
+                    self.SetPendingEdge(edge)
+                    self.SetPendingT(t)
+                    break
+                }
+                if cells.IsText(piece, self.PendingPiece()) && self.PendingEdge() == edge {
+                    self.Cancel()
+                    break
+                }
+                const sp = NewSeamPair(self.PendingPiece(), self.PendingEdge(), cells.OrEmpty(piece), edge)
+                sp.SetReverseB(self.PendingT() < 0.5 != t < 0.5)
+                self.Cancel()
+                self.AddSeam(sp)
+                break
+            }
+        }
+        if subject == "free-sew" {
+            while true {
+                if !onEdge {
+                    self.Cancel()
+                    break
+                }
+                if self.FreeStep() == 0 {
+                    self.SetPendingPiece(cells.OrEmpty(piece))
+                    self.SetPendingEdge(edge)
+                    self.SetPendingT(t)
+                    self.SetPendingT2(-1.0)
+                    self.SetFreeStep(1)
+                } else {
+                    if self.FreeStep() == 1 {
+                        if !cells.IsText(piece, self.PendingPiece()) || edge != self.PendingEdge() break
+                        self.SetPendingT2(t)
+                        self.SetFreeStep(2)
+                    } else {
+                        if self.FreeStep() == 2 {
+                            self.SetFreeBPiece(cells.OrEmpty(piece))
+                            self.SetFreeBEdge(edge)
+                            self.SetFreeB0(t)
+                            self.SetFreeStep(3)
+                        } else {
+                            if !cells.IsText(piece, self.FreeBPiece()) || edge != self.FreeBEdge() break
+                            const sp = NewSeamPair(self.PendingPiece(), self.PendingEdge(), self.FreeBPiece(), self.FreeBEdge())
+                            sp.SetA0(self.PendingT())
+                            sp.SetA1(self.PendingT2())
+                            sp.SetB0(self.FreeB0())
+                            sp.SetB1(t)
+                            sp.SetReverseB(false)
+                            self.Cancel()
+                            self.AddSeam(sp)
+                        }
+                    }
+                }
+                break
+            }
+        }
+        if subject == "edit-sew" {
+            self.SetSelectedSeam(self.SeamUnder(p))
+            self.EmitSelectionChanged()
+        }
+        if subject == "rect" {
+            const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items.Add(p)
+            self.SetDraft(items.Clone())
+            self.SetDraftAt(p)
+            self.SetDraggingRect(true)
+        }
+        if subject == "polygon" {
+            while true {
+                if self.Draft().Size() >= 3 && self.Draft().At(0).Distance(p) < 10.0 / self.base.Zoom() {
+                    self.FinishPolygon()
+                    break
+                }
+                self.Draft().Add(p)
+                self.SetDraftAt(p)
+                break
+            }
+        }
+        if subject == "edit" {
+            self.BeginEdit(p)
+        }
+        if subject != "sew" && subject != "free-sew" && subject != "edit-sew" && subject != "rect" && subject != "polygon" && subject != "edit" {
+            const seam = self.SeamUnder(p)
+            self.SetSelectedSeam(seam)
+            self.SetSelectedPiece("" if seam >= 0 else self.PieceUnder(p))
+            self.EmitSelectionChanged()
+        }
+        self.base.base().QueueDraw()
+    }
+
+    fn FreePiece(self, id String) Piece {
+        const pc = self.Project().Pattern().FindPiece(id)
+        return pc.Clone() if !pc.IsNull() && !pc.Fixed().IsNull() && pc.Fixed().Nodes().Size() >= 3 else NoPiece()
+    }
+
+    fn CreatePiece(self, nodes cells.List<shapes.Point>) void {
+        const pc = NewPiece(self.Project().Pattern().NewId("d"), i18n.Fill1(i18n.Tr("Piece %d"), format.I32(self.Project().Pattern().Pieces().Size() + 1)))
+        pc.SetFixed(NewFixedGeometry())
+        pc.Fixed().SetNodes(nodes.Copy())
+        pc.Fixed().SetSmooth(values.FlagsFilled(nodes.Size(), false))
+        pc.Fixed().Rebuild()
+        pc.SetPlacement("front")
+        self.Project().Pattern().Pieces().Add(pc.Clone())
+        self.SetSelectedPiece(pc.IdValue())
+        self.SetSelectedSeam(-1)
+        self.CommitPattern()
+        self.EmitSelectionChanged()
+    }
+
+    fn CommitPattern(self) void {
+        self.Project().Touch("pattern")
+        self.SetResult(self.Project().Pattern().Evaluate(.Some(self.Size())))
+        self.Layout()
+        self.EmitPatternChanged()
+        self.base.base().QueueDraw()
+    }
+
+    fn FinishPolygon(self) void {
+        const nodes = self.Draft().Copy()
+        self.SetDraft(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
+        if nodes.Size() >= 3 {
+            self.CreatePiece(nodes)
+        }
+    }
+
+    fn DropSeams(self, pieceId String) void {
+        for i in range(self.Project().Garment().Seams().Size() - 1, 0 - 1, -1) {
+            const sp = self.Project().Garment().Seams().At(i)
+            if sp.PieceA() == pieceId || sp.PieceB() == pieceId {
+                discard self.Project().Garment().Seams().RemoveAt(i)
+            }
+        }
+        self.SetSelectedSeam(-1)
+    }
+
+    fn BeginEdit(self, p shapes.Point) void {
+        self.SetNodePiece("")
+        self.SetNodeIndex(-1)
+        self.SetNodeMoved(false)
+        if self.Result().IsNull() return
+        var best = 10.0 / self.base.Zoom()
+        for g in self.Result().Pieces().Items() {
+            const pc = self.FreePiece(g.Piece().IdValue())
+            if pc.IsNull() continue
+            const o = self.OffsetOf(pc.IdValue())
+            for i in range(0, pc.Fixed().Nodes().Size(), 1) {
+                const d = numeric.Hypot(pc.Fixed().Nodes().At(i).X + o.X - p.X, pc.Fixed().Nodes().At(i).Y + o.Y - p.Y)
+                if d < best {
+                    best = d
+                    self.SetNodePiece(pc.IdValue())
+                    self.SetNodeIndex(i)
+                }
+            }
+        }
+        if self.NodeIndex() >= 0 {
+            self.SetSelectedPiece(self.NodePiece())
+            self.EmitSelectionChanged()
+            return
+        }
+        var piece Option<String> = .None
+        var edge = 0
+        var t = 0.0
+        var result String = ""
+        const outcome = self.EdgeUnder(p, &result, &edge, &t)
+        piece = .Some(strings.Copy(result))
+        if !outcome return
+        const pc = self.FreePiece(cells.OrEmpty(piece))
+        if pc.IsNull() {
+            self.EmitMessage(i18n.Tr("Only pieces drawn here can be reshaped, drafted pieces follow their formulas"))
+            return
+        }
+        const o = self.OffsetOf(cells.OrEmpty(piece))
+        const local = shapes.NewPoint(p.X - o.X, p.Y - o.Y)
+        const n = pc.Fixed().Nodes().Size()
+        var after = 0
+        var near = numeric.Infinity()
+        for i in range(0, n, 1) {
+            const d = shapes.PathDataSegmentDistance(pc.Fixed().Nodes().At(i), pc.Fixed().Nodes().At((i + 1) % n), local.X, local.Y)
+            if d < near {
+                near = d
+                after = i
+            }
+        }
+        var nodes = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        var smooth = cells.Flags()
+        for i in range(0, n, 1) {
+            nodes.Add(pc.Fixed().Nodes().At(i))
+            smooth.Add(pc.Fixed().Smooth().At(i))
+            if i == after {
+                nodes.Add(local)
+                smooth.Add(true)
+            }
+        }
+        pc.Fixed().SetNodes(nodes.Copy())
+        pc.Fixed().SetSmooth(smooth.Copy())
+        pc.Fixed().Rebuild()
+        self.SetNodePiece(cells.OrEmpty(piece))
+        self.SetNodeIndex(after + 1)
+        self.SetNodeMoved(true)
+        self.SetSelectedPiece(cells.OrEmpty(piece))
+        self.SetResult(self.Project().Pattern().Evaluate(.Some(self.Size())))
+        self.EmitSelectionChanged()
+    }
+
+    fn Move(self, p shapes.Point, mods u32, s shapes.StrokeSample) void {
+        if self.Tool() == "rect" && self.DraggingRect() {
+            self.SetDraftAt(p)
+            self.base.base().QueueDraw()
+            return
+        }
+        if self.Tool() != "edit" || self.NodeIndex() < 0 return
+        const pc = self.FreePiece(self.NodePiece())
+        if pc.IsNull() return
+        const o = self.OffsetOf(self.NodePiece())
+        pc.Fixed().Nodes().Set(self.NodeIndex(), shapes.NewPoint(p.X - o.X, p.Y - o.Y))
+        pc.Fixed().Rebuild()
+        self.SetNodeMoved(true)
+        self.SetResult(self.Project().Pattern().Evaluate(.Some(self.Size())))
+        self.base.base().QueueDraw()
+    }
+
+    fn Release(self, p shapes.Point, mods u32) void {
+        if self.Tool() == "rect" && self.DraggingRect() {
+            self.SetDraggingRect(false)
+            const a = self.Draft().At(0)
+            self.SetDraft(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
+            if numeric.Abs(p.X - a.X) > 20.0 && numeric.Abs(p.Y - a.Y) > 20.0 {
+                const x0 = numeric.Min(a.X, p.X)
+                const x1 = numeric.Max(a.X, p.X)
+                const y0 = numeric.Min(a.Y, p.Y)
+                const y1 = numeric.Max(a.Y, p.Y)
+                const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+                items.Add(shapes.NewPoint(x0, y0))
+                items.Add(shapes.NewPoint(x1, y0))
+                items.Add(shapes.NewPoint(x1, y1))
+                items.Add(shapes.NewPoint(x0, y1))
+                self.CreatePiece(items)
+            }
+            self.base.base().QueueDraw()
+            return
+        }
+        if self.Tool() == "edit" && self.NodeIndex() >= 0 && self.NodeMoved() {
+            self.SetNodeMoved(false)
+            self.CommitPattern()
+        }
+    }
+
+    fn ToggleNode(self) void {
+        const pc = self.FreePiece(self.NodePiece())
+        if pc.IsNull() || self.NodeIndex() < 0 || self.NodeIndex() >= pc.Fixed().Nodes().Size() return
+        pc.Fixed().Smooth().Set(self.NodeIndex(), !pc.Fixed().Smooth().At(self.NodeIndex()))
+        pc.Fixed().Rebuild()
+        self.DropSeams(pc.IdValue())
+        self.EmitSeamsChanged()
+        self.CommitPattern()
+    }
+
+    fn DeleteNode(self) void {
+        const pc = self.FreePiece(self.NodePiece())
+        if pc.IsNull() || self.NodeIndex() < 0 || pc.Fixed().Nodes().Size() <= 3 return
+        var nodes = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        var smooth = cells.Flags()
+        var i = 0
+        while i < pc.Fixed().Nodes().Size() {
+            if i == self.NodeIndex() {
+                i += 1
+                continue
+            }
+            nodes.Add(pc.Fixed().Nodes().At(i))
+            smooth.Add(pc.Fixed().Smooth().At(i))
+            i += 1
+        }
+        const corner = !pc.Fixed().Smooth().At(self.NodeIndex())
+        pc.Fixed().SetNodes(nodes.Copy())
+        pc.Fixed().SetSmooth(smooth.Copy())
+        pc.Fixed().Rebuild()
+        self.SetNodeIndex(-1)
+        if corner {
+            self.DropSeams(pc.IdValue())
+            self.EmitSeamsChanged()
+        }
+        self.CommitPattern()
+    }
+
+    fn DeletePiece(self, id String) void {
+        const pc = self.Project().Pattern().FindPiece(id)
+        if pc.IsNull() return
+        self.DropSeams(id)
+        discard self.Project().Pattern().Pieces().Remove(pc)
+        discard self.Project().Garment().PieceFabrics().Unset(id)
+        if self.SelectedPiece() == id {
+            self.SetSelectedPiece("")
+        }
+        self.EmitSeamsChanged()
+        self.CommitPattern()
+        self.EmitSelectionChanged()
+    }
+
+    fn PieceEdited(self) void {
+        self.CommitPattern()
+    }
+
+    fn DragBetween(self, a shapes.Point, b shapes.Point) void {
+        self.Hover(a)
+        self.Press(a, 1, 0, shapes.NewStrokeSample(a.X, a.Y, 1.0, 0.0, 0.0, 0.0))
+        self.Move(b, 0, shapes.NewStrokeSample(b.X, b.Y, 1.0, 0.0, 0.0, 0.0))
+        self.Release(b, 0)
+    }
+
+    fn ClickAt(self, p shapes.Point) void {
+        self.Hover(p)
+        self.Press(p, 1, 0, shapes.NewStrokeSample(p.X, p.Y, 1.0, 0.0, 0.0, 0.0))
+    }
+
+    fn DeleteSelectedSeam(self) void {
+        if self.SelectedSeam() < 0 || self.SelectedSeam() >= self.Project().Garment().Seams().Size() return
+        discard self.Project().Garment().Seams().RemoveAt(self.SelectedSeam())
+        self.SetSelectedSeam(-1)
+        self.Project().Touch("garment")
+        self.EmitSeamsChanged()
+        self.EmitSelectionChanged()
+        self.base.base().QueueDraw()
+    }
+
+    fn ReverseSelectedSeam(self) void {
+        if self.SelectedSeam() < 0 || self.SelectedSeam() >= self.Project().Garment().Seams().Size() return
+        const sp = self.Project().Garment().Seams().At(self.SelectedSeam())
+        sp.SetReverseB(!sp.ReverseB())
+        self.Project().Touch("garment")
+        self.EmitSeamsChanged()
+        self.base.base().QueueDraw()
+    }
+
+    fn SeamTitle(self, index i32) String {
+        if index < 0 || index >= self.Project().Garment().Seams().Size() return ""
+        const sp = self.Project().Garment().Seams().At(index)
+        const a = self.Project().Pattern().FindPiece(sp.PieceA())
+        const b = self.Project().Pattern().FindPiece(sp.PieceB())
+        return (a.Name() if !a.IsNull() else "?") + " " + format.I32(sp.EdgeA() + 1) + ", " + (b.Name() if !b.IsNull() else "?") + " " + format.I32(sp.EdgeB() + 1)
+    }
+
+    fn SeamLength(self, index i32, second bool) f64 {
+        if index < 0 || index >= self.Project().Garment().Seams().Size() return 0.0
+        const sp = self.Project().Garment().Seams().At(index)
+        const g = self.Geometry(sp.PieceB() if second else sp.PieceA())
+        const e = sp.EdgeB() if second else sp.EdgeA()
+        if g.IsNull() || e >= g.Edges().Size() return 0.0
+        return shapes.Length(g.Edges().At(e).Pts(), false) * numeric.Abs(sp.B1() - sp.B0() if second else sp.A1() - sp.A0())
+    }
+
+    fn KeyPressed(self, keyval u32, stateValue u32) bool {
+        if keyval == sit.KeyEscape() {
+            self.Cancel()
+            self.base.base().QueueDraw()
+            return true
+        }
+        if keyval == sit.KeyDelete() || keyval == sit.KeyBackSpace() {
+            if self.Tool() == "edit" {
+                self.DeleteNode()
+            } else {
+                self.DeleteSelectedSeam()
+            }
+            return true
+        }
+        if keyval == sit.KeyReturn() || keyval == sit.KeyKP_Enter() {
+            if self.Tool() == "polygon" {
+                self.FinishPolygon()
+            }
+            return true
+        }
+        if keyval == sit.Keyc() || keyval == sit.KeyC() {
+            if self.Tool() == "edit" {
+                self.ToggleNode()
+            }
+            return true
+        }
+        if keyval == sit.Keys() || keyval == sit.KeyS() {
+            self.ChooseTool("rect")
+            return true
+        }
+        if keyval == sit.Keyh() || keyval == sit.KeyH() {
+            self.ChooseTool("polygon")
+            return true
+        }
+        if keyval == sit.Keyz() || keyval == sit.KeyZ() {
+            self.ChooseTool("edit")
+            return true
+        }
+        if keyval == sit.Keya() || keyval == sit.KeyA() {
+            self.ChooseTool("select")
+            return true
+        }
+        if keyval == sit.Keyn() || keyval == sit.KeyN() {
+            self.ChooseTool("sew")
+            return true
+        }
+        if keyval == sit.Keym() || keyval == sit.KeyM() {
+            self.ChooseTool("free-sew")
+            return true
+        }
+        if keyval == sit.Keyb() || keyval == sit.KeyB() {
+            self.ChooseTool("edit-sew")
+            return true
+        }
+        return false
+    }
+
+    fn StatusText(self) String {
+        const subject = self.Tool()
+        if subject == "sew" {
+            return i18n.Tr("Click the first edge to sew") if self.PendingEdge() < 0 else i18n.Tr("Click the edge to sew it to, near the matching end")
+        }
+        if subject == "free-sew" {
+            if self.FreeStep() == 0 return i18n.Tr("Click where the seam starts")
+            if self.FreeStep() == 1 return i18n.Tr("Click where it ends on the same edge")
+            if self.FreeStep() == 2 return i18n.Tr("Click where it starts on the other edge")
+            return i18n.Tr("Click where it ends")
+        }
+        if subject == "edit-sew" return i18n.Tr("Click a seam to select it, Delete removes it")
+        if subject == "rect" return i18n.Tr("Drag to draw a rectangular piece")
+        if subject == "polygon" return i18n.Tr("Click the corners, close on the first one or press Enter")
+        if subject == "edit" {
+            return i18n.Tr("Drag a point, drag an edge to curve it, C toggles corner and curve, Delete removes a point")
+        }
+        return i18n.Tr("Click a piece or a seam")
+    }
+}
+
+fn NoGarmentCanvas() GarmentCanvas { GarmentCanvas { base = NoZoomCanvas() cell = cells.NullCell<garmentCanvasData>() } }
+
+fn garmentCanvasFields() garmentCanvasData {
+
+    garmentCanvasData {
+        tool = "select"
+        selectedPiece = ""
+        selectedSeam = -1
+        project = NoProject()
+        result = NoPatternResult()
+        size = ""
+        hoverPiece = ""
+        hoverEdge = -1
+        hoverT = 0.0
+        pendingPiece = ""
+        pendingEdge = -1
+        pendingT = 0.0
+        pendingT2 = -1.0
+        freeStep = 0
+        offsets = cells.TextMap<shapes.Point>(fn(value shapes.Point) shapes.Point { value })
+        draft = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        draftAt = shapes.ZeroPoint()
+        draggingRect = false
+        nodePiece = ""
+        nodeIndex = -1
+        nodeMoved = false
+        hoverAt = shapes.ZeroPoint()
+        freeB0 = 0.0
+        freeBPiece = ""
+        freeBEdge = -1
+        selectionChangedEvent = cells.NewSignal<bool>()
+        seamsChangedEvent = cells.NewSignal<bool>()
+        patternChangedEvent = cells.NewSignal<bool>()
+        toolChangedEvent = cells.NewSignal<bool>()
+        messageEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshGarmentCanvas() GarmentCanvas {
+    const cell0 = cells.NewCell(garmentCanvasFields())
+    const base = sit.NewDrawingArea()
+    GarmentCanvas { base = ZoomCanvas { native = .Some(base) cell = cells.NewCell(zoomCanvasFields()) sort = .GarmentCanvas(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewGarmentCanvas(project Project) GarmentCanvas {
+    const made = freshGarmentCanvas()
+    made.base.base().SetHexpand(true)
+    made.base.base().SetVexpand(true)
+    made.base.base().SetFocusable(true)
+    made.base.base().SetCanFocus(true)
+    const owner = made.Clone()
+    made.base.base().SetDrawFunc(fn(value1 sit.DrawingArea, value2 sit.Canvas, value3 i32, value4 i32) void capture($owner) { discard owner.base.OnDraw(value1, value2, value3, value4) })
+    const scroll = sit.NewEventControllerScroll(sit.EventControllerScrollFlagsBothAxes())
+    const owner2 = made.base.Clone()
+    discard scroll.OnScroll(fn(dx f64, dy f64) bool capture(scroll, $owner2) {
+        const st = scroll.GetCurrentEventState()
+        if owner2.WheelZooms() || (st & sit.ModifierTypeControlMask()) != 0 {
+            owner2.ZoomAt(owner2.PointerX(), owner2.PointerY(), 1.15 if dy < 0.0 else 1.0 / 1.15)
+        } else {
+            if (st & sit.ModifierTypeShiftMask()) != 0 {
+                owner2.SetPanX(owner2.PanX() - dy * 30.0)
+                owner2.ChangedView()
+            } else {
+                owner2.SetPanX(owner2.PanX() - dx * 30.0)
+                owner2.SetPanY(owner2.PanY() - dy * 30.0)
+                owner2.ChangedView()
+            }
+        }
+        return true
+    })
+    made.base.base().AddController(scroll)
+    const motion = sit.NewEventControllerMotion()
+    const owner3 = made.base.Clone()
+    discard motion.OnMotion(fn(x f64, y f64) void capture($owner3) {
+        owner3.SetPointerX(x)
+        owner3.SetPointerY(y)
+        owner3.Hover(owner3.ToDoc(x, y))
+    })
+    made.base.base().AddController(motion)
+    const mid = sit.NewGestureDrag()
+    mid.SetButton(2)
+    const owner4 = made.base.Clone()
+    discard mid.OnDragBegin(fn(x f64, y f64) void capture($owner4) {
+        owner4.SetPanStartX(owner4.PanX())
+        owner4.SetPanStartY(owner4.PanY())
+    })
+    const owner5 = made.base.Clone()
+    discard mid.OnDragUpdate(fn(dx f64, dy f64) void capture($owner5) {
+        owner5.SetPanX(owner5.PanStartX() + dx)
+        owner5.SetPanY(owner5.PanStartY() + dy)
+        owner5.ChangedView()
+    })
+    made.base.base().AddController(mid)
+    const zg = sit.NewGestureZoom()
+    const owner6 = made.base.Clone()
+    discard zg.OnBegin(fn(seq sit.EventSequence) void capture($owner6, zg) {
+        owner6.SetZoomStart(owner6.Zoom())
+        owner6.SetPanStartX(owner6.PanX())
+        owner6.SetPanStartY(owner6.PanY())
+        var cx = 0.0
+        var cy = 0.0
+        const found = zg.GetBoundingBoxCenter()
+        match found {
+            Some(place): {
+                cx = place.X
+                cy = place.Y
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        owner6.SetPinchDoc(owner6.ToDoc(cx, cy))
+    })
+    const owner7 = made.base.Clone()
+    discard zg.OnScaleChanged(fn(s f64) void capture(zg, $owner7) {
+        var cx = 0.0
+        var cy = 0.0
+        const found = zg.GetBoundingBoxCenter()
+        match found {
+            Some(place): {
+                cx = place.X
+                cy = place.Y
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        owner7.SetZoom(numeric.Clamp(owner7.ZoomStart() * s, 0.02, 64.0))
+        const now = owner7.FromDoc(owner7.PinchDoc().X, owner7.PinchDoc().Y)
+        owner7.SetPanX(owner7.PanX() + (cx - now.X))
+        owner7.SetPanY(owner7.PanY() + (cy - now.Y))
+        owner7.ChangedView()
+    })
+    made.base.base().AddController(zg)
+    const rg = unported(\"85\", "new Sit.GestureRotate (Sit.GestureRotate)")
+    unported(\"86\", "signal Sit.Gesture.begin")
+    unported(\"87\", "signal Sit.GestureRotate.angle_changed")
+    made.base.base().AddController(rg)
+    unported(\"99\", "call Sit.Gesture.group on Sit.GestureRotate")
+    const keys = sit.NewEventControllerKey()
+    const owner8 = made.base.Clone()
+    discard keys.OnKeyPressed(fn(kv u32, code u32, st u32) bool capture($owner8) {
+        if kv == sit.Keyspace() {
+            owner8.SetSpaceDown(true)
+            return true
+        }
+        return owner8.KeyPressed(kv, st)
+    })
+    const owner9 = made.base.Clone()
+    discard keys.OnKeyReleased(fn(kv u32, code u32, st u32) void capture($owner9) {
+        if kv == sit.Keyspace() {
+            owner9.SetSpaceDown(false)
+        }
+    })
+    made.base.base().AddController(keys)
+    const drag = sit.NewGestureDrag()
+    drag.SetButton(0)
+    const owner10 = made.base.Clone()
+    discard drag.OnDragBegin(fn(x f64, y f64) void capture($owner10, drag) {
+        discard owner10.base().GrabFocus()
+        const ev = drag.GetCurrentEvent()
+        const b = drag.GetCurrentButton()
+        if b == 2 {
+            discard drag.SetState(sit.EventSequenceState.Denied)
+            return
+        }
+        if owner10.SpaceDown() {
+            owner10.SetPanning(true)
+            owner10.SetPanStartX(owner10.PanX())
+            owner10.SetPanStartY(owner10.PanY())
+            return
+        }
+        owner10.SetPanning(false)
+        const dev = unported(\"129\", "call Sit.Event.get_device on Sit.Event?") if !ev.IsNone() else .None
+        const touch = !dev.IsNone() && values.Must(dev).GetSource() == sit.InputSource.Touchscreen
+        if touch && !owner10.TouchDraws() {
+            owner10.SetPanning(true)
+            owner10.SetPanStartX(owner10.PanX())
+            owner10.SetPanStartY(owner10.PanY())
+            return
+        }
+        owner10.Press(owner10.ToDoc(x, y), b, unported(\"137\", "call Sit.Event.get_modifier_state on Sit.Event?") if !ev.IsNone() else 0, owner10.ReadSample(ev, x, y))
+    })
+    const owner11 = made.base.Clone()
+    discard drag.OnDragUpdate(fn(dx f64, dy f64) void capture(drag, $owner11) {
+        var sx = 0.0
+        var sy = 0.0
+        const found = drag.GetStartPoint()
+        match found {
+            Some(place): {
+                sx = place[0]
+                sy = place[1]
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        if owner11.Panning() {
+            owner11.SetPanX(owner11.PanStartX() + dx)
+            owner11.SetPanY(owner11.PanStartY() + dy)
+            owner11.ChangedView()
+            return
+        }
+        const ev = drag.GetCurrentEvent()
+        owner11.Move(owner11.ToDoc(sx + dx, sy + dy), unported(\"149\", "call Sit.Event.get_modifier_state on Sit.Event?") if !ev.IsNone() else 0, owner11.ReadSample(ev, sx + dx, sy + dy))
+    })
+    const owner12 = made.base.Clone()
+    discard drag.OnDragEnd(fn(dx f64, dy f64) void capture(drag, $owner12) {
+        var sx = 0.0
+        var sy = 0.0
+        const found = drag.GetStartPoint()
+        match found {
+            Some(place): {
+                sx = place[0]
+                sy = place[1]
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        if owner12.Panning() {
+            owner12.SetPanning(false)
+            return
+        }
+        const ev = drag.GetCurrentEvent()
+        owner12.Release(owner12.ToDoc(sx + dx, sy + dy), unported(\"159\", "call Sit.Event.get_modifier_state on Sit.Event?") if !ev.IsNone() else 0)
+    })
+    made.base.base().AddController(drag)
+    const ctx = sit.NewGestureClick()
+    ctx.SetButton(3)
+    const owner13 = made.base.Clone()
+    discard ctx.OnPressed(fn(n i32, x f64, y f64) void capture($owner13) {
+        owner13.ContextMenu(owner13.ToDoc(x, y), x, y)
+    })
+    made.base.base().AddController(ctx)
+    made.SetProject(project.Clone())
+    made.base.SetAllowRotation(false)
+    made.base.SetWheelZooms(true)
+    made
+}
+
+fn GarmentCanvasOutline(g PieceGeometry) cells.List<shapes.Point> {
+    return g.Seam().Copy()
+}
+
+fn GarmentCanvasSeamColor(index i32) Rgba {
+    const h = numeric.Mod(f64.From(index) * 0.381966 + 0.58, 1.0)
+    var r = 0.0
+    var gr = 0.0
+    var b = 0.0
+    const x = h * 6.0
+    const k = values.IntOfF64(x)
+    const f = x - f64.From(k)
+    const lo = 0.25
+    const hi = 0.92
+    const subject = k % 6
+    if subject == 0 {
+        r = hi
+        gr = lo + (hi - lo) * f
+        b = lo
+    }
+    if subject == 1 {
+        r = hi - (hi - lo) * f
+        gr = hi
+        b = lo
+    }
+    if subject == 2 {
+        r = lo
+        gr = hi
+        b = lo + (hi - lo) * f
+    }
+    if subject == 3 {
+        r = lo
+        gr = hi - (hi - lo) * f
+        b = hi
+    }
+    if subject == 4 {
+        r = lo + (hi - lo) * f
+        gr = lo
+        b = hi
+    }
+    if subject != 0 && subject != 1 && subject != 2 && subject != 3 && subject != 4 {
+        r = hi
+        gr = lo
+        b = hi - (hi - lo) * f
+    }
+    return NewRgba(r, gr, b, 1.0)
+}
+
+fn GarmentCanvasSpan(pts cells.List<shapes.Point>, t0 f64, t1 f64) cells.List<shapes.Point> {
+    const len = shapes.Length(pts, false)
+    const a = numeric.Min(t0, t1) * len
+    const b = numeric.Max(t0, t1) * len
+    var o = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    var ang = 0.0
+    o.Add(shapes.AtLength(pts, a, &ang))
+    var run = 0.0
+    for i in range(1, pts.Size(), 1) {
+        run += pts.At(i - 1).Distance(pts.At(i))
+        if run > a + 1e-6 && run < b - 1e-6 {
+            o.Add(pts.At(i))
+        }
+    }
+    o.Add(shapes.AtLength(pts, b, &ang))
+    return o.Copy()
+}
+
+fn GarmentCanvasParamOn(pts cells.List<shapes.Point>, p shapes.Point) f64 {
+    const len = shapes.Length(pts, false)
+    if len < 1e-9 return 0.0
+    var best = numeric.Infinity()
+    var at = 0.0
+    var run = 0.0
+    for i in range(1, pts.Size(), 1) {
+        const a = pts.At(i - 1)
+        const b = pts.At(i)
+        const dx = b.X - a.X
+        const dy = b.Y - a.Y
+        const l2 = dx * dx + dy * dy
+        const t = numeric.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / l2, 0.0, 1.0) if l2 > 0.0 else 0.0
+        const d = numeric.Hypot(a.X + dx * t - p.X, a.Y + dy * t - p.Y)
+        if d < best {
+            best = d
+            at = run + numeric.Sqrt(l2) * t
+        }
+        run += numeric.Sqrt(l2)
+    }
+    return at / len
+}
+
+fn GarmentCanvasMirror(p shapes.Point, a shapes.Point, b shapes.Point) shapes.Point {
+    const dx = b.X - a.X
+    const dy = b.Y - a.Y
+    const l2 = dx * dx + dy * dy
+    if l2 < 1e-12 return p
+    const t = ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / l2
+    return shapes.NewPoint(2.0 * (a.X + dx * t) - p.X, 2.0 * (a.Y + dy * t) - p.Y)
+}
+
+fn GarmentCanvasMirrored(pts cells.List<shapes.Point>, a shapes.Point, b shapes.Point) cells.List<shapes.Point> {
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Resize(pts.Size(), shapes.ZeroPoint())
+    const o = items.Clone()
+    for i in range(0, pts.Size(), 1) {
+        o.Set(i, GarmentCanvasMirror(pts.At(i), a, b))
+    }
+    return o.Copy()
+}

@@ -1,0 +1,1135 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.samples
+import sinty.shapes
+import sinty.streams
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+enum BrushKind {
+    Pencil
+    Ink
+    Marker
+    Airbrush
+    Technical
+    Eraser
+}
+
+methods BrushKind {
+    fn Value(self) i32 {
+        match self {
+            Pencil: 0
+            Ink: 1
+            Marker: 2
+            Airbrush: 3
+            Technical: 4
+            Eraser: 5
+        }
+    }
+
+    fn ToId(self) String {
+        match self {
+            Ink: {
+                return "ink"
+            }
+            Marker: {
+                return "marker"
+            }
+            Airbrush: {
+                return "airbrush"
+            }
+            Technical: {
+                return "technical"
+            }
+            Eraser: {
+                return "eraser"
+            }
+            _: {
+                return "pencil"
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn BrushKindOf(value i32) BrushKind {
+    if value == 1 return BrushKind.Ink
+    if value == 2 return BrushKind.Marker
+    if value == 3 return BrushKind.Airbrush
+    if value == 4 return BrushKind.Technical
+    if value == 5 return BrushKind.Eraser
+    BrushKind.Pencil
+}
+
+fn BrushKindFromId(id Option<String>) BrushKind {
+    if cells.IsText(id, "ink") return BrushKind.Ink
+    if cells.IsText(id, "marker") return BrushKind.Marker
+    if cells.IsText(id, "airbrush") return BrushKind.Airbrush
+    if cells.IsText(id, "technical") return BrushKind.Technical
+    if cells.IsText(id, "eraser") return BrushKind.Eraser
+    return BrushKind.Pencil
+}
+
+enum LayerKind {
+    Strokes
+    Image
+    Group
+    Underlay
+}
+
+methods LayerKind {
+    fn Value(self) i32 {
+        match self {
+            Strokes: 0
+            Image: 1
+            Group: 2
+            Underlay: 3
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn LayerKindOf(value i32) LayerKind {
+    if value == 1 return LayerKind.Image
+    if value == 2 return LayerKind.Group
+    if value == 3 return LayerKind.Underlay
+    LayerKind.Strokes
+}
+
+struct Rgba {
+    R f64
+    G f64
+    B f64
+    A f64
+
+    fn ToHex(self, alpha bool) String {
+        const ri = values.IntOfF64(numeric.Round(numeric.Clamp(self.R, 0.0, 1.0) * 255.0))
+        const gi = values.IntOfF64(numeric.Round(numeric.Clamp(self.G, 0.0, 1.0) * 255.0))
+        const bi = values.IntOfF64(numeric.Round(numeric.Clamp(self.B, 0.0, 1.0) * 255.0))
+        if !alpha || self.A >= 0.999 return "#" + values.Hex(values.UlongOfI32(ri), 2) + values.Hex(values.UlongOfI32(gi), 2) + values.Hex(values.UlongOfI32(bi), 2)
+        return "#" + values.Hex(values.UlongOfI32(ri), 2) + values.Hex(values.UlongOfI32(gi), 2) + values.Hex(values.UlongOfI32(bi), 2) + values.Hex(values.UlongOfI32(values.IntOfF64(numeric.Round(numeric.Clamp(self.A, 0.0, 1.0) * 255.0))), 2)
+    }
+
+    fn Apply(self, cr sit.Canvas, alpha f64) void {
+        cr.SetSourceRgba(self.R, self.G, self.B, self.A * alpha)
+    }
+}
+
+fn ZeroRgba() Rgba {
+    Rgba { R = 0.0 G = 0.0 B = 0.0 A = 0.0 }
+}
+
+fn valueRgba(from Option<Rgba>) Rgba {
+    match from {
+        Some(held): held
+        None: panic("no value")
+    }
+}
+
+fn NewRgba(r f64, g f64, b f64, a f64) Rgba {
+    var made = ZeroRgba()
+    made.R = r
+    made.G = g
+    made.B = b
+    made.A = a
+    made
+}
+
+fn RgbaParse(s Option<String>, fallback Rgba) Rgba {
+    if s.IsNone() return fallback
+    var t = cells.Strip(cells.OrEmpty(s))
+    if strings.StartsWith(t, "#") {
+        t = cells.Substring(t, 1, -1)
+    }
+    if cells.Length(t) != 6 && cells.Length(t) != 8 return fallback
+    var v u32 = 0
+    for i in range(0, cells.Length(t), 1) {
+        const c = cells.ByteAt(t, i)
+        const d = values.IntOfU32(values.UintOfI32(i32.From(values.SmallOfU8(c)) - 48) if cells.IsDigit(values.UintOfI8(values.SmallOfU8(c))) else (values.AddU32(values.SubU32(values.LowerChar(values.UintOfI8(values.SmallOfU8(c))), 97), 10) if values.LowerChar(values.UintOfI8(values.SmallOfU8(c))) >= 97 && values.LowerChar(values.UintOfI8(values.SmallOfU8(c))) <= 102 else 4294967295))
+        if d < 0 return fallback
+        v = values.AddU32(values.MulU32(v, 16), values.UintOfI32(d))
+    }
+    if cells.Length(t) == 6 return NewRgba(f64.From((v >> 16) & 255) / 255.0, f64.From((v >> 8) & 255) / 255.0, f64.From(v & 255) / 255.0, 1.0)
+    return NewRgba(f64.From((v >> 24) & 255) / 255.0, f64.From((v >> 16) & 255) / 255.0, f64.From((v >> 8) & 255) / 255.0, f64.From(v & 255) / 255.0)
+}
+
+struct brushData {
+    id String
+    name String
+    kind BrushKind
+    size f64
+    minSize f64
+    opacity f64
+    hardness f64
+    spacing f64
+    pressureCurve shapes.ResponseCurve
+    pressureSize bool
+    pressureOpacity bool
+    tiltSize f64
+    velocityThin f64
+    texture f64
+    flow f64
+}
+
+struct Brush implements cells.Handle<Brush> {
+    cell cells.Cell<brushData>
+
+    fn Clone(self) Brush { Brush { cell = self.cell.Clone() } }
+
+    fn Same(self, other Brush) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data brushData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data brushData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Kind(self) BrushKind { cells.Read(self.cell, fn(data brushData) BrushKind { data.kind }) }
+
+    fn SetKind(self, value BrushKind) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.kind = value }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data brushData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.size = value }) }
+
+    fn MinSize(self) f64 { cells.Read(self.cell, fn(data brushData) f64 { data.minSize }) }
+
+    fn SetMinSize(self, value f64) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.minSize = value }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data brushData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.opacity = value }) }
+
+    fn Hardness(self) f64 { cells.Read(self.cell, fn(data brushData) f64 { data.hardness }) }
+
+    fn SetHardness(self, value f64) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.hardness = value }) }
+
+    fn Spacing(self) f64 { cells.Read(self.cell, fn(data brushData) f64 { data.spacing }) }
+
+    fn SetSpacing(self, value f64) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.spacing = value }) }
+
+    fn PressureCurve(self) shapes.ResponseCurve { cells.Read(self.cell, fn(data brushData) shapes.ResponseCurve { data.pressureCurve.Clone() }) }
+
+    fn SetPressureCurve(self, value shapes.ResponseCurve) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.pressureCurve = value.Clone() }) }
+
+    fn PressureSize(self) bool { cells.Read(self.cell, fn(data brushData) bool { data.pressureSize }) }
+
+    fn SetPressureSize(self, value bool) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.pressureSize = value }) }
+
+    fn PressureOpacity(self) bool { cells.Read(self.cell, fn(data brushData) bool { data.pressureOpacity }) }
+
+    fn SetPressureOpacity(self, value bool) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.pressureOpacity = value }) }
+
+    fn TiltSize(self) f64 { cells.Read(self.cell, fn(data brushData) f64 { data.tiltSize }) }
+
+    fn SetTiltSize(self, value f64) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.tiltSize = value }) }
+
+    fn VelocityThin(self) f64 { cells.Read(self.cell, fn(data brushData) f64 { data.velocityThin }) }
+
+    fn SetVelocityThin(self, value f64) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.velocityThin = value }) }
+
+    fn Texture(self) f64 { cells.Read(self.cell, fn(data brushData) f64 { data.texture }) }
+
+    fn SetTexture(self, value f64) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.texture = value }) }
+
+    fn Flow(self) f64 { cells.Read(self.cell, fn(data brushData) f64 { data.flow }) }
+
+    fn SetFlow(self, value f64) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.flow = value }) }
+
+    fn Copy(self) Brush {
+        const b = NewBrush(self.IdValue(), self.Name(), self.Kind())
+        b.SetSize(self.Size())
+        b.SetMinSize(self.MinSize())
+        b.SetOpacity(self.Opacity())
+        b.SetHardness(self.Hardness())
+        b.SetSpacing(self.Spacing())
+        b.SetPressureCurve(self.PressureCurve().Copy())
+        b.SetPressureSize(self.PressureSize())
+        b.SetPressureOpacity(self.PressureOpacity())
+        b.SetTiltSize(self.TiltSize())
+        b.SetVelocityThin(self.VelocityThin())
+        b.SetTexture(self.Texture())
+        b.SetFlow(self.Flow())
+        return b
+    }
+
+    fn WidthFor(self, s shapes.StrokeSample, speed f64) f64 {
+        const p = self.PressureCurve().Map(s.Pressure)
+        var w = self.MinSize() + (self.Size() - self.MinSize()) * p if self.PressureSize() else self.Size()
+        if self.TiltSize() > 0.0 {
+            w *= 1.0 + self.TiltSize() * s.Tilt() * 2.0
+        }
+        if self.VelocityThin() > 0.0 {
+            w *= 1.0 - self.VelocityThin() * numeric.Clamp(speed / (speed + 400.0), 0.0, 0.8)
+        }
+        return numeric.Max(w, 0.05)
+    }
+
+    fn AlphaFor(self, s shapes.StrokeSample) f64 {
+        const p = self.PressureCurve().Map(s.Pressure)
+        return self.Opacity() * (0.15 + 0.85 * p if self.PressureOpacity() else 1.0)
+    }
+}
+
+fn NoBrush() Brush { Brush { cell = cells.NullCell<brushData>() } }
+
+fn brushFields() brushData {
+
+    brushData {
+        id = ""
+        name = ""
+        kind = BrushKind.Pencil
+        size = 2.0
+        minSize = 0.2
+        opacity = 1.0
+        hardness = 0.9
+        spacing = 0.15
+        pressureCurve = shapes.NewResponseCurve(0.25, 0.25, 0.75, 0.75)
+        pressureSize = true
+        pressureOpacity = false
+        tiltSize = 0.0
+        velocityThin = 0.0
+        texture = 0.0
+        flow = 1.0
+    }
+}
+
+fn freshBrush() Brush {
+
+    Brush { cell = cells.NewCell(brushFields()) }
+}
+
+fn NewBrush(id String, name String, kind BrushKind) Brush {
+    const made = freshBrush()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made.SetKind(kind)
+    made
+}
+
+fn BrushPresets() cells.List<Brush> {
+    const l = cells.Handles<Brush>()
+    const pencil = NewBrush("pencil", i18n.Tr("Pencil"), BrushKind.Pencil)
+    pencil.SetSize(1.2)
+    pencil.SetMinSize(0.3)
+    pencil.SetOpacity(0.85)
+    pencil.SetPressureOpacity(true)
+    pencil.SetTiltSize(1.5)
+    pencil.SetTexture(0.35)
+    l.Add(pencil.Clone())
+    const ink = NewBrush("ink", i18n.Tr("Ink Pen"), BrushKind.Ink)
+    ink.SetSize(1.6)
+    ink.SetMinSize(0.25)
+    ink.SetVelocityThin(0.4)
+    ink.SetPressureCurve(shapes.NewResponseCurve(0.3, 0.1, 0.7, 0.9))
+    l.Add(ink.Clone())
+    const tech = NewBrush("technical", i18n.Tr("Technical Pen"), BrushKind.Technical)
+    tech.SetSize(0.5)
+    tech.SetMinSize(0.5)
+    tech.SetPressureSize(false)
+    l.Add(tech.Clone())
+    const marker = NewBrush("marker", i18n.Tr("Design Marker"), BrushKind.Marker)
+    marker.SetSize(8.0)
+    marker.SetMinSize(6.0)
+    marker.SetOpacity(0.35)
+    marker.SetHardness(0.95)
+    marker.SetTiltSize(0.6)
+    l.Add(marker.Clone())
+    const copic = NewBrush("marker-fine", i18n.Tr("Fine Marker"), BrushKind.Marker)
+    copic.SetSize(3.0)
+    copic.SetMinSize(1.5)
+    copic.SetOpacity(0.45)
+    l.Add(copic.Clone())
+    const chisel = NewBrush("marker-chisel", i18n.Tr("Chisel Marker"), BrushKind.Marker)
+    chisel.SetSize(14.0)
+    chisel.SetMinSize(4.0)
+    chisel.SetOpacity(0.3)
+    chisel.SetTiltSize(1.4)
+    chisel.SetPressureSize(false)
+    l.Add(chisel.Clone())
+    const brushm = NewBrush("marker-brush", i18n.Tr("Brush Marker"), BrushKind.Marker)
+    brushm.SetSize(9.0)
+    brushm.SetMinSize(0.8)
+    brushm.SetOpacity(0.4)
+    brushm.SetPressureCurve(shapes.NewResponseCurve(0.4, 0.1, 0.8, 0.7))
+    l.Add(brushm.Clone())
+    const air = NewBrush("airbrush", i18n.Tr("Airbrush"), BrushKind.Airbrush)
+    air.SetSize(24.0)
+    air.SetMinSize(8.0)
+    air.SetOpacity(0.18)
+    air.SetHardness(0.1)
+    air.SetPressureOpacity(true)
+    l.Add(air.Clone())
+    const eraser = NewBrush("eraser", i18n.Tr("Eraser"), BrushKind.Eraser)
+    eraser.SetSize(6.0)
+    eraser.SetMinSize(2.0)
+    l.Add(eraser.Clone())
+    return l
+}
+
+struct strokeData {
+    brushId String
+    kind BrushKind
+    color Rgba
+    size f64
+    minSize f64
+    opacity f64
+    hardness f64
+    texture f64
+    pressureCurve shapes.ResponseCurve
+    pressureSize bool
+    pressureOpacity bool
+    tiltSize f64
+    velocityThin f64
+    samples cells.List<shapes.StrokeSample>
+    smoothCurve bool
+    started f64
+}
+
+struct Stroke implements cells.Handle<Stroke> {
+    cell cells.Cell<strokeData>
+
+    fn Clone(self) Stroke { Stroke { cell = self.cell.Clone() } }
+
+    fn Same(self, other Stroke) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn BrushId(self) String { cells.Read(self.cell, fn(data strokeData) String { strings.Copy(data.brushId) }) }
+
+    fn SetBrushId(self, value String) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.brushId = strings.Copy(value) }) }
+
+    fn Kind(self) BrushKind { cells.Read(self.cell, fn(data strokeData) BrushKind { data.kind }) }
+
+    fn SetKind(self, value BrushKind) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.kind = value }) }
+
+    fn Color(self) Rgba { cells.Read(self.cell, fn(data strokeData) Rgba { data.color }) }
+
+    fn SetColor(self, value Rgba) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.color = value }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data strokeData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.size = value }) }
+
+    fn MinSize(self) f64 { cells.Read(self.cell, fn(data strokeData) f64 { data.minSize }) }
+
+    fn SetMinSize(self, value f64) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.minSize = value }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data strokeData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.opacity = value }) }
+
+    fn Hardness(self) f64 { cells.Read(self.cell, fn(data strokeData) f64 { data.hardness }) }
+
+    fn SetHardness(self, value f64) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.hardness = value }) }
+
+    fn Texture(self) f64 { cells.Read(self.cell, fn(data strokeData) f64 { data.texture }) }
+
+    fn SetTexture(self, value f64) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.texture = value }) }
+
+    fn PressureCurve(self) shapes.ResponseCurve { cells.Read(self.cell, fn(data strokeData) shapes.ResponseCurve { data.pressureCurve.Clone() }) }
+
+    fn SetPressureCurve(self, value shapes.ResponseCurve) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.pressureCurve = value.Clone() }) }
+
+    fn PressureSize(self) bool { cells.Read(self.cell, fn(data strokeData) bool { data.pressureSize }) }
+
+    fn SetPressureSize(self, value bool) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.pressureSize = value }) }
+
+    fn PressureOpacity(self) bool { cells.Read(self.cell, fn(data strokeData) bool { data.pressureOpacity }) }
+
+    fn SetPressureOpacity(self, value bool) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.pressureOpacity = value }) }
+
+    fn TiltSize(self) f64 { cells.Read(self.cell, fn(data strokeData) f64 { data.tiltSize }) }
+
+    fn SetTiltSize(self, value f64) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.tiltSize = value }) }
+
+    fn VelocityThin(self) f64 { cells.Read(self.cell, fn(data strokeData) f64 { data.velocityThin }) }
+
+    fn SetVelocityThin(self, value f64) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.velocityThin = value }) }
+
+    fn Samples(self) cells.List<shapes.StrokeSample> { cells.Read(self.cell, fn(data strokeData) cells.List<shapes.StrokeSample> { data.samples.Clone() }) }
+
+    fn SetSamples(self, value cells.List<shapes.StrokeSample>) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.samples = value.Clone() }) }
+
+    fn SmoothCurve(self) bool { cells.Read(self.cell, fn(data strokeData) bool { data.smoothCurve }) }
+
+    fn SetSmoothCurve(self, value bool) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.smoothCurve = value }) }
+
+    fn Started(self) f64 { cells.Read(self.cell, fn(data strokeData) f64 { data.started }) }
+
+    fn SetStarted(self, value f64) void { self.cell.Edit(fn(&data strokeData) void capture(value) { data.started = value }) }
+
+    fn AsBrush(self) Brush {
+        const b = NewBrush(self.BrushId(), self.BrushId(), self.Kind())
+        b.SetSize(self.Size())
+        b.SetMinSize(self.MinSize())
+        b.SetOpacity(self.Opacity())
+        b.SetHardness(self.Hardness())
+        b.SetTexture(self.Texture())
+        b.SetPressureCurve(self.PressureCurve())
+        b.SetPressureSize(self.PressureSize())
+        b.SetPressureOpacity(self.PressureOpacity())
+        b.SetTiltSize(self.TiltSize())
+        b.SetVelocityThin(self.VelocityThin())
+        return b
+    }
+
+    fn Copy(self) Stroke {
+        const s = NewStroke()
+        s.SetBrushId(self.BrushId())
+        s.SetKind(self.Kind())
+        s.SetColor(self.Color())
+        s.SetSize(self.Size())
+        s.SetMinSize(self.MinSize())
+        s.SetOpacity(self.Opacity())
+        s.SetHardness(self.Hardness())
+        s.SetTexture(self.Texture())
+        s.SetPressureCurve(self.PressureCurve().Copy())
+        s.SetPressureSize(self.PressureSize())
+        s.SetPressureOpacity(self.PressureOpacity())
+        s.SetTiltSize(self.TiltSize())
+        s.SetVelocityThin(self.VelocityThin())
+        s.SetSmoothCurve(self.SmoothCurve())
+        s.SetStarted(self.Started())
+        for p in self.Samples().Items() {
+            s.Samples().Add(p)
+        }
+        return s
+    }
+
+    fn Bounds(self) shapes.Rect {
+        var r = shapes.NewRectEmpty()
+        for p in self.Samples().Items() {
+            r = r.Include(p.X, p.Y)
+        }
+        return r if r.IsEmpty() else r.Inflate(self.Size())
+    }
+
+    fn Transform(self, m sit.Matrix) void {
+        for i in range(0, self.Samples().Size(), 1) {
+            const s Option<shapes.StrokeSample> = .Some(self.Samples().At(i))
+            const moved = m.TransformPoint(shapes.ValueStrokeSample(s).X, shapes.ValueStrokeSample(s).Y)
+            s.X = moved[0]
+            s.Y = moved[1]
+            self.Samples().Set(i, s)
+        }
+        var sx = 1.0
+        var sy = 0.0
+        const moved = m.TransformDistance(sx, sy)
+        sx = moved[0]
+        sy = moved[1]
+        const k = numeric.Hypot(sx, sy)
+        self.SetSize(self.Size() * k)
+        self.SetMinSize(self.MinSize() * k)
+    }
+
+    fn Centers(self) cells.List<shapes.Point> {
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Resize(self.Samples().Size(), shapes.ZeroPoint())
+        const pts = items.Clone()
+        for i in range(0, self.Samples().Size(), 1) {
+            pts.Set(i, shapes.NewPoint(self.Samples().At(i).X, self.Samples().At(i).Y))
+        }
+        return pts.Copy()
+    }
+
+    fn DistanceTo(self, x f64, y f64) f64 {
+        var best = numeric.Infinity()
+        var i = 0
+        while i < self.Samples().Size() {
+            const a Option<shapes.StrokeSample> = .Some(self.Samples().At(i))
+            if i == 0 {
+                best = numeric.Hypot(shapes.ValueStrokeSample(a).X - x, shapes.ValueStrokeSample(a).Y - y)
+            }
+            if i + 1 < self.Samples().Size() {
+                const b Option<shapes.StrokeSample> = .Some(self.Samples().At(i + 1))
+                best = numeric.Min(best, shapes.PathDataSegmentDistance(shapes.NewPoint(shapes.ValueStrokeSample(a).X, shapes.ValueStrokeSample(a).Y), shapes.NewPoint(shapes.ValueStrokeSample(b).X, shapes.ValueStrokeSample(b).Y), x, y))
+            }
+            i += 1
+        }
+        return best
+    }
+
+    fn Outline(self, &centersOut cells.List<shapes.Point>, &widths samples.Doubles, &alphas samples.Doubles) void {
+        const b = self.AsBrush()
+        const n = self.Samples().Size()
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Resize(n, shapes.ZeroPoint())
+        const raw = items.Clone()
+        const w = samples.NewDoubles(n)
+        const al = samples.NewDoubles(n)
+        for i in range(0, n, 1) {
+            const s Option<shapes.StrokeSample> = .Some(self.Samples().At(i))
+            var speed = 0.0
+            if i > 0 {
+                const p Option<shapes.StrokeSample> = .Some(self.Samples().At(i - 1))
+                const dt = shapes.ValueStrokeSample(s).Time - shapes.ValueStrokeSample(p).Time
+                if dt > 1e-4 {
+                    speed = numeric.Hypot(shapes.ValueStrokeSample(s).X - shapes.ValueStrokeSample(p).X, shapes.ValueStrokeSample(s).Y - shapes.ValueStrokeSample(p).Y) / dt
+                }
+            }
+            raw.Set(i, shapes.NewPoint(shapes.ValueStrokeSample(s).X, shapes.ValueStrokeSample(s).Y))
+            w.Set(i, b.WidthFor(shapes.ValueStrokeSample(s), speed))
+            al.Set(i, b.AlphaFor(shapes.ValueStrokeSample(s)))
+        }
+        if self.SmoothCurve() && n > 3 {
+            var sm = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            var sw = samples.NewDoubles(0)
+            var sa = samples.NewDoubles(0)
+            for i in range(0, n - 1, 1) {
+                const p0 = raw.At(numeric.MaxInt(0, i - 1))
+                const p1 = raw.At(i)
+                const p2 = raw.At(i + 1)
+                const p3 = raw.At(numeric.MinInt(n - 1, i + 2))
+                const bz = shapes.NewBezier(p1, shapes.NewPoint(p1.X + (p2.X - p0.X) / 6.0, p1.Y + (p2.Y - p0.Y) / 6.0), shapes.NewPoint(p2.X - (p3.X - p1.X) / 6.0, p2.Y - (p3.Y - p1.Y) / 6.0), p2)
+                var steps = numeric.MaxInt(1, values.IntOfF64(p1.Distance(p2) / 1.5))
+                steps = numeric.MinInt(steps, 12)
+                for k in range(0 if i == 0 else 1, steps + 1, 1) {
+                    const t = f64.From(k) / f64.From(steps)
+                    sm.Add(bz.At(t))
+                    sw.Add(w.At(i) + (w.At(i + 1) - w.At(i)) * t)
+                    sa.Add(al.At(i) + (al.At(i + 1) - al.At(i)) * t)
+                }
+            }
+            centersOut = sm.Copy()
+            widths = sw.Copy()
+            alphas = sa.Copy()
+            return
+        }
+        centersOut = raw.Copy()
+        widths = w.Copy()
+        alphas = al.Copy()
+    }
+}
+
+fn NoStroke() Stroke { Stroke { cell = cells.NullCell<strokeData>() } }
+
+fn strokeFields() strokeData {
+
+    strokeData {
+        brushId = "pencil"
+        kind = BrushKind.Pencil
+        color = NewRgba(0.1, 0.1, 0.12, 1.0)
+        size = 2.0
+        minSize = 0.2
+        opacity = 1.0
+        hardness = 0.9
+        texture = 0.0
+        pressureCurve = shapes.NewResponseCurve(0.25, 0.25, 0.75, 0.75)
+        pressureSize = true
+        pressureOpacity = false
+        tiltSize = 0.0
+        velocityThin = 0.0
+        samples = cells.NewList<shapes.StrokeSample>(fn(value shapes.StrokeSample) shapes.StrokeSample { value }, fn(left shapes.StrokeSample, right shapes.StrokeSample) bool { false })
+        smoothCurve = true
+        started = 0.0
+    }
+}
+
+fn freshStroke() Stroke {
+
+    Stroke { cell = cells.NewCell(strokeFields()) }
+}
+
+fn NewStrokeFromBrush(b Brush, color Rgba) Stroke {
+    const made = freshStroke()
+    made.SetBrushId(b.IdValue())
+    made.SetKind(b.Kind())
+    made.SetColor(color)
+    made.SetSize(b.Size())
+    made.SetMinSize(b.MinSize())
+    made.SetOpacity(b.Opacity())
+    made.SetHardness(b.Hardness())
+    made.SetTexture(b.Texture())
+    made.SetPressureCurve(b.PressureCurve().Copy())
+    made.SetPressureSize(b.PressureSize())
+    made.SetPressureOpacity(b.PressureOpacity())
+    made.SetTiltSize(b.TiltSize())
+    made.SetVelocityThin(b.VelocityThin())
+    made
+}
+
+fn NewStroke() Stroke {
+    const made = freshStroke()
+    made
+}
+
+struct fillRegionData {
+    path shapes.PathData
+    mode String
+    color Rgba
+    color2 Rgba
+    x1 f64
+    y1 f64
+    x2 f64
+    y2 f64
+    opacity f64
+}
+
+struct FillRegion implements cells.Handle<FillRegion> {
+    cell cells.Cell<fillRegionData>
+
+    fn Clone(self) FillRegion { FillRegion { cell = self.cell.Clone() } }
+
+    fn Same(self, other FillRegion) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Path(self) shapes.PathData { cells.Read(self.cell, fn(data fillRegionData) shapes.PathData { data.path.Clone() }) }
+
+    fn SetPath(self, value shapes.PathData) void { self.cell.Edit(fn(&data fillRegionData) void capture(value) { data.path = value.Clone() }) }
+
+    fn Mode(self) String { cells.Read(self.cell, fn(data fillRegionData) String { strings.Copy(data.mode) }) }
+
+    fn SetMode(self, value String) void { self.cell.Edit(fn(&data fillRegionData) void capture(value) { data.mode = strings.Copy(value) }) }
+
+    fn Color(self) Rgba { cells.Read(self.cell, fn(data fillRegionData) Rgba { data.color }) }
+
+    fn SetColor(self, value Rgba) void { self.cell.Edit(fn(&data fillRegionData) void capture(value) { data.color = value }) }
+
+    fn Color2(self) Rgba { cells.Read(self.cell, fn(data fillRegionData) Rgba { data.color2 }) }
+
+    fn SetColor2(self, value Rgba) void { self.cell.Edit(fn(&data fillRegionData) void capture(value) { data.color2 = value }) }
+
+    fn X1(self) f64 { cells.Read(self.cell, fn(data fillRegionData) f64 { data.x1 }) }
+
+    fn SetX1(self, value f64) void { self.cell.Edit(fn(&data fillRegionData) void capture(value) { data.x1 = value }) }
+
+    fn Y1(self) f64 { cells.Read(self.cell, fn(data fillRegionData) f64 { data.y1 }) }
+
+    fn SetY1(self, value f64) void { self.cell.Edit(fn(&data fillRegionData) void capture(value) { data.y1 = value }) }
+
+    fn X2(self) f64 { cells.Read(self.cell, fn(data fillRegionData) f64 { data.x2 }) }
+
+    fn SetX2(self, value f64) void { self.cell.Edit(fn(&data fillRegionData) void capture(value) { data.x2 = value }) }
+
+    fn Y2(self) f64 { cells.Read(self.cell, fn(data fillRegionData) f64 { data.y2 }) }
+
+    fn SetY2(self, value f64) void { self.cell.Edit(fn(&data fillRegionData) void capture(value) { data.y2 = value }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data fillRegionData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data fillRegionData) void capture(value) { data.opacity = value }) }
+
+    fn Copy(self) FillRegion {
+        const f = NewFillRegion()
+        f.SetPath(self.Path().Copy())
+        f.SetMode(self.Mode())
+        f.SetColor(self.Color())
+        f.SetColor2(self.Color2())
+        f.SetX1(self.X1())
+        f.SetY1(self.Y1())
+        f.SetX2(self.X2())
+        f.SetY2(self.Y2())
+        f.SetOpacity(self.Opacity())
+        return f
+    }
+
+    fn SetSource(self, cr sit.Canvas) void {
+        if self.Mode() == "linear" || self.Mode() == "radial" {
+            var pat = drawing.NoInk()
+            if self.Mode() == "linear" {
+                pat = drawing.LinearInk(self.X1(), self.Y1(), self.X2(), self.Y2())
+            } else {
+                pat = drawing.RadialInk(self.X1(), self.Y1(), 0.0, self.X1(), self.Y1(), numeric.Hypot(self.X2() - self.X1(), self.Y2() - self.Y1()))
+            }
+            pat.AddStop(0.0, self.Color().R, self.Color().G, self.Color().B, self.Color().A * self.Opacity())
+            pat.AddStop(1.0, self.Color2().R, self.Color2().G, self.Color2().B, self.Color2().A * self.Opacity())
+            pat.Apply(cr)
+        } else {
+            self.Color().Apply(cr, self.Opacity())
+        }
+    }
+}
+
+fn NoFillRegion() FillRegion { FillRegion { cell = cells.NullCell<fillRegionData>() } }
+
+fn fillRegionFields() fillRegionData {
+
+    fillRegionData {
+        path = shapes.NewPathData()
+        mode = "solid"
+        color = NewRgba(0.8, 0.8, 0.8, 1.0)
+        color2 = NewRgba(1.0, 1.0, 1.0, 1.0)
+        x1 = 0.0
+        y1 = 0.0
+        x2 = 0.0
+        y2 = 0.0
+        opacity = 1.0
+    }
+}
+
+fn freshFillRegion() FillRegion {
+
+    FillRegion { cell = cells.NewCell(fillRegionFields()) }
+}
+
+fn NewFillRegion() FillRegion {
+    const made = freshFillRegion()
+    made
+}
+
+struct sketchLayerData {
+    id String
+    name String
+    kind LayerKind
+    visible bool
+    locked bool
+    opacity f64
+    blend String
+    strokes cells.List<Stroke>
+    fills cells.List<FillRegion>
+    children cells.List<SketchLayer>
+    imageName String
+    imageData values.Octets
+    imageCache drawing.Picture
+    imageMatrix sit.Matrix
+    underlay String
+    underlayParams cells.Map<String, f64>
+}
+
+struct SketchLayer implements cells.Handle<SketchLayer> {
+    cell cells.Cell<sketchLayerData>
+
+    fn Clone(self) SketchLayer { SketchLayer { cell = self.cell.Clone() } }
+
+    fn Same(self, other SketchLayer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data sketchLayerData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data sketchLayerData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Kind(self) LayerKind { cells.Read(self.cell, fn(data sketchLayerData) LayerKind { data.kind }) }
+
+    fn SetKind(self, value LayerKind) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.kind = value }) }
+
+    fn Visible(self) bool { cells.Read(self.cell, fn(data sketchLayerData) bool { data.visible }) }
+
+    fn SetVisible(self, value bool) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.visible = value }) }
+
+    fn Locked(self) bool { cells.Read(self.cell, fn(data sketchLayerData) bool { data.locked }) }
+
+    fn SetLocked(self, value bool) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.locked = value }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data sketchLayerData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.opacity = value }) }
+
+    fn Blend(self) String { cells.Read(self.cell, fn(data sketchLayerData) String { strings.Copy(data.blend) }) }
+
+    fn SetBlend(self, value String) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.blend = strings.Copy(value) }) }
+
+    fn Strokes(self) cells.List<Stroke> { cells.Read(self.cell, fn(data sketchLayerData) cells.List<Stroke> { data.strokes.Clone() }) }
+
+    fn SetStrokes(self, value cells.List<Stroke>) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.strokes = value.Clone() }) }
+
+    fn Fills(self) cells.List<FillRegion> { cells.Read(self.cell, fn(data sketchLayerData) cells.List<FillRegion> { data.fills.Clone() }) }
+
+    fn SetFills(self, value cells.List<FillRegion>) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.fills = value.Clone() }) }
+
+    fn Children(self) cells.List<SketchLayer> { cells.Read(self.cell, fn(data sketchLayerData) cells.List<SketchLayer> { data.children.Clone() }) }
+
+    fn SetChildren(self, value cells.List<SketchLayer>) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.children = value.Clone() }) }
+
+    fn ImageName(self) String { cells.Read(self.cell, fn(data sketchLayerData) String { strings.Copy(data.imageName) }) }
+
+    fn SetImageName(self, value String) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.imageName = strings.Copy(value) }) }
+
+    fn ImageData(self) values.Octets { cells.Read(self.cell, fn(data sketchLayerData) values.Octets { data.imageData.Clone() }) }
+
+    fn SetImageData(self, value values.Octets) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.imageData = value.Clone() }) }
+
+    fn ImageCache(self) drawing.Picture { cells.Read(self.cell, fn(data sketchLayerData) drawing.Picture { data.imageCache.Clone() }) }
+
+    fn SetImageCache(self, value drawing.Picture) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.imageCache = value.Clone() }) }
+
+    fn ImageMatrix(self) sit.Matrix { cells.Read(self.cell, fn(data sketchLayerData) sit.Matrix { data.imageMatrix }) }
+
+    fn SetImageMatrix(self, value sit.Matrix) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.imageMatrix = value }) }
+
+    fn Underlay(self) String { cells.Read(self.cell, fn(data sketchLayerData) String { strings.Copy(data.underlay) }) }
+
+    fn SetUnderlay(self, value String) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.underlay = strings.Copy(value) }) }
+
+    fn UnderlayParams(self) cells.Map<String, f64> { cells.Read(self.cell, fn(data sketchLayerData) cells.Map<String, f64> { data.underlayParams.Clone() }) }
+
+    fn SetUnderlayParams(self, value cells.Map<String, f64>) void { self.cell.Edit(fn(&data sketchLayerData) void capture(value) { data.underlayParams = value.Clone() }) }
+
+    fn Image(self) drawing.Picture {
+        if self.ImageCache().IsNull() && !self.ImageData().IsNull() {
+            self.SetImageCache(SketchLayerLoadPng(self.ImageData()))
+        }
+        return self.ImageCache()
+    }
+
+    fn Bounds(self) shapes.Rect {
+        var r = shapes.NewRectEmpty()
+        for s in self.Strokes().Items() {
+            r = r.Union(s.Bounds())
+        }
+        for f in self.Fills().Items() {
+            r = r.Union(f.Path().Bounds())
+        }
+        for c in self.Children().Items() {
+            r = r.Union(c.Bounds())
+        }
+        if self.Kind() == LayerKind.Image && !self.Image().IsNull() {
+            const img = self.Image()
+            const xs = samples.DoublesOf([0.0, f64.From(img.Width())])
+            const ys = samples.DoublesOf([0.0, f64.From(img.Height())])
+            for x in xs.Items() {
+                for y in ys.Items() {
+                    var tx = x
+                    var ty = y
+                    const moved = self.ImageMatrix().TransformPoint(tx, ty)
+                    tx = moved[0]
+                    ty = moved[1]
+                    r = r.Include(tx, ty)
+                }
+            }
+        }
+        return r
+    }
+}
+
+fn NoSketchLayer() SketchLayer { SketchLayer { cell = cells.NullCell<sketchLayerData>() } }
+
+fn sketchLayerFields() sketchLayerData {
+
+    sketchLayerData {
+        id = ""
+        name = ""
+        kind = LayerKind.Strokes
+        visible = true
+        locked = false
+        opacity = 1.0
+        blend = "normal"
+        strokes = cells.Handles<Stroke>()
+        fills = cells.Handles<FillRegion>()
+        children = cells.Handles<SketchLayer>()
+        imageName = ""
+        imageData = values.NoOctets()
+        imageCache = drawing.NoPicture()
+        imageMatrix = sit.IdentityMatrix()
+        underlay = ""
+        underlayParams = cells.TextMap<f64>(fn(value f64) f64 { value })
+    }
+}
+
+fn freshSketchLayer() SketchLayer {
+
+    SketchLayer { cell = cells.NewCell(sketchLayerFields()) }
+}
+
+fn NewSketchLayer(id String, name String, kind LayerKind) SketchLayer {
+    const made = freshSketchLayer()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made.SetKind(kind)
+    made
+}
+
+fn SketchLayerLoadPng(data values.Octets) drawing.Picture { drawing.DecodePicture(data) }
+
+struct sketchData {
+    layers cells.List<SketchLayer>
+    brushes cells.List<Brush>
+    paper Rgba
+    guides Guides
+    timelapse cells.List<TimelapseEvent>
+    recordTimelapse bool
+    nextId i32
+}
+
+struct Sketch implements cells.Handle<Sketch> {
+    cell cells.Cell<sketchData>
+
+    fn Clone(self) Sketch { Sketch { cell = self.cell.Clone() } }
+
+    fn Same(self, other Sketch) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Layers(self) cells.List<SketchLayer> { cells.Read(self.cell, fn(data sketchData) cells.List<SketchLayer> { data.layers.Clone() }) }
+
+    fn SetLayers(self, value cells.List<SketchLayer>) void { self.cell.Edit(fn(&data sketchData) void capture(value) { data.layers = value.Clone() }) }
+
+    fn Brushes(self) cells.List<Brush> { cells.Read(self.cell, fn(data sketchData) cells.List<Brush> { data.brushes.Clone() }) }
+
+    fn SetBrushes(self, value cells.List<Brush>) void { self.cell.Edit(fn(&data sketchData) void capture(value) { data.brushes = value.Clone() }) }
+
+    fn Paper(self) Rgba { cells.Read(self.cell, fn(data sketchData) Rgba { data.paper }) }
+
+    fn SetPaper(self, value Rgba) void { self.cell.Edit(fn(&data sketchData) void capture(value) { data.paper = value }) }
+
+    fn Guides(self) Guides { cells.Read(self.cell, fn(data sketchData) Guides { data.guides.Clone() }) }
+
+    fn SetGuides(self, value Guides) void { self.cell.Edit(fn(&data sketchData) void capture(value) { data.guides = value.Clone() }) }
+
+    fn Timelapse(self) cells.List<TimelapseEvent> { cells.Read(self.cell, fn(data sketchData) cells.List<TimelapseEvent> { data.timelapse.Clone() }) }
+
+    fn SetTimelapse(self, value cells.List<TimelapseEvent>) void { self.cell.Edit(fn(&data sketchData) void capture(value) { data.timelapse = value.Clone() }) }
+
+    fn RecordTimelapse(self) bool { cells.Read(self.cell, fn(data sketchData) bool { data.recordTimelapse }) }
+
+    fn SetRecordTimelapse(self, value bool) void { self.cell.Edit(fn(&data sketchData) void capture(value) { data.recordTimelapse = value }) }
+
+    fn NextId(self) i32 { cells.Read(self.cell, fn(data sketchData) i32 { data.nextId }) }
+
+    fn SetNextId(self, value i32) void { self.cell.Edit(fn(&data sketchData) void capture(value) { data.nextId = value }) }
+
+    fn NewId(self) String {
+        while true {
+            const before = self.NextId()
+            self.SetNextId(self.NextId() + 1)
+            const id = "l" + format.I32(before)
+            if self.FindLayer(id).IsNull() return id
+        }
+        panic("not reached")
+    }
+
+    fn FindLayer(self, id String) SketchLayer {
+        for l in self.AllLayers().Items() {
+            if l.IdValue() == id return l
+        }
+        return NoSketchLayer()
+    }
+
+    fn AllLayers(self) cells.List<SketchLayer> {
+        const r = cells.Handles<SketchLayer>()
+        for l in self.Layers().Items() {
+            self.Collect(l, r)
+        }
+        return r
+    }
+
+    fn Collect(self, l SketchLayer, r cells.List<SketchLayer>) void {
+        r.Add(l.Clone())
+        for c in l.Children().Items() {
+            self.Collect(c, r)
+        }
+    }
+
+    fn FindBrush(self, id String) Brush {
+        for b in self.Brushes().Items() {
+            if b.IdValue() == id return b
+        }
+        return NoBrush()
+    }
+
+    fn Bounds(self) shapes.Rect {
+        var r = shapes.NewRectEmpty()
+        for l in self.Layers().Items() {
+            if l.Visible() {
+                r = r.Union(l.Bounds())
+            }
+        }
+        return r
+    }
+}
+
+fn NoSketch() Sketch { Sketch { cell = cells.NullCell<sketchData>() } }
+
+fn sketchFields() sketchData {
+
+    sketchData {
+        layers = cells.Handles<SketchLayer>()
+        brushes = BrushPresets()
+        paper = NewRgba(1.0, 1.0, 1.0, 1.0)
+        guides = NewGuides()
+        timelapse = cells.Handles<TimelapseEvent>()
+        recordTimelapse = true
+        nextId = 1
+    }
+}
+
+fn freshSketch() Sketch {
+
+    Sketch { cell = cells.NewCell(sketchFields()) }
+}
+
+fn NewSketch() Sketch {
+    const made = freshSketch()
+    made.Layers().Add(NewSketchLayer(made.NewId(), i18n.Tr("Layer 1"), LayerKind.Strokes))
+    made
+}
+
+struct timelapseEventData {
+    layer String
+    strokeIndex i32
+    time f64
+}
+
+struct TimelapseEvent implements cells.Handle<TimelapseEvent> {
+    cell cells.Cell<timelapseEventData>
+
+    fn Clone(self) TimelapseEvent { TimelapseEvent { cell = self.cell.Clone() } }
+
+    fn Same(self, other TimelapseEvent) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Layer(self) String { cells.Read(self.cell, fn(data timelapseEventData) String { strings.Copy(data.layer) }) }
+
+    fn SetLayer(self, value String) void { self.cell.Edit(fn(&data timelapseEventData) void capture(value) { data.layer = strings.Copy(value) }) }
+
+    fn StrokeIndex(self) i32 { cells.Read(self.cell, fn(data timelapseEventData) i32 { data.strokeIndex }) }
+
+    fn SetStrokeIndex(self, value i32) void { self.cell.Edit(fn(&data timelapseEventData) void capture(value) { data.strokeIndex = value }) }
+
+    fn Time(self) f64 { cells.Read(self.cell, fn(data timelapseEventData) f64 { data.time }) }
+
+    fn SetTime(self, value f64) void { self.cell.Edit(fn(&data timelapseEventData) void capture(value) { data.time = value }) }
+}
+
+fn NoTimelapseEvent() TimelapseEvent { TimelapseEvent { cell = cells.NullCell<timelapseEventData>() } }
+
+fn timelapseEventFields() timelapseEventData {
+
+    timelapseEventData {
+        layer = ""
+        strokeIndex = 0
+        time = 0.0
+    }
+}
+
+fn freshTimelapseEvent() TimelapseEvent {
+
+    TimelapseEvent { cell = cells.NewCell(timelapseEventFields()) }
+}
+
+fn NewTimelapseEvent(layer String, strokeIndex i32, time f64) TimelapseEvent {
+    const made = freshTimelapseEvent()
+    made.SetLayer(strings.Copy(layer))
+    made.SetStrokeIndex(strokeIndex)
+    made.SetTime(time)
+    made
+}

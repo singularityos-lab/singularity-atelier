@@ -1,0 +1,432 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import std.text as strings
+
+struct confirmedFuncData {
+    run fn() void
+}
+
+struct ConfirmedFunc implements cells.Handle<ConfirmedFunc> {
+    cell cells.Cell<confirmedFuncData>
+
+    fn Clone(self) ConfirmedFunc { ConfirmedFunc { cell = self.cell.Clone() } }
+
+    fn Same(self, other ConfirmedFunc) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data confirmedFuncData) void { runConfirmedFunc(data.run) }) }
+}
+
+fn NoConfirmedFunc() ConfirmedFunc { ConfirmedFunc { cell = cells.NullCell<confirmedFuncData>() } }
+
+fn NewConfirmedFunc($run fn() void) ConfirmedFunc { ConfirmedFunc { cell = cells.NewCell<confirmedFuncData>(confirmedFuncData { run = run }) } }
+
+fn runConfirmedFunc(call fn() void) void { call() }
+
+struct dialogsData {
+    made bool
+}
+
+struct Dialogs implements cells.Handle<Dialogs> {
+    cell cells.Cell<dialogsData>
+
+    fn Clone(self) Dialogs { Dialogs { cell = self.cell.Clone() } }
+
+    fn Same(self, other Dialogs) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDialogs() Dialogs { Dialogs { cell = cells.NullCell<dialogsData>() } }
+
+fn dialogsFields() dialogsData {
+
+    dialogsData {
+        made = true
+    }
+}
+
+fn freshDialogs() Dialogs {
+
+    Dialogs { cell = cells.NewCell(dialogsFields()) }
+}
+
+fn NewDialogs() Dialogs {
+    const made = freshDialogs()
+    made
+}
+
+fn DialogsFilters(name String, suffixes cells.List<String>) sit.ListStore {
+    const store = sinty.NewFileFilters()
+    const f = sit.NewFileFilter()
+    f.SetName(name)
+    for s in suffixes.Items() {
+        f.AddSuffix(s)
+    }
+    store.Append(f)
+    return store
+}
+
+fn DialogsSave(parent sit.Window, title String, suggested String, filterName String, suffixes cells.List<String>) platform.File {
+    const d = sit.NewFileDialog()
+    d.SetTitle(title)
+    d.SetInitialName(suggested)
+    d.SetFilters(DialogsFilters(filterName, suffixes))
+    var failure Option<values.Fault> = .None
+    while true {
+        return d.Save(.Some(parent), .None)
+    }
+    match failure {
+        Some(e): {
+            return platform.NoFile()
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn DialogsOpen(parent sit.Window, title String, filterName String, suffixes cells.List<String>) platform.File {
+    const d = sit.NewFileDialog()
+    d.SetTitle(title)
+    d.SetFilters(DialogsFilters(filterName, suffixes))
+    var failure Option<values.Fault> = .None
+    while true {
+        return d.Open(.Some(parent), .None)
+    }
+    match failure {
+        Some(e): {
+            return platform.NoFile()
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn DialogsFolder(parent sit.Window, title String) platform.File {
+    const d = sit.NewFileDialog()
+    d.SetTitle(title)
+    var failure Option<values.Fault> = .None
+    while true {
+        return d.SelectFolder(.Some(parent), .None)
+    }
+    match failure {
+        Some(e): {
+            return platform.NoFile()
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn DialogsEnsureSuffix(path String, suffix String) String {
+    return strings.Copy(path) if strings.EndsWith(values.Down(path), "." + suffix) else path + "." + suffix
+}
+
+fn DialogsConfirm(parent sit.Window, title String, body String, actionValue String, done ConfirmedFunc, destructive bool) void {
+    const app = values.Must(parent.GetApplication())
+    const dlg = sinty.NewConfirmDialog(app, title, "", body, actionValue, sinty.ConfirmActionStyle.Destructive if destructive else sinty.ConfirmActionStyle.Suggested)
+    dlg.Dialog.Window.SetTransientFor(parent)
+    const done2 = done.Clone()
+    discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($done2) {
+        if r.Same(sinty.ConfirmResponse.Primary) {
+            done2.Call()
+        }
+    })
+    dlg.Present()
+}
+
+fn DialogsForm(parent sit.Window, title String, actionValue String, &body sit.Box, done ConfirmedFunc) sinty.AppDialog {
+    const dlg = unported(\"66\", "NewAppDialog wants parent sit.IsWindow, title String, width i32, modal bool")
+    dlg.Window.SetTitle(title)
+    dlg.Window.SetTransientFor(parent)
+    dlg.Window.SetDefaultSize(440, -1)
+    body = sit.NewBox(sit.Orientation.Vertical, 12)
+    body.SetMarginStart(18)
+    body.SetMarginEnd(18)
+    body.SetMarginTop(6)
+    body.SetMarginBottom(12)
+    dlg.Content.Append(body)
+    const buttons = sit.NewBox(sit.Orientation.Horizontal, 8)
+    buttons.SetHalign(sit.Align.End)
+    buttons.SetMarginEnd(18)
+    buttons.SetMarginBottom(18)
+    buttons.Append(dlg.AddCancelButton(i18n.Tr("Cancel")))
+    const ok = sit.NewButtonWithLabel(actionValue)
+    ok.AddCssClass("suggested-action")
+    const done2 = done.Clone()
+    discard ok.OnClicked(fn() void capture($done2, dlg) {
+        done2.Call()
+        dlg.CloseDialog()
+    })
+    buttons.Append(ok)
+    dlg.Content.Append(buttons)
+    return dlg
+}
+
+fn DialogsEntryRow(g sinty.PreferencesGroup, title String, valueValue String, placeholder Option<String>) sit.Entry {
+    const row = NewFieldRow(title)
+    row.base().SetText(valueValue)
+    if !placeholder.IsNone() {
+        row.Field().SetPlaceholderText(cells.OrEmpty(placeholder))
+    }
+    g.AddRow(row.base().AsWidget())
+    return row.Field()
+}
+
+fn DialogsSpinRow(g sinty.PreferencesGroup, title String, min f64, max f64, step f64, valueValue f64, digits i32, subtitle Option<String>) sit.SpinButton {
+    const row = sinty.NewSpinRow(title, cells.OrEmpty(subtitle), min, max, step, valueValue)
+    row.Spin.SetDigits(values.UintOfI32(digits))
+    row.Spin.SetValue(valueValue)
+    g.AddRow(row.AsWidget())
+    return row.Spin
+}
+
+fn DialogsChoiceRow(g sinty.PreferencesGroup, title String, labels cells.List<String>, active i32) Choice {
+    const c = NewChoice(title, labels, active)
+    g.AddRow(c.Row().AsWidget())
+    return c
+}
+
+fn DialogsSwitchRow(g sinty.PreferencesGroup, title String, active bool, subtitle Option<String>) sit.Switch {
+    const row = sinty.NewSwitchRow(title, cells.OrEmpty(subtitle), active)
+    g.AddRow(row.AsWidget())
+    return row.Switch
+}
+
+fn DialogsHeaderButton(g sinty.PreferencesGroup, label String, actionValue ConfirmedFunc, suggested bool) sit.Button {
+    const b = sit.NewButtonWithLabel(label)
+    b.SetValign(sit.Align.Center)
+    if suggested {
+        b.AddCssClass("suggested-action")
+    }
+    const actionValue2 = actionValue.Clone()
+    discard b.OnClicked(fn() void capture($actionValue2) {
+        actionValue2.Call()
+    })
+    g.AddHeaderSuffix(b)
+    return b
+}
+
+fn DialogsButtonRow(g sinty.PreferencesGroup, title String, subtitle Option<String>, label String, actionValue ConfirmedFunc) sinty.ActionRow {
+    const row = sinty.NewActionRow(title, cells.OrEmpty(subtitle))
+    const b = sit.NewButtonWithLabel(label)
+    b.SetValign(sit.Align.Center)
+    const actionValue2 = actionValue.Clone()
+    discard b.OnClicked(fn() void capture($actionValue2) {
+        actionValue2.Call()
+    })
+    row.AddSuffix(b)
+    g.AddRow(row.AsWidget())
+    return row
+}
+
+fn DialogsPopup(m sinty.ContextMenu) void {
+    discard m.Popover.OnClosed(fn() void capture(m) {
+        discard sit.AddIdle(200, fn() bool capture(m) {
+            m.Popover.Unparent()
+            return false
+        })
+    })
+    m.Popup()
+}
+
+fn DialogsSwatch(c Rgba, tooltip String) sit.Button {
+    const b = sit.NewButton()
+    b.AddCssClass("atelier-swatch")
+    b.SetTooltipText(tooltip)
+    const area = sit.NewDrawingArea()
+    area.SetSizeRequest(22, 22)
+    const colValue = c
+    area.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture(colValue) {
+        cr.Arc(f64.From(w) / 2.0, f64.From(h) / 2.0, numeric.Min(f64.From(w), f64.From(h)) / 2.0 - 1.0, 0.0, 2.0 * numeric.Pi())
+        colValue.Apply(cr, 1.0)
+        cr.Fill()
+    })
+    b.SetChild(area)
+    return b
+}
+
+fn DialogsToGdk(c Rgba) sit.Rgba {
+    const g = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
+    g.Red = values.Single(c.R)
+    g.Green = values.Single(c.G)
+    g.Blue = values.Single(c.B)
+    g.Alpha = values.Single(c.A)
+    return g
+}
+
+fn DialogsFromGdk(g sit.Rgba) Rgba {
+    return NewRgba(g.Red, g.Green, g.Blue, g.Alpha)
+}
+
+fn DialogsClear(box sit.Box) void {
+    var c Option<sit.WidgetRef> = .None
+    while true {
+        c = box.GetFirstChild()
+        if !(!c.IsNone()) break
+        box.Remove(values.Must(c))
+    }
+}
+
+struct fieldRowData {
+    made bool
+}
+
+struct FieldRow implements cells.Handle<FieldRow> {
+    native Option<sinty.EntryRow>
+    cell cells.Cell<fieldRowData>
+
+    fn Clone(self) FieldRow { FieldRow { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other FieldRow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.EntryRow { values.Must(self.native) }
+
+    fn Field(self) sit.Entry {
+        return self.base().Entry
+    }
+}
+
+fn NoFieldRow() FieldRow { FieldRow { native = .None cell = cells.NullCell<fieldRowData>() } }
+
+fn fieldRowFields() fieldRowData {
+
+    fieldRowData {
+        made = true
+    }
+}
+
+fn freshFieldRow() FieldRow {
+    const base = unported("ui_dialogs.vala", "base widget Singularity.Widgets.EntryRow")
+    FieldRow { native = .Some(base) cell = cells.NewCell(fieldRowFields()) }
+}
+
+fn NewFieldRow(title String) FieldRow {
+    const made = freshFieldRow()
+    unported(\"188\", "base constructor")
+    made
+}
+
+struct choiceData {
+    labels cells.List<String>
+    selected u32
+    row Option<sinty.SelectionRow>
+    noticeEvent cells.Signal<String>
+}
+
+struct Choice implements cells.Handle<Choice> {
+    cell cells.Cell<choiceData>
+
+    fn Clone(self) Choice { Choice { cell = self.cell.Clone() } }
+
+    fn Same(self, other Choice) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Labels(self) cells.List<String> { cells.Read(self.cell, fn(data choiceData) cells.List<String> { data.labels.Clone() }) }
+
+    fn SetLabels(self, value cells.List<String>) void { self.cell.Edit(fn(&data choiceData) void capture(value) { data.labels = value.Clone() }) }
+
+    fn SelectedKept(self) u32 { cells.Read(self.cell, fn(data choiceData) u32 { data.selected }) }
+
+    fn SetSelectedKept(self, value u32) void { self.cell.Edit(fn(&data choiceData) void capture(value) { data.selected = value }) }
+
+    fn Row(self) sinty.SelectionRow { cells.Read(self.cell, fn(data choiceData) sinty.SelectionRow { values.Must(data.row) }) }
+
+    fn SetRow(self, value sinty.SelectionRow) void { self.cell.Edit(fn(&data choiceData) void capture(value) { data.row = .Some(value) }) }
+
+    fn OnNotice(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data choiceData) cells.Signal<String> { data.noticeEvent.Clone() }).Connect($handler) }
+
+    fn EmitNotice(self, property String) void { cells.Read(self.cell, fn(data choiceData) cells.Signal<String> { data.noticeEvent.Clone() }).Emit(property) }
+
+    fn ForgetNotice(self, id u64) void { cells.Read(self.cell, fn(data choiceData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id) }
+
+    /// Calls the handler each time this property is set.
+    fn OnNotify(self, name String, $handler fn() void) u64 {
+        const wanted = strings.Copy(name)
+        self.OnNotice(fn(property String) void capture($handler, $wanted) { if property == wanted { handler() } })
+    }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data choiceData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Selected(self) u32 {
+        return self.SelectedKept()
+    }
+
+    fn putSelected(self, valueValue u32) void {
+        if valueValue >= values.UintOfI32(self.Labels().Size()) return
+        self.SetSelectedKept(valueValue)
+        self.Row().SetCurrentValue(self.Labels().At(values.IntOfU32(valueValue)))
+    }
+
+    fn SetSelected(self, value u32) void {
+        self.putSelected(value)
+        self.EmitNotice("selected")
+    }
+
+    fn ApplyLabels(self, labels cells.List<String>, active i32) void {
+        self.SetLabels(labels.Copy() if labels.Size() > 0 else cells.TextsOf([""]))
+        self.Row().SetItems(values.PlainTexts(self.Labels()))
+        self.SetSelectedKept(values.UintOfI32(numeric.ClampInt(active, 0, self.Labels().Size() - 1)))
+        self.Row().SetCurrentValue(self.Labels().At(values.IntOfU32(self.SelectedKept())))
+    }
+}
+
+fn NoChoice() Choice { Choice { cell = cells.NullCell<choiceData>() } }
+
+fn choiceFields() choiceData {
+
+    choiceData {
+        labels = cells.NullList<String>()
+        selected = 0
+        row = .None
+        noticeEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshChoice() Choice {
+
+    Choice { cell = cells.NewCell(choiceFields()) }
+}
+
+fn NewChoice(title String, labels cells.List<String>, active i32) Choice {
+    const made = freshChoice()
+    made.SetLabels(labels.Copy() if labels.Size() > 0 else cells.TextsOf([""]))
+    made.SetSelectedKept(values.UintOfI32(numeric.ClampInt(active, 0, made.Labels().Size() - 1)))
+    made.SetRow(sinty.NewSelectionRow(title, values.PlainTexts(made.Labels()), made.Labels().At(values.IntOfU32(made.SelectedKept()))))
+    const owner = made.Clone()
+    discard made.Row().OnSelected(fn(item String) void capture($owner) {
+        var i u32 = 0
+        while i < values.UintOfI32(owner.Labels().Size()) {
+            if !strings.Equal(owner.Labels().At(values.IntOfU32(i)), item) {
+                i = values.AddU32(i, 1)
+                continue
+            }
+            if i != owner.SelectedKept() {
+                owner.SetSelected(i)
+            }
+            return
+        }
+    })
+    made
+}

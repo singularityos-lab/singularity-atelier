@@ -1,0 +1,453 @@
+package main
+
+import sinty.cells
+import sinty.values
+import std.text as strings
+
+enum TableKind {
+    Individual
+    Multisize
+}
+
+methods TableKind {
+    fn Value(self) i32 {
+        match self {
+            Individual: 0
+            Multisize: 1
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn TableKindOf(value i32) TableKind {
+    if value == 1 return TableKind.Multisize
+    TableKind.Individual
+}
+
+struct measurementData {
+    name String
+    fullName String
+    description String
+    formula String
+    baseValue f64
+    sizeStep f64
+    heightStep f64
+    perSize cells.Map<String, f64>
+}
+
+struct Measurement implements cells.Handle<Measurement> {
+    cell cells.Cell<measurementData>
+
+    fn Clone(self) Measurement { Measurement { cell = self.cell.Clone() } }
+
+    fn Same(self, other Measurement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data measurementData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data measurementData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn FullName(self) String { cells.Read(self.cell, fn(data measurementData) String { strings.Copy(data.fullName) }) }
+
+    fn SetFullName(self, value String) void { self.cell.Edit(fn(&data measurementData) void capture(value) { data.fullName = strings.Copy(value) }) }
+
+    fn Description(self) String { cells.Read(self.cell, fn(data measurementData) String { strings.Copy(data.description) }) }
+
+    fn SetDescription(self, value String) void { self.cell.Edit(fn(&data measurementData) void capture(value) { data.description = strings.Copy(value) }) }
+
+    fn Formula(self) String { cells.Read(self.cell, fn(data measurementData) String { strings.Copy(data.formula) }) }
+
+    fn SetFormula(self, value String) void { self.cell.Edit(fn(&data measurementData) void capture(value) { data.formula = strings.Copy(value) }) }
+
+    fn BaseValue(self) f64 { cells.Read(self.cell, fn(data measurementData) f64 { data.baseValue }) }
+
+    fn SetBaseValue(self, value f64) void { self.cell.Edit(fn(&data measurementData) void capture(value) { data.baseValue = value }) }
+
+    fn SizeStep(self) f64 { cells.Read(self.cell, fn(data measurementData) f64 { data.sizeStep }) }
+
+    fn SetSizeStep(self, value f64) void { self.cell.Edit(fn(&data measurementData) void capture(value) { data.sizeStep = value }) }
+
+    fn HeightStep(self) f64 { cells.Read(self.cell, fn(data measurementData) f64 { data.heightStep }) }
+
+    fn SetHeightStep(self, value f64) void { self.cell.Edit(fn(&data measurementData) void capture(value) { data.heightStep = value }) }
+
+    fn PerSize(self) cells.Map<String, f64> { cells.Read(self.cell, fn(data measurementData) cells.Map<String, f64> { data.perSize.Clone() }) }
+
+    fn SetPerSize(self, value cells.Map<String, f64>) void { self.cell.Edit(fn(&data measurementData) void capture(value) { data.perSize = value.Clone() }) }
+
+    fn Copy(self) Measurement {
+        const m = NewMeasurement(self.Name(), self.BaseValue())
+        m.SetFullName(self.FullName())
+        m.SetDescription(self.Description())
+        m.SetFormula(self.Formula())
+        m.SetSizeStep(self.SizeStep())
+        m.SetHeightStep(self.HeightStep())
+        const table = self.PerSize()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            m.PerSize().Set(strings.Copy(key), entry)
+        }
+        return m
+    }
+}
+
+fn NoMeasurement() Measurement { Measurement { cell = cells.NullCell<measurementData>() } }
+
+fn measurementFields() measurementData {
+
+    measurementData {
+        name = ""
+        fullName = ""
+        description = ""
+        formula = ""
+        baseValue = 0.0
+        sizeStep = 0.0
+        heightStep = 0.0
+        perSize = cells.TextMap<f64>(fn(value f64) f64 { value })
+    }
+}
+
+fn freshMeasurement() Measurement {
+
+    Measurement { cell = cells.NewCell(measurementFields()) }
+}
+
+fn NewMeasurement(name String, baseValue f64) Measurement {
+    const made = freshMeasurement()
+    made.SetName(strings.Copy(name))
+    made.SetBaseValue(baseValue)
+    made
+}
+
+struct measurementTableData {
+    kind TableKind
+    name String
+    unit String
+    sizes cells.List<String>
+    baseSize String
+    items cells.List<Measurement>
+    customer String
+    gender String
+}
+
+struct MeasurementTable implements cells.Handle<MeasurementTable> {
+    cell cells.Cell<measurementTableData>
+
+    fn Clone(self) MeasurementTable { MeasurementTable { cell = self.cell.Clone() } }
+
+    fn Same(self, other MeasurementTable) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) TableKind { cells.Read(self.cell, fn(data measurementTableData) TableKind { data.kind }) }
+
+    fn SetKind(self, value TableKind) void { self.cell.Edit(fn(&data measurementTableData) void capture(value) { data.kind = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data measurementTableData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data measurementTableData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Unit(self) String { cells.Read(self.cell, fn(data measurementTableData) String { strings.Copy(data.unit) }) }
+
+    fn SetUnit(self, value String) void { self.cell.Edit(fn(&data measurementTableData) void capture(value) { data.unit = strings.Copy(value) }) }
+
+    fn Sizes(self) cells.List<String> { cells.Read(self.cell, fn(data measurementTableData) cells.List<String> { data.sizes.Clone() }) }
+
+    fn SetSizes(self, value cells.List<String>) void { self.cell.Edit(fn(&data measurementTableData) void capture(value) { data.sizes = value.Clone() }) }
+
+    fn BaseSize(self) String { cells.Read(self.cell, fn(data measurementTableData) String { strings.Copy(data.baseSize) }) }
+
+    fn SetBaseSize(self, value String) void { self.cell.Edit(fn(&data measurementTableData) void capture(value) { data.baseSize = strings.Copy(value) }) }
+
+    fn Items(self) cells.List<Measurement> { cells.Read(self.cell, fn(data measurementTableData) cells.List<Measurement> { data.items.Clone() }) }
+
+    fn SetItems(self, value cells.List<Measurement>) void { self.cell.Edit(fn(&data measurementTableData) void capture(value) { data.items = value.Clone() }) }
+
+    fn Customer(self) String { cells.Read(self.cell, fn(data measurementTableData) String { strings.Copy(data.customer) }) }
+
+    fn SetCustomer(self, value String) void { self.cell.Edit(fn(&data measurementTableData) void capture(value) { data.customer = strings.Copy(value) }) }
+
+    fn Gender(self) String { cells.Read(self.cell, fn(data measurementTableData) String { strings.Copy(data.gender) }) }
+
+    fn SetGender(self, value String) void { self.cell.Edit(fn(&data measurementTableData) void capture(value) { data.gender = strings.Copy(value) }) }
+
+    fn UnitMm(self) f64 {
+        const subject = self.Unit()
+        if subject == "mm" return 1.0
+        if subject == "inch" || subject == "in" return 25.4
+        return 10.0
+    }
+
+    fn Find(self, name String) Measurement {
+        const n = cells.Substring(name, 1, -1) if strings.StartsWith(name, "@") else strings.Copy(name)
+        for m in self.Items().Items() {
+            if m.Name() == n return m
+        }
+        return NoMeasurement()
+    }
+
+    fn SizeIndex(self, size String) i32 {
+        return self.Sizes().IndexOf(size)
+    }
+
+    fn BaseIndex(self) i32 {
+        const i = self.Sizes().IndexOf(self.BaseSize())
+        return i if i >= 0 else 0
+    }
+
+    fn Value(self, name String, size Option<String>) Result<f64, values.Fault> {
+        const m = self.Find(name)
+        if m.IsNull() {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.UNKNOWN", "Unknown measurement \"" + name + "\""))
+        }
+        const got = self.ValueOf(m, size, 0) else fault { return .Err(fault) }
+        return .Ok(got)
+    }
+
+    fn ValueOf(self, m Measurement, size Option<String>, depth i32) Result<f64, values.Fault> {
+        if depth > 32 {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.MATH", "Circular measurement \"" + m.Name() + "\""))
+        }
+        const s = cells.Or(size, self.BaseSize())
+        if m.PerSize().Has(s) return .Ok(values.ValueOr<f64>(m.PerSize().Get(s), values.Gap()))
+        if m.Formula() != "" {
+            const owner = self.Clone()
+            const m2 = m.Clone()
+            const size2 = cells.CopyOption(size)
+            const got = ExprEvaluate(m.Formula(), NewVariableLookup(fn(n String, &v f64) bool capture($owner, $m2, $size2, depth) {
+                v = 0.0
+                const other = owner.Find(n)
+                if other.IsNull() || other.Same(m2) return false
+                var failure Option<values.Fault> = .None
+                while true {
+                    const got = owner.ValueOf(other, size2, depth + 1) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    v = got
+                    return true
+                }
+                match failure {
+                    Some(raised): {
+                        if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                            const e = raised.Clone()
+                            return false
+                        } else {
+                        }
+                    }
+                    None: {}
+                }
+            })) else fault { return .Err(fault) }
+            return .Ok(got)
+        }
+        if self.Kind() == TableKind.Multisize && self.Sizes().Size() > 0 {
+            var idx = self.SizeIndex(s)
+            if idx < 0 {
+                idx = self.BaseIndex()
+            }
+            return .Ok(m.BaseValue() + m.SizeStep() * f64.From(idx - self.BaseIndex()))
+        }
+        return .Ok(m.BaseValue())
+    }
+
+    fn ValueMm(self, name String, size Option<String>) Result<f64, values.Fault> {
+        const got = self.Value(name, size) else fault { return .Err(fault) }
+        return .Ok(got * self.UnitMm())
+    }
+
+    fn Lookup(self, name String, size Option<String>, &v f64) bool {
+        v = 0.0
+        const m = self.Find(name)
+        if m.IsNull() return false
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.ValueOf(m, size, 0) else fault {
+                failure = .Some(fault)
+                break
+            }
+            v = got * self.UnitMm()
+            return true
+        }
+        match failure {
+            Some(raised): {
+                if raised.Matches("Singularity.Apps.Atelier.ExprError") {
+                    const e = raised.Clone()
+                    return false
+                } else {
+                }
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+
+    fn Copy(self) MeasurementTable {
+        const t = NewMeasurementTable()
+        t.SetKind(self.Kind())
+        t.SetName(self.Name())
+        t.SetUnit(self.Unit())
+        t.Sizes().AddAll(self.Sizes())
+        t.SetBaseSize(self.BaseSize())
+        t.SetCustomer(self.Customer())
+        t.SetGender(self.Gender())
+        for m in self.Items().Items() {
+            t.Items().Add(m.Copy())
+        }
+        return t
+    }
+
+    fn IsStandard(self) bool {
+        return self.Name() == "Women EU" || self.Name() == "Men EU" || self.Name() == "Girls EU" || self.Name() == "Boys EU"
+    }
+}
+
+fn NoMeasurementTable() MeasurementTable { MeasurementTable { cell = cells.NullCell<measurementTableData>() } }
+
+fn measurementTableFields() measurementTableData {
+
+    measurementTableData {
+        kind = TableKind.Multisize
+        name = ""
+        unit = "cm"
+        sizes = cells.Texts()
+        baseSize = ""
+        items = cells.Handles<Measurement>()
+        customer = ""
+        gender = ""
+    }
+}
+
+fn freshMeasurementTable() MeasurementTable {
+
+    MeasurementTable { cell = cells.NewCell(measurementTableFields()) }
+}
+
+fn NewMeasurementTable() MeasurementTable {
+    const made = freshMeasurementTable()
+    made
+}
+
+fn MeasurementTableStandardWomen() MeasurementTable {
+    const t = NewMeasurementTable()
+    t.SetName("Women EU")
+    t.SetUnit("cm")
+    t.SetGender("female")
+    for s in cells.TextsOf(["34", "36", "38", "40", "42", "44", "46"]).Items() {
+        t.Sizes().Add(strings.Copy(s))
+    }
+    t.SetBaseSize("38")
+    MeasurementTableAdd(t, "height", "Height", 168.0, 0.0)
+    MeasurementTableAdd(t, "bust_circ", "Bust circumference", 88.0, 4.0)
+    MeasurementTableAdd(t, "waist_circ", "Waist circumference", 70.0, 4.0)
+    MeasurementTableAdd(t, "hip_circ", "Hip circumference", 96.0, 4.0)
+    MeasurementTableAdd(t, "neck_circ", "Neck circumference", 35.0, 1.0)
+    MeasurementTableAdd(t, "shoulder_length", "Shoulder length", 12.5, 0.3)
+    MeasurementTableAdd(t, "across_back", "Across back", 35.0, 1.0)
+    MeasurementTableAdd(t, "back_waist_length", "Neck to waist, back", 41.0, 0.5)
+    MeasurementTableAdd(t, "front_waist_length", "Neck to waist, front", 43.0, 0.6)
+    MeasurementTableAdd(t, "bust_point_distance", "Bust point to bust point", 19.0, 0.6)
+    MeasurementTableAdd(t, "bust_height", "Neck to bust point", 26.0, 0.5)
+    MeasurementTableAdd(t, "arm_length", "Shoulder to wrist", 60.0, 0.5)
+    MeasurementTableAdd(t, "upper_arm_circ", "Upper arm circumference", 28.0, 1.2)
+    MeasurementTableAdd(t, "wrist_circ", "Wrist circumference", 16.0, 0.5)
+    MeasurementTableAdd(t, "waist_to_hip", "Waist to hip", 20.0, 0.3)
+    MeasurementTableAdd(t, "waist_to_knee", "Waist to knee", 58.0, 0.5)
+    MeasurementTableAdd(t, "waist_to_floor", "Waist to floor", 104.0, 0.8)
+    MeasurementTableAdd(t, "inseam", "Inside leg", 78.0, 0.6)
+    MeasurementTableAdd(t, "crotch_depth", "Body rise", 27.0, 0.4)
+    MeasurementTableAdd(t, "thigh_circ", "Thigh circumference", 56.0, 2.0)
+    MeasurementTableAdd(t, "knee_circ", "Knee circumference", 37.0, 1.0)
+    MeasurementTableAdd(t, "ankle_circ", "Ankle circumference", 23.0, 0.5)
+    MeasurementTableAdd(t, "head_circ", "Head circumference", 56.0, 0.3)
+    return t
+}
+
+fn MeasurementTableStandardMen() MeasurementTable {
+    const t = NewMeasurementTable()
+    t.SetName("Men EU")
+    t.SetUnit("cm")
+    t.SetGender("male")
+    for s in cells.TextsOf(["44", "46", "48", "50", "52", "54", "56"]).Items() {
+        t.Sizes().Add(strings.Copy(s))
+    }
+    t.SetBaseSize("50")
+    MeasurementTableAdd(t, "height", "Height", 180.0, 1.0)
+    MeasurementTableAdd(t, "bust_circ", "Chest circumference", 100.0, 4.0)
+    MeasurementTableAdd(t, "waist_circ", "Waist circumference", 88.0, 4.0)
+    MeasurementTableAdd(t, "hip_circ", "Hip circumference", 102.0, 4.0)
+    MeasurementTableAdd(t, "neck_circ", "Neck circumference", 40.0, 1.0)
+    MeasurementTableAdd(t, "shoulder_length", "Shoulder length", 15.0, 0.4)
+    MeasurementTableAdd(t, "across_back", "Across back", 40.0, 1.0)
+    MeasurementTableAdd(t, "back_waist_length", "Neck to waist, back", 46.0, 0.5)
+    MeasurementTableAdd(t, "front_waist_length", "Neck to waist, front", 44.0, 0.5)
+    MeasurementTableAdd(t, "bust_point_distance", "Nipple to nipple", 21.0, 0.6)
+    MeasurementTableAdd(t, "bust_height", "Neck to chest line", 25.0, 0.5)
+    MeasurementTableAdd(t, "arm_length", "Shoulder to wrist", 64.0, 0.6)
+    MeasurementTableAdd(t, "upper_arm_circ", "Upper arm circumference", 32.0, 1.2)
+    MeasurementTableAdd(t, "wrist_circ", "Wrist circumference", 18.0, 0.5)
+    MeasurementTableAdd(t, "waist_to_hip", "Waist to hip", 20.0, 0.3)
+    MeasurementTableAdd(t, "waist_to_knee", "Waist to knee", 60.0, 0.5)
+    MeasurementTableAdd(t, "waist_to_floor", "Waist to floor", 110.0, 1.0)
+    MeasurementTableAdd(t, "inseam", "Inside leg", 82.0, 0.8)
+    MeasurementTableAdd(t, "crotch_depth", "Body rise", 27.0, 0.3)
+    MeasurementTableAdd(t, "thigh_circ", "Thigh circumference", 58.0, 2.0)
+    MeasurementTableAdd(t, "knee_circ", "Knee circumference", 40.0, 1.0)
+    MeasurementTableAdd(t, "ankle_circ", "Ankle circumference", 25.0, 0.5)
+    MeasurementTableAdd(t, "head_circ", "Head circumference", 58.0, 0.3)
+    return t
+}
+
+fn MeasurementTableStandardKids(girl bool) MeasurementTable {
+    const t = NewMeasurementTable()
+    t.SetName("Girls EU" if girl else "Boys EU")
+    t.SetUnit("cm")
+    t.SetGender("girl" if girl else "boy")
+    for s in cells.TextsOf(["104", "116", "128", "140", "152"]).Items() {
+        t.Sizes().Add(strings.Copy(s))
+    }
+    t.SetBaseSize("128")
+    MeasurementTableAdd(t, "height", "Height", 128.0, 12.0)
+    MeasurementTableAdd(t, "bust_circ", "Chest circumference", 64.0, 4.0)
+    MeasurementTableAdd(t, "waist_circ", "Waist circumference", 58.0, 2.5)
+    MeasurementTableAdd(t, "hip_circ", "Hip circumference", 69.0 if girl else 68.0, 5.0)
+    MeasurementTableAdd(t, "neck_circ", "Neck circumference", 29.0, 1.0)
+    MeasurementTableAdd(t, "shoulder_length", "Shoulder length", 9.5, 0.8)
+    MeasurementTableAdd(t, "across_back", "Across back", 27.0, 2.0)
+    MeasurementTableAdd(t, "back_waist_length", "Neck to waist, back", 30.0, 2.5)
+    MeasurementTableAdd(t, "front_waist_length", "Neck to waist, front", 30.5, 2.5)
+    MeasurementTableAdd(t, "bust_point_distance", "Nipple to nipple", 14.0, 1.0)
+    MeasurementTableAdd(t, "bust_height", "Neck to chest line", 18.0, 1.5)
+    MeasurementTableAdd(t, "arm_length", "Shoulder to wrist", 44.0, 4.5)
+    MeasurementTableAdd(t, "upper_arm_circ", "Upper arm circumference", 19.5, 1.2)
+    MeasurementTableAdd(t, "wrist_circ", "Wrist circumference", 13.5, 0.5)
+    MeasurementTableAdd(t, "waist_to_hip", "Waist to hip", 14.0, 1.2)
+    MeasurementTableAdd(t, "waist_to_knee", "Waist to knee", 42.0, 4.5)
+    MeasurementTableAdd(t, "waist_to_floor", "Waist to floor", 78.0, 8.5)
+    MeasurementTableAdd(t, "inseam", "Inside leg", 59.0, 6.5)
+    MeasurementTableAdd(t, "crotch_depth", "Body rise", 20.0, 1.3)
+    MeasurementTableAdd(t, "thigh_circ", "Thigh circumference", 38.0, 3.0)
+    MeasurementTableAdd(t, "knee_circ", "Knee circumference", 27.0, 1.8)
+    MeasurementTableAdd(t, "ankle_circ", "Ankle circumference", 18.5, 1.0)
+    MeasurementTableAdd(t, "head_circ", "Head circumference", 52.0, 0.7)
+    return t
+}
+
+fn MeasurementTableStandardFor(gender String) MeasurementTable {
+    if gender == "female" return MeasurementTableStandardWomen()
+    if gender == "male" return MeasurementTableStandardMen()
+    if gender == "girl" return MeasurementTableStandardKids(true)
+    if gender == "boy" return MeasurementTableStandardKids(false)
+    return NoMeasurementTable()
+}
+
+fn MeasurementTableAdd(t MeasurementTable, name String, full String, baseValue f64, step f64) void {
+    const m = NewMeasurement(name, baseValue)
+    m.SetFullName(strings.Copy(full))
+    m.SetSizeStep(step)
+    t.Items().Add(m.Clone())
+}

@@ -1,0 +1,149 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct timelapseData {
+    made bool
+}
+
+struct Timelapse implements cells.Handle<Timelapse> {
+    cell cells.Cell<timelapseData>
+
+    fn Clone(self) Timelapse { Timelapse { cell = self.cell.Clone() } }
+
+    fn Same(self, other Timelapse) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoTimelapse() Timelapse { Timelapse { cell = cells.NullCell<timelapseData>() } }
+
+fn timelapseFields() timelapseData {
+
+    timelapseData {
+        made = true
+    }
+}
+
+fn freshTimelapse() Timelapse {
+
+    Timelapse { cell = cells.NewCell(timelapseFields()) }
+}
+
+fn NewTimelapse() Timelapse {
+    const made = freshTimelapse()
+    made
+}
+
+fn TimelapseOrdered(sk Sketch) cells.List<Stroke> {
+    const list = cells.Handles<Stroke>()
+    const seen = cells.NewSet<Stroke>(fn(value Stroke) Stroke { value.Clone() }, fn(left Stroke, right Stroke) bool { left.Same(right) }, fn(value Stroke) u64 { value.Id() })
+    for ev in sk.Timelapse().Items() {
+        const l = sk.FindLayer(ev.Layer())
+        if l.IsNull() || ev.StrokeIndex() < 0 || ev.StrokeIndex() >= l.Strokes().Size() continue
+        const s = l.Strokes().At(ev.StrokeIndex())
+        if seen.Has(s) continue
+        discard seen.Add(s.Clone())
+        list.Add(s.Clone())
+    }
+    for l in sk.AllLayers().Items() {
+        for s in l.Strokes().Items() {
+            if !seen.Has(s) {
+                list.Add(s.Clone())
+            }
+        }
+    }
+    return list
+}
+
+fn TimelapseRenderFrames(sk Sketch, dir String, maxFrames i32, width i32) Result<i32, values.Fault> {
+    const strokes = TimelapseOrdered(sk)
+    var b = sk.Bounds()
+    if b.IsEmpty() {
+        b = shapes.NewRect(0.0, 0.0, 800.0, 600.0)
+    }
+    b = b.Inflate(20.0)
+    const sc = f64.From(width) / b.W
+    const h = values.IntOfF64(b.H * sc) / 2 * 2
+    const w = width / 2 * 2
+    const frames = numeric.MinInt(maxFrames, numeric.MaxInt(1, strokes.Size()))
+    const visible = cells.NewSet<Stroke>(fn(value Stroke) Stroke { value.Clone() }, fn(left Stroke, right Stroke) bool { left.Same(right) }, fn(value Stroke) u64 { value.Id() })
+    const hidden = cells.NewMap<SketchLayer, cells.List<Stroke>>(fn(value SketchLayer) SketchLayer { value.Clone() }, fn(left SketchLayer, right SketchLayer) bool { left.Same(right) }, fn(value SketchLayer) u64 { value.Id() }, fn(value cells.List<Stroke>) cells.List<Stroke> { value.Clone() })
+    for l in sk.AllLayers().Items() {
+        const copy = cells.Handles<Stroke>()
+        copy.AddAll(l.Strokes())
+        hidden.Set(l.Clone(), copy.Clone())
+    }
+    for f in range(0, frames, 1) {
+        const upto = values.IntOfF64(numeric.Ceil(f64.From(f + 1) / f64.From(frames) * f64.From(strokes.Size())))
+        var i = 0
+        while i < upto && i < strokes.Size() {
+            discard visible.Add(strokes.At(i))
+            i += 1
+        }
+        for key in hidden.Keys().Items() {
+            const entry = hidden.At(key)
+            key.Strokes().Clear()
+            for s in entry.Items() {
+                if visible.Has(s) {
+                    key.Strokes().Add(s.Clone())
+                }
+            }
+        }
+        const surf = drawing.NewPictureOf(sit.SurfaceFormat.Rgb24, w, h)
+        const cr = surf.Canvas()
+        cr.Scale(sc, sc)
+        cr.Translate(-b.X, -b.Y)
+        SketchRendererDraw(cr, sk, NoStroke(), NoSketchLayer(), true)
+        discard drawing.StatusOf(surf.WritePng(values.JoinPath([strings.Copy(dir), "frame" + values.PadZero(format.I32(f), 5) + ".png"])))
+    }
+    for key in hidden.Keys().Items() {
+        const entry = hidden.At(key)
+        key.Strokes().Clear()
+        key.Strokes().AddAll(entry)
+    }
+    return .Ok(frames)
+}
+
+fn TimelapseExport(sk Sketch, folder String, _parent Option<sit.Window>) Result<String, values.Fault> {
+    const framesDir = values.JoinPath([strings.Copy(folder), "timelapse-frames"])
+    discard values.MakeDirectories(framesDir)
+    const n = TimelapseRenderFrames(sk, framesDir, 240, 1280) else fault { return .Err(fault) }
+    const outPath = values.JoinPath([strings.Copy(folder), "timelapse.webm"])
+    const desc = "multifilesrc location=\"" + values.JoinPath([strings.Copy(framesDir), "frame%05d.png"]) + "\" index=0 caps=\"image/png,framerate=24/1\" ! pngdec ! videoconvert ! vp8enc deadline=1 ! webmmux ! filesink location=\"" + outPath + "\""
+    const answer = fibers.InWorker<encoded>(fn() encoded capture($desc) {
+        var problem = ""
+        const code = encodeVideo(desc, &problem)
+        encoded { code = code problem = problem }
+    })
+    if answer.code == 1 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Fill3(i18n.Tr("Video encoding is not available: %s. The %d frames are in %s"), answer.problem, format.I32(n), framesDir)))
+    }
+    if answer.code != 0 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Fill2(i18n.Tr("Video encoding failed: %s. The frames are in %s"), answer.problem, framesDir)))
+    }
+    for i in range(0, n, 1) {
+        discard values.RemoveFile(values.JoinPath([strings.Copy(framesDir), "frame" + values.PadZero(format.I32(i), 5) + ".png"]))
+    }
+    discard values.RemoveFile(framesDir)
+    .Ok(outPath)
+}
+
+extern c fn encodeVideo(description String, &problem String) i32 as atelier_encode
+
+/// What the encoder answered: 0, 1 when it cannot be made, 2 when it failed.
+struct encoded {
+    code i32
+    problem String
+}

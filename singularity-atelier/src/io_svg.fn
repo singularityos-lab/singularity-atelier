@@ -1,0 +1,397 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sinty.xmldoc
+import sit
+import std.format
+
+struct svgExportData {
+    made bool
+}
+
+struct SvgExport implements cells.Handle<SvgExport> {
+    cell cells.Cell<svgExportData>
+
+    fn Clone(self) SvgExport { SvgExport { cell = self.cell.Clone() } }
+
+    fn Same(self, other SvgExport) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSvgExport() SvgExport { SvgExport { cell = cells.NullCell<svgExportData>() } }
+
+fn svgExportFields() svgExportData {
+
+    svgExportData {
+        made = true
+    }
+}
+
+fn freshSvgExport() SvgExport {
+
+    SvgExport { cell = cells.NewCell(svgExportFields()) }
+}
+
+fn NewSvgExport() SvgExport {
+    const made = freshSvgExport()
+    made
+}
+
+fn SvgExportF(v f64) String {
+    return shapes.PathDataFmt(v, 3)
+}
+
+fn SvgExportPtsD(pts cells.List<shapes.Point>, closed bool) String {
+    const sb = cells.NewWriter()
+    for i in range(0, pts.Size(), 1) {
+        sb.Append(("M" if i == 0 else "L") + SvgExportF(pts.At(i).X) + " " + SvgExportF(pts.At(i).Y) + " ")
+    }
+    if closed {
+        sb.Append("Z")
+    }
+    return cells.Strip(sb.Text())
+}
+
+fn SvgExportColor(c Rgba) String {
+    return c.ToHex(false)
+}
+
+fn SvgExportHead(b shapes.Rect, unit String) String {
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + SvgExportF(b.W) + unit + "\" height=\"" + SvgExportF(b.H) + unit + "\" viewBox=\"" + SvgExportF(b.X) + " " + SvgExportF(b.Y) + " " + SvgExportF(b.W) + " " + SvgExportF(b.H) + "\">\n"
+}
+
+fn SvgExportSketch(sk Sketch) String {
+    var b = sk.Bounds()
+    if b.IsEmpty() {
+        b = shapes.NewRect(0.0, 0.0, 800.0, 600.0)
+    }
+    b = b.Inflate(10.0)
+    const sb = cells.NewWriterWith(SvgExportHead(b, ""))
+    sb.Append("<rect x=\"" + SvgExportF(b.X) + "\" y=\"" + SvgExportF(b.Y) + "\" width=\"" + SvgExportF(b.W) + "\" height=\"" + SvgExportF(b.H) + "\" fill=\"" + SvgExportColor(sk.Paper()) + "\"/>\n")
+    for l in sk.Layers().Items() {
+        SvgExportLayer(sb, l)
+    }
+    sb.Append("</svg>\n")
+    return sb.Text()
+}
+
+fn SvgExportLayer(sb cells.Writer, l SketchLayer) void {
+    sb.Append("<g id=\"" + cells.EscapeMarkup(l.IdValue()) + "\" inkscape:label=\"" + cells.EscapeMarkup(l.Name()) + "\" opacity=\"" + SvgExportF(l.Opacity()) + "\"" + ("" if l.Visible() else " display=\"none\"") + " xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\" inkscape:groupmode=\"layer\">\n")
+    if l.Kind() == LayerKind.Image && !l.ImageData().IsNull() {
+        const m = l.ImageMatrix()
+        const img = l.Image()
+        sb.Append("<image transform=\"matrix(" + SvgExportF(m.Xx) + " " + SvgExportF(m.Yx) + " " + SvgExportF(m.Xy) + " " + SvgExportF(m.Yy) + " " + SvgExportF(m.X0) + " " + SvgExportF(m.Y0) + ")\" width=\"" + format.I32(img.Width() if !img.IsNull() else 0) + "\" height=\"" + format.I32(img.Height() if !img.IsNull() else 0) + "\" href=\"data:image/png;base64," + values.EncodeBase64(l.ImageData()) + "\"/>\n")
+    }
+    for fl in l.Fills().Items() {
+        sb.Append("<path d=\"" + fl.Path().ToSvg(3) + "\" fill=\"" + SvgExportColor(fl.Color()) + "\" fill-opacity=\"" + SvgExportF(fl.Opacity() * fl.Color().A) + "\" fill-rule=\"evenodd\"/>\n")
+    }
+    for s in l.Strokes().Items() {
+        if s.Kind() == BrushKind.Eraser continue
+        var c = cells.NullList<shapes.Point>()
+        var w = samples.NoDoubles()
+        var a = samples.NoDoubles()
+        s.Outline(&c, &w, &a)
+        const o = shapes.StrokeOutlineBuild(c, w, true)
+        var al = 0.0
+        for v in a.Items() {
+            al += v
+        }
+        al = al / f64.From(a.Size()) if a.Size() > 0 else 1.0
+        sb.Append("<path d=\"" + SvgExportPtsD(o, true) + "\" fill=\"" + SvgExportColor(s.Color()) + "\" fill-opacity=\"" + SvgExportF(al * s.Color().A) + "\" data-brush=\"" + s.BrushId() + "\"/>\n")
+    }
+    for c in l.Children().Items() {
+        SvgExportLayer(sb, c)
+    }
+    sb.Append("</g>\n")
+}
+
+fn SvgExportFlatSheet(sheet FlatSheet, cw Colorway) String {
+    const b = FlatRendererSheetBounds(sheet)
+    const sb = cells.NewWriterWith(SvgExportHead(b, ""))
+    for it in sheet.Items().Items() {
+        if it.Kind() == FlatItemKind.Shape {
+            const full = sheet.FullPath(it)
+            const closed = full.HasClosedSubpath()
+            const fill = SvgExportColor(cw.Color(it.FillSlot(), NewRgba(0.9, 0.9, 0.9, 1.0))) if closed && it.FillSlot() != "" else "none"
+            const stroke = SvgExportColor(cw.Color(it.LineSlot(), NewRgba(0.1, 0.1, 0.1, 1.0))) if it.LineWidth() > 0.0 else "none"
+            sb.Append("<path id=\"" + it.IdValue() + "\" d=\"" + full.ToSvg(3) + "\" fill=\"" + fill + "\" stroke=\"" + stroke + "\" stroke-width=\"" + SvgExportF(it.LineWidth()) + "\" stroke-linejoin=\"round\"" + (" stroke-dasharray=\"4 2\"" if it.Dashed() else "") + "><title>" + cells.EscapeMarkup(it.Name()) + "</title></path>\n")
+            if it.Stitch().Kind() != StitchKind.None {
+                const paths = FlatRendererPolylines(it.Path())
+                if it.Mirror() {
+                    paths.AddAll(FlatRendererPolylines(it.Path().Transformed(sit.NewMatrix(-1.0, 0.0, 0.0, 1.0, 2.0 * sheet.AxisX(), 0.0))))
+                }
+                for pl in paths.Items() {
+                    var dashed = false
+                    for sl in FlatRendererStitchGeometry(pl.Pts(), it.Stitch(), &dashed).Items() {
+                        sb.Append("<path d=\"" + SvgExportPtsD(sl.Pts(), false) + "\" fill=\"none\" stroke=\"" + SvgExportColor(cw.Color(it.Stitch().ColorSlot(), NewRgba(0.4, 0.3, 0.2, 1.0))) + "\" stroke-width=\"0.6\"" + (" stroke-dasharray=\"" + SvgExportF(it.Stitch().Pitch() * 0.65) + " " + SvgExportF(it.Stitch().Pitch() * 0.35) + "\"" if dashed else "") + " data-stitch=\"" + it.Stitch().Kind().ToId() + "\"/>\n")
+                    }
+                }
+            }
+        } else {
+            if it.Kind() == FlatItemKind.Trim {
+                sb.Append("<circle cx=\"" + SvgExportF(it.At().X) + "\" cy=\"" + SvgExportF(it.At().Y) + "\" r=\"" + SvgExportF(it.Size() / 2.0) + "\" fill=\"" + SvgExportColor(cw.Color(it.FillSlot(), NewRgba(0.3, 0.3, 0.3, 1.0))) + "\" stroke=\"#1a1a1a\" stroke-width=\"0.6\" data-trim=\"" + it.Trim() + "\"/>\n")
+            } else {
+                if it.Kind() == FlatItemKind.Callout {
+                    sb.Append("<line x1=\"" + SvgExportF(it.At().X) + "\" y1=\"" + SvgExportF(it.At().Y) + "\" x2=\"" + SvgExportF(it.At2().X) + "\" y2=\"" + SvgExportF(it.At2().Y) + "\" stroke=\"#cc2633\" stroke-width=\"0.8\"/>\n")
+                    sb.Append("<circle cx=\"" + SvgExportF(it.At2().X) + "\" cy=\"" + SvgExportF(it.At2().Y) + "\" r=\"8\" fill=\"#cc2633\"/>\n<text x=\"" + SvgExportF(it.At2().X) + "\" y=\"" + SvgExportF(it.At2().Y + 3.0) + "\" font-family=\"sans-serif\" font-size=\"9\" fill=\"#ffffff\" text-anchor=\"middle\">" + format.I32(it.Number()) + "</text>\n")
+                } else {
+                    if it.Kind() == FlatItemKind.Dimension {
+                        const len = it.At().Distance(it.At2()) if it.Path().IsEmpty() else shapes.Length(FlatRendererPathPoints(it.Path()), false)
+                        if it.Path().IsEmpty() {
+                            sb.Append("<line x1=\"" + SvgExportF(it.At().X) + "\" y1=\"" + SvgExportF(it.At().Y) + "\" x2=\"" + SvgExportF(it.At2().X) + "\" y2=\"" + SvgExportF(it.At2().Y) + "\" stroke=\"#1a66cc\" stroke-width=\"0.7\"/>\n")
+                        } else {
+                            sb.Append("<path d=\"" + it.Path().ToSvg(3) + "\" fill=\"none\" stroke=\"#1a66cc\" stroke-width=\"0.7\"/>\n")
+                        }
+                        sb.Append("<text x=\"" + SvgExportF((it.At().X + it.At2().X) / 2.0) + "\" y=\"" + SvgExportF((it.At().Y + it.At2().Y) / 2.0 - 4.0) + "\" font-family=\"sans-serif\" font-size=\"9\" fill=\"#1a66cc\">" + cells.EscapeMarkup(FlatRendererFormatLength(len * sheet.ScaleMm())) + "</text>\n")
+                    } else {
+                        if it.Kind() == FlatItemKind.Text {
+                            sb.Append("<text x=\"" + SvgExportF(it.At().X) + "\" y=\"" + SvgExportF(it.At().Y + it.Size()) + "\" font-family=\"sans-serif\" font-size=\"" + SvgExportF(it.Size()) + "\">" + cells.EscapeMarkup(it.Text()) + "</text>\n")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    sb.Append("</svg>\n")
+    return sb.Text()
+}
+
+fn SvgExportPattern(p Pattern, r PatternResult) String {
+    var b = PatternRendererPiecesBounds(r, true)
+    if b.IsEmpty() {
+        b = shapes.NewRect(0.0, 0.0, 100.0, 100.0)
+    }
+    b = b.Inflate(10.0)
+    const sb = cells.NewWriterWith(SvgExportHead(b, "mm"))
+    for g0 in r.Pieces().Items() {
+        const g = g0.Transformed(g0.PlacementMatrix())
+        sb.Append("<g id=\"" + g.Piece().IdValue() + "\" data-name=\"" + cells.EscapeMarkup(g.Piece().Name()) + "\" data-quantity=\"" + format.I32(g.Piece().Quantity()) + "\">\n")
+        if g.Cut().Size() > 2 {
+            sb.Append("<path class=\"cut\" d=\"" + SvgExportPtsD(g.Cut(), true) + "\" fill=\"none\" stroke=\"#000000\" stroke-width=\"0.5\"/>\n")
+        }
+        if g.Seam().Size() > 2 && !g.Piece().BuiltIn() {
+            sb.Append("<path class=\"seam\" d=\"" + SvgExportPtsD(g.Seam(), true) + "\" fill=\"none\" stroke=\"#000000\" stroke-width=\"0.3\" stroke-dasharray=\"3 1.5\"/>\n")
+        }
+        for n in g.Notches().Items() {
+            const e = shapes.NewPoint(n.CutAt().X + numeric.Cos(n.Angle()) * n.Length(), n.CutAt().Y + numeric.Sin(n.Angle()) * n.Length())
+            const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items.Add(n.CutAt())
+            items.Add(e)
+            sb.Append("<path class=\"notch\" d=\"" + SvgExportPtsD(items, false) + "\" stroke=\"#000000\" stroke-width=\"0.4\"/>\n")
+        }
+        if g.HasGrain() {
+            const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items.Add(g.GrainA())
+            items.Add(g.GrainB())
+            sb.Append("<path class=\"grain\" d=\"" + SvgExportPtsD(items, false) + "\" stroke=\"#000000\" stroke-width=\"0.4\"/>\n")
+        }
+        for d in g.Drills().Items() {
+            sb.Append("<circle class=\"drill\" cx=\"" + SvgExportF(d.X) + "\" cy=\"" + SvgExportF(d.Y) + "\" r=\"1.5\" fill=\"none\" stroke=\"#000000\" stroke-width=\"0.3\"/>\n")
+        }
+        for il in g.Internals().Items() {
+            sb.Append("<path class=\"internal\" d=\"" + SvgExportPtsD(il.Pts(), false) + "\" fill=\"none\" stroke=\"#000000\" stroke-width=\"0.3\" stroke-dasharray=\"6 2 1 2\"/>\n")
+        }
+        const c = g.Center()
+        var line = 0
+        for t in cells.Split(PatternRendererLabelText(g.Piece(), r.Size()), "\n", 0).Items() {
+            sb.Append("<text x=\"" + SvgExportF(c.X) + "\" y=\"" + SvgExportF(c.Y + f64.From(line * 8)) + "\" font-family=\"sans-serif\" font-size=\"6\" text-anchor=\"middle\">" + cells.EscapeMarkup(t) + "</text>\n")
+            line += 1
+        }
+        sb.Append("</g>\n")
+    }
+    sb.Append("</svg>\n")
+    return sb.Text()
+}
+
+struct svgImportData {
+    made bool
+}
+
+struct SvgImport implements cells.Handle<SvgImport> {
+    cell cells.Cell<svgImportData>
+
+    fn Clone(self) SvgImport { SvgImport { cell = self.cell.Clone() } }
+
+    fn Same(self, other SvgImport) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSvgImport() SvgImport { SvgImport { cell = cells.NullCell<svgImportData>() } }
+
+fn svgImportFields() svgImportData {
+
+    svgImportData {
+        made = true
+    }
+}
+
+fn freshSvgImport() SvgImport {
+
+    SvgImport { cell = cells.NewCell(svgImportFields()) }
+}
+
+fn NewSvgImport() SvgImport {
+    const made = freshSvgImport()
+    made
+}
+
+fn SvgImportPaths(text String, &bounds shapes.Rect) Result<cells.List<shapes.PathData>, values.Fault> {
+    const list = cells.Handles<shapes.PathData>()
+    bounds = shapes.NewRectEmpty()
+    const doc = xmldoc.Parse(text, xmldoc.NoNet() | xmldoc.NoBlanks())
+    if doc.IsNull() {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The SVG file is not valid")))
+    }
+    SvgImportWalk(doc.Root(), sit.IdentityMatrix(), list)
+    for p in list.Items() {
+        bounds = bounds.Union(p.Bounds())
+    }
+    return .Ok(list)
+}
+
+fn SvgImportParseTransform(t Option<String>) sit.Matrix {
+    var m = sit.IdentityMatrix()
+    if t.IsNone() return m
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = platform.NewRegex("(matrix|translate|scale|rotate)\\s*\\(([^)]*)\\)", 0) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const re = got.Clone()
+        var mi = platform.NoMatchInfo()
+        const found = re.Match(cells.OrEmpty(t))
+        mi = found.Clone()
+        discard found.Matches()
+        while mi.Matches() {
+            const fnValue = mi.Fetch(1)
+            const nums = platform.RegexSplitSimple("[\\s,]+", cells.Strip(cells.OrEmpty(mi.Fetch(2))), 0)
+            var v = samples.NewDoubles(0)
+            for s in nums.Items() {
+                if s != "" {
+                    v.Add(values.ParseReal(s))
+                }
+            }
+            var step = sit.IdentityMatrix()
+            if cells.IsText(fnValue, "matrix") && v.Size() == 6 {
+                step = sit.NewMatrix(v.At(0), v.At(1), v.At(2), v.At(3), v.At(4), v.At(5))
+            } else {
+                if cells.IsText(fnValue, "translate") && v.Size() >= 1 {
+                    step.Translate(v.At(0), v.At(1) if v.Size() > 1 else 0.0)
+                } else {
+                    if cells.IsText(fnValue, "scale") && v.Size() >= 1 {
+                        step.Scale(v.At(0), v.At(1) if v.Size() > 1 else v.At(0))
+                    } else {
+                        if cells.IsText(fnValue, "rotate") && v.Size() >= 1 {
+                            if v.Size() == 3 {
+                                step.Translate(v.At(1), v.At(2))
+                            }
+                            step.Rotate(v.At(0) * numeric.Pi() / 180.0)
+                            if v.Size() == 3 {
+                                step.Translate(-v.At(1), -v.At(2))
+                            }
+                        }
+                    }
+                }
+            }
+            var r = sit.IdentityMatrix()
+            r = step.Then(m)
+            m = r
+            discard mi.Next()
+        }
+        break
+    }
+    return m
+}
+
+fn SvgImportWalk(n xmldoc.Node, parent sit.Matrix, outList cells.List<shapes.PathData>) void {
+    var c = n
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() {
+            c = c.Next()
+            continue
+        }
+        const local = SvgImportParseTransform(c.Prop("transform"))
+        var m = sit.IdentityMatrix()
+        m = local.Then(parent)
+        var p = shapes.NoPathData()
+        const subject = c.Name()
+        if subject == "path" {
+            p = shapes.PathDataParseSvg(cells.Or(c.Prop("d"), ""))
+        }
+        if subject == "rect" {
+            p = shapes.NewPathDataRect(SvgImportDbl(c, "x"), SvgImportDbl(c, "y"), SvgImportDbl(c, "width"), SvgImportDbl(c, "height"))
+        }
+        if subject == "circle" {
+            p = shapes.NewPathDataEllipse(SvgImportDbl(c, "cx"), SvgImportDbl(c, "cy"), SvgImportDbl(c, "r"), SvgImportDbl(c, "r"))
+        }
+        if subject == "ellipse" {
+            p = shapes.NewPathDataEllipse(SvgImportDbl(c, "cx"), SvgImportDbl(c, "cy"), SvgImportDbl(c, "rx"), SvgImportDbl(c, "ry"))
+        }
+        if subject == "line" {
+            p = shapes.NewPathData()
+            p.MoveTo(SvgImportDbl(c, "x1"), SvgImportDbl(c, "y1"))
+            p.LineTo(SvgImportDbl(c, "x2"), SvgImportDbl(c, "y2"))
+        }
+        if subject == "polyline" || subject == "polygon" {
+            const nums = platform.RegexSplitSimple("[\\s,]+", cells.Strip(cells.Or(c.Prop("points"), "")), 0)
+            var pts = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            var i = 0
+            while i + 1 < nums.Size() {
+                pts.Add(shapes.NewPoint(values.ParseReal(nums.At(i)), values.ParseReal(nums.At(i + 1))))
+                i += 2
+            }
+            p = shapes.NewPathData()
+            p.AddPolygon(pts, c.Name() == "polygon")
+        }
+        if subject != "path" && subject != "rect" && subject != "circle" && subject != "ellipse" && subject != "line" && subject != "polyline" && subject != "polygon" {
+            if !c.Children().IsNull() {
+                SvgImportWalk(c.Children(), m, outList)
+            }
+        }
+        if !p.IsNull() && !p.IsEmpty() {
+            p.Transform(m)
+            outList.Add(p.Clone())
+        }
+        c = c.Next()
+    }
+}
+
+fn SvgImportDbl(n xmldoc.Node, name String) f64 {
+    return shapes.ParseLength(n.Prop(name), 0.0)
+}
+
+fn SvgImportToLayer(paths cells.List<shapes.PathData>, id String, name String) SketchLayer {
+    const l = NewSketchLayer(id, name, LayerKind.Strokes)
+    for p in paths.Items() {
+        for poly in p.Flatten(0.5).Items() {
+            const s = NewStroke()
+            s.SetBrushId("technical")
+            s.SetKind(BrushKind.Technical)
+            s.SetSize(0.8)
+            s.SetMinSize(0.8)
+            s.SetPressureSize(false)
+            s.SetSmoothCurve(false)
+            for q in poly.Pts().Items() {
+                s.Samples().Add(shapes.NewStrokeSample(q.X, q.Y, 1.0, 0.0, 0.0, 0.0))
+            }
+            if poly.Closed() && poly.Pts().Size() > 0 {
+                s.Samples().Add(shapes.NewStrokeSample(poly.Pts().At(0).X, poly.Pts().At(0).Y, 1.0, 0.0, 0.0, 0.0))
+            }
+            l.Strokes().Add(s.Clone())
+        }
+    }
+    return l
+}

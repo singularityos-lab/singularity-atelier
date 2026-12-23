@@ -1,0 +1,155 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sinty.xmldoc
+import sit
+import std.format
+
+struct oraFormatData {
+    made bool
+}
+
+struct OraFormat implements cells.Handle<OraFormat> {
+    cell cells.Cell<oraFormatData>
+
+    fn Clone(self) OraFormat { OraFormat { cell = self.cell.Clone() } }
+
+    fn Same(self, other OraFormat) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoOraFormat() OraFormat { OraFormat { cell = cells.NullCell<oraFormatData>() } }
+
+fn oraFormatFields() oraFormatData {
+
+    oraFormatData {
+        made = true
+    }
+}
+
+fn freshOraFormat() OraFormat {
+
+    OraFormat { cell = cells.NewCell(oraFormatFields()) }
+}
+
+fn NewOraFormat() OraFormat {
+    const made = freshOraFormat()
+    made
+}
+
+fn OraFormatPngBytes(surf drawing.Picture) values.Octets { surf.Png() }
+
+fn OraFormatExport(sk Sketch, scale f64) Result<values.Octets, values.Fault> {
+    var area = shapes.ZeroRect()
+    const merged = SketchRendererRenderImage(sk, scale, &area, 8192)
+    const zip = NewZipWriter()
+    const done = zip.AddText("mimetype", "image/openraster", false) else fault { return .Err(fault) }
+    discard done
+    const stack = cells.NewWriter()
+    stack.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<image version=\"0.0.5\" w=\"" + format.I32(merged.Width()) + "\" h=\"" + format.I32(merged.Height()) + "\" xres=\"" + format.I32(values.IntOfF64(72.0 * scale)) + "\" yres=\"" + format.I32(values.IntOfF64(72.0 * scale)) + "\">\n<stack>\n")
+    var i = 0
+    const layers = cells.Handles<SketchLayer>()
+    for l in sk.Layers().Items() {
+        layers.Insert(0, l.Clone())
+    }
+    for l2 in layers.Items() {
+        const surf = SketchRendererRenderLayer(l2, area, scale)
+        const before = i
+        i += 1
+        const name = "data/layer" + format.I32(before) + ".png"
+        const done2 = zip.Add(name, OraFormatPngBytes(surf), false) else fault { return .Err(fault) }
+        discard done2
+        stack.Append("<layer name=\"" + cells.EscapeMarkup(l2.Name()) + "\" src=\"" + name + "\" x=\"0\" y=\"0\" opacity=\"" + shapes.PathDataFmt(l2.Opacity(), 3) + "\" visibility=\"" + ("visible" if l2.Visible() else "hidden") + "\" composite-op=\"" + OraFormatCompOp(l2.Blend()) + "\"/>\n")
+    }
+    stack.Append("</stack>\n</image>\n")
+    const done2 = zip.AddText("stack.xml", stack.Text(), true) else fault { return .Err(fault) }
+    discard done2
+    const done3 = zip.Add("mergedimage.png", OraFormatPngBytes(merged), false) else fault { return .Err(fault) }
+    discard done3
+    const ts = numeric.Min(256.0 / f64.From(merged.Width()), 256.0 / f64.From(merged.Height()))
+    const thumb = drawing.NewPicture(numeric.MaxInt(1, values.IntOfF64(f64.From(merged.Width()) * ts)), numeric.MaxInt(1, values.IntOfF64(f64.From(merged.Height()) * ts)))
+    const tcr = thumb.Canvas()
+    tcr.Scale(ts, ts)
+    tcr.SetSourceSurface(merged.Surface(), 0.0, 0.0)
+    tcr.Paint()
+    const done4 = zip.Add("Thumbnails/thumbnail.png", OraFormatPngBytes(thumb), false) else fault { return .Err(fault) }
+    discard done4
+    return .Ok(zip.Finish())
+}
+
+fn OraFormatCompOp(blend String) String {
+    if blend == "multiply" return "svg:multiply"
+    if blend == "screen" return "svg:screen"
+    if blend == "overlay" return "svg:overlay"
+    if blend == "darken" return "svg:darken"
+    if blend == "lighten" return "svg:lighten"
+    return "svg:src-over"
+}
+
+fn OraFormatBlendOf(op Option<String>) String {
+    if op.IsNone() return "normal"
+    const o = values.Replaced(cells.OrEmpty(op), "svg:", "")
+    if o == "multiply" || o == "screen" || o == "overlay" || o == "darken" || o == "lighten" return o
+    return "normal"
+}
+
+fn OraFormatImport(data values.Octets, target Sketch) Result<cells.List<SketchLayer>, values.Fault> {
+    const got = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got.Clone()
+    const got2 = zip.ReadText("stack.xml") else fault { return .Err(fault) }
+    const xml = cells.CopyOption(got2)
+    if xml.IsNone() {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The OpenRaster file has no layer list")))
+    }
+    const doc = xmldoc.Parse(cells.OrEmpty(xml), xmldoc.NoNet())
+    if doc.IsNull() {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The OpenRaster layer list is damaged")))
+    }
+    const result = cells.Handles<SketchLayer>()
+    const done = OraFormatCollect(doc.Root(), zip, target, result) else fault { return .Err(fault) }
+    discard done
+    return .Ok(result)
+}
+
+fn OraFormatCollect(n xmldoc.Node, zip ZipReader, target Sketch, outList cells.List<SketchLayer>) Result<bool, values.Fault> {
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() {
+            c = c.Next()
+            continue
+        }
+        if c.Name() == "stack" {
+            const done = OraFormatCollect(c, zip, target, outList) else fault { return .Err(fault) }
+            discard done
+        } else {
+            if c.Name() == "layer" {
+                const src = c.Prop("src")
+                if src.IsNone() || !zip.Has(cells.OrEmpty(src)) {
+                    c = c.Next()
+                    continue
+                }
+                const l = NewSketchLayer(target.NewId(), cells.Or(c.Prop("name"), i18n.Tr("Layer")), LayerKind.Image)
+                const got = zip.Read(cells.OrEmpty(src)) else fault { return .Err(fault) }
+                l.SetImageData(got.Copy())
+                l.SetImageName(values.BaseName(cells.OrEmpty(src)))
+                l.SetOpacity(values.ParseReal(cells.Or(c.Prop("opacity"), "1")))
+                l.SetVisible(cells.Or(c.Prop("visibility"), "visible") != "hidden")
+                l.SetBlend(OraFormatBlendOf(c.Prop("composite-op")))
+                var m = sit.IdentityMatrix()
+                m.Translate(values.ParseReal(cells.Or(c.Prop("x"), "0")), values.ParseReal(cells.Or(c.Prop("y"), "0")))
+                l.SetImageMatrix(m)
+                outList.Insert(0, l.Clone())
+            }
+        }
+        c = c.Next()
+    }
+    .Ok(true)
+}

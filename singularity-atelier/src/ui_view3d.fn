@@ -1,0 +1,406 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.scene
+import sinty.values
+import sit
+import std.text as strings
+
+struct view3DToolPressed {
+    answer cells.Cell<bool>
+    x f64
+    y f64
+    stateValue u32
+}
+
+struct view3DToolDragged {
+    x f64
+    y f64
+    stateValue u32
+}
+
+struct view3DToolReleased {
+    x f64
+    y f64
+}
+
+struct view3DPick {
+    meshIndex i32
+    vertex i32
+    triangle i32
+}
+
+struct view3DPlanePoint {
+    a f64
+    b f64
+    first bool
+}
+
+struct view3DData {
+    planeMode String
+    planeOffset f64
+    source cells.List<Mesh>
+    native cells.List<scene.Mesh>
+    shadingName String
+    drawingPlane bool
+    picking bool
+    pressX f64
+    pressY f64
+    toolActive bool
+    toolPressedEvent cells.Signal<view3DToolPressed>
+    toolDraggedEvent cells.Signal<view3DToolDragged>
+    toolReleasedEvent cells.Signal<view3DToolReleased>
+    pickEvent cells.Signal<view3DPick>
+    planePointEvent cells.Signal<view3DPlanePoint>
+    planeStrokeDoneEvent cells.Signal<bool>
+}
+
+struct View3D implements cells.Handle<View3D> {
+    base scene.SceneView
+    cell cells.Cell<view3DData>
+
+    fn Clone(self) View3D { View3D { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other View3D) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn PlaneMode(self) String { cells.Read(self.cell, fn(data view3DData) String { strings.Copy(data.planeMode) }) }
+
+    fn SetPlaneMode(self, value String) void { self.cell.Edit(fn(&data view3DData) void capture(value) { data.planeMode = strings.Copy(value) }) }
+
+    fn PlaneOffset(self) f64 { cells.Read(self.cell, fn(data view3DData) f64 { data.planeOffset }) }
+
+    fn SetPlaneOffset(self, value f64) void { self.cell.Edit(fn(&data view3DData) void capture(value) { data.planeOffset = value }) }
+
+    fn Source(self) cells.List<Mesh> { cells.Read(self.cell, fn(data view3DData) cells.List<Mesh> { data.source.Clone() }) }
+
+    fn SetSource(self, value cells.List<Mesh>) void { self.cell.Edit(fn(&data view3DData) void capture(value) { data.source = value.Clone() }) }
+
+    fn Native(self) cells.List<scene.Mesh> { cells.Read(self.cell, fn(data view3DData) cells.List<scene.Mesh> { data.native.Clone() }) }
+
+    fn SetNative(self, value cells.List<scene.Mesh>) void { self.cell.Edit(fn(&data view3DData) void capture(value) { data.native = value.Clone() }) }
+
+    fn ShadingName(self) String { cells.Read(self.cell, fn(data view3DData) String { strings.Copy(data.shadingName) }) }
+
+    fn SetShadingName(self, value String) void { self.cell.Edit(fn(&data view3DData) void capture(value) { data.shadingName = strings.Copy(value) }) }
+
+    fn DrawingPlane(self) bool { cells.Read(self.cell, fn(data view3DData) bool { data.drawingPlane }) }
+
+    fn SetDrawingPlane(self, value bool) void { self.cell.Edit(fn(&data view3DData) void capture(value) { data.drawingPlane = value }) }
+
+    fn Picking(self) bool { cells.Read(self.cell, fn(data view3DData) bool { data.picking }) }
+
+    fn SetPicking(self, value bool) void { self.cell.Edit(fn(&data view3DData) void capture(value) { data.picking = value }) }
+
+    fn PressX(self) f64 { cells.Read(self.cell, fn(data view3DData) f64 { data.pressX }) }
+
+    fn SetPressX(self, value f64) void { self.cell.Edit(fn(&data view3DData) void capture(value) { data.pressX = value }) }
+
+    fn PressY(self) f64 { cells.Read(self.cell, fn(data view3DData) f64 { data.pressY }) }
+
+    fn SetPressY(self, value f64) void { self.cell.Edit(fn(&data view3DData) void capture(value) { data.pressY = value }) }
+
+    fn ToolActive(self) bool { cells.Read(self.cell, fn(data view3DData) bool { data.toolActive }) }
+
+    fn SetToolActive(self, value bool) void { self.cell.Edit(fn(&data view3DData) void capture(value) { data.toolActive = value }) }
+
+    fn OnToolPressed(self, $handler fn(f64, f64, u32) bool) u64 { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolPressed> { data.toolPressedEvent.Clone() }).Connect(fn(value view3DToolPressed) void capture($handler) {
+            const given = handler(value.x, value.y, value.stateValue)
+            value.answer.Edit(fn(&held bool) void capture($given) { held = given })
+        }) }
+
+    fn EmitToolPressed(self, x f64, y f64, stateValue u32) bool {
+        const answer = cells.NewCell<bool>(false)
+        cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolPressed> { data.toolPressedEvent.Clone() }).Emit(view3DToolPressed { answer = answer.Clone() x = x y = y stateValue = stateValue })
+        cells.Read(answer, fn(held bool) bool { held })
+    }
+
+    fn ForgetToolPressed(self, id u64) void { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolPressed> { data.toolPressedEvent.Clone() }).Disconnect(id) }
+
+    fn OnToolDragged(self, $handler fn(f64, f64, u32) void) u64 { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolDragged> { data.toolDraggedEvent.Clone() }).Connect(fn(value view3DToolDragged) void capture($handler) { handler(value.x, value.y, value.stateValue) }) }
+
+    fn EmitToolDragged(self, x f64, y f64, stateValue u32) void { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolDragged> { data.toolDraggedEvent.Clone() }).Emit(view3DToolDragged { x = x y = y stateValue = stateValue }) }
+
+    fn ForgetToolDragged(self, id u64) void { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolDragged> { data.toolDraggedEvent.Clone() }).Disconnect(id) }
+
+    fn OnToolReleased(self, $handler fn(f64, f64) void) u64 { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolReleased> { data.toolReleasedEvent.Clone() }).Connect(fn(value view3DToolReleased) void capture($handler) { handler(value.x, value.y) }) }
+
+    fn EmitToolReleased(self, x f64, y f64) void { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolReleased> { data.toolReleasedEvent.Clone() }).Emit(view3DToolReleased { x = x y = y }) }
+
+    fn ForgetToolReleased(self, id u64) void { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolReleased> { data.toolReleasedEvent.Clone() }).Disconnect(id) }
+
+    fn OnPick(self, $handler fn(i32, i32, i32) void) u64 { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DPick> { data.pickEvent.Clone() }).Connect(fn(value view3DPick) void capture($handler) { handler(value.meshIndex, value.vertex, value.triangle) }) }
+
+    fn EmitPick(self, meshIndex i32, vertex i32, triangle i32) void { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DPick> { data.pickEvent.Clone() }).Emit(view3DPick { meshIndex = meshIndex vertex = vertex triangle = triangle }) }
+
+    fn ForgetPick(self, id u64) void { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DPick> { data.pickEvent.Clone() }).Disconnect(id) }
+
+    fn OnPlanePoint(self, $handler fn(f64, f64, bool) void) u64 { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DPlanePoint> { data.planePointEvent.Clone() }).Connect(fn(value view3DPlanePoint) void capture($handler) { handler(value.a, value.b, value.first) }) }
+
+    fn EmitPlanePoint(self, a f64, b f64, first bool) void { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DPlanePoint> { data.planePointEvent.Clone() }).Emit(view3DPlanePoint { a = a b = b first = first }) }
+
+    fn ForgetPlanePoint(self, id u64) void { cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DPlanePoint> { data.planePointEvent.Clone() }).Disconnect(id) }
+
+    fn OnPlaneStrokeDone(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data view3DData) cells.Signal<bool> { data.planeStrokeDoneEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitPlaneStrokeDone(self) void { cells.Read(self.cell, fn(data view3DData) cells.Signal<bool> { data.planeStrokeDoneEvent.Clone() }).Emit(true) }
+
+    fn ForgetPlaneStrokeDone(self, id u64) void { cells.Read(self.cell, fn(data view3DData) cells.Signal<bool> { data.planeStrokeDoneEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolPressed> { data.toolPressedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolDragged> { data.toolDraggedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DToolReleased> { data.toolReleasedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DPick> { data.pickEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data view3DData) cells.Signal<view3DPlanePoint> { data.planePointEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data view3DData) cells.Signal<bool> { data.planeStrokeDoneEvent.Clone() }).Disconnect(id)
+        self.base.DisconnectHandler(id)
+    }
+
+    fn Shading(self) String {
+        return self.ShadingName()
+    }
+
+    fn SetShading(self, valueValue String) void {
+        self.SetShadingName(strings.Copy(valueValue))
+        self.Rebuild()
+    }
+
+    fn Rebuild(self) void {
+        self.base.Clear()
+        self.base.SetShadingOverride(-1)
+        self.base.SetWireframe(false)
+        const subject = self.ShadingName()
+        if subject == "strain" {
+            self.base.SetShadingOverride(scene.Shading.Ramp.Value())
+            self.base.SetRampMin(-0.02)
+            self.base.SetRampMax(0.12)
+        }
+        if subject == "distance" {
+            self.base.SetShadingOverride(scene.Shading.Ramp.Value())
+            self.base.SetRampMin(60.0)
+            self.base.SetRampMax(0.0)
+        }
+        if subject == "curvature" {
+            self.base.SetShadingOverride(scene.Shading.Ramp.Value())
+            self.base.SetRampMin(0.0)
+            self.base.SetRampMax(1.0)
+        }
+        if subject == "zebra" {
+            self.base.SetShadingOverride(scene.Shading.Zebra.Value())
+        }
+        if subject == "wireframe" {
+            self.base.SetShadingOverride(scene.Shading.Clay.Value())
+            self.base.SetWireframe(true)
+        }
+        self.base.SetAutoFloor(self.Native().Size() == 0)
+        for m in self.Native().Items() {
+            self.base.Add(m)
+        }
+        for m2 in self.Source().Items() {
+            self.base.Add(m2.ToScene(self.ShadingName() == "curvature"))
+        }
+        self.base.Base().QueueDraw()
+    }
+
+    fn SetMeshes(self, list cells.List<Mesh>, frame bool) void {
+        const first = self.Source().Size() == 0
+        self.SetSource(cells.Handles<Mesh>())
+        self.Source().AddAll(list)
+        self.Rebuild()
+        if first || frame {
+            self.base.FrameAll(false)
+        }
+    }
+
+    fn ApplyNative(self, list cells.List<scene.Mesh>, frame bool) void {
+        self.SetNative(cells.Handles<scene.Mesh>())
+        self.Native().AddAll(list)
+        self.Rebuild()
+        if frame {
+            self.base.FrameAll(false)
+        }
+    }
+
+    fn NativeAt(self, x f64, y f64, &hit scene.Hit) scene.Mesh {
+        if !self.base.PickAt(x, y, &hit) return scene.NoMesh()
+        return hit.Mesh.Clone() if self.Native().Contains(hit.Mesh) else scene.NoMesh()
+    }
+
+    fn GetMeshes(self) cells.List<Mesh> {
+        return self.Source()
+    }
+
+    fn ResetCamera(self) void {
+        self.base.SetCamera(scene.NewCamera())
+        self.base.FrameAll(false)
+    }
+
+    fn RayPlane(self, x f64, y f64, plane String, offset f64, &a f64, &b f64) bool {
+        a = 0.0
+        b = 0.0
+        var n = scene.ZeroVec3()
+        var at = scene.ZeroVec3()
+        var p = scene.ZeroVec3()
+        if plane == "yz" {
+            n = scene.NewVec3(1.0, 0.0, 0.0)
+            at = scene.NewVec3(offset, 0.0, 0.0)
+        }
+        if plane == "xz" {
+            n = scene.NewVec3(0.0, 1.0, 0.0)
+            at = scene.NewVec3(0.0, offset, 0.0)
+        }
+        if plane != "yz" && plane != "xz" {
+            n = scene.NewVec3(0.0, 0.0, 1.0)
+            at = scene.NewVec3(0.0, 0.0, offset)
+        }
+        if !self.base.Ray(x, y).Plane(at, n, &p) return false
+        if plane == "yz" {
+            a = p.Z
+            b = p.Y
+        }
+        if plane == "xz" {
+            a = p.X
+            b = p.Z
+        }
+        if plane != "yz" && plane != "xz" {
+            a = p.X
+            b = p.Y
+        }
+        return true
+    }
+
+    fn SnapshotAt(self, w i32, h i32, yawDeg f64) drawing.Picture {
+        const cam = self.base.Camera().Copy()
+        cam.SetYaw(yawDeg * numeric.Pi() / 180.0)
+        const found = self.base.SnapshotImage(w, h, cam, false)
+        return found.Clone() if !found.IsNull() else drawing.NewPicture(1, 1)
+    }
+}
+
+fn NoView3D() View3D { View3D { base = scene.NoSceneView() cell = cells.NullCell<view3DData>() } }
+
+fn view3DFields() view3DData {
+
+    view3DData {
+        planeMode = ""
+        planeOffset = 0.0
+        source = cells.Handles<Mesh>()
+        native = cells.Handles<scene.Mesh>()
+        shadingName = "material"
+        drawingPlane = false
+        picking = false
+        pressX = 0.0
+        pressY = 0.0
+        toolActive = false
+        toolPressedEvent = cells.NewSignal<view3DToolPressed>()
+        toolDraggedEvent = cells.NewSignal<view3DToolDragged>()
+        toolReleasedEvent = cells.NewSignal<view3DToolReleased>()
+        pickEvent = cells.NewSignal<view3DPick>()
+        planePointEvent = cells.NewSignal<view3DPlanePoint>()
+        planeStrokeDoneEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshView3D() View3D {
+    const cell0 = cells.NewCell(view3DFields())
+    View3D { base = scene.FreshSceneView() cell = cell0 }
+}
+
+fn NewView3D() View3D {
+    const made = freshView3D()
+    scene.BuildSceneView(made.base)
+    made.base.SetAutoFloor(false)
+    made.base.Camera().SetTarget(scene.NewVec3(0.0, 1000.0, 0.0))
+    made.base.Camera().SetDistance(3200.0)
+    const owner = made.Clone()
+    discard made.base.OnOverlay(fn(o scene.Overlay) void capture($owner) {
+        for m in owner.Source().Items() {
+            if m.Name() != "cage" || !m.Visible() continue
+            const c = sit.Rgba { Red = values.Single(m.Color().R) Green = values.Single(m.Color().G) Blue = values.Single(m.Color().B) Alpha = 1.0 }
+            for v in m.Vertices().Items() {
+                o.Point(scene.NewVec3(v.X, v.Y, v.Z), c, 5.0, false)
+            }
+        }
+    })
+    const owner2 = made.Clone()
+    discard made.base.OnPressed(fn(x f64, y f64, button u32, stateValue u32) bool capture($owner2) {
+        if button != 1 return false
+        owner2.SetPressX(x)
+        owner2.SetPressY(y)
+        owner2.SetToolActive(owner2.EmitToolPressed(x, y, stateValue))
+        if owner2.ToolActive() return true
+        if owner2.PlaneMode() != "" {
+            var a = 0.0
+            var b = 0.0
+            owner2.SetDrawingPlane(owner2.RayPlane(x, y, owner2.PlaneMode(), owner2.PlaneOffset(), &a, &b))
+            if owner2.DrawingPlane() {
+                owner2.EmitPlanePoint(a, b, true)
+            }
+            return owner2.DrawingPlane()
+        }
+        var hit = scene.ZeroHit()
+        owner2.SetPicking(owner2.base.PickAt(x, y, &hit))
+        return owner2.Picking()
+    })
+    const owner3 = made.Clone()
+    discard made.base.OnDragged(fn(x f64, y f64, stateValue u32) void capture($owner3) {
+        if owner3.ToolActive() {
+            owner3.EmitToolDragged(x, y, stateValue)
+            return
+        }
+        if !owner3.DrawingPlane() return
+        var a = 0.0
+        var b = 0.0
+        if owner3.RayPlane(x, y, owner3.PlaneMode(), owner3.PlaneOffset(), &a, &b) {
+            owner3.EmitPlanePoint(a, b, false)
+        }
+    })
+    const owner4 = made.Clone()
+    discard made.base.OnReleased(fn(x f64, y f64, button u32) void capture($owner4) {
+        if owner4.ToolActive() {
+            owner4.SetToolActive(false)
+            owner4.EmitToolReleased(x, y)
+            return
+        }
+        if owner4.DrawingPlane() {
+            owner4.SetDrawingPlane(false)
+            owner4.EmitPlaneStrokeDone()
+            return
+        }
+        if !owner4.Picking() || numeric.Hypot(x - owner4.PressX(), y - owner4.PressY()) > 4.0 return
+        owner4.SetPicking(false)
+        var hit = scene.ZeroHit()
+        if !owner4.base.PickAt(x, y, &hit) return
+        const shown = owner4.base.Meshes()
+        for i in range(0, shown.Size(), 1) {
+            if shown.At(i).Same(hit.Mesh) {
+                owner4.EmitPick(i, hit.NearestVertex(), hit.Triangle)
+            }
+        }
+    })
+    made
+}
+
+fn View3DContactSheet(frames cells.List<drawing.Picture>, columns i32) drawing.Picture {
+    const n = frames.Size()
+    if n == 0 return drawing.NewPicture(1, 1)
+    const fw = frames.At(0).Width()
+    const fh = frames.At(0).Height()
+    const cols = numeric.MaxInt(1, columns)
+    const rows = (n + cols - 1) / cols
+    const sheet = drawing.NewPicture(fw * cols, fh * rows)
+    const cr = sheet.Canvas()
+    cr.SetSourceRgb(1.0, 1.0, 1.0)
+    cr.Paint()
+    for i in range(0, n, 1) {
+        cr.SetSourceSurface(frames.At(i).Surface(), f64.From(i % cols * fw), f64.From(i / cols * fh))
+        cr.Paint()
+    }
+    return sheet
+}

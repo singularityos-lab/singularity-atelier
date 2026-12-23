@@ -1,0 +1,478 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct channelData {
+    id i16
+    length u32
+}
+
+struct Channel implements cells.Handle<Channel> {
+    cell cells.Cell<channelData>
+
+    fn Clone(self) Channel { Channel { cell = self.cell.Clone() } }
+
+    fn Same(self, other Channel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) i16 { cells.Read(self.cell, fn(data channelData) i16 { data.id }) }
+
+    fn SetIdValue(self, value i16) void { self.cell.Edit(fn(&data channelData) void capture(value) { data.id = value }) }
+
+    fn Length(self) u32 { cells.Read(self.cell, fn(data channelData) u32 { data.length }) }
+
+    fn SetLength(self, value u32) void { self.cell.Edit(fn(&data channelData) void capture(value) { data.length = value }) }
+}
+
+fn NoChannel() Channel { Channel { cell = cells.NullCell<channelData>() } }
+
+fn channelFields() channelData {
+
+    channelData {
+        id = 0
+        length = 0
+    }
+}
+
+fn freshChannel() Channel {
+
+    Channel { cell = cells.NewCell(channelFields()) }
+}
+
+fn NewChannel() Channel {
+    const made = freshChannel()
+    made
+}
+
+struct layerData {
+    top i32
+    left i32
+    bottom i32
+    right i32
+    channels cells.List<Channel>
+    opacity u8
+    hidden bool
+    name String
+    blend String
+}
+
+struct Layer implements cells.Handle<Layer> {
+    cell cells.Cell<layerData>
+
+    fn Clone(self) Layer { Layer { cell = self.cell.Clone() } }
+
+    fn Same(self, other Layer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Top(self) i32 { cells.Read(self.cell, fn(data layerData) i32 { data.top }) }
+
+    fn SetTop(self, value i32) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.top = value }) }
+
+    fn Left(self) i32 { cells.Read(self.cell, fn(data layerData) i32 { data.left }) }
+
+    fn SetLeft(self, value i32) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.left = value }) }
+
+    fn Bottom(self) i32 { cells.Read(self.cell, fn(data layerData) i32 { data.bottom }) }
+
+    fn SetBottom(self, value i32) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.bottom = value }) }
+
+    fn Right(self) i32 { cells.Read(self.cell, fn(data layerData) i32 { data.right }) }
+
+    fn SetRight(self, value i32) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.right = value }) }
+
+    fn Channels(self) cells.List<Channel> { cells.Read(self.cell, fn(data layerData) cells.List<Channel> { data.channels.Clone() }) }
+
+    fn SetChannels(self, value cells.List<Channel>) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.channels = value.Clone() }) }
+
+    fn Opacity(self) u8 { cells.Read(self.cell, fn(data layerData) u8 { data.opacity }) }
+
+    fn SetOpacity(self, value u8) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.opacity = value }) }
+
+    fn Hidden(self) bool { cells.Read(self.cell, fn(data layerData) bool { data.hidden }) }
+
+    fn SetHidden(self, value bool) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.hidden = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data layerData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Blend(self) String { cells.Read(self.cell, fn(data layerData) String { strings.Copy(data.blend) }) }
+
+    fn SetBlend(self, value String) void { self.cell.Edit(fn(&data layerData) void capture(value) { data.blend = strings.Copy(value) }) }
+}
+
+fn NoLayer() Layer { Layer { cell = cells.NullCell<layerData>() } }
+
+fn layerFields() layerData {
+
+    layerData {
+        top = 0
+        left = 0
+        bottom = 0
+        right = 0
+        channels = cells.Handles<Channel>()
+        opacity = 0
+        hidden = false
+        name = ""
+        blend = "norm"
+    }
+}
+
+fn freshLayer() Layer {
+
+    Layer { cell = cells.NewCell(layerFields()) }
+}
+
+fn NewLayer() Layer {
+    const made = freshLayer()
+    made
+}
+
+struct psdData {
+    d values.Octets
+    pos i32
+}
+
+struct Psd implements cells.Handle<Psd> {
+    cell cells.Cell<psdData>
+
+    fn Clone(self) Psd { Psd { cell = self.cell.Clone() } }
+
+    fn Same(self, other Psd) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn D(self) values.Octets { cells.Read(self.cell, fn(data psdData) values.Octets { data.d.Clone() }) }
+
+    fn SetD(self, value values.Octets) void { self.cell.Edit(fn(&data psdData) void capture(value) { data.d = value.Clone() }) }
+
+    fn Pos(self) i32 { cells.Read(self.cell, fn(data psdData) i32 { data.pos }) }
+
+    fn SetPos(self, value i32) void { self.cell.Edit(fn(&data psdData) void capture(value) { data.pos = value }) }
+
+    fn Need(self, n i64) Result<bool, values.Fault> {
+        if n < 0 || self.Pos() < 0 || i64.From(self.Pos()) + n > i64.From(self.D().Size()) {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The Photoshop file is truncated")))
+        }
+        .Ok(true)
+    }
+
+    fn Seek(self, target i64) Result<bool, values.Fault> {
+        if target < 0 || target > i64.From(self.D().Size()) {
+            return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("The Photoshop file is truncated")))
+        }
+        self.SetPos(values.IntOfI64(target))
+        .Ok(true)
+    }
+
+    fn Skip(self, n i64) Result<bool, values.Fault> {
+        const done = self.Seek(i64.From(self.Pos()) + n) else fault { return .Err(fault) }
+        discard done
+        .Ok(true)
+    }
+
+    fn U32(self) Result<u32, values.Fault> {
+        const done = self.Need(4) else fault { return .Err(fault) }
+        discard done
+        const v = (((u32.From(self.D().At(self.Pos())) << 24) | (u32.From(self.D().At(self.Pos() + 1)) << 16)) | (u32.From(self.D().At(self.Pos() + 2)) << 8)) | u32.From(self.D().At(self.Pos() + 3))
+        self.SetPos(self.Pos() + 4)
+        return .Ok(v)
+    }
+
+    fn I32(self) Result<i32, values.Fault> {
+        const got = self.U32() else fault { return .Err(fault) }
+        return .Ok(values.IntOfU32(got))
+    }
+
+    fn U16(self) Result<u16, values.Fault> {
+        const done = self.Need(2) else fault { return .Err(fault) }
+        discard done
+        const v = values.UshortOfI32((i32.From(self.D().At(self.Pos())) << 8) | i32.From(self.D().At(self.Pos() + 1)))
+        self.SetPos(self.Pos() + 2)
+        return .Ok(v)
+    }
+
+    fn U8(self) Result<u8, values.Fault> {
+        const done = self.Need(1) else fault { return .Err(fault) }
+        discard done
+        const before = self.Pos()
+        self.SetPos(self.Pos() + 1)
+        return .Ok(self.D().At(before))
+    }
+
+    fn ReadChannel(self, w i32, h i32) Result<values.Octets, values.Fault> {
+        const outData = values.NewOctets(w * h)
+        const got = self.U16() else fault { return .Err(fault) }
+        const comp = got
+        if i32.From(comp) == 0 {
+            const done = self.Need(i64.From(w * h)) else fault { return .Err(fault) }
+            discard done
+            for i in range(0, w * h, 1) {
+                outData.Set(i, self.D().At(self.Pos() + i))
+            }
+            self.SetPos(self.Pos() + w * h)
+        } else {
+            if i32.From(comp) == 1 {
+                const counts = values.IntsFilled(h, 0)
+                for r in range(0, h, 1) {
+                    const got2 = self.U16() else fault { return .Err(fault) }
+                    counts.Set(r, i32.From(got2))
+                }
+                for r in range(0, h, 1) {
+                    const end = values.IntOfI64(values.MinLong(i64.From(self.Pos()) + i64.From(counts.At(r)), i64.From(self.D().Size())))
+                    var x = 0
+                    while self.Pos() < end && x < w {
+                        const got2 = self.U8() else fault { return .Err(fault) }
+                        const n = values.SmallOfU8(got2)
+                        if i32.From(n) >= 0 {
+                            var k = 0
+                            while k <= i32.From(n) && x < w {
+                                const before = x
+                                x += 1
+                                const got3 = self.U8() else fault { return .Err(fault) }
+                                outData.Set(r * w + before, got3)
+                                k += 1
+                            }
+                        } else {
+                            if i32.From(n) != -128 {
+                                const got3 = self.U8() else fault { return .Err(fault) }
+                                const v = got3
+                                var k = 0
+                                while k < 1 - i32.From(n) && x < w {
+                                    const before = x
+                                    x += 1
+                                    outData.Set(r * w + before, v)
+                                    k += 1
+                                }
+                            }
+                        }
+                    }
+                    self.SetPos(end)
+                }
+            } else {
+                return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Tr("This Photoshop compression is not supported")))
+            }
+        }
+        return .Ok(outData.Copy())
+    }
+}
+
+fn NoPsd() Psd { Psd { cell = cells.NullCell<psdData>() } }
+
+fn psdFields() psdData {
+
+    psdData {
+        d = values.NoOctets()
+        pos = 0
+    }
+}
+
+fn freshPsd() Psd {
+
+    Psd { cell = cells.NewCell(psdFields()) }
+}
+
+fn NewPsd(data values.Octets) Psd {
+    const made = freshPsd()
+    made.SetD(data.Copy())
+    made.SetPos(0)
+    made
+}
+
+fn PsdMaxSide() i32 { 30000 }
+
+fn PsdMaxPixels() i64 { i64.From(1 << 26) }
+
+fn PsdRead(data values.Octets, target Sketch) Result<cells.List<SketchLayer>, values.Fault> {
+    const p = NewPsd(data)
+    const result = cells.Handles<SketchLayer>()
+    if data.Size() < 26 || i32.From(data.At(0)) != 56 || i32.From(data.At(1)) != 66 || i32.From(data.At(2)) != 80 || i32.From(data.At(3)) != 83 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", i18n.Tr("Not a Photoshop document")))
+    }
+    p.SetPos(4)
+    const got = p.U16() else fault { return .Err(fault) }
+    const version = got
+    if i32.From(version) != 1 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Tr("Large Photoshop documents are not supported")))
+    }
+    const done = p.Skip(6) else fault { return .Err(fault) }
+    discard done
+    const got2 = p.U16() else fault { return .Err(fault) }
+    const got3 = p.U32() else fault { return .Err(fault) }
+    const got4 = p.U32() else fault { return .Err(fault) }
+    const got5 = p.U16() else fault { return .Err(fault) }
+    const depth = got5
+    const got6 = p.U16() else fault { return .Err(fault) }
+    const mode = got6
+    if i32.From(depth) != 8 || i32.From(mode) != 3 && i32.From(mode) != 1 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Tr("Only 8 bit RGB and greyscale Photoshop documents are supported")))
+    }
+    const got7 = p.U32() else fault { return .Err(fault) }
+    const done2 = p.Skip(i64.From(got7)) else fault { return .Err(fault) }
+    discard done2
+    const got8 = p.U32() else fault { return .Err(fault) }
+    const done3 = p.Skip(i64.From(got8)) else fault { return .Err(fault) }
+    discard done3
+    const got9 = p.U32() else fault { return .Err(fault) }
+    const lmLen = got9
+    const lmEnd = i64.From(p.Pos()) + i64.From(lmLen)
+    if lmLen == 0 return .Ok(result)
+    const got10 = p.U32() else fault { return .Err(fault) }
+    const liLen = got10
+    if liLen == 0 return .Ok(result)
+    const got11 = p.U16() else fault { return .Err(fault) }
+    var count = values.ShortOfU16(got11)
+    if i32.From(count) < 0 {
+        count = -count
+    }
+    const layers = cells.Handles<Layer>()
+    var i = 0
+    while i < i32.From(count) {
+        const l = NewLayer()
+        const got12 = p.I32() else fault { return .Err(fault) }
+        l.SetTop(got12)
+        const got13 = p.I32() else fault { return .Err(fault) }
+        l.SetLeft(got13)
+        const got14 = p.I32() else fault { return .Err(fault) }
+        l.SetBottom(got14)
+        const got15 = p.I32() else fault { return .Err(fault) }
+        l.SetRight(got15)
+        const got16 = p.U16() else fault { return .Err(fault) }
+        const nch = i32.From(got16)
+        for c in range(0, nch, 1) {
+            const ch = NewChannel()
+            const got17 = p.U16() else fault { return .Err(fault) }
+            ch.SetIdValue(values.ShortOfU16(got17))
+            const got18 = p.U32() else fault { return .Err(fault) }
+            ch.SetLength(got18)
+            l.Channels().Add(ch.Clone())
+        }
+        const done4 = p.Skip(4) else fault { return .Err(fault) }
+        discard done4
+        const done5 = p.Need(4) else fault { return .Err(fault) }
+        discard done5
+        const blend = cells.NewWriter()
+        for k in range(0, 4, 1) {
+            blend.Append(values.ByteText(data.At(p.Pos() + k)))
+        }
+        l.SetBlend(blend.Text())
+        const done6 = p.Skip(4) else fault { return .Err(fault) }
+        discard done6
+        const got17 = p.U8() else fault { return .Err(fault) }
+        l.SetOpacity(got17)
+        const got18 = p.U8() else fault { return .Err(fault) }
+        const got19 = p.U8() else fault { return .Err(fault) }
+        const flags = got19
+        l.SetHidden((i32.From(flags) & 2) != 0)
+        const got20 = p.U8() else fault { return .Err(fault) }
+        const got21 = p.U32() else fault { return .Err(fault) }
+        const extra = got21
+        const extraEnd = i64.From(p.Pos()) + i64.From(extra)
+        const got22 = p.U32() else fault { return .Err(fault) }
+        const done7 = p.Skip(i64.From(got22)) else fault { return .Err(fault) }
+        discard done7
+        const got23 = p.U32() else fault { return .Err(fault) }
+        const done8 = p.Skip(i64.From(got23)) else fault { return .Err(fault) }
+        discard done8
+        const got24 = p.U8() else fault { return .Err(fault) }
+        const nlen = i32.From(got24)
+        const done9 = p.Need(i64.From(nlen)) else fault { return .Err(fault) }
+        discard done9
+        const sb = cells.NewWriter()
+        for k in range(0, nlen, 1) {
+            sb.Append(values.ByteText(data.At(p.Pos() + k)))
+        }
+        l.SetName(sb.Text() if values.IsUtf8(sb.Text()) else i18n.Fill1(i18n.Tr("Layer %d"), format.I32(i + 1)))
+        const done10 = p.Seek(extraEnd) else fault { return .Err(fault) }
+        discard done10
+        layers.Add(l.Clone())
+        i += 1
+    }
+    for l in layers.Items() {
+        const lw = i64.From(l.Right()) - i64.From(l.Left())
+        const lh = i64.From(l.Bottom()) - i64.From(l.Top())
+        const fits = lw > 0 && lh > 0 && lw <= i64.From(PsdMaxSide()) && lh <= i64.From(PsdMaxSide()) && lw * lh <= PsdMaxPixels()
+        const w = values.IntOfI64(lw) if fits else 0
+        const h = values.IntOfI64(lh) if fits else 0
+        const planes = cells.IntMap<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() })
+        for ch in l.Channels().Items() {
+            const start = p.Pos()
+            if w > 0 && h > 0 && (i32.From(ch.IdValue()) >= -1 && i32.From(ch.IdValue()) <= 2) {
+                var failure Option<values.Fault> = .None
+                while true {
+                    const got12 = p.ReadChannel(w, h) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    planes.Set(i32.From(ch.IdValue()), got12.Copy())
+                    break
+                }
+                match failure {
+                    Some(raised): {
+                        if raised.Matches("Singularity.Apps.Atelier.FormatError") {
+                        } else {
+                            return .Err(raised.Clone())
+                        }
+                    }
+                    None: {}
+                }
+            }
+            const done4 = p.Seek(i64.From(start) + i64.From(ch.Length())) else fault { return .Err(fault) }
+            discard done4
+        }
+        if w <= 0 || h <= 0 continue
+        const surf = drawing.NewPicture(w, h)
+        if surf.Surface().Status() != 0 continue
+        const pixels = surf.Load()
+        const px = pixels.Octets()
+        const stride = w * 4
+        const r = values.ValueOr<values.Octets>(planes.Get(0), values.NoOctets()) if planes.Has(0) else values.NoOctets()
+        const g = values.ValueOr<values.Octets>(planes.Get(1), values.NoOctets()) if planes.Has(1) else r.Clone()
+        const b = values.ValueOr<values.Octets>(planes.Get(2), values.NoOctets()) if planes.Has(2) else r.Clone()
+        const a = values.ValueOr<values.Octets>(planes.Get(-1), values.NoOctets()) if planes.Has(-1) else values.NoOctets()
+        for y in range(0, h, 1) {
+            for x in range(0, w, 1) {
+                const i2 = y * w + x
+                const alpha = u32.From(a.At(i2)) if !a.IsNull() else 255
+                const rr = u32.From(r.At(i2)) if !r.IsNull() else 0
+                const gg = u32.From(g.At(i2)) if !g.IsNull() else 0
+                const bb = u32.From(b.At(i2)) if !b.IsNull() else 0
+                const o = y * stride + x * 4
+                px.Set(o, values.ByteOfU32(values.MulU32(bb, alpha) / 255))
+                px.Set(o + 1, values.ByteOfU32(values.MulU32(gg, alpha) / 255))
+                px.Set(o + 2, values.ByteOfU32(values.MulU32(rr, alpha) / 255))
+                px.Set(o + 3, values.ByteOfU32(alpha))
+            }
+        }
+        surf.Store(pixels)
+        const sl = NewSketchLayer(target.NewId(), l.Name(), LayerKind.Image)
+        sl.SetImageData(OraFormatPngBytes(surf))
+        sl.SetImageName(l.Name())
+        sl.SetOpacity(f64.From(l.Opacity()) / 255.0)
+        sl.SetVisible(!l.Hidden())
+        sl.SetLocked(true)
+        sl.SetBlend("multiply" if l.Blend() == "mul " else ("screen" if l.Blend() == "scrn" else ("overlay" if l.Blend() == "over" else "normal")))
+        var m = sit.IdentityMatrix()
+        m.Translate(f64.From(l.Left()), f64.From(l.Top()))
+        sl.SetImageMatrix(m)
+        result.Insert(0, sl.Clone())
+    }
+    if lmEnd > i64.From(p.Pos()) && lmEnd <= i64.From(data.Size()) {
+        p.SetPos(values.IntOfI64(lmEnd))
+    }
+    return .Ok(result)
+}

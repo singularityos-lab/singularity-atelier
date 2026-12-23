@@ -1,0 +1,476 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.platform
+import sinty.samples
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+struct sketchRendererData {
+    made bool
+}
+
+struct SketchRenderer implements cells.Handle<SketchRenderer> {
+    cell cells.Cell<sketchRendererData>
+
+    fn Clone(self) SketchRenderer { SketchRenderer { cell = self.cell.Clone() } }
+
+    fn Same(self, other SketchRenderer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSketchRenderer() SketchRenderer { SketchRenderer { cell = cells.NullCell<sketchRendererData>() } }
+
+fn sketchRendererFields() sketchRendererData {
+
+    sketchRendererData {
+        made = true
+    }
+}
+
+fn freshSketchRenderer() SketchRenderer {
+
+    SketchRenderer { cell = cells.NewCell(sketchRendererFields()) }
+}
+
+fn NewSketchRenderer() SketchRenderer {
+    const made = freshSketchRenderer()
+    made
+}
+
+@threadlocal
+var sketchRendererGrainCacheKept drawing.Ink = drawing.NoInk()
+
+fn SketchRendererGrainCache() drawing.Ink { sketchRendererGrainCacheKept.With(fn(value drawing.Ink) drawing.Ink { value.Clone() }) }
+
+fn SetSketchRendererGrainCache(fresh drawing.Ink) void {
+    sketchRendererGrainCacheKept.Edit(fn(&value drawing.Ink) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn SketchRendererDraw(cr sit.Canvas, sketch Sketch, live Stroke, liveLayer SketchLayer, paper bool) void {
+    if paper {
+        sketch.Paper().Apply(cr, 1.0)
+        cr.Paint()
+    }
+    for l in sketch.Layers().Items() {
+        SketchRendererDrawLayer(cr, l, live, liveLayer)
+    }
+    if !live.IsNull() && liveLayer.IsNull() {
+        SketchRendererDrawStroke(cr, live)
+    }
+}
+
+fn SketchRendererBlendOp(blend String) sit.CanvasOperator {
+    if blend == "multiply" return sit.CanvasOperator.Multiply
+    if blend == "screen" return sit.CanvasOperator.Screen
+    if blend == "overlay" return sit.CanvasOperator.Overlay
+    if blend == "darken" return sit.CanvasOperator.Darken
+    if blend == "lighten" return sit.CanvasOperator.Lighten
+    return sit.CanvasOperator.Over
+}
+
+fn SketchRendererDrawLayer(cr sit.Canvas, l SketchLayer, live Stroke, liveLayer SketchLayer) void {
+    if !l.Visible() return
+    cr.PushGroup()
+    const subject = l.Kind()
+    match subject {
+        Image: {
+            const img = l.Image()
+            if !img.IsNull() {
+                cr.Save()
+                cr.Transform(l.ImageMatrix())
+                cr.SetSourceSurface(img.Surface(), 0.0, 0.0)
+                cr.Paint()
+                cr.Restore()
+            }
+        }
+        Underlay: {
+            SketchRendererDrawUnderlay(cr, l)
+        }
+        Group: {
+            for c in l.Children().Items() {
+                SketchRendererDrawLayer(cr, c, live, liveLayer)
+            }
+        }
+        _: {
+        }
+    }
+    for f in l.Fills().Items() {
+        cr.NewPath()
+        f.Path().ToCairo(cr)
+        cr.SetFillRule(sit.FillRule.EvenOdd)
+        f.SetSource(cr)
+        cr.Fill()
+    }
+    for s in l.Strokes().Items() {
+        SketchRendererDrawStroke(cr, s)
+    }
+    if !live.IsNull() && liveLayer.Same(l) {
+        SketchRendererDrawStroke(cr, live)
+    }
+    cr.PopGroupToSource()
+    cr.Save()
+    cr.SetOperator(SketchRendererBlendOp(l.Blend()))
+    cr.PaintWithAlpha(l.Opacity())
+    cr.Restore()
+}
+
+fn SketchRendererDrawUnderlay(cr sit.Canvas, l SketchLayer) void {
+    if strings.StartsWith(l.Underlay(), "vehicle:") {
+        const t = VehicleTemplatePreset(cells.Substring(l.Underlay(), 8, -1))
+        const table = l.UnderlayParams()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            if key == "wheelbase" {
+                t.SetWheelbase(entry)
+            }
+            if key == "length" {
+                t.SetLength(entry)
+            }
+            if key == "height" {
+                t.SetHeight(entry)
+            }
+            if key == "wheel" {
+                t.SetWheel(entry)
+            }
+            if key == "front_overhang" {
+                t.SetFrontOverhang(entry)
+            }
+            if key == "ground" {
+                t.SetGround(entry)
+            }
+            if key == "x" {
+            }
+            if key == "y" {
+            }
+            if key == "scale" {
+            }
+        }
+        const ox = values.ValueOr<f64>(l.UnderlayParams().Get("x"), values.Gap()) if l.UnderlayParams().Has("x") else 100.0
+        const oy = values.ValueOr<f64>(l.UnderlayParams().Get("y"), values.Gap()) if l.UnderlayParams().Has("y") else 600.0
+        const sc = values.ValueOr<f64>(l.UnderlayParams().Get("scale"), values.Gap()) if l.UnderlayParams().Has("scale") else 0.12
+        cr.Save()
+        cr.Translate(ox, oy)
+        cr.Scale(sc, sc)
+        cr.SetLineWidth(1.2 / sc)
+        cr.SetSourceRgba(0.25, 0.45, 0.8, 0.45)
+        cr.NewPath()
+        t.GroundLine().ToCairo(cr)
+        t.Guides().ToCairo(cr)
+        drawing.SetDash(cr, samples.DoublesOf([8.0 / sc, 6.0 / sc]), 0.0)
+        cr.Stroke()
+        cr.SetSolid()
+        cr.NewPath()
+        t.Wheels().ToCairo(cr)
+        cr.SetSourceRgba(0.25, 0.45, 0.8, 0.6)
+        cr.Stroke()
+        cr.NewPath()
+        t.Body().ToCairo(cr)
+        cr.SetSourceRgba(0.25, 0.45, 0.8, 0.08)
+        cr.FillPreserve()
+        cr.SetSourceRgba(0.25, 0.45, 0.8, 0.5)
+        cr.Stroke()
+        cr.Restore()
+    }
+}
+
+fn SketchRendererDrawStroke(cr sit.Canvas, s Stroke) void {
+    if s.Samples().Size() == 0 return
+    var c = cells.NullList<shapes.Point>()
+    var w = samples.NoDoubles()
+    var a = samples.NoDoubles()
+    s.Outline(&c, &w, &a)
+    cr.Save()
+    if s.Kind() == BrushKind.Eraser {
+        cr.SetOperator(sit.CanvasOperator.DestOut)
+    }
+    const subject = s.Kind()
+    match subject {
+        Airbrush: {
+            SketchRendererAirbrush(cr, s, c, w, a)
+        }
+        Marker: {
+            SketchRendererFillOutline(cr, c, w, s.Color(), SketchRendererAvg(a), false)
+        }
+        Pencil: {
+            SketchRendererChunked(cr, s, c, w, a)
+        }
+        Eraser: {
+            SketchRendererFillOutline(cr, c, w, NewRgba(0.0, 0.0, 0.0, 1.0), 1.0, true)
+        }
+        _: {
+            SketchRendererFillOutline(cr, c, w, s.Color(), SketchRendererAvg(a), true)
+        }
+    }
+    cr.Restore()
+}
+
+fn SketchRendererAvg(a samples.Doubles) f64 {
+    if a.Size() == 0 return 1.0
+    var t = 0.0
+    for v in a.Items() {
+        t += v
+    }
+    return t / f64.From(a.Size())
+}
+
+fn SketchRendererFillOutline(cr sit.Canvas, c cells.List<shapes.Point>, w samples.Doubles, color Rgba, alpha f64, round bool) void {
+    const outline = shapes.StrokeOutlineBuild(c, w, round)
+    if outline.Size() < 3 return
+    cr.NewPath()
+    cr.MoveTo(outline.At(0).X, outline.At(0).Y)
+    for i in range(1, outline.Size(), 1) {
+        cr.LineTo(outline.At(i).X, outline.At(i).Y)
+    }
+    cr.ClosePath()
+    cr.SetFillRule(sit.FillRule.Winding)
+    color.Apply(cr, alpha)
+    cr.Fill()
+}
+
+fn SketchRendererChunked(cr sit.Canvas, s Stroke, c cells.List<shapes.Point>, w samples.Doubles, a samples.Doubles) void {
+    const n = c.Size()
+    if n < 2 {
+        SketchRendererFillOutline(cr, c, w, s.Color(), a.At(0) if a.Size() > 0 else 1.0, true)
+        return
+    }
+    cr.PushGroup()
+    const step = 6
+    var i = 0
+    while i < n - 1 {
+        const end = numeric.MinInt(n, i + step + 1)
+        const cc = c.Slice(i, end)
+        const ww = w.Slice(i, end)
+        var al = 0.0
+        for k in range(i, end, 1) {
+            al += a.At(k)
+        }
+        cr.SetOperator(sit.CanvasOperator.Source)
+        SketchRendererFillOutline(cr, cc, ww, s.Color(), al / f64.From(end - i), true)
+        i += step
+    }
+    cr.PopGroupToSource()
+    cr.Paint()
+    if s.Texture() > 0.0 {
+        cr.Save()
+        cr.NewPath()
+        const outline = shapes.StrokeOutlineBuild(c, w, true)
+        if outline.Size() > 2 {
+            cr.MoveTo(outline.At(0).X, outline.At(0).Y)
+            for i2 in range(1, outline.Size(), 1) {
+                cr.LineTo(outline.At(i2).X, outline.At(i2).Y)
+            }
+            cr.ClosePath()
+            cr.Clip()
+            cr.SetOperator(sit.CanvasOperator.DestOut)
+            SketchRendererGrainPattern().Apply(cr)
+            cr.PaintWithAlpha(s.Texture())
+        }
+        cr.Restore()
+    }
+}
+
+fn SketchRendererGrainPattern() drawing.Ink {
+    if SketchRendererGrainCache().IsNull() {
+        const surf = drawing.NewPicture(64, 64)
+        const pixels = surf.Load()
+        const data = pixels.Octets()
+        const stride = 64 * 4
+        const rnd = platform.NewRandWithSeed(7)
+        for y in range(0, 64, 1) {
+            for x in range(0, 64, 1) {
+                const v = values.ByteOfI32(rnd.IntRange(80, 255) if rnd.IntRange(0, 100) < 30 else 0)
+                const o = y * stride + x * 4
+                data.Set(o, 0)
+                data.Set(o + 1, 0)
+                data.Set(o + 2, 0)
+                data.Set(o + 3, v)
+            }
+        }
+        const p = drawing.PictureInk(surf)
+        p.SetExtend(sit.CanvasExtend.Repeat)
+        var m = sit.IdentityMatrix()
+        m.Scale(3.0, 3.0)
+        p.SetMatrix(m)
+        SetSketchRendererGrainCache(p.Clone())
+    }
+    return SketchRendererGrainCache()
+}
+
+fn SketchRendererAirbrush(cr sit.Canvas, s Stroke, c cells.List<shapes.Point>, w samples.Doubles, a samples.Doubles) void {
+    var acc = 0.0
+    for i in range(0, c.Size(), 1) {
+        if i > 0 {
+            acc += c.At(i).Distance(c.At(i - 1))
+        }
+        const r = w.At(i) / 2.0
+        if i > 0 && acc < r * 0.25 continue
+        acc = 0.0
+        const g = drawing.RadialInk(c.At(i).X, c.At(i).Y, 0.0, c.At(i).X, c.At(i).Y, r)
+        g.AddStop(0.0, s.Color().R, s.Color().G, s.Color().B, s.Color().A * a.At(i))
+        g.AddStop(numeric.Clamp(s.Hardness(), 0.0, 0.95), s.Color().R, s.Color().G, s.Color().B, s.Color().A * a.At(i) * 0.6)
+        g.AddStop(1.0, s.Color().R, s.Color().G, s.Color().B, 0.0)
+        g.Apply(cr)
+        cr.Arc(c.At(i).X, c.At(i).Y, r, 0.0, 2.0 * numeric.Pi())
+        cr.Fill()
+    }
+}
+
+fn SketchRendererRenderImage(sketch Sketch, scale f64, &area shapes.Rect, maxPx i32) drawing.Picture {
+    area = sketch.Bounds()
+    if area.IsEmpty() {
+        area = shapes.NewRect(0.0, 0.0, 800.0, 600.0)
+    }
+    area = area.Inflate(20.0)
+    var sc = scale
+    if area.W * sc > f64.From(maxPx) {
+        sc = f64.From(maxPx) / area.W
+    }
+    if area.H * sc > f64.From(maxPx) {
+        sc = f64.From(maxPx) / area.H
+    }
+    const w = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(area.W * sc)))
+    const h = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(area.H * sc)))
+    const surf = drawing.NewPicture(w, h)
+    const cr = surf.Canvas()
+    cr.Scale(sc, sc)
+    cr.Translate(-area.X, -area.Y)
+    SketchRendererDraw(cr, sketch, NoStroke(), NoSketchLayer(), true)
+    return surf
+}
+
+fn SketchRendererRenderLayer(l SketchLayer, area shapes.Rect, scale f64) drawing.Picture {
+    const w = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(area.W * scale)))
+    const h = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(area.H * scale)))
+    const surf = drawing.NewPicture(w, h)
+    const cr = surf.Canvas()
+    cr.Scale(scale, scale)
+    cr.Translate(-area.X, -area.Y)
+    const vis = l.Visible()
+    const op = l.Opacity()
+    l.SetVisible(true)
+    l.SetOpacity(1.0)
+    SketchRendererDrawLayer(cr, l, NoStroke(), NoSketchLayer())
+    l.SetVisible(vis)
+    l.SetOpacity(op)
+    return surf
+}
+
+fn SketchRendererDrawGuides(cr sit.Canvas, g Guides, zoom f64, viewValue shapes.Rect) void {
+    const lw = 1.2 / zoom
+    cr.Save()
+    cr.SetLineWidth(lw)
+    if g.RulerOn() {
+        const dx = g.RulerB().X - g.RulerA().X
+        const dy = g.RulerB().Y - g.RulerA().Y
+        const l = numeric.Hypot(dx, dy)
+        if l > 1e-6 {
+            const ux = dx / l
+            const uy = dy / l
+            const big = numeric.Max(viewValue.W, viewValue.H) * 4.0
+            cr.SetSourceRgba(0.1, 0.45, 0.9, 0.55)
+            cr.MoveTo(g.RulerA().X - ux * big, g.RulerA().Y - uy * big)
+            cr.LineTo(g.RulerA().X + ux * big, g.RulerA().Y + uy * big)
+            cr.Stroke()
+            cr.SetSourceRgba(0.1, 0.45, 0.9, 0.12)
+            const nx = -uy * 18.0 / zoom
+            const ny = ux * 18.0 / zoom
+            cr.MoveTo(g.RulerA().X, g.RulerA().Y)
+            cr.LineTo(g.RulerB().X, g.RulerB().Y)
+            cr.LineTo(g.RulerB().X + nx, g.RulerB().Y + ny)
+            cr.LineTo(g.RulerA().X + nx, g.RulerA().Y + ny)
+            cr.ClosePath()
+            cr.Fill()
+            SketchRendererHandle(cr, g.RulerA(), zoom)
+            SketchRendererHandle(cr, g.RulerB(), zoom)
+        }
+    }
+    if g.EllipseOn() {
+        cr.Save()
+        cr.Translate(g.EllipseCenter().X, g.EllipseCenter().Y)
+        cr.Rotate(g.EllipseAngle() * numeric.Pi() / 180.0)
+        cr.Scale(g.EllipseRx(), g.EllipseRy())
+        cr.Arc(0.0, 0.0, 1.0, 0.0, 2.0 * numeric.Pi())
+        cr.Restore()
+        cr.SetSourceRgba(0.1, 0.45, 0.9, 0.55)
+        cr.Stroke()
+        SketchRendererHandle(cr, g.EllipseCenter(), zoom)
+        const r = g.EllipseAngle() * numeric.Pi() / 180.0
+        SketchRendererHandle(cr, shapes.NewPoint(g.EllipseCenter().X + g.EllipseRx() * numeric.Cos(r), g.EllipseCenter().Y + g.EllipseRx() * numeric.Sin(r)), zoom)
+        SketchRendererHandle(cr, shapes.NewPoint(g.EllipseCenter().X - g.EllipseRy() * numeric.Sin(r), g.EllipseCenter().Y + g.EllipseRy() * numeric.Cos(r)), zoom)
+    }
+    if g.CurveOn() {
+        const p = g.CurvePath()
+        if !p.IsNull() {
+            cr.NewPath()
+            p.ToCairo(cr)
+            cr.SetSourceRgba(0.1, 0.45, 0.9, 0.1)
+            cr.FillPreserve()
+            cr.SetSourceRgba(0.1, 0.45, 0.9, 0.6)
+            cr.Stroke()
+            SketchRendererHandle(cr, g.CurvePos(), zoom)
+        }
+    }
+    if g.Perspective() > 0 {
+        cr.SetSourceRgba(0.85, 0.35, 0.15, 0.35)
+        cr.SetLineWidth(lw * 0.8)
+        cr.MoveTo(viewValue.X - viewValue.W, g.Vp1().Y)
+        cr.LineTo(viewValue.X2() + viewValue.W, g.Vp1().Y)
+        cr.Stroke()
+        for vp in g.VanishingPoints().Items() {
+            for i in range(0, 36, 1) {
+                const ang = 2.0 * numeric.Pi() * f64.From(i) / 36.0
+                const big = numeric.Max(viewValue.W, viewValue.H) * 3.0
+                cr.MoveTo(vp.X, vp.Y)
+                cr.LineTo(vp.X + big * numeric.Cos(ang), vp.Y + big * numeric.Sin(ang))
+            }
+            cr.SetSourceRgba(0.85, 0.35, 0.15, 0.16)
+            cr.Stroke()
+            SketchRendererHandle(cr, vp, zoom)
+        }
+    }
+    if g.Symmetry() != SymmetryMode.None {
+        cr.SetSourceRgba(0.55, 0.2, 0.75, 0.5)
+        drawing.SetDash(cr, samples.DoublesOf([6.0 / zoom, 4.0 / zoom]), 0.0)
+        const c = g.SymmetryCenter()
+        const big = numeric.Max(viewValue.W, viewValue.H) * 3.0
+        if g.Symmetry() == SymmetryMode.Vertical || g.Symmetry() == SymmetryMode.Both {
+            cr.MoveTo(c.X, c.Y - big)
+            cr.LineTo(c.X, c.Y + big)
+        }
+        if g.Symmetry() == SymmetryMode.Horizontal || g.Symmetry() == SymmetryMode.Both {
+            cr.MoveTo(c.X - big, c.Y)
+            cr.LineTo(c.X + big, c.Y)
+        }
+        if g.Symmetry() == SymmetryMode.Radial {
+            const n = numeric.MaxInt(2, g.RadialCount())
+            for i in range(0, n, 1) {
+                const ang = 2.0 * numeric.Pi() * f64.From(i) / f64.From(n) - numeric.Pi() / 2.0
+                cr.MoveTo(c.X, c.Y)
+                cr.LineTo(c.X + big * numeric.Cos(ang), c.Y + big * numeric.Sin(ang))
+            }
+        }
+        cr.Stroke()
+        cr.SetSolid()
+        SketchRendererHandle(cr, c, zoom)
+    }
+    cr.Restore()
+}
+
+fn SketchRendererHandle(cr sit.Canvas, p shapes.Point, zoom f64) void {
+    cr.Save()
+    cr.Arc(p.X, p.Y, 5.0 / zoom, 0.0, 2.0 * numeric.Pi())
+    cr.SetSourceRgba(1.0, 1.0, 1.0, 0.95)
+    cr.FillPreserve()
+    cr.SetSourceRgba(0.1, 0.45, 0.9, 0.9)
+    cr.SetLineWidth(1.5 / zoom)
+    cr.Stroke()
+    cr.Restore()
+}

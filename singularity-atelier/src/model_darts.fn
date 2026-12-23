@@ -1,0 +1,242 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.shapes
+import sinty.values
+import std.text as strings
+
+struct dartToolsData {
+    made bool
+}
+
+struct DartTools implements cells.Handle<DartTools> {
+    cell cells.Cell<dartToolsData>
+
+    fn Clone(self) DartTools { DartTools { cell = self.cell.Clone() } }
+
+    fn Same(self, other DartTools) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDartTools() DartTools { DartTools { cell = cells.NullCell<dartToolsData>() } }
+
+fn dartToolsFields() dartToolsData {
+
+    dartToolsData {
+        made = true
+    }
+}
+
+fn freshDartTools() DartTools {
+
+    DartTools { cell = cells.NewCell(dartToolsFields()) }
+}
+
+fn NewDartTools() DartTools {
+    const made = freshDartTools()
+    made
+}
+
+fn DartToolsIndexOf(piece Piece, id String) i32 {
+    for i in range(0, piece.Nodes().Size(), 1) {
+        if !piece.Nodes().At(i).IsCurve() && piece.Nodes().At(i).RefId() == id return i
+    }
+    return -1
+}
+
+fn DartToolsAngleFormula(pattern Pattern, apex String, leg1 String, leg2 String) String {
+    const a = pattern.FindPoint(apex)
+    const l1 = pattern.FindPoint(leg1)
+    const l2 = pattern.FindPoint(leg2)
+    return "AngleLine_" + a.Name() + "_" + l1.Name() + " - AngleLine_" + a.Name() + "_" + l2.Name()
+}
+
+fn DartToolsRotatedPoint(pattern Pattern, src String, apex String, angle String, made cells.Map<String, String>) String {
+    if made.Has(src) return cells.OrEmpty(made.Get(src))
+    const sp = pattern.FindPoint(src)
+    const r = pattern.AddPoint(PointKind.Rotate, .Some(sp.Name() + "r"))
+    r.SetA(strings.Copy(src))
+    r.SetB(strings.Copy(apex))
+    r.SetFangle(strings.Copy(angle))
+    made.Set(strings.Copy(src), r.IdValue())
+    return r.IdValue()
+}
+
+fn DartToolsRotatedCurve(pattern Pattern, src String, apex String, angle String, made cells.Map<String, String>) String {
+    if made.Has(src) return cells.OrEmpty(made.Get(src))
+    const c = pattern.FindCurve(src)
+    var ids = cells.Texts()
+    for k in c.Knots().Items() {
+        ids.Add(DartToolsRotatedPoint(pattern, k.Point(), apex, angle, made))
+    }
+    const nc = pattern.AddCurve(ids, c.Kind())
+    nc.SetName(c.Name() + "_r")
+    nc.SetTension(c.Tension())
+    for i in range(0, c.Knots().Size(), 1) {
+        const k2 = c.Knots().At(i)
+        const nk = nc.Knots().At(i)
+        nk.SetLenIn(k2.LenIn())
+        nk.SetLenOut(k2.LenOut())
+        nk.SetAngleIn("(" + k2.AngleIn() + ") + (" + angle + ")" if k2.AngleIn() != "" else "")
+        nk.SetAngleOut("(" + k2.AngleOut() + ") + (" + angle + ")" if k2.AngleOut() != "" else "")
+    }
+    made.Set(strings.Copy(src), nc.IdValue())
+    return nc.IdValue()
+}
+
+fn DartToolsTransfer(pattern Pattern, piece Piece, apex String, leg1 String, leg2 String, target String) Result<bool, values.Fault> {
+    const n = piece.Nodes().Size()
+    const i1 = DartToolsIndexOf(piece, leg1)
+    const ia = DartToolsIndexOf(piece, apex)
+    const i2 = DartToolsIndexOf(piece, leg2)
+    const ix = DartToolsIndexOf(piece, target)
+    if i1 < 0 || ia < 0 || i2 < 0 || ix < 0 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.Tr("The dart and the new position must be points of the piece outline")))
+    }
+    if (i1 + 1) % n != ia || (ia + 1) % n != i2 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.Tr("The dart legs must be next to the apex in the outline")))
+    }
+    if ix == i1 || ix == ia || ix == i2 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.Tr("Choose a new position away from the dart")))
+    }
+    const angle = DartToolsAngleFormula(pattern, apex, leg1, leg2)
+    const made = cells.TextTable()
+    const seq = cells.Handles<PieceNode>()
+    var k = (i2 + 1) % n
+    while k != ia {
+        seq.Add(piece.Nodes().At(k))
+        k = (k + 1) % n
+    }
+    const px = seq.IndexOf(piece.Nodes().At(ix))
+    const result = cells.Handles<PieceNode>()
+    for j in range(0, px + 1, 1) {
+        const node = seq.At(j)
+        const nn = NewPieceNode(DartToolsRotatedCurve(pattern, node.RefId(), apex, angle, made) if node.IsCurve() else DartToolsRotatedPoint(pattern, node.RefId(), apex, angle, made), node.IsCurve())
+        nn.SetReverse(node.Reverse())
+        nn.SetSaAfter(node.SaAfter())
+        nn.SetCorner(node.Corner())
+        nn.SetNotch(node.Notch())
+        nn.SetNotchType(node.NotchType())
+        result.Add(nn.Clone())
+    }
+    result.Add(NewPieceNode(apex, false))
+    for j in range(px, seq.Size(), 1) {
+        if seq.At(j).RefId() == leg1 && !seq.At(j).IsCurve() && j == seq.Size() - 1 {
+            result.Add(seq.At(j))
+            continue
+        }
+        result.Add(seq.At(j))
+    }
+    piece.Nodes().Clear()
+    piece.Nodes().AddAll(result)
+    .Ok(true)
+}
+
+fn DartToolsInsertPleat(pattern Pattern, piece Piece, a String, b String, depth String, kind String, flip bool) Result<bool, values.Fault> {
+    const n = piece.Nodes().Size()
+    const ia = DartToolsIndexOf(piece, a)
+    const ib = DartToolsIndexOf(piece, b)
+    if ia < 0 || ib < 0 {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.PatternOpError.INVALID", i18n.Tr("The pleat line must join two points of the piece outline")))
+    }
+    const pa = pattern.FindPoint(a)
+    const pb = pattern.FindPoint(b)
+    const spread = "4 * (" + depth + ")" if kind == "box" else "2 * (" + depth + ")"
+    const ang = "AngleLine_" + pa.Name() + "_" + pb.Name() + " " + ("+" if flip else "-") + " 90"
+    const dx = "(" + spread + ") * cosD(" + ang + ")"
+    const dy = "-(" + spread + ") * sinD(" + ang + ")"
+    const moved = cells.TextTable()
+    const result = cells.Handles<PieceNode>()
+    var k = (ib + 1) % n
+    while true {
+        result.Add(piece.Nodes().At(k))
+        if k == ia break
+        k = (k + 1) % n
+    }
+    k = ia
+    while true {
+        const node = piece.Nodes().At(k)
+        if !node.IsCurve() {
+            const sp = pattern.FindPoint(node.RefId())
+            const q = pattern.AddPoint(PointKind.Offset, .Some(sp.Name() + "p"))
+            q.SetA(node.RefId())
+            q.SetFx(strings.Copy(dx))
+            q.SetFy(strings.Copy(dy))
+            moved.Set(node.RefId(), q.IdValue())
+            const nn = NewPieceNode(q.IdValue(), false)
+            nn.SetSaAfter(node.SaAfter())
+            nn.SetNotch(node.Notch())
+            result.Add(nn.Clone())
+        } else {
+            const c = pattern.FindCurve(node.RefId())
+            var ids = cells.Texts()
+            for kn in c.Knots().Items() {
+                if !moved.Has(kn.Point()) {
+                    const sp = pattern.FindPoint(kn.Point())
+                    const q = pattern.AddPoint(PointKind.Offset, .Some(sp.Name() + "p"))
+                    q.SetA(kn.Point())
+                    q.SetFx(strings.Copy(dx))
+                    q.SetFy(strings.Copy(dy))
+                    moved.Set(kn.Point(), q.IdValue())
+                }
+                ids.Add(cells.OrEmpty(moved.Get(kn.Point())))
+            }
+            const nc = pattern.AddCurve(ids, c.Kind())
+            nc.SetName(c.Name() + "_p")
+            for i in range(0, c.Knots().Size(), 1) {
+                nc.Knots().At(i).SetAngleIn(c.Knots().At(i).AngleIn())
+                nc.Knots().At(i).SetLenIn(c.Knots().At(i).LenIn())
+                nc.Knots().At(i).SetAngleOut(c.Knots().At(i).AngleOut())
+                nc.Knots().At(i).SetLenOut(c.Knots().At(i).LenOut())
+            }
+            const nn = NewPieceNode(nc.IdValue(), true)
+            nn.SetReverse(node.Reverse())
+            result.Add(nn.Clone())
+        }
+        if k == ib break
+        k = (k + 1) % n
+    }
+    result.Add(piece.Nodes().At(ib))
+    piece.Nodes().Clear()
+    piece.Nodes().AddAll(result)
+    const fold = NewInternalLine()
+    fold.SetKind("fold")
+    const ma = pattern.AddPoint(PointKind.Midpoint, .Some(pa.Name() + "f"))
+    ma.SetA(strings.Copy(a))
+    ma.SetB(cells.OrEmpty(moved.Get(a)))
+    const mb = pattern.AddPoint(PointKind.Midpoint, .Some(pb.Name() + "f"))
+    mb.SetA(strings.Copy(b))
+    mb.SetB(cells.OrEmpty(moved.Get(b)))
+    fold.Refs().Add(ma.IdValue())
+    fold.Refs().Add(mb.IdValue())
+    piece.Internals().Add(fold.Clone())
+    const edge1 = NewInternalLine()
+    edge1.SetKind("placement")
+    edge1.Refs().Add(strings.Copy(a))
+    edge1.Refs().Add(strings.Copy(b))
+    piece.Internals().Add(edge1.Clone())
+    const edge2 = NewInternalLine()
+    edge2.SetKind("placement")
+    edge2.Refs().Add(cells.OrEmpty(moved.Get(a)))
+    edge2.Refs().Add(cells.OrEmpty(moved.Get(b)))
+    piece.Internals().Add(edge2.Clone())
+    .Ok(true)
+}
+
+fn DartToolsDartAngle(r PatternResult, pattern Pattern, apex String, leg1 String, leg2 String) f64 {
+    if !r.Points().Has(apex) || !r.Points().Has(leg1) || !r.Points().Has(leg2) return 0.0
+    const a1 = EvaluatorAngleDeg(values.ValueOr<shapes.Point>(r.Points().Get(apex), shapes.ZeroPoint()), values.ValueOr<shapes.Point>(r.Points().Get(leg1), shapes.ZeroPoint()))
+    const a2 = EvaluatorAngleDeg(values.ValueOr<shapes.Point>(r.Points().Get(apex), shapes.ZeroPoint()), values.ValueOr<shapes.Point>(r.Points().Get(leg2), shapes.ZeroPoint()))
+    var d = a1 - a2
+    while d > 180.0 {
+        d = d - 360.0
+    }
+    while d < -180.0 {
+        d = d + 360.0
+    }
+    return d
+}

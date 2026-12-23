@@ -1,0 +1,1050 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+enum StitchKind {
+    None
+    Single
+    Double
+    Triple
+    Zigzag
+    Coverstitch
+    Chain
+    Zipper
+    Blind
+    Overlock
+}
+
+methods StitchKind {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Single: 1
+            Double: 2
+            Triple: 3
+            Zigzag: 4
+            Coverstitch: 5
+            Chain: 6
+            Zipper: 7
+            Blind: 8
+            Overlock: 9
+        }
+    }
+
+    fn ToId(self) String {
+        match self {
+            Single: {
+                return "single"
+            }
+            Double: {
+                return "double"
+            }
+            Triple: {
+                return "triple"
+            }
+            Zigzag: {
+                return "zigzag"
+            }
+            Coverstitch: {
+                return "coverstitch"
+            }
+            Chain: {
+                return "chain"
+            }
+            Zipper: {
+                return "zipper"
+            }
+            Blind: {
+                return "blind"
+            }
+            Overlock: {
+                return "overlock"
+            }
+            _: {
+                return "none"
+            }
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Single: {
+                return i18n.Tr("Single Needle Topstitch")
+            }
+            Double: {
+                return i18n.Tr("Double Needle Topstitch")
+            }
+            Triple: {
+                return i18n.Tr("Triple Needle Topstitch")
+            }
+            Zigzag: {
+                return i18n.Tr("Zigzag")
+            }
+            Coverstitch: {
+                return i18n.Tr("Coverstitch")
+            }
+            Chain: {
+                return i18n.Tr("Chain Stitch")
+            }
+            Zipper: {
+                return i18n.Tr("Zipper")
+            }
+            Blind: {
+                return i18n.Tr("Blind Hem")
+            }
+            Overlock: {
+                return i18n.Tr("Overlock")
+            }
+            _: {
+                return i18n.Tr("Plain Line")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn StitchKindOf(value i32) StitchKind {
+    if value == 1 return StitchKind.Single
+    if value == 2 return StitchKind.Double
+    if value == 3 return StitchKind.Triple
+    if value == 4 return StitchKind.Zigzag
+    if value == 5 return StitchKind.Coverstitch
+    if value == 6 return StitchKind.Chain
+    if value == 7 return StitchKind.Zipper
+    if value == 8 return StitchKind.Blind
+    if value == 9 return StitchKind.Overlock
+    StitchKind.None
+}
+
+fn StitchKindFromId(id Option<String>) StitchKind {
+    if cells.IsText(id, "single") return StitchKind.Single
+    if cells.IsText(id, "double") return StitchKind.Double
+    if cells.IsText(id, "triple") return StitchKind.Triple
+    if cells.IsText(id, "zigzag") return StitchKind.Zigzag
+    if cells.IsText(id, "coverstitch") return StitchKind.Coverstitch
+    if cells.IsText(id, "chain") return StitchKind.Chain
+    if cells.IsText(id, "zipper") return StitchKind.Zipper
+    if cells.IsText(id, "blind") return StitchKind.Blind
+    if cells.IsText(id, "overlock") return StitchKind.Overlock
+    return StitchKind.None
+}
+
+fn StitchKindAll() cells.List<StitchKind> {
+    const items = cells.NewList<StitchKind>(fn(value StitchKind) StitchKind { value }, fn(left StitchKind, right StitchKind) bool { left == right })
+    items.Add(StitchKind.None)
+    items.Add(StitchKind.Single)
+    items.Add(StitchKind.Double)
+    items.Add(StitchKind.Triple)
+    items.Add(StitchKind.Zigzag)
+    items.Add(StitchKind.Coverstitch)
+    items.Add(StitchKind.Chain)
+    items.Add(StitchKind.Zipper)
+    items.Add(StitchKind.Blind)
+    items.Add(StitchKind.Overlock)
+    return items.Clone()
+}
+
+enum FlatItemKind {
+    Shape
+    Trim
+    Dimension
+    Callout
+    Text
+}
+
+methods FlatItemKind {
+    fn Value(self) i32 {
+        match self {
+            Shape: 0
+            Trim: 1
+            Dimension: 2
+            Callout: 3
+            Text: 4
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn FlatItemKindOf(value i32) FlatItemKind {
+    if value == 1 return FlatItemKind.Trim
+    if value == 2 return FlatItemKind.Dimension
+    if value == 3 return FlatItemKind.Callout
+    if value == 4 return FlatItemKind.Text
+    FlatItemKind.Shape
+}
+
+struct stitchStyleData {
+    kind StitchKind
+    pitch f64
+    gap f64
+    offset f64
+    width f64
+    colorSlot String
+}
+
+struct StitchStyle implements cells.Handle<StitchStyle> {
+    cell cells.Cell<stitchStyleData>
+
+    fn Clone(self) StitchStyle { StitchStyle { cell = self.cell.Clone() } }
+
+    fn Same(self, other StitchStyle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) StitchKind { cells.Read(self.cell, fn(data stitchStyleData) StitchKind { data.kind }) }
+
+    fn SetKind(self, value StitchKind) void { self.cell.Edit(fn(&data stitchStyleData) void capture(value) { data.kind = value }) }
+
+    fn Pitch(self) f64 { cells.Read(self.cell, fn(data stitchStyleData) f64 { data.pitch }) }
+
+    fn SetPitch(self, value f64) void { self.cell.Edit(fn(&data stitchStyleData) void capture(value) { data.pitch = value }) }
+
+    fn Gap(self) f64 { cells.Read(self.cell, fn(data stitchStyleData) f64 { data.gap }) }
+
+    fn SetGap(self, value f64) void { self.cell.Edit(fn(&data stitchStyleData) void capture(value) { data.gap = value }) }
+
+    fn Offset(self) f64 { cells.Read(self.cell, fn(data stitchStyleData) f64 { data.offset }) }
+
+    fn SetOffset(self, value f64) void { self.cell.Edit(fn(&data stitchStyleData) void capture(value) { data.offset = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data stitchStyleData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data stitchStyleData) void capture(value) { data.width = value }) }
+
+    fn ColorSlot(self) String { cells.Read(self.cell, fn(data stitchStyleData) String { strings.Copy(data.colorSlot) }) }
+
+    fn SetColorSlot(self, value String) void { self.cell.Edit(fn(&data stitchStyleData) void capture(value) { data.colorSlot = strings.Copy(value) }) }
+
+    fn Copy(self) StitchStyle {
+        const s = NewStitchStyle()
+        s.SetKind(self.Kind())
+        s.SetPitch(self.Pitch())
+        s.SetGap(self.Gap())
+        s.SetOffset(self.Offset())
+        s.SetWidth(self.Width())
+        s.SetColorSlot(self.ColorSlot())
+        return s
+    }
+}
+
+fn NoStitchStyle() StitchStyle { StitchStyle { cell = cells.NullCell<stitchStyleData>() } }
+
+fn stitchStyleFields() stitchStyleData {
+
+    stitchStyleData {
+        kind = StitchKind.None
+        pitch = 3.0
+        gap = 6.0
+        offset = 0.0
+        width = 3.0
+        colorSlot = "Stitching"
+    }
+}
+
+fn freshStitchStyle() StitchStyle {
+
+    StitchStyle { cell = cells.NewCell(stitchStyleFields()) }
+}
+
+fn NewStitchStyle() StitchStyle {
+    const made = freshStitchStyle()
+    made
+}
+
+struct flatItemData {
+    id String
+    kind FlatItemKind
+    name String
+    path shapes.PathData
+    mirror bool
+    fillSlot String
+    lineSlot String
+    lineWidth f64
+    dashed bool
+    stitch StitchStyle
+    trim String
+    assetId String
+    at shapes.Point
+    at2 shapes.Point
+    size f64
+    rotation f64
+    offset f64
+    text String
+    number i32
+    link String
+    fabricId String
+    patternScale f64
+    patternAngle f64
+}
+
+struct FlatItem implements cells.Handle<FlatItem> {
+    cell cells.Cell<flatItemData>
+
+    fn Clone(self) FlatItem { FlatItem { cell = self.cell.Clone() } }
+
+    fn Same(self, other FlatItem) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data flatItemData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Kind(self) FlatItemKind { cells.Read(self.cell, fn(data flatItemData) FlatItemKind { data.kind }) }
+
+    fn SetKind(self, value FlatItemKind) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.kind = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data flatItemData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Path(self) shapes.PathData { cells.Read(self.cell, fn(data flatItemData) shapes.PathData { data.path.Clone() }) }
+
+    fn SetPath(self, value shapes.PathData) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.path = value.Clone() }) }
+
+    fn Mirror(self) bool { cells.Read(self.cell, fn(data flatItemData) bool { data.mirror }) }
+
+    fn SetMirror(self, value bool) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.mirror = value }) }
+
+    fn FillSlot(self) String { cells.Read(self.cell, fn(data flatItemData) String { strings.Copy(data.fillSlot) }) }
+
+    fn SetFillSlot(self, value String) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.fillSlot = strings.Copy(value) }) }
+
+    fn LineSlot(self) String { cells.Read(self.cell, fn(data flatItemData) String { strings.Copy(data.lineSlot) }) }
+
+    fn SetLineSlot(self, value String) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.lineSlot = strings.Copy(value) }) }
+
+    fn LineWidth(self) f64 { cells.Read(self.cell, fn(data flatItemData) f64 { data.lineWidth }) }
+
+    fn SetLineWidth(self, value f64) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.lineWidth = value }) }
+
+    fn Dashed(self) bool { cells.Read(self.cell, fn(data flatItemData) bool { data.dashed }) }
+
+    fn SetDashed(self, value bool) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.dashed = value }) }
+
+    fn Stitch(self) StitchStyle { cells.Read(self.cell, fn(data flatItemData) StitchStyle { data.stitch.Clone() }) }
+
+    fn SetStitch(self, value StitchStyle) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.stitch = value.Clone() }) }
+
+    fn Trim(self) String { cells.Read(self.cell, fn(data flatItemData) String { strings.Copy(data.trim) }) }
+
+    fn SetTrim(self, value String) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.trim = strings.Copy(value) }) }
+
+    fn AssetId(self) String { cells.Read(self.cell, fn(data flatItemData) String { strings.Copy(data.assetId) }) }
+
+    fn SetAssetId(self, value String) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.assetId = strings.Copy(value) }) }
+
+    fn At(self) shapes.Point { cells.Read(self.cell, fn(data flatItemData) shapes.Point { data.at }) }
+
+    fn SetAt(self, value shapes.Point) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.at = value }) }
+
+    fn At2(self) shapes.Point { cells.Read(self.cell, fn(data flatItemData) shapes.Point { data.at2 }) }
+
+    fn SetAt2(self, value shapes.Point) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.at2 = value }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data flatItemData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.size = value }) }
+
+    fn Rotation(self) f64 { cells.Read(self.cell, fn(data flatItemData) f64 { data.rotation }) }
+
+    fn SetRotation(self, value f64) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.rotation = value }) }
+
+    fn Offset(self) f64 { cells.Read(self.cell, fn(data flatItemData) f64 { data.offset }) }
+
+    fn SetOffset(self, value f64) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.offset = value }) }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data flatItemData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn Number(self) i32 { cells.Read(self.cell, fn(data flatItemData) i32 { data.number }) }
+
+    fn SetNumber(self, value i32) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.number = value }) }
+
+    fn Link(self) String { cells.Read(self.cell, fn(data flatItemData) String { strings.Copy(data.link) }) }
+
+    fn SetLink(self, value String) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.link = strings.Copy(value) }) }
+
+    fn FabricId(self) String { cells.Read(self.cell, fn(data flatItemData) String { strings.Copy(data.fabricId) }) }
+
+    fn SetFabricId(self, value String) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.fabricId = strings.Copy(value) }) }
+
+    fn PatternScale(self) f64 { cells.Read(self.cell, fn(data flatItemData) f64 { data.patternScale }) }
+
+    fn SetPatternScale(self, value f64) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.patternScale = value }) }
+
+    fn PatternAngle(self) f64 { cells.Read(self.cell, fn(data flatItemData) f64 { data.patternAngle }) }
+
+    fn SetPatternAngle(self, value f64) void { self.cell.Edit(fn(&data flatItemData) void capture(value) { data.patternAngle = value }) }
+
+    fn Copy(self) FlatItem {
+        const f = NewFlatItem(self.IdValue(), self.Kind())
+        f.SetName(self.Name())
+        f.SetPath(self.Path().Copy())
+        f.SetMirror(self.Mirror())
+        f.SetFillSlot(self.FillSlot())
+        f.SetLineSlot(self.LineSlot())
+        f.SetLineWidth(self.LineWidth())
+        f.SetDashed(self.Dashed())
+        f.SetStitch(self.Stitch().Copy())
+        f.SetTrim(self.Trim())
+        f.SetAssetId(self.AssetId())
+        f.SetAt(self.At())
+        f.SetAt2(self.At2())
+        f.SetSize(self.Size())
+        f.SetRotation(self.Rotation())
+        f.SetOffset(self.Offset())
+        f.SetText(self.Text())
+        f.SetNumber(self.Number())
+        f.SetLink(self.Link())
+        f.SetFabricId(self.FabricId())
+        f.SetPatternScale(self.PatternScale())
+        f.SetPatternAngle(self.PatternAngle())
+        return f
+    }
+
+    fn MeasuredLength(self, axis f64) f64 {
+        if self.Kind() == FlatItemKind.Dimension {
+            if !self.Path().IsEmpty() {
+                var l = 0.0
+                for poly in self.Path().Flatten(0.2).Items() {
+                    l += poly.Length()
+                }
+                return l
+            }
+            return self.At().Distance(self.At2())
+        }
+        return 0.0
+    }
+}
+
+fn NoFlatItem() FlatItem { FlatItem { cell = cells.NullCell<flatItemData>() } }
+
+fn flatItemFields() flatItemData {
+
+    flatItemData {
+        id = ""
+        kind = FlatItemKind.Shape
+        name = ""
+        path = shapes.NewPathData()
+        mirror = false
+        fillSlot = ""
+        lineSlot = "Outline"
+        lineWidth = 0.8
+        dashed = false
+        stitch = NewStitchStyle()
+        trim = "button"
+        assetId = ""
+        at = shapes.NewPoint(0.0, 0.0)
+        at2 = shapes.NewPoint(0.0, 0.0)
+        size = 12.0
+        rotation = 0.0
+        offset = 12.0
+        text = ""
+        number = 0
+        link = ""
+        fabricId = ""
+        patternScale = 1.0
+        patternAngle = 0.0
+    }
+}
+
+fn freshFlatItem() FlatItem {
+
+    FlatItem { cell = cells.NewCell(flatItemFields()) }
+}
+
+fn NewFlatItem(id String, kind FlatItemKind) FlatItem {
+    const made = freshFlatItem()
+    made.SetIdValue(strings.Copy(id))
+    made.SetKind(kind)
+    made
+}
+
+struct flatSheetData {
+    id String
+    name String
+    axisX f64
+    items cells.List<FlatItem>
+    scaleMm f64
+    nextId i32
+}
+
+struct FlatSheet implements cells.Handle<FlatSheet> {
+    cell cells.Cell<flatSheetData>
+
+    fn Clone(self) FlatSheet { FlatSheet { cell = self.cell.Clone() } }
+
+    fn Same(self, other FlatSheet) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data flatSheetData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data flatSheetData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data flatSheetData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data flatSheetData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn AxisX(self) f64 { cells.Read(self.cell, fn(data flatSheetData) f64 { data.axisX }) }
+
+    fn SetAxisX(self, value f64) void { self.cell.Edit(fn(&data flatSheetData) void capture(value) { data.axisX = value }) }
+
+    fn Items(self) cells.List<FlatItem> { cells.Read(self.cell, fn(data flatSheetData) cells.List<FlatItem> { data.items.Clone() }) }
+
+    fn SetItems(self, value cells.List<FlatItem>) void { self.cell.Edit(fn(&data flatSheetData) void capture(value) { data.items = value.Clone() }) }
+
+    fn ScaleMm(self) f64 { cells.Read(self.cell, fn(data flatSheetData) f64 { data.scaleMm }) }
+
+    fn SetScaleMm(self, value f64) void { self.cell.Edit(fn(&data flatSheetData) void capture(value) { data.scaleMm = value }) }
+
+    fn NextId(self) i32 { cells.Read(self.cell, fn(data flatSheetData) i32 { data.nextId }) }
+
+    fn SetNextId(self, value i32) void { self.cell.Edit(fn(&data flatSheetData) void capture(value) { data.nextId = value }) }
+
+    fn NewId(self) String {
+        while true {
+            const before = self.NextId()
+            self.SetNextId(self.NextId() + 1)
+            const id = "f" + format.I32(before)
+            var used = false
+            for it in self.Items().Items() {
+                if it.IdValue() == id {
+                    used = true
+                }
+            }
+            if !used return id
+        }
+        panic("not reached")
+    }
+
+    fn Find(self, id String) FlatItem {
+        for it in self.Items().Items() {
+            if it.IdValue() == id return it
+        }
+        return NoFlatItem()
+    }
+
+    fn NextCallout(self) i32 {
+        var n = 1
+        for it in self.Items().Items() {
+            if it.Kind() == FlatItemKind.Callout {
+                n = numeric.MaxInt(n, it.Number() + 1)
+            }
+        }
+        return n
+    }
+
+    fn Bounds(self) shapes.Rect {
+        var r = shapes.NewRectEmpty()
+        for it in self.Items().Items() {
+            if !it.Path().IsEmpty() {
+                const b = it.Path().Bounds()
+                r = r.Union(b)
+                if it.Mirror() {
+                    r = r.Include(2.0 * self.AxisX() - b.X, b.Y).Include(2.0 * self.AxisX() - b.X2(), b.Y2())
+                }
+            }
+            if it.Kind() != FlatItemKind.Shape {
+                r = r.Include(it.At().X, it.At().Y).Include(it.At2().X, it.At2().Y)
+            }
+        }
+        return r
+    }
+
+    fn FullPath(self, it FlatItem) shapes.PathData {
+        if !it.Mirror() return it.Path()
+        return MirrorClose(it.Path(), self.AxisX())
+    }
+}
+
+fn NoFlatSheet() FlatSheet { FlatSheet { cell = cells.NullCell<flatSheetData>() } }
+
+fn flatSheetFields() flatSheetData {
+
+    flatSheetData {
+        id = ""
+        name = ""
+        axisX = 400.0
+        items = cells.Handles<FlatItem>()
+        scaleMm = 1.0
+        nextId = 1
+    }
+}
+
+fn freshFlatSheet() FlatSheet {
+
+    FlatSheet { cell = cells.NewCell(flatSheetFields()) }
+}
+
+fn NewFlatSheet(id String, name String) FlatSheet {
+    const made = freshFlatSheet()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made
+}
+
+struct colorRefData {
+    color Rgba
+    name String
+    code String
+    book String
+}
+
+struct ColorRef implements cells.Handle<ColorRef> {
+    cell cells.Cell<colorRefData>
+
+    fn Clone(self) ColorRef { ColorRef { cell = self.cell.Clone() } }
+
+    fn Same(self, other ColorRef) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Color(self) Rgba { cells.Read(self.cell, fn(data colorRefData) Rgba { data.color }) }
+
+    fn SetColor(self, value Rgba) void { self.cell.Edit(fn(&data colorRefData) void capture(value) { data.color = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data colorRefData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data colorRefData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Code(self) String { cells.Read(self.cell, fn(data colorRefData) String { strings.Copy(data.code) }) }
+
+    fn SetCode(self, value String) void { self.cell.Edit(fn(&data colorRefData) void capture(value) { data.code = strings.Copy(value) }) }
+
+    fn Book(self) String { cells.Read(self.cell, fn(data colorRefData) String { strings.Copy(data.book) }) }
+
+    fn SetBook(self, value String) void { self.cell.Edit(fn(&data colorRefData) void capture(value) { data.book = strings.Copy(value) }) }
+
+    fn Copy(self) ColorRef {
+        const c = NewColorRef(self.Color(), self.Name())
+        c.SetCode(self.Code())
+        c.SetBook(self.Book())
+        return c
+    }
+}
+
+fn NoColorRef() ColorRef { ColorRef { cell = cells.NullCell<colorRefData>() } }
+
+fn colorRefFields() colorRefData {
+
+    colorRefData {
+        color = ZeroRgba()
+        name = ""
+        code = ""
+        book = ""
+    }
+}
+
+fn freshColorRef() ColorRef {
+
+    ColorRef { cell = cells.NewCell(colorRefFields()) }
+}
+
+fn NewColorRef(color Rgba, name String) ColorRef {
+    const made = freshColorRef()
+    made.SetColor(color)
+    made.SetName(strings.Copy(name))
+    made
+}
+
+struct colorwayData {
+    name String
+    colors cells.Map<String, ColorRef>
+}
+
+struct Colorway implements cells.Handle<Colorway> {
+    cell cells.Cell<colorwayData>
+
+    fn Clone(self) Colorway { Colorway { cell = self.cell.Clone() } }
+
+    fn Same(self, other Colorway) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data colorwayData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data colorwayData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Colors(self) cells.Map<String, ColorRef> { cells.Read(self.cell, fn(data colorwayData) cells.Map<String, ColorRef> { data.colors.Clone() }) }
+
+    fn SetColors(self, value cells.Map<String, ColorRef>) void { self.cell.Edit(fn(&data colorwayData) void capture(value) { data.colors = value.Clone() }) }
+
+    fn Color(self, slot String, fallback Rgba) Rgba {
+        if slot == "" || !self.Colors().Has(slot) return fallback
+        return values.ValueOr<ColorRef>(self.Colors().Get(slot), NoColorRef()).Color()
+    }
+
+    fn Copy(self, newName String) Colorway {
+        const c = NewColorway(newName)
+        const table = self.Colors()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            c.Colors().Set(strings.Copy(key), entry.Copy())
+        }
+        return c
+    }
+}
+
+fn NoColorway() Colorway { Colorway { cell = cells.NullCell<colorwayData>() } }
+
+fn colorwayFields() colorwayData {
+
+    colorwayData {
+        name = ""
+        colors = cells.TextMap<ColorRef>(fn(value ColorRef) ColorRef { value.Clone() })
+    }
+}
+
+fn freshColorway() Colorway {
+
+    Colorway { cell = cells.NewCell(colorwayFields()) }
+}
+
+fn NewColorway(name String) Colorway {
+    const made = freshColorway()
+    made.SetName(strings.Copy(name))
+    made
+}
+
+fn ColorwayDefaultColorway() Colorway {
+    const c = NewColorway(i18n.Tr("Main"))
+    c.Colors().Set("Body", NewColorRef(NewRgba(0.93, 0.92, 0.89, 1.0), i18n.Tr("Natural")))
+    c.Colors().Set("Trim", NewColorRef(NewRgba(0.18, 0.2, 0.25, 1.0), i18n.Tr("Ink")))
+    c.Colors().Set("Stitching", NewColorRef(NewRgba(0.55, 0.42, 0.2, 1.0), i18n.Tr("Tobacco")))
+    c.Colors().Set("Outline", NewColorRef(NewRgba(0.1, 0.1, 0.1, 1.0), i18n.Tr("Black")))
+    c.Colors().Set("Lining", NewColorRef(NewRgba(0.72, 0.18, 0.2, 1.0), i18n.Tr("Red")))
+    return c
+}
+
+@threadlocal
+var templatesKept cells.List<String> = cells.TextsOf(["tshirt", "shirt", "trousers", "skirt", "jacket", "dress", "hoodie", "tote", "backpack", "sneaker"])
+
+fn Templates() cells.List<String> { templatesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn MirrorClose(half shapes.PathData, axis f64) shapes.PathData {
+    const m = sit.NewMatrix(-1.0, 0.0, 0.0, 1.0, 2.0 * axis, 0.0)
+    const closed = half.HasClosedSubpath()
+    if closed {
+        const r = half.Copy()
+        r.Append(half.Transformed(m))
+        return r
+    }
+    const other = half.Transformed(m)
+    other.Reverse()
+    const r = half.Copy()
+    var first = true
+    for s in other.Segs().Items() {
+        if first && s.Kind() == shapes.SegKind.Move {
+            r.LineTo(s.X(), s.Y())
+            first = false
+            continue
+        }
+        first = false
+        r.Segs().Add(s.Copy())
+    }
+    r.Close()
+    return r
+}
+
+fn TemplateLabel(id String) String {
+    if id == "tshirt" return i18n.Tr("T-Shirt")
+    if id == "shirt" return i18n.Tr("Shirt")
+    if id == "trousers" return i18n.Tr("Trousers")
+    if id == "skirt" return i18n.Tr("Skirt")
+    if id == "jacket" return i18n.Tr("Jacket")
+    if id == "dress" return i18n.Tr("Dress")
+    if id == "hoodie" return i18n.Tr("Hoodie")
+    if id == "tote" return i18n.Tr("Tote Bag")
+    if id == "backpack" return i18n.Tr("Backpack")
+    if id == "sneaker" return i18n.Tr("Sneaker")
+    return strings.Copy(id)
+}
+
+fn Shape(s FlatSheet, name String, d String, mirror bool, fill String, stitch StitchKind, stitchOffset f64) FlatItem {
+    const it = NewFlatItem(s.NewId(), FlatItemKind.Shape)
+    it.SetName(strings.Copy(name))
+    it.SetPath(shapes.PathDataParseSvg(d))
+    it.SetMirror(mirror)
+    it.SetFillSlot(strings.Copy(fill))
+    it.Stitch().SetKind(stitch)
+    it.Stitch().SetOffset(stitchOffset)
+    s.Items().Add(it.Clone())
+    return it
+}
+
+fn Line(s FlatSheet, name String, d String, mirror bool, stitch StitchKind, offset f64) FlatItem {
+    const it = Shape(s, name, d, mirror, "", stitch, offset)
+    it.SetLineSlot("Outline" if stitch == StitchKind.None else "Stitching")
+    if stitch != StitchKind.None {
+        it.SetLineWidth(0.0)
+    }
+    return it
+}
+
+fn Trim(s FlatSheet, kind String, x f64, y f64, size f64) FlatItem {
+    const it = NewFlatItem(s.NewId(), FlatItemKind.Trim)
+    it.SetTrim(strings.Copy(kind))
+    it.SetName(TrimsLabel(kind))
+    it.SetAt(shapes.NewPoint(x, y))
+    it.SetSize(size)
+    it.SetFillSlot("Trim")
+    s.Items().Add(it.Clone())
+    return it
+}
+
+fn Build(id String) cells.List<FlatSheet> {
+    const sheets = cells.Handles<FlatSheet>()
+    const front = NewFlatSheet("front", i18n.Tr("Front"))
+    const back = NewFlatSheet("back", i18n.Tr("Back"))
+    front.SetAxisX(400.0)
+    back.SetAxisX(400.0)
+    sheets.Add(front.Clone())
+    sheets.Add(back.Clone())
+    if id == "shirt" {
+        discard Shape(front, i18n.Tr("Body"), "M400 110 L360 118 L300 140 L230 170 L180 330 L225 342 L262 250 L262 640 L400 650", true, "Body", StitchKind.None, 0.0)
+        discard Shape(front, i18n.Tr("Collar"), "M400 110 L372 96 L352 104 L360 130 L400 158", true, "Trim", StitchKind.None, 0.0)
+        discard Line(front, i18n.Tr("Placket"), "M388 150 L388 650", false, StitchKind.Single, 0.0)
+        discard Line(front, i18n.Tr("Placket Edge"), "M412 150 L412 650", false, StitchKind.None, 0.0)
+        discard Line(front, i18n.Tr("Yoke"), "M300 140 L262 250", true, StitchKind.Single, 2.0)
+        for i in range(0, 6, 1) {
+            discard Trim(front, "button", 400.0, f64.From(190 + i * 80), 9.0)
+        }
+        discard Shape(front, i18n.Tr("Pocket"), "M300 260 L360 260 L360 330 L330 342 L300 330 Z", false, "Body", StitchKind.Single, 2.0)
+        discard Shape(back, i18n.Tr("Body"), "M400 108 L360 116 L300 140 L230 170 L180 330 L225 342 L262 250 L262 640 L400 650", true, "Body", StitchKind.None, 0.0)
+        discard Line(back, i18n.Tr("Yoke Seam"), "M262 200 L400 210", true, StitchKind.Double, 2.0)
+    }
+    if id == "trousers" {
+        discard Shape(front, i18n.Tr("Leg"), "M400 120 L270 120 L240 420 L250 900 L360 900 L395 360 L400 360", true, "Body", StitchKind.None, 0.0)
+        discard Shape(front, i18n.Tr("Waistband"), "M400 120 L270 120 L270 90 L400 90 Z", true, "Body", StitchKind.Single, 2.0)
+        discard Line(front, i18n.Tr("Fly"), "M400 120 L400 330 C400 345 390 355 375 355 L375 150", false, StitchKind.Single, 0.0)
+        discard Line(front, i18n.Tr("Pocket"), "M280 125 C300 190 330 205 350 205", true, StitchKind.Double, 2.0)
+        discard Line(front, i18n.Tr("Crease"), "M305 360 L305 900", true, StitchKind.None, 0.0)
+        discard Trim(front, "button", 400.0, 105.0, 8.0)
+        discard Trim(front, "zipper", 390.0, 240.0, 70.0)
+        for i in range(0, 3, 1) {
+            discard Trim(front, "rivet", f64.From(290 + i * 25), 140.0, 4.0)
+        }
+        discard Shape(back, i18n.Tr("Leg"), "M400 120 L270 120 L240 420 L250 900 L360 900 L395 360 L400 360", true, "Body", StitchKind.None, 0.0)
+        discard Shape(back, i18n.Tr("Waistband"), "M400 120 L270 120 L270 90 L400 90 Z", true, "Body", StitchKind.Single, 2.0)
+        discard Shape(back, i18n.Tr("Back Pocket"), "M290 190 L360 185 L362 260 L327 280 L292 262 Z", true, "Body", StitchKind.Double, 2.0)
+        discard Line(back, i18n.Tr("Yoke"), "M270 150 L400 175", true, StitchKind.Double, 2.0)
+    }
+    if id == "skirt" {
+        discard Shape(front, i18n.Tr("Skirt"), "M400 120 L300 120 L250 520 L400 530", true, "Body", StitchKind.None, 0.0)
+        discard Shape(front, i18n.Tr("Waistband"), "M400 120 L300 120 L300 90 L400 90 Z", true, "Body", StitchKind.Single, 2.0)
+        discard Line(front, i18n.Tr("Dart"), "M340 120 L345 200 L352 120", true, StitchKind.None, 0.0)
+        discard Line(front, i18n.Tr("Hem"), "M252 505 L400 515", true, StitchKind.Blind, 0.0)
+        discard Shape(back, i18n.Tr("Skirt"), "M400 120 L300 120 L250 520 L400 530", true, "Body", StitchKind.None, 0.0)
+        discard Shape(back, i18n.Tr("Waistband"), "M400 120 L300 120 L300 90 L400 90 Z", true, "Body", StitchKind.None, 0.0)
+        discard Trim(back, "zipper", 400.0, 200.0, 140.0)
+    }
+    if id == "jacket" {
+        discard Shape(front, i18n.Tr("Body"), "M400 110 L355 118 L285 140 L215 175 L165 470 L215 480 L250 270 L255 640 L400 655", true, "Body", StitchKind.None, 0.0)
+        discard Shape(front, i18n.Tr("Lapel"), "M400 330 L360 125 L330 150 L352 210 L335 225 L400 360", true, "Trim", StitchKind.None, 0.0)
+        discard Line(front, i18n.Tr("Front Edge"), "M400 330 L400 655", false, StitchKind.Single, -4.0)
+        discard Shape(front, i18n.Tr("Welt Pocket"), "M280 470 L355 460 L356 474 L281 484 Z", true, "Trim", StitchKind.None, 0.0)
+        for i in range(0, 2, 1) {
+            discard Trim(front, "button", 412.0, f64.From(410 + i * 70), 11.0)
+        }
+        discard Shape(back, i18n.Tr("Body"), "M400 108 L355 116 L285 140 L215 175 L165 470 L215 480 L250 270 L255 640 L400 655", true, "Body", StitchKind.None, 0.0)
+        discard Line(back, i18n.Tr("Center Back Seam"), "M400 110 L400 655", false, StitchKind.None, 0.0)
+        discard Line(back, i18n.Tr("Vent"), "M400 560 L400 655", false, StitchKind.Single, 5.0)
+    }
+    if id == "dress" {
+        discard Shape(front, i18n.Tr("Bodice"), "M400 140 L360 130 L330 140 L320 260 L335 330 L400 335", true, "Body", StitchKind.None, 0.0)
+        discard Shape(front, i18n.Tr("Skirt"), "M400 335 L335 330 L240 780 L400 800", true, "Body", StitchKind.None, 0.0)
+        discard Line(front, i18n.Tr("Waist Seam"), "M335 330 L400 335", true, StitchKind.None, 0.0)
+        discard Line(front, i18n.Tr("Neckline"), "M360 130 C370 190 390 205 400 205", true, StitchKind.Single, 3.0)
+        discard Shape(back, i18n.Tr("Bodice"), "M400 125 L360 130 L330 140 L320 260 L335 330 L400 335", true, "Body", StitchKind.None, 0.0)
+        discard Shape(back, i18n.Tr("Skirt"), "M400 335 L335 330 L240 780 L400 800", true, "Body", StitchKind.None, 0.0)
+        discard Trim(back, "zipper", 400.0, 250.0, 220.0)
+    }
+    if id == "hoodie" {
+        discard Shape(front, i18n.Tr("Body"), "M400 140 L350 128 L290 150 L220 185 L170 520 L220 530 L255 300 L255 600 L400 610", true, "Body", StitchKind.None, 0.0)
+        discard Shape(front, i18n.Tr("Hood"), "M400 140 L350 128 C330 60 360 20 400 15", true, "Body", StitchKind.None, 0.0)
+        discard Shape(front, i18n.Tr("Kangaroo Pocket"), "M300 430 L400 430 L400 540 L285 540 L318 470 Z", true, "Body", StitchKind.Coverstitch, 3.0)
+        discard Shape(front, i18n.Tr("Rib Hem"), "M255 580 L400 585 L400 610 L255 600 Z", true, "Trim", StitchKind.None, 0.0)
+        discard Trim(front, "eyelet", 380.0, 150.0, 6.0)
+        discard Trim(front, "cord", 380.0, 200.0, 60.0)
+        discard Shape(back, i18n.Tr("Body"), "M400 140 L350 128 L290 150 L220 185 L170 520 L220 530 L255 300 L255 600 L400 610", true, "Body", StitchKind.None, 0.0)
+        discard Shape(back, i18n.Tr("Hood"), "M400 140 L350 128 C330 60 360 20 400 15", true, "Body", StitchKind.None, 0.0)
+    }
+    if id == "tote" {
+        discard Shape(front, i18n.Tr("Bag Body"), "M400 250 L240 250 L250 620 L400 620", true, "Body", StitchKind.Single, 5.0)
+        discard Shape(front, i18n.Tr("Handle"), "M300 250 C300 110 400 100 400 100", true, "Trim", StitchKind.None, 0.0)
+        discard Shape(front, i18n.Tr("Top Band"), "M400 250 L240 250 L241 290 L400 290 Z", true, "Trim", StitchKind.Double, 3.0)
+        for i in range(0, 2, 1) {
+            discard Trim(front, "rivet", f64.From(290 + i * 220), 270.0, 5.0)
+        }
+        discard Shape(back, i18n.Tr("Bag Body"), "M400 250 L240 250 L250 620 L400 620", true, "Body", StitchKind.Single, 5.0)
+        discard Shape(back, i18n.Tr("Slip Pocket"), "M300 330 L400 330 L400 470 L300 470 Z", true, "Body", StitchKind.Single, 3.0)
+    }
+    if id == "backpack" {
+        discard Shape(front, i18n.Tr("Body"), "M400 140 C320 140 280 170 275 240 L270 620 L400 630", true, "Body", StitchKind.Single, 4.0)
+        discard Shape(front, i18n.Tr("Front Pocket"), "M400 400 L310 400 C300 480 305 560 320 580 L400 585", true, "Trim", StitchKind.Single, 3.0)
+        discard Trim(front, "zipper", 400.0, 400.0, 180.0)
+        discard Trim(front, "buckle", 400.0, 330.0, 22.0)
+        discard Shape(back, i18n.Tr("Back Panel"), "M400 140 C320 140 280 170 275 240 L270 620 L400 630", true, "Body", StitchKind.None, 0.0)
+        discard Shape(back, i18n.Tr("Strap"), "M330 170 C300 300 300 450 320 600 L345 600 C325 450 325 300 355 170 Z", true, "Trim", StitchKind.Single, 2.0)
+        discard Trim(back, "d-ring", 330.0, 610.0, 14.0)
+    }
+    if id == "sneaker" {
+        front.SetName(i18n.Tr("Lateral"))
+        back.SetName(i18n.Tr("Medial"))
+        for sh in sheets.Items() {
+            discard Shape(sh, i18n.Tr("Sole"), "M120 520 L690 520 C720 520 730 500 720 480 L140 470 C110 480 105 515 120 520 Z", false, "Trim", StitchKind.None, 0.0)
+            discard Shape(sh, i18n.Tr("Upper"), "M140 470 C150 360 230 300 330 290 L430 250 C480 240 520 270 540 320 C600 330 680 380 720 480 Z", false, "Body", StitchKind.Single, 3.0)
+            discard Shape(sh, i18n.Tr("Heel Counter"), "M140 470 C140 400 170 350 220 330 L250 470 Z", false, "Trim", StitchKind.Double, 3.0)
+            discard Line(sh, i18n.Tr("Toe Cap"), "M620 360 C600 400 610 450 650 480", false, StitchKind.Single, 3.0)
+            for i in range(0, 5, 1) {
+                discard Trim(sh, "eyelet", f64.From(420 + i * 30), f64.From(285 + i * 12), 5.0)
+            }
+        }
+    }
+    if id != "shirt" && id != "trousers" && id != "skirt" && id != "jacket" && id != "dress" && id != "hoodie" && id != "tote" && id != "backpack" && id != "sneaker" {
+        discard Shape(front, i18n.Tr("Body"), "M400 120 L355 128 L290 150 L215 190 L185 290 L240 310 L265 250 L265 600 L400 610", true, "Body", StitchKind.None, 0.0)
+        discard Line(front, i18n.Tr("Neckline"), "M355 128 C365 170 385 180 400 180", true, StitchKind.Coverstitch, 3.0)
+        discard Line(front, i18n.Tr("Hem"), "M265 585 L400 595", true, StitchKind.Coverstitch, 0.0)
+        discard Line(front, i18n.Tr("Sleeve Hem"), "M190 275 L245 294", true, StitchKind.Coverstitch, 0.0)
+        discard Shape(back, i18n.Tr("Body"), "M400 110 L355 128 L290 150 L215 190 L185 290 L240 310 L265 250 L265 600 L400 610", true, "Body", StitchKind.None, 0.0)
+        discard Line(back, i18n.Tr("Neckline"), "M355 128 C365 140 385 145 400 145", true, StitchKind.Coverstitch, 3.0)
+        discard Line(back, i18n.Tr("Hem"), "M265 585 L400 595", true, StitchKind.Coverstitch, 0.0)
+    }
+    return sheets
+}
+
+@threadlocal
+var kindsKept cells.List<String> = cells.TextsOf(["button", "snap", "rivet", "eyelet", "zipper", "buckle", "d-ring", "o-ring", "slider", "cord", "label"])
+
+fn Kinds() cells.List<String> { kindsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn TrimsLabel(kind String) String {
+    if kind == "button" return i18n.Tr("Button")
+    if kind == "snap" return i18n.Tr("Snap Fastener")
+    if kind == "rivet" return i18n.Tr("Rivet")
+    if kind == "eyelet" return i18n.Tr("Eyelet")
+    if kind == "zipper" return i18n.Tr("Zipper")
+    if kind == "buckle" return i18n.Tr("Buckle")
+    if kind == "d-ring" return i18n.Tr("D-Ring")
+    if kind == "o-ring" return i18n.Tr("O-Ring")
+    if kind == "slider" return i18n.Tr("Strap Slider")
+    if kind == "cord" return i18n.Tr("Drawcord")
+    if kind == "label" return i18n.Tr("Label")
+    return strings.Copy(kind)
+}
+
+fn Draw(cr sit.Canvas, kind String, x f64, y f64, size f64, rotation f64, fill Rgba, line Rgba) void {
+    cr.Save()
+    cr.Translate(x, y)
+    cr.Rotate(rotation * numeric.Pi() / 180.0)
+    cr.SetLineWidth(numeric.Max(0.5, size * 0.06))
+    const r = size / 2.0
+    if kind == "button" {
+        cr.Arc(0.0, 0.0, r, 0.0, 2.0 * numeric.Pi())
+        fill.Apply(cr, 1.0)
+        cr.FillPreserve()
+        line.Apply(cr, 1.0)
+        cr.Stroke()
+        for i in range(0, 4, 1) {
+            cr.Arc(f64.From(-1 if i % 2 == 0 else 1) * r * 0.28, f64.From(-1 if i < 2 else 1) * r * 0.28, r * 0.1, 0.0, 2.0 * numeric.Pi())
+            cr.Fill()
+        }
+    }
+    if kind == "snap" || kind == "rivet" {
+        cr.Arc(0.0, 0.0, r, 0.0, 2.0 * numeric.Pi())
+        fill.Apply(cr, 1.0)
+        cr.FillPreserve()
+        line.Apply(cr, 1.0)
+        cr.Stroke()
+        cr.Arc(0.0, 0.0, r * 0.45, 0.0, 2.0 * numeric.Pi())
+        cr.Stroke()
+    }
+    if kind == "eyelet" || kind == "o-ring" {
+        cr.Arc(0.0, 0.0, r, 0.0, 2.0 * numeric.Pi())
+        cr.ArcNegative(0.0, 0.0, r * 0.55, 2.0 * numeric.Pi(), 0.0)
+        fill.Apply(cr, 1.0)
+        cr.SetFillRule(sit.FillRule.EvenOdd)
+        cr.FillPreserve()
+        line.Apply(cr, 1.0)
+        cr.Stroke()
+    }
+    if kind == "zipper" {
+        const len = size
+        line.Apply(cr, 1.0)
+        cr.MoveTo(0.0, -len / 2.0)
+        cr.LineTo(0.0, len / 2.0)
+        cr.Stroke()
+        var t = -len / 2.0
+        while t <= len / 2.0 {
+            cr.MoveTo(-2.0, t)
+            cr.LineTo(2.0, t + 1.2)
+            t = t + 3.0
+        }
+        cr.SetLineWidth(0.4)
+        cr.Stroke()
+        cr.Rectangle(-3.0, -len / 2.0, 6.0, 10.0)
+        fill.Apply(cr, 1.0)
+        cr.FillPreserve()
+        line.Apply(cr, 1.0)
+        cr.Stroke()
+    }
+    if kind == "buckle" || kind == "slider" {
+        cr.Rectangle(-r, -r * 0.7, size, size * 0.7)
+        cr.Rectangle(-r * 0.7, -r * 0.45, size * 0.7, size * 0.45)
+        cr.SetFillRule(sit.FillRule.EvenOdd)
+        fill.Apply(cr, 1.0)
+        cr.FillPreserve()
+        line.Apply(cr, 1.0)
+        cr.Stroke()
+        if kind == "buckle" {
+            cr.MoveTo(0.0, -r * 0.7)
+            cr.LineTo(0.0, r * 0.7)
+            cr.Stroke()
+        }
+    }
+    if kind == "d-ring" {
+        cr.MoveTo(-r, -r)
+        cr.LineTo(-r, r)
+        cr.ArcNegative(-r, 0.0, r, numeric.Pi() / 2.0, -numeric.Pi() / 2.0)
+        line.Apply(cr, 1.0)
+        cr.SetLineWidth(numeric.Max(1.0, size * 0.14))
+        cr.Stroke()
+    }
+    if kind == "cord" {
+        line.Apply(cr, 1.0)
+        cr.MoveTo(0.0, 0.0)
+        cr.CurveTo(-4.0, size * 0.3, 4.0, size * 0.6, 0.0, size)
+        cr.Stroke()
+        cr.Arc(0.0, size, 2.5, 0.0, 2.0 * numeric.Pi())
+        fill.Apply(cr, 1.0)
+        cr.Fill()
+    }
+    if kind != "button" && kind != "snap" && kind != "rivet" && kind != "eyelet" && kind != "o-ring" && kind != "zipper" && kind != "buckle" && kind != "slider" && kind != "d-ring" && kind != "cord" {
+        cr.Rectangle(-r, -r * 0.5, size, size * 0.5)
+        fill.Apply(cr, 1.0)
+        cr.FillPreserve()
+        line.Apply(cr, 1.0)
+        cr.Stroke()
+    }
+    cr.Restore()
+}

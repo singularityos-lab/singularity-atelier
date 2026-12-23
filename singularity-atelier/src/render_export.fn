@@ -1,0 +1,140 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.imaging
+import sinty.shapes
+import sinty.values
+import std.text as strings
+
+struct exportData {
+    made bool
+}
+
+struct Export implements cells.Handle<Export> {
+    cell cells.Cell<exportData>
+
+    fn Clone(self) Export { Export { cell = self.cell.Clone() } }
+
+    fn Same(self, other Export) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoExport() Export { Export { cell = cells.NullCell<exportData>() } }
+
+fn exportFields() exportData {
+
+    exportData {
+        made = true
+    }
+}
+
+fn freshExport() Export {
+
+    Export { cell = cells.NewCell(exportFields()) }
+}
+
+fn NewExport() Export {
+    const made = freshExport()
+    made
+}
+
+fn ExportToPixbuf(surf drawing.Picture, flattenWhite bool) imaging.Raster {
+    const w = surf.Width()
+    const h = surf.Height()
+    const target = drawing.NewPicture(w, h)
+    const cr = target.Canvas()
+    if flattenWhite {
+        cr.SetSourceRgb(1.0, 1.0, 1.0)
+        cr.Paint()
+    }
+    cr.SetSourceSurface(surf.Surface(), 0.0, 0.0)
+    cr.Paint()
+    const channels = 3 if flattenWhite else 4
+    const src = target.Load().Octets()
+    var dst = numeric.NewOctets(w * h * channels)
+    for i in range(0, w * h, 1) {
+        const a = i32.From(src.At(i * 4 + 3))
+        var r = i32.From(src.At(i * 4 + 2))
+        var g = i32.From(src.At(i * 4 + 1))
+        var b = i32.From(src.At(i * 4))
+        if a > 0 && a < 255 {
+            r = (r * 255 / a) & 255
+            g = (g * 255 / a) & 255
+            b = (b * 255 / a) & 255
+        }
+        dst.Set(i * channels, r)
+        dst.Set(i * channels + 1, g)
+        dst.Set(i * channels + 2, b)
+        if channels == 4 { dst.Set(i * 4 + 3, a) }
+    }
+    imaging.Raster { Width = w Height = h Channels = channels Pixels = dst }
+}
+
+fn ExportFormatAvailable(typeValue String) bool { typeValue == "png" || typeValue == "jpeg" || typeValue == "tiff" || typeValue == "webp" }
+
+fn ExportSaveRaster(surf drawing.Picture, path String) Result<bool, values.Fault> {
+    const lower = values.Down(path)
+    if strings.EndsWith(lower, ".png") {
+        discard surf.WritePng(path)
+        return .Ok(true)
+    }
+    var kind = "png"
+    if strings.EndsWith(lower, ".jpg") || strings.EndsWith(lower, ".jpeg") { kind = "jpeg" }
+    if strings.EndsWith(lower, ".tif") || strings.EndsWith(lower, ".tiff") { kind = "tiff" }
+    if strings.EndsWith(lower, ".webp") { kind = "webp" }
+    if !ExportFormatAvailable(kind) {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Fill1(i18n.Tr("Saving %s images is not available on this system"), values.Up(kind))))
+    }
+    const raster = ExportToPixbuf(surf, kind == "jpeg")
+    const data = encodedRaster(raster, kind) else {
+        return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.UNSUPPORTED", i18n.Fill1(i18n.Tr("Saving %s images is not available on this system"), values.Up(kind))))
+    }
+    match gio.FileSetContents(path, data.ToBytes()) {
+        Ok: .Ok(true)
+        Err(problem): .Err(values.NewFault("GLib.FileError.FAILED", problem.Message))
+    }
+}
+
+fn ExportSketchPdf(sk Sketch, path String) void {
+    var b = sk.Bounds()
+    if b.IsEmpty() {
+        b = shapes.NewRect(0.0, 0.0, 800.0, 600.0)
+    }
+    b = b.Inflate(20.0)
+    const surf = drawing.NewPdfPicture(path, b.W, b.H)
+    const cr = surf.Canvas()
+    cr.Translate(-b.X, -b.Y)
+    SketchRendererDraw(cr, sk, NoStroke(), NoSketchLayer(), true)
+    cr.ShowPage()
+    surf.Surface().Finish()
+}
+
+fn ExportFlatsPdf(p Project, path String) void {
+    const pw = 841.89
+    const ph = 595.28
+    const surf = drawing.NewPdfPicture(path, pw, ph)
+    const cr = surf.Canvas()
+    for sheet in p.Flats().Items() {
+        TechPackLayoutDrawSheetFit(cr, sheet, p.Colorway(), 30.0, 30.0, pw - 60.0, ph - 60.0, true)
+        cr.ShowPage()
+    }
+    surf.Surface().Finish()
+}
+
+fn ExportWriteText(path String, text String) Result<bool, values.Fault> {
+    const done = values.WriteFile(path, values.OctetsOfText(text)) else fault { return .Err(fault) }
+    discard done
+    .Ok(true)
+}
+
+fn encodedRaster(raster imaging.Raster, kind String) Option<numeric.Octets> {
+    if kind == "jpeg" return imaging.EncodeJpeg(raster, 92)
+    if kind == "tiff" return imaging.EncodeTiff(raster)
+    if kind == "webp" return imaging.EncodeWebp(raster, 75.0)
+    imaging.EncodePng(raster)
+}

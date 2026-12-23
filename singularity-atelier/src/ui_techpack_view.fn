@@ -1,0 +1,861 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct setTextData {
+    run fn(String) void
+}
+
+struct SetText implements cells.Handle<SetText> {
+    cell cells.Cell<setTextData>
+
+    fn Clone(self) SetText { SetText { cell = self.cell.Clone() } }
+
+    fn Same(self, other SetText) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, t String) void { self.cell.With(fn(data setTextData) void capture(t) { runSetText(data.run, t) }) }
+}
+
+fn NoSetText() SetText { SetText { cell = cells.NullCell<setTextData>() } }
+
+fn NewSetText($run fn(String) void) SetText { SetText { cell = cells.NewCell<setTextData>(setTextData { run = run }) } }
+
+fn runSetText(call fn(String) void, t String) void { call(t) }
+
+struct techPackViewData {
+    project Project
+    history History
+    page Option<sit.Box>
+    scroll Option<sit.ScrolledWindow>
+    current String
+    navRows cells.Map<String, sinty.SidebarRow>
+    nav Option<sit.Box>
+    messageEvent cells.Signal<String>
+}
+
+struct TechPackView implements cells.Handle<TechPackView> {
+    native Option<sit.Box>
+    cell cells.Cell<techPackViewData>
+
+    fn Clone(self) TechPackView { TechPackView { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other TechPackView) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Project(self) Project { cells.Read(self.cell, fn(data techPackViewData) Project { data.project.Clone() }) }
+
+    fn SetProject(self, value Project) void { self.cell.Edit(fn(&data techPackViewData) void capture(value) { data.project = value.Clone() }) }
+
+    fn History(self) History { cells.Read(self.cell, fn(data techPackViewData) History { data.history.Clone() }) }
+
+    fn SetHistory(self, value History) void { self.cell.Edit(fn(&data techPackViewData) void capture(value) { data.history = value.Clone() }) }
+
+    fn Page(self) sit.Box { cells.Read(self.cell, fn(data techPackViewData) sit.Box { values.Must(data.page) }) }
+
+    fn SetPage(self, value sit.Box) void { self.cell.Edit(fn(&data techPackViewData) void capture(value) { data.page = .Some(value) }) }
+
+    fn Scroll(self) sit.ScrolledWindow { cells.Read(self.cell, fn(data techPackViewData) sit.ScrolledWindow { values.Must(data.scroll) }) }
+
+    fn SetScroll(self, value sit.ScrolledWindow) void { self.cell.Edit(fn(&data techPackViewData) void capture(value) { data.scroll = .Some(value) }) }
+
+    fn Current(self) String { cells.Read(self.cell, fn(data techPackViewData) String { strings.Copy(data.current) }) }
+
+    fn SetCurrent(self, value String) void { self.cell.Edit(fn(&data techPackViewData) void capture(value) { data.current = strings.Copy(value) }) }
+
+    fn NavRows(self) cells.Map<String, sinty.SidebarRow> { cells.Read(self.cell, fn(data techPackViewData) cells.Map<String, sinty.SidebarRow> { data.navRows.Clone() }) }
+
+    fn SetNavRows(self, value cells.Map<String, sinty.SidebarRow>) void { self.cell.Edit(fn(&data techPackViewData) void capture(value) { data.navRows = value.Clone() }) }
+
+    fn Nav(self) sit.Box { cells.Read(self.cell, fn(data techPackViewData) sit.Box { values.Must(data.nav) }) }
+
+    fn SetNav(self, value sit.Box) void { self.cell.Edit(fn(&data techPackViewData) void capture(value) { data.nav = .Some(value) }) }
+
+    fn OnMessage(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data techPackViewData) cells.Signal<String> { data.messageEvent.Clone() }).Connect($handler) }
+
+    fn EmitMessage(self, text String) void { cells.Read(self.cell, fn(data techPackViewData) cells.Signal<String> { data.messageEvent.Clone() }).Emit(text) }
+
+    fn ForgetMessage(self, id u64) void { cells.Read(self.cell, fn(data techPackViewData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data techPackViewData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Tp(self) TechPack {
+        return self.Project().Techpack()
+    }
+
+    fn NavRow(self, id String, icon String, label String) void {
+        const r = sinty.NewSidebarRow(icon, label)
+        const owner = self.Clone()
+        const id2 = strings.Copy(id)
+        discard r.Button.OnClicked(fn() void capture($owner, $id2) {
+            owner.ShowSection(id2)
+        })
+        self.NavRows().Set(strings.Copy(id), r)
+        self.Nav().Append(r.Button)
+    }
+
+    fn ShowSection(self, name String) void {
+        self.SetCurrent(strings.Copy(name))
+        self.Refresh()
+        self.Scroll().GetVadjustment().SetValue(0.0)
+    }
+
+    fn Refresh(self) void {
+        DialogsClear(self.Page())
+        const root = values.Must(self.base().GetRoot()).AsWindow()
+        if !root.IsNone() {
+            values.Must(root).SetFocus(unported(\"68\", "null for sit.Widget"))
+        }
+        const table = self.NavRows()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            entry.SetActive(key == self.Current())
+        }
+        if strings.StartsWith(self.Current(), "lib-") {
+            self.Page().Append(NewLibraryPage(cells.Substring(self.Current(), 4, -1)).base())
+            return
+        }
+        const subject = self.Current()
+        if subject == "poms" {
+            self.BuildPoms()
+        }
+        if subject == "bom" {
+            self.BuildBom()
+        }
+        if subject == "ops" {
+            self.BuildOps()
+        }
+        if subject == "review" {
+            self.BuildReview()
+        }
+        if subject != "poms" && subject != "bom" && subject != "ops" && subject != "review" {
+            self.BuildStyle()
+        }
+    }
+
+    fn Cell(self, text String, chars i32, setter SetText, numericValue bool) sit.Entry {
+        const e = sit.NewEntry()
+        e.SetText(text)
+        e.SetWidthChars(chars)
+        if numericValue {
+            unported(\"88\", "assignment to Sit.Editable.xalign")
+            e.AddCssClass("atelier-value")
+        }
+        const setter2 = setter.Clone()
+        const owner = self.Clone()
+        discard e.OnChanged(fn() void capture(e, $setter2, $owner) {
+            setter2.Call(e.GetText())
+            owner.Project().SetModified(true)
+        })
+        const focus = sit.NewEventControllerFocus()
+        const owner2 = self.Clone()
+        discard focus.OnEnter(fn() void capture($owner2) {
+            owner2.History().Checkpoint()
+        })
+        e.AddController(focus)
+        return e
+    }
+
+    fn Head(self, text String) sit.Label {
+        const l = sit.NewLabel(text)
+        l.AddCssClass("heading")
+        l.SetHalign(sit.Align.Start)
+        return l
+    }
+
+    fn Table(self, grid sit.Grid) sit.WidgetRef {
+        grid.SetMarginStart(12)
+        grid.SetMarginEnd(12)
+        grid.SetMarginTop(10)
+        grid.SetMarginBottom(12)
+        const sc = sit.NewScrolledWindow()
+        const policy = sc.GetPolicy()
+        sc.SetPolicy(policy.HscrollbarPolicy, sit.PolicyType.Never)
+        const policy2 = sc.GetPolicy()
+        sc.SetPolicy(sit.PolicyType.Automatic, policy2.VscrollbarPolicy)
+        sc.SetOverlayScrolling(false)
+        sc.SetChild(grid)
+        return sc.AsWidget()
+    }
+
+    fn BuildStyle(self) void {
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Style"))
+        const t = self.Tp()
+        const labels = cells.TextsOf([i18n.Tr("Style Name"), i18n.Tr("Style Number"), i18n.Tr("Season"), i18n.Tr("Brand"), i18n.Tr("Designer"), i18n.Tr("Category")])
+        const valuesValue = cells.TextsOf([t.StyleName(), t.StyleNumber(), t.Season(), t.Brand(), t.Designer(), t.Category()])
+        for i in range(0, labels.Size(), 1) {
+            const idx = i
+            const e = DialogsEntryRow(g, labels.At(i), valuesValue.At(i), .None)
+            const t2 = t.Clone()
+            const owner = self.Clone()
+            discard e.OnChanged(fn() void capture(idx, $t2, e, $owner) {
+                if idx == 0 {
+                    t2.SetStyleName(e.GetText())
+                }
+                if idx == 1 {
+                    t2.SetStyleNumber(e.GetText())
+                }
+                if idx == 2 {
+                    t2.SetSeason(e.GetText())
+                }
+                if idx == 3 {
+                    t2.SetBrand(e.GetText())
+                }
+                if idx == 4 {
+                    t2.SetDesigner(e.GetText())
+                }
+                if idx != 0 && idx != 1 && idx != 2 && idx != 3 && idx != 4 {
+                    t2.SetCategory(e.GetText())
+                }
+                owner.Project().SetModified(true)
+            })
+        }
+        const statuses = cells.TextsOf(["Development", "Proto", "Sample", "Approved", "Production"])
+        const sl = cells.TextsOf([i18n.Tr("Development"), i18n.Tr("Prototype"), i18n.Tr("Sample"), i18n.Tr("Approved"), i18n.Tr("Production")])
+        var ss = 0
+        for i in range(0, statuses.Size(), 1) {
+            if statuses.At(i) == t.Status() {
+                ss = i
+            }
+        }
+        const st = DialogsChoiceRow(g, i18n.Tr("Status"), sl, ss)
+        const t2 = t.Clone()
+        const statuses2 = statuses.Clone()
+        const st2 = st.Clone()
+        const owner = self.Clone()
+        discard st.OnNotify("selected", fn() void capture($t2, $statuses2, $st2, $owner) {
+            t2.SetStatus(statuses2.At(values.IntOfU32(st2.Selected())))
+            owner.Project().SetModified(true)
+        })
+        self.Page().Append(g.AsWidget())
+        const ng = sinty.NewPreferencesGroup(i18n.Tr("Notes"))
+        const tv = sit.NewTextView()
+        tv.AddCssClass("atelier-notes")
+        tv.SetWrapMode(sit.WrapMode.WordChar)
+        tv.GetBuffer().SetText(t.Notes(), -1)
+        tv.SetTopMargin(8)
+        tv.SetBottomMargin(8)
+        tv.SetLeftMargin(10)
+        tv.SetRightMargin(10)
+        tv.SetSizeRequest(-1, 110)
+        const t3 = t.Clone()
+        const owner2 = self.Clone()
+        discard tv.GetBuffer().OnChanged(fn() void capture($t3, tv, $owner2) {
+            t3.SetNotes(sit.TextBufferGetText(tv.GetBuffer(), sit.TextBufferIterAtOffset(tv.GetBuffer(), 0), sit.TextBufferIterAtOffset(tv.GetBuffer(), -1), false))
+            owner2.Project().SetModified(true)
+        })
+        ng.AddRow(tv)
+        self.Page().Append(ng.AsWidget())
+        const cost = sinty.NewPreferencesGroup(i18n.Tr("Totals"))
+        cost.AddRow(sinty.NewActionRow(i18n.Tr("Materials Cost"), shapes.PathDataFmt(t.TotalCost(), 2) + " " + (t.Bom().At(0).Currency() if t.Bom().Size() > 0 else "")).AsWidget())
+        cost.AddRow(sinty.NewActionRow(i18n.Tr("Standard Minutes"), shapes.PathDataFmt(t.TotalMinutes(), 2)).AsWidget())
+        cost.AddRow(sinty.NewActionRow(i18n.Tr("Pages"), i18n.Tr("Cover, drawings, measurements, materials, construction, pieces, colorways and revisions")).AsWidget())
+        self.Page().Append(cost.AsWidget())
+    }
+
+    fn BuildPoms(self) void {
+        const pg = sinty.NewDescribedPreferencesGroup(i18n.Tr("Points of Measure"), i18n.Fill1(i18n.Tr("Values follow the pattern grading through the formula; typing a value in a size overrides it. Values in %s."), self.Project().Pattern().Unit()))
+        const owner = self.Clone()
+        discard DialogsHeaderButton(pg, i18n.Tr("Add"), NewConfirmedFunc(fn() void capture($owner) {
+            owner.History().Checkpoint()
+            const code = values.ByteText(values.ByteOfI32(65 + owner.Tp().Poms().Size() % 26))
+            owner.Tp().Poms().Add(NewPom(code, i18n.Tr("New measurement")))
+            owner.Project().Touch("techpack")
+            owner.Refresh()
+        }), false)
+        const sizes = self.Project().Pattern().AllSizes()
+        const grid = sit.NewGrid()
+        grid.SetRowSpacing(4)
+        grid.SetColumnSpacing(6)
+        const heads = cells.TextsOf([i18n.Tr("Code"), i18n.Tr("Description"), i18n.Tr("How to Measure"), i18n.Tr("Tol -"), i18n.Tr("Tol +"), i18n.Tr("Formula")])
+        for i in range(0, heads.Size(), 1) {
+            grid.Attach(self.Head(heads.At(i)), i, 0, 1, 1)
+        }
+        for i in range(0, sizes.Size(), 1) {
+            const h = self.Head(sizes.At(i))
+            if sizes.At(i) == self.Project().Pattern().Table().BaseSize() {
+                h.AddCssClass("accent")
+            }
+            grid.Attach(h, heads.Size() + i, 0, 1, 1)
+        }
+        var row = 1
+        for p in self.Tp().Poms().Items() {
+            const pom = p.Clone()
+            const pom2 = pom.Clone()
+            grid.Attach(self.Cell(p.Code(), 4, NewSetText(fn(t String) void capture($pom2) {
+                pom2.SetCode(strings.Copy(t))
+            }), false), 0, row, 1, 1)
+            const pom3 = pom.Clone()
+            grid.Attach(self.Cell(p.Description(), 18, NewSetText(fn(t String) void capture($pom3) {
+                pom3.SetDescription(strings.Copy(t))
+            }), false), 1, row, 1, 1)
+            const pom4 = pom.Clone()
+            grid.Attach(self.Cell(p.Method(), 22, NewSetText(fn(t String) void capture($pom4) {
+                pom4.SetMethod(strings.Copy(t))
+            }), false), 2, row, 1, 1)
+            const pom5 = pom.Clone()
+            grid.Attach(self.Cell(shapes.PathDataFmt(p.TolMinus(), 2), 4, NewSetText(fn(t String) void capture($pom5) {
+                pom5.SetTolMinus(TechPackViewNum(t))
+            }), true), 3, row, 1, 1)
+            const pom6 = pom.Clone()
+            grid.Attach(self.Cell(shapes.PathDataFmt(p.TolPlus(), 2), 4, NewSetText(fn(t String) void capture($pom6) {
+                pom6.SetTolPlus(TechPackViewNum(t))
+            }), true), 4, row, 1, 1)
+            const cellsValue = cells.NewList<sit.Entry>(fn(value sit.Entry) sit.Entry { value }, fn(left sit.Entry, right sit.Entry) bool { false })
+            const pom7 = pom.Clone()
+            const link = self.Cell(p.Link(), 18, NewSetText(fn(t String) void capture($pom7) {
+                pom7.SetLink(cells.Strip(t))
+            }), false)
+            link.SetTooltipText(i18n.Tr("A formula with measurements and pattern values, for example bust_circ / 2 + 5 or Line_A_B * 2"))
+            grid.Attach(link, 5, row, 1, 1)
+            for i in range(0, sizes.Size(), 1) {
+                const size = sizes.At(i)
+                var err Option<String> = .None
+                const v = p.ValueFor(self.Project().Pattern(), size, &err)
+                const e = sit.NewEntry()
+                e.SetWidthChars(6)
+                unported(\"219\", "assignment to Sit.Editable.xalign")
+                e.AddCssClass("atelier-value")
+                e.SetText(shapes.PathDataFmt(v, 1) if !values.IsGap(v) else "")
+                if !p.Values().Has(size) {
+                    e.AddCssClass("dim-label")
+                }
+                if !err.IsNone() {
+                    e.SetTooltipText(cells.OrEmpty(err))
+                    e.AddCssClass("atelier-error")
+                }
+                const pom8 = pom.Clone()
+                const size2 = strings.Copy(size)
+                const owner2 = self.Clone()
+                discard e.OnChanged(fn() void capture(e, $pom8, $size2, $owner2) {
+                    if e.HasFocus() && cells.Strip(e.GetText()) != "" {
+                        pom8.Values().Set(strings.Copy(size2), TechPackViewNum(e.GetText()))
+                        e.RemoveCssClass("dim-label")
+                        owner2.Project().SetModified(true)
+                    }
+                })
+                cellsValue.Add(e)
+                grid.Attach(e, heads.Size() + i, row, 1, 1)
+            }
+            const owner2 = self.Clone()
+            discard link.OnActivate(fn() void capture($owner2) {
+                owner2.Refresh()
+            })
+            const more = sit.NewButtonFromIconName("view-more-symbolic")
+            more.AddCssClass("flat")
+            more.SetTooltipText(i18n.Tr("Options"))
+            const pom8 = pom.Clone()
+            const owner3 = self.Clone()
+            discard more.OnClicked(fn() void capture(more, $pom8, $owner3) {
+                const m = sinty.NewContextMenu(more)
+                const owner3 = owner3.Clone()
+                const pom8 = pom8.Clone()
+                m.AddItem(i18n.Tr("Use Formula for All Sizes"), "view-refresh-symbolic", fn() void capture($owner3, $pom8) {
+                    owner3.History().Checkpoint()
+                    pom8.Values().Clear()
+                    owner3.Refresh()
+                })
+                const owner4 = owner3.Clone()
+                const pom9 = pom8.Clone()
+                m.AddItem(i18n.Tr("Delete"), "user-trash-symbolic", fn() void capture($owner4, $pom9) {
+                    owner4.History().Checkpoint()
+                    discard owner4.Tp().Poms().Remove(pom9)
+                    owner4.Project().Touch("techpack")
+                    owner4.Refresh()
+                })
+                discard m.Popover.OnClosed(fn() void capture(m) {
+                    discard sit.AddIdle(200, fn() bool capture(m) {
+                        m.Popover.Unparent()
+                        return false
+                    })
+                })
+                m.Popup()
+            })
+            grid.Attach(more, heads.Size() + sizes.Size(), row, 1, 1)
+            row += 1
+        }
+        pg.AddRow(self.Table(grid))
+        self.Page().Append(pg.AsWidget())
+    }
+
+    fn BuildBom(self) void {
+        const bg = sinty.NewPreferencesGroup(i18n.Tr("Bill of Materials"))
+        const add = DialogsHeaderButton(bg, i18n.Tr("Add"), NewConfirmedFunc(fn() void {
+
+        }), false)
+        const owner = self.Clone()
+        discard add.OnClicked(fn() void capture(add, $owner) {
+            const m = sinty.NewContextMenu(add)
+            const owner = owner.Clone()
+            m.AddItem(i18n.Tr("Empty Item"), "list-add-symbolic", fn() void capture($owner) {
+                owner.History().Checkpoint()
+                const b = NewBomItem(owner.Tp().NewId("b"))
+                b.SetName(i18n.Tr("New item"))
+                b.SetCurrency(owner.Tp().Bom().At(0).Currency() if owner.Tp().Bom().Size() > 0 else "EUR")
+                owner.Tp().Bom().Add(b.Clone())
+                owner.Project().Touch("techpack")
+                owner.Refresh()
+            })
+            m.AddSeparator()
+            owner.LibraryItems(m)
+            DialogsPopup(m)
+        })
+        const grid = sit.NewGrid()
+        grid.SetRowSpacing(4)
+        grid.SetColumnSpacing(6)
+        const heads = cells.TextsOf([i18n.Tr("Category"), i18n.Tr("Item"), i18n.Tr("Code"), i18n.Tr("Supplier"), i18n.Tr("Placement"), i18n.Tr("Composition"), i18n.Tr("Quantity"), i18n.Tr("Unit"), i18n.Tr("Waste %"), i18n.Tr("Unit Cost"), i18n.Tr("Cost")])
+        for i in range(0, heads.Size(), 1) {
+            grid.Attach(self.Head(heads.At(i)), i, 0, 1, 1)
+        }
+        var i = 0
+        while i < self.Project().Colorways().Size() {
+            grid.Attach(self.Head(self.Project().Colorways().At(i).Name()), heads.Size() + i, 0, 1, 1)
+            i += 1
+        }
+        const cats = cells.TextsOf(["fabric", "lining", "interfacing", "trim", "thread", "label", "packaging", "leather", "hardware"])
+        const catl = cells.TextsOf([i18n.Tr("Fabric"), i18n.Tr("Lining"), i18n.Tr("Interfacing"), i18n.Tr("Trim"), i18n.Tr("Thread"), i18n.Tr("Label"), i18n.Tr("Packaging"), i18n.Tr("Leather"), i18n.Tr("Hardware")])
+        var row = 1
+        for b in self.Tp().Bom().Items() {
+            const it = b.Clone()
+            const cd = sinty.NewChoiceButtonFromStrings(values.PlainTexts(catl))
+            cd.Button.SetValign(sit.Align.Center)
+            var cs = 0
+            for i2 in range(0, cats.Size(), 1) {
+                if cats.At(i2) == b.Category() {
+                    cs = i2
+                }
+            }
+            cd.SetSelected(values.UintOfI32(cs))
+            const it2 = it.Clone()
+            const cats2 = cats.Clone()
+            const owner2 = self.Clone()
+            discard cd.Button.OnNotify("selected", fn() void capture($it2, $cats2, cd, $owner2) {
+                it2.SetCategory(cats2.At(values.IntOfU32(cd.Selected())))
+                owner2.Project().SetModified(true)
+            })
+            grid.Attach(cd.AsWidget(), 0, row, 1, 1)
+            const it3 = it.Clone()
+            grid.Attach(self.Cell(b.Name(), 12, NewSetText(fn(t String) void capture($it3) {
+                it3.SetName(strings.Copy(t))
+            }), false), 1, row, 1, 1)
+            const it4 = it.Clone()
+            grid.Attach(self.Cell(b.Code(), 5, NewSetText(fn(t String) void capture($it4) {
+                it4.SetCode(strings.Copy(t))
+            }), false), 2, row, 1, 1)
+            const it5 = it.Clone()
+            grid.Attach(self.Cell(b.Supplier(), 7, NewSetText(fn(t String) void capture($it5) {
+                it5.SetSupplier(strings.Copy(t))
+            }), false), 3, row, 1, 1)
+            const it6 = it.Clone()
+            grid.Attach(self.Cell(b.Placement(), 7, NewSetText(fn(t String) void capture($it6) {
+                it6.SetPlacement(strings.Copy(t))
+            }), false), 4, row, 1, 1)
+            const it7 = it.Clone()
+            grid.Attach(self.Cell(b.Composition(), 7, NewSetText(fn(t String) void capture($it7) {
+                it7.SetComposition(strings.Copy(t))
+            }), false), 5, row, 1, 1)
+            const costLabel = sit.NewLabel(shapes.PathDataFmt(b.Cost(), 2))
+            costLabel.AddCssClass("atelier-value")
+            costLabel.SetXalign(1)
+            const it8 = it.Clone()
+            const qty = self.Cell(shapes.PathDataFmt(b.Quantity(), 3), 5, NewSetText(fn(t String) void capture($it8, costLabel) {
+                it8.SetQuantity(TechPackViewNum(t))
+                costLabel.SetLabel(shapes.PathDataFmt(it8.Cost(), 2))
+            }), true)
+            if b.FromMarker() {
+                qty.SetTooltipText(i18n.Tr("From the marker layout"))
+            }
+            grid.Attach(qty, 6, row, 1, 1)
+            const it9 = it.Clone()
+            grid.Attach(self.Cell(b.Unit(), 3, NewSetText(fn(t String) void capture($it9) {
+                it9.SetUnit(strings.Copy(t))
+            }), false), 7, row, 1, 1)
+            const it10 = it.Clone()
+            grid.Attach(self.Cell(shapes.PathDataFmt(b.Waste(), 1), 4, NewSetText(fn(t String) void capture($it10, costLabel) {
+                it10.SetWaste(TechPackViewNum(t))
+                costLabel.SetLabel(shapes.PathDataFmt(it10.Cost(), 2))
+            }), true), 8, row, 1, 1)
+            const it11 = it.Clone()
+            grid.Attach(self.Cell(shapes.PathDataFmt(b.UnitCost(), 3), 5, NewSetText(fn(t String) void capture($it11, costLabel) {
+                it11.SetUnitCost(TechPackViewNum(t))
+                costLabel.SetLabel(shapes.PathDataFmt(it11.Cost(), 2))
+            }), true), 9, row, 1, 1)
+            grid.Attach(costLabel, 10, row, 1, 1)
+            var i2 = 0
+            while i2 < self.Project().Colorways().Size() {
+                const cw = self.Project().Colorways().At(i2).Name()
+                const it12 = it.Clone()
+                const cw2 = strings.Copy(cw)
+                grid.Attach(self.Cell(cells.OrEmpty(b.Colors().Get(cw) if b.Colors().Has(cw) else .Some("")), 7, NewSetText(fn(t String) void capture($it12, $cw2) {
+                    it12.Colors().Set(strings.Copy(cw2), strings.Copy(t))
+                }), false), heads.Size() + i2, row, 1, 1)
+                i2 += 1
+            }
+            const del = sit.NewButtonFromIconName("user-trash-symbolic")
+            del.AddCssClass("flat")
+            del.SetTooltipText(i18n.Tr("Remove"))
+            const owner3 = self.Clone()
+            const it12 = it.Clone()
+            discard del.OnClicked(fn() void capture($owner3, $it12) {
+                owner3.History().Checkpoint()
+                discard owner3.Tp().Bom().Remove(it12)
+                owner3.Project().Touch("techpack")
+                owner3.Refresh()
+            })
+            grid.Attach(del, heads.Size() + self.Project().Colorways().Size(), row, 1, 1)
+            row += 1
+        }
+        bg.AddRow(self.Table(grid))
+        self.Page().Append(bg.AsWidget())
+        const tg = sinty.NewPreferencesGroup(i18n.Tr("Totals"))
+        tg.AddRow(sinty.NewActionRow(i18n.Tr("Cost per Garment"), shapes.PathDataFmt(self.Tp().TotalCost(), 2) + " " + (self.Tp().Bom().At(0).Currency() if self.Tp().Bom().Size() > 0 else "")).AsWidget())
+        const owner2 = self.Clone()
+        discard DialogsButtonRow(tg, i18n.Tr("Fabric from Marker"), .Some(i18n.Tr("Sets the main fabric consumption from the marker layout")), i18n.Tr("Apply"), NewConfirmedFunc(fn() void capture($owner2) {
+            const per = MarkerFabricConsumptionM(owner2.Project().Pattern(), owner2.Project().Marker(), 1)
+            var target = NoBomItem()
+            for b2 in owner2.Tp().Bom().Items() {
+                if b2.Category() == "fabric" && (target.IsNull() || b2.FromMarker()) {
+                    target = b2.Clone()
+                }
+            }
+            if target.IsNull() {
+                owner2.EmitMessage(i18n.Tr("Add a fabric first"))
+                return
+            }
+            owner2.History().Checkpoint()
+            target.SetQuantity(numeric.Round(per * 1000.0) / 1000.0)
+            target.SetUnit("m")
+            target.SetFromMarker(true)
+            target.SetWidthCm(owner2.Project().Marker().FabricWidth() / 10.0)
+            owner2.Project().Touch("techpack")
+            owner2.Refresh()
+            owner2.EmitMessage(i18n.Fill2(i18n.Tr("%s: %s m per garment"), target.Name(), shapes.PathDataFmt(per, 3)))
+        }))
+        self.Page().Append(tg.AsWidget())
+    }
+
+    fn LibraryItems(self, m sinty.ContextMenu) void {
+        const lib = unported(\"371\", "function Singularity.Assets.AssetLibrary.get_default")
+        var n = 0
+        for a in unported(\"373\", "List wants kind String, query String").Items() {
+            if a.Kind() != "fabric" && a.Kind() != "trim" continue
+            const asset = a
+            n += 1
+            const owner = self.Clone()
+            const asset2 = asset.Clone()
+            m.AddItem(a.Name(), "atelier-fill-symbolic" if a.Kind() == "fabric" else "atelier-trim-symbolic", fn() void capture($owner, $asset2) {
+                owner.History().Checkpoint()
+                const b = NewBomItem(owner.Tp().NewId("b"))
+                b.SetAssetId(asset2.Id())
+                b.SetName(asset2.Name())
+                b.SetCategory("fabric" if asset2.Kind() == "fabric" else "trim")
+                b.SetCode(unported(\"383\", "Field wants key String, fallback String"))
+                b.SetSupplier(unported(\"384\", "Field wants key String, fallback String"))
+                b.SetComposition(unported(\"385\", "Field wants key String, fallback String"))
+                b.SetUnit("m" if asset2.Kind() == "fabric" else "pcs")
+                b.SetUnitCost(unported(\"387\", "Number wants key String, fallback f64"))
+                b.SetWidthCm(unported(\"388\", "Number wants key String, fallback f64"))
+                owner.Tp().Bom().Add(b.Clone())
+                owner.Project().Touch("techpack")
+                owner.Refresh()
+            })
+        }
+        if n == 0 {
+            const owner = self.Clone()
+            m.AddItem(i18n.Tr("Library Fabrics and Trims Appear Here"), "", fn() void capture($owner) {
+                owner.ShowSection("lib-fabric")
+            })
+        }
+    }
+
+    fn BuildOps(self) void {
+        const og = sinty.NewDescribedPreferencesGroup(i18n.Tr("Construction"), i18n.Tr("Operations in sewing order with their standard minutes."))
+        const owner = self.Clone()
+        discard DialogsHeaderButton(og, i18n.Tr("Add"), NewConfirmedFunc(fn() void capture($owner) {
+            owner.History().Checkpoint()
+            var seq = 1
+            for o in owner.Tp().Operations().Items() {
+                seq = numeric.MaxInt(seq, o.Seq() + 1)
+            }
+            owner.Tp().Operations().Add(NewOperation(seq, i18n.Tr("New operation")))
+            owner.Project().Touch("techpack")
+            owner.Refresh()
+        }), false)
+        const grid = sit.NewGrid()
+        grid.SetRowSpacing(4)
+        grid.SetColumnSpacing(6)
+        const heads = cells.TextsOf([i18n.Tr("Step"), i18n.Tr("Operation"), i18n.Tr("Stitch"), i18n.Tr("SPI"), i18n.Tr("Machine"), i18n.Tr("Seam"), i18n.Tr("Callout"), i18n.Tr("Minutes"), i18n.Tr("Notes")])
+        for i in range(0, heads.Size(), 1) {
+            grid.Attach(self.Head(heads.At(i)), i, 0, 1, 1)
+        }
+        var row = 1
+        for o in self.Tp().Operations().Items() {
+            const op = o.Clone()
+            const op2 = op.Clone()
+            grid.Attach(self.Cell(format.I32(o.Seq()), 3, NewSetText(fn(t String) void capture($op2) {
+                op2.SetSeq(values.IntOfF64(TechPackViewNum(t)))
+            }), true), 0, row, 1, 1)
+            const op3 = op.Clone()
+            grid.Attach(self.Cell(o.Description(), 22, NewSetText(fn(t String) void capture($op3) {
+                op3.SetDescription(strings.Copy(t))
+            }), false), 1, row, 1, 1)
+            const op4 = op.Clone()
+            grid.Attach(self.Cell(o.Stitch(), 6, NewSetText(fn(t String) void capture($op4) {
+                op4.SetStitch(strings.Copy(t))
+            }), false), 2, row, 1, 1)
+            const op5 = op.Clone()
+            grid.Attach(self.Cell(shapes.PathDataFmt(o.Spi(), 1), 4, NewSetText(fn(t String) void capture($op5) {
+                op5.SetSpi(TechPackViewNum(t))
+            }), true), 3, row, 1, 1)
+            const op6 = op.Clone()
+            grid.Attach(self.Cell(o.Machine(), 12, NewSetText(fn(t String) void capture($op6) {
+                op6.SetMachine(strings.Copy(t))
+            }), false), 4, row, 1, 1)
+            const op7 = op.Clone()
+            grid.Attach(self.Cell(o.Seam(), 8, NewSetText(fn(t String) void capture($op7) {
+                op7.SetSeam(strings.Copy(t))
+            }), false), 5, row, 1, 1)
+            const op8 = op.Clone()
+            grid.Attach(self.Cell(format.I32(o.Callout()) if o.Callout() > 0 else "", 3, NewSetText(fn(t String) void capture($op8) {
+                op8.SetCallout(values.IntOfF64(TechPackViewNum(t)))
+            }), true), 6, row, 1, 1)
+            const op9 = op.Clone()
+            grid.Attach(self.Cell(shapes.PathDataFmt(o.Minutes(), 2), 5, NewSetText(fn(t String) void capture($op9) {
+                op9.SetMinutes(TechPackViewNum(t))
+            }), true), 7, row, 1, 1)
+            const op10 = op.Clone()
+            grid.Attach(self.Cell(o.Notes(), 16, NewSetText(fn(t String) void capture($op10) {
+                op10.SetNotes(strings.Copy(t))
+            }), false), 8, row, 1, 1)
+            const del = sit.NewButtonFromIconName("user-trash-symbolic")
+            del.AddCssClass("flat")
+            del.SetTooltipText(i18n.Tr("Remove"))
+            const owner2 = self.Clone()
+            const op11 = op.Clone()
+            discard del.OnClicked(fn() void capture($owner2, $op11) {
+                owner2.History().Checkpoint()
+                discard owner2.Tp().Operations().Remove(op11)
+                owner2.Project().Touch("techpack")
+                owner2.Refresh()
+            })
+            grid.Attach(del, heads.Size(), row, 1, 1)
+            row += 1
+        }
+        og.AddRow(self.Table(grid))
+        og.AddRow(sinty.NewActionRow(i18n.Tr("Standard Minutes"), shapes.PathDataFmt(self.Tp().TotalMinutes(), 2)).AsWidget())
+        self.Page().Append(og.AsWidget())
+    }
+
+    fn BuildReview(self) void {
+        const rg = sinty.NewDescribedPreferencesGroup(i18n.Tr("Revisions"), i18n.Tr("Each revision keeps a copy of the whole project."))
+        const note = NewFieldRow(i18n.Tr("What Changed"))
+        const owner = self.Clone()
+        const note2 = note.Clone()
+        discard DialogsHeaderButton(rg, i18n.Tr("Save Revision"), NewConfirmedFunc(fn() void capture($owner, $note2) {
+            owner.History().Checkpoint()
+            const r = NewRevision(owner.Tp().Revisions().Size() + 1, cells.Strip(note2.base().Text()) if cells.Strip(note2.base().Text()) != "" else i18n.Tr("Revision"))
+            r.SetAuthor(values.RealName() if values.RealName() != "Unknown" else values.UserName())
+            const keep = owner.Tp().Revisions()
+            owner.Tp().SetRevisions(cells.Handles<Revision>())
+            r.SetSnapshot(NativeFormatToJson(owner.Project()))
+            owner.Tp().SetRevisions(keep.Clone())
+            owner.Tp().Revisions().Add(r.Clone())
+            owner.Project().Touch("techpack")
+            owner.Refresh()
+        }), false)
+        rg.AddRow(note.base().AsWidget())
+        for r in self.Tp().Revisions().Items() {
+            const rev = r.Clone()
+            const row = sinty.NewActionRow(i18n.Fill2(i18n.Tr("Revision %d: %s"), format.I32(r.Number()), r.Note()), r.Date() + " " + r.Author())
+            if r.Snapshot() != "" {
+                const restore = sit.NewButtonWithLabel(i18n.Tr("Restore"))
+                restore.SetValign(sit.Align.Center)
+                const owner2 = self.Clone()
+                const rev2 = rev.Clone()
+                discard restore.OnClicked(fn() void capture($owner2, $rev2) {
+                    const owner2 = owner2.Clone()
+                    const rev2 = rev2.Clone()
+                    DialogsConfirm(values.Must(values.Must(owner2.base().GetRoot()).AsWindow()), i18n.Fill1(i18n.Tr("Restore Revision %d?"), format.I32(rev2.Number())), i18n.Tr("Reverts the project to this revision. Undo is available."), i18n.Tr("Restore"), NewConfirmedFunc(fn() void capture($owner2, $rev2) {
+                        var failure Option<values.Fault> = .None
+                        while true {
+                            owner2.History().Checkpoint()
+                            const got = NativeFormatFromJson(rev2.Snapshot()) else fault {
+                                failure = .Some(fault)
+                                break
+                            }
+                            const old = got.Clone()
+                            const keep = owner2.Tp().Revisions()
+                            owner2.Project().AssignFrom(old)
+                            owner2.Project().Techpack().SetRevisions(keep.Clone())
+                            owner2.Project().Touch("all")
+                            owner2.History().EmitRestored()
+                            owner2.Refresh()
+                            break
+                        }
+                        match failure {
+                            Some(e): {
+                                owner2.EmitMessage(e.Message)
+                            }
+                            None: {}
+                        }
+                    }), false)
+                })
+                row.AddSuffix(restore)
+            }
+            rg.AddRow(row.AsWidget())
+        }
+        self.Page().Append(rg.AsWidget())
+        if self.Tp().Comments().Size() == 0 {
+            const cg = sinty.NewPreferencesGroup(i18n.Tr("Comments"))
+            cg.AddRow(sinty.NewActionRow(i18n.Tr("No Comments"), i18n.Tr("Use the comment tool in Flats to pin a remark on a drawing")).AsWidget())
+            self.Page().Append(cg.AsWidget())
+        }
+        for c in self.Tp().Comments().Items() {
+            self.Page().Append(self.CommentCard(c))
+        }
+    }
+
+    fn CommentCard(self, c Comment) sit.WidgetRef {
+        const who = c.Author() if c.Author() != "" else i18n.Tr("Someone")
+        const gtitle = who + ", " + c.Date()
+        var gsub Option<String> = .None
+        if c.Sheet() != "" {
+            const sh = self.Project().FindSheet(c.Sheet())
+            const shn = sh.Name() if !sh.IsNull() else c.Sheet()
+            gsub = .Some(i18n.Fill1(i18n.Tr("On %s"), shn))
+        }
+        const g = sinty.NewDescribedPreferencesGroup(gtitle, cells.OrEmpty(gsub))
+        const tv = sit.NewTextView()
+        tv.AddCssClass("atelier-notes")
+        tv.SetWrapMode(sit.WrapMode.WordChar)
+        tv.GetBuffer().SetText(c.Text(), -1)
+        tv.SetLeftMargin(10)
+        tv.SetRightMargin(10)
+        tv.SetTopMargin(6)
+        tv.SetBottomMargin(6)
+        const c2 = c.Clone()
+        const owner = self.Clone()
+        discard tv.GetBuffer().OnChanged(fn() void capture($c2, tv, $owner) {
+            c2.SetText(sit.TextBufferGetText(tv.GetBuffer(), sit.TextBufferIterAtOffset(tv.GetBuffer(), 0), sit.TextBufferIterAtOffset(tv.GetBuffer(), -1), false))
+            owner.Project().SetModified(true)
+        })
+        g.AddRow(tv)
+        for r in c.Replies().Items() {
+            g.AddRow(sinty.NewActionRow(r.Text(), r.Author() + " " + r.Date()).AsWidget())
+        }
+        const reply = NewFieldRow(i18n.Tr("Reply"))
+        const reply2 = reply.Clone()
+        const owner2 = self.Clone()
+        const c3 = c.Clone()
+        discard reply.Field().OnActivate(fn() void capture($reply2, $owner2, $c3) {
+            if cells.Strip(reply2.base().Text()) == "" return
+            owner2.History().Checkpoint()
+            const r2 = NewComment(owner2.Tp().NewId("k"), cells.Strip(reply2.base().Text()))
+            r2.SetAuthor(values.RealName() if values.RealName() != "Unknown" else values.UserName())
+            c3.Replies().Add(r2.Clone())
+            owner2.Project().Touch("techpack")
+            owner2.Refresh()
+        })
+        g.AddRow(reply.base().AsWidget())
+        const owner3 = self.Clone()
+        const c4 = c.Clone()
+        discard DialogsHeaderButton(g, i18n.Tr("Reopen") if c.Resolved() else i18n.Tr("Resolve"), NewConfirmedFunc(fn() void capture($owner3, $c4) {
+            owner3.History().Checkpoint()
+            c4.SetResolved(!c4.Resolved())
+            owner3.Project().Touch("techpack")
+            owner3.Refresh()
+        }), false)
+        const del = sit.NewButtonFromIconName("user-trash-symbolic")
+        del.SetValign(sit.Align.Center)
+        del.SetTooltipText(i18n.Tr("Delete Comment"))
+        const owner4 = self.Clone()
+        const c5 = c.Clone()
+        discard del.OnClicked(fn() void capture($owner4, $c5) {
+            owner4.History().Checkpoint()
+            discard owner4.Tp().Comments().Remove(c5)
+            owner4.Project().Touch("techpack")
+            owner4.Refresh()
+        })
+        g.AddHeaderSuffix(del)
+        return g.AsWidget()
+    }
+}
+
+fn NoTechPackView() TechPackView { TechPackView { native = .None cell = cells.NullCell<techPackViewData>() } }
+
+fn techPackViewFields() techPackViewData {
+
+    techPackViewData {
+        project = NoProject()
+        history = NoHistory()
+        page = .None
+        scroll = .None
+        current = "style"
+        navRows = cells.TextMap<sinty.SidebarRow>(fn(value sinty.SidebarRow) sinty.SidebarRow { value })
+        nav = .None
+        messageEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshTechPackView() TechPackView {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    TechPackView { native = .Some(base) cell = cells.NewCell(techPackViewFields()) }
+}
+
+fn NewTechPackView(project Project, history History) TechPackView {
+    const made = freshTechPackView()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.SetProject(project.Clone())
+    made.SetHistory(history.Clone())
+    made.base().SetHexpand(true)
+    made.base().SetVexpand(true)
+    made.SetNav(sit.NewBox(sit.Orientation.Vertical, 2))
+    made.Nav().AddCssClass("sx-inspector")
+    made.Nav().Append(unported(\"25\", "widget from Singularity.Widgets.SidebarSectionLabel"))
+    made.NavRow("style", "atelier-techpack-symbolic", i18n.Tr("Style"))
+    made.NavRow("poms", "atelier-measure-symbolic", i18n.Tr("Points of Measure"))
+    made.NavRow("bom", "atelier-trim-symbolic", i18n.Tr("Bill of Materials"))
+    made.NavRow("ops", "atelier-stitch-symbolic", i18n.Tr("Construction"))
+    made.NavRow("review", "document-open-recent-symbolic", i18n.Tr("Revisions and Comments"))
+    made.Nav().Append(unported(\"31\", "widget from Singularity.Widgets.SidebarSectionLabel"))
+    made.NavRow("lib-fabric", "atelier-fill-symbolic", i18n.Tr("Fabrics"))
+    made.NavRow("lib-trim", "atelier-trim-symbolic", i18n.Tr("Trims"))
+    made.NavRow("lib-color", "atelier-colorway-symbolic", i18n.Tr("Colours"))
+    made.SetScroll(sit.NewScrolledWindow())
+    made.Scroll().SetVexpand(true)
+    const policy = made.Scroll().GetPolicy()
+    made.Scroll().SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    made.SetPage(sit.NewBox(sit.Orientation.Vertical, 12))
+    made.Page().SetMarginStart(24)
+    made.Page().SetMarginEnd(24)
+    made.Page().SetMarginBottom(24)
+    sinty.ApplyViewEdge(made.Page())
+    made.Scroll().SetChild(made.Page())
+    made.base().Append(made.Scroll())
+    made.Refresh()
+    made
+}
+
+fn TechPackViewNum(t String) f64 {
+    var v = 0.0
+    return v if values.TryReal(values.Replaced(cells.Strip(t), ",", "."), &v) else 0.0
+}

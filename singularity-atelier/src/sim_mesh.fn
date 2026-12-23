@@ -1,0 +1,435 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.samples
+import sinty.scene
+import sinty.values
+import sit
+import std.text as strings
+
+struct meshData {
+    name String
+    vertices cells.List<Vec3>
+    normals cells.List<Vec3>
+    uvs cells.List<f64>
+    triangles cells.List<i32>
+    scalars cells.List<f64>
+    lines cells.List<i32>
+    color Rgba
+    roughness f64
+    metallic f64
+    clearcoat f64
+    material String
+    visible bool
+    doubleSided bool
+}
+
+struct Mesh implements cells.Handle<Mesh> {
+    cell cells.Cell<meshData>
+
+    fn Clone(self) Mesh { Mesh { cell = self.cell.Clone() } }
+
+    fn Same(self, other Mesh) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data meshData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Vertices(self) cells.List<Vec3> { cells.Read(self.cell, fn(data meshData) cells.List<Vec3> { data.vertices.Clone() }) }
+
+    fn SetVertices(self, value cells.List<Vec3>) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.vertices = value.Clone() }) }
+
+    fn Normals(self) cells.List<Vec3> { cells.Read(self.cell, fn(data meshData) cells.List<Vec3> { data.normals.Clone() }) }
+
+    fn SetNormals(self, value cells.List<Vec3>) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.normals = value.Clone() }) }
+
+    fn Uvs(self) cells.List<f64> { cells.Read(self.cell, fn(data meshData) cells.List<f64> { data.uvs.Clone() }) }
+
+    fn SetUvs(self, value cells.List<f64>) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.uvs = value.Clone() }) }
+
+    fn Triangles(self) cells.List<i32> { cells.Read(self.cell, fn(data meshData) cells.List<i32> { data.triangles.Clone() }) }
+
+    fn SetTriangles(self, value cells.List<i32>) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.triangles = value.Clone() }) }
+
+    fn Scalars(self) cells.List<f64> { cells.Read(self.cell, fn(data meshData) cells.List<f64> { data.scalars.Clone() }) }
+
+    fn SetScalars(self, value cells.List<f64>) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.scalars = value.Clone() }) }
+
+    fn Lines(self) cells.List<i32> { cells.Read(self.cell, fn(data meshData) cells.List<i32> { data.lines.Clone() }) }
+
+    fn SetLines(self, value cells.List<i32>) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.lines = value.Clone() }) }
+
+    fn Color(self) Rgba { cells.Read(self.cell, fn(data meshData) Rgba { data.color }) }
+
+    fn SetColor(self, value Rgba) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.color = value }) }
+
+    fn Roughness(self) f64 { cells.Read(self.cell, fn(data meshData) f64 { data.roughness }) }
+
+    fn SetRoughness(self, value f64) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.roughness = value }) }
+
+    fn Metallic(self) f64 { cells.Read(self.cell, fn(data meshData) f64 { data.metallic }) }
+
+    fn SetMetallic(self, value f64) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.metallic = value }) }
+
+    fn Clearcoat(self) f64 { cells.Read(self.cell, fn(data meshData) f64 { data.clearcoat }) }
+
+    fn SetClearcoat(self, value f64) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.clearcoat = value }) }
+
+    fn Material(self) String { cells.Read(self.cell, fn(data meshData) String { strings.Copy(data.material) }) }
+
+    fn SetMaterial(self, value String) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.material = strings.Copy(value) }) }
+
+    fn Visible(self) bool { cells.Read(self.cell, fn(data meshData) bool { data.visible }) }
+
+    fn SetVisible(self, value bool) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.visible = value }) }
+
+    fn DoubleSided(self) bool { cells.Read(self.cell, fn(data meshData) bool { data.doubleSided }) }
+
+    fn SetDoubleSided(self, value bool) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.doubleSided = value }) }
+
+    fn TriangleCount(self) i32 {
+        return self.Triangles().Size() / 3
+    }
+
+    fn AddVertex(self, v Vec3) i32 {
+        self.Vertices().Add(v)
+        return self.Vertices().Size() - 1
+    }
+
+    fn AddTriangle(self, a i32, b i32, c i32) void {
+        self.Triangles().Add(a)
+        self.Triangles().Add(b)
+        self.Triangles().Add(c)
+    }
+
+    fn AddLine(self, a i32, b i32) void {
+        self.Lines().Add(a)
+        self.Lines().Add(b)
+    }
+
+    fn ComputeNormals(self) void {
+        const items = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        items.Resize(self.Vertices().Size(), ZeroVec3())
+        const acc = items.Clone()
+        for i in range(0, acc.Size(), 1) {
+            acc.Set(i, Vec3Zero())
+        }
+        var t = 0
+        while t + 2 < self.Triangles().Size() {
+            const a = self.Triangles().At(t)
+            const b = self.Triangles().At(t + 1)
+            const c = self.Triangles().At(t + 2)
+            const n = self.Vertices().At(b).Sub(self.Vertices().At(a)).Cross(self.Vertices().At(c).Sub(self.Vertices().At(a)))
+            acc.Set(a, acc.At(a).Add(n))
+            acc.Set(b, acc.At(b).Add(n))
+            acc.Set(c, acc.At(c).Add(n))
+            t += 3
+        }
+        self.Normals().Clear()
+        for n in acc.Items() {
+            self.Normals().Add(n.Normalized())
+        }
+    }
+
+    fn Curvature(self) samples.Doubles {
+        const n = self.Vertices().Size()
+        const sum = samples.NewDoubles(n)
+        const cnt = values.IntsFilled(n, 0)
+        if self.Normals().Size() != n {
+            self.ComputeNormals()
+        }
+        var t = 0
+        while t + 2 < self.Triangles().Size() {
+            for e in range(0, 3, 1) {
+                const a = self.Triangles().At(t + e)
+                const b = self.Triangles().At(t + (e + 1) % 3)
+                const len = self.Vertices().At(a).Distance(self.Vertices().At(b))
+                if len < 1e-9 continue
+                const ang = numeric.Acos(numeric.Clamp(self.Normals().At(a).Dot(self.Normals().At(b)), -1.0, 1.0))
+                sum.Set(a, sum.At(a) + ang / len)
+                sum.Set(b, sum.At(b) + ang / len)
+                cnt.Set(a, cnt.At(a) + 1)
+                cnt.Set(b, cnt.At(b) + 1)
+            }
+            t += 3
+        }
+        for i in range(0, n, 1) {
+            if cnt.At(i) > 0 {
+                sum.Set(i, sum.At(i) / f64.From(cnt.At(i)))
+            }
+        }
+        return sum.Copy()
+    }
+
+    fn ToScene(self, withCurvature bool) scene.Mesh {
+        const m = scene.NewMesh()
+        m.SetName(self.Name())
+        const n = self.Vertices().Size()
+        m.SetPositions(samples.NewSingles(n * 3))
+        for i in range(0, n, 1) {
+            const v Option<Vec3> = .Some(self.Vertices().At(i))
+            m.Positions().Set(i * 3, values.Single(valueVec3(v).X))
+            m.Positions().Set(i * 3 + 1, values.Single(valueVec3(v).Y))
+            m.Positions().Set(i * 3 + 2, values.Single(valueVec3(v).Z))
+        }
+        const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        items.Resize(self.Triangles().Size(), 0)
+        m.SetTriangles(items.Clone())
+        for i in range(0, self.Triangles().Size(), 1) {
+            m.Triangles().Set(i, values.UintOfI32(self.Triangles().At(i)))
+        }
+        const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        items2.Resize(self.Lines().Size(), 0)
+        m.SetLines(items2.Clone())
+        for i in range(0, self.Lines().Size(), 1) {
+            m.Lines().Set(i, values.UintOfI32(self.Lines().At(i)))
+        }
+        if self.Uvs().Size() == n * 2 {
+            m.SetUvs(samples.NewSingles(n * 2))
+            for i in range(0, n * 2, 1) {
+                m.Uvs().Set(i, values.Single(self.Uvs().At(i)))
+            }
+        }
+        if withCurvature && self.Triangles().Size() > 0 {
+            const c = self.Curvature()
+            var cmax = 0.0
+            for k in c.Items() {
+                cmax = numeric.Max(cmax, k)
+            }
+            m.SetScalars(samples.NewSingles(n))
+            for i in range(0, n, 1) {
+                m.Scalars().Set(i, values.Single(numeric.Sqrt(c.At(i) / cmax)) if cmax > 0.0 else 0.0)
+            }
+        } else {
+            if self.Scalars().Size() == n {
+                m.SetScalars(samples.NewSingles(n))
+                for i in range(0, n, 1) {
+                    m.Scalars().Set(i, values.Single(self.Scalars().At(i)))
+                }
+            }
+        }
+        if self.Triangles().Size() > 0 {
+            m.ComputeNormals()
+        }
+        m.SetVisible(self.Visible())
+        m.Material().SetColor(sit.Rgba { Red = values.Single(self.Color().R) Green = values.Single(self.Color().G) Blue = values.Single(self.Color().B) Alpha = values.Single(self.Color().A) })
+        m.Material().SetRoughness(self.Roughness())
+        m.Material().SetMetallic(self.Metallic())
+        m.Material().SetClearcoat(self.Clearcoat())
+        m.Material().SetDoubleSided(self.DoubleSided())
+        if self.Triangles().Size() == 0 {
+            m.Material().SetShading(scene.Shading.Flat)
+        }
+        return m
+    }
+
+    fn Bounds(self, &min Vec3, &max Vec3) void {
+        min = NewVec3(numeric.Infinity(), numeric.Infinity(), numeric.Infinity())
+        max = NewVec3(-numeric.Infinity(), -numeric.Infinity(), -numeric.Infinity())
+        for v in self.Vertices().Items() {
+            min = NewVec3(numeric.Min(min.X, v.X), numeric.Min(min.Y, v.Y), numeric.Min(min.Z, v.Z))
+            max = NewVec3(numeric.Max(max.X, v.X), numeric.Max(max.Y, v.Y), numeric.Max(max.Z, v.Z))
+        }
+    }
+
+    fn Append(self, other Mesh) void {
+        const baseIndex = self.Vertices().Size()
+        const keepNormals = self.Normals().Size() == self.Vertices().Size() && other.Normals().Size() == other.Vertices().Size()
+        const keepUvs = self.Uvs().Size() == self.Vertices().Size() * 2 && other.Uvs().Size() == other.Vertices().Size() * 2
+        const keepScalars = self.Scalars().Size() == self.Vertices().Size() && other.Scalars().Size() == other.Vertices().Size()
+        self.Vertices().AddAll(other.Vertices())
+        if keepNormals {
+            self.Normals().AddAll(other.Normals())
+        } else {
+            self.Normals().Clear()
+        }
+        if keepUvs {
+            self.Uvs().AddAll(other.Uvs())
+        } else {
+            self.Uvs().Clear()
+        }
+        if keepScalars {
+            self.Scalars().AddAll(other.Scalars())
+        } else {
+            self.Scalars().Clear()
+        }
+        for i in other.Triangles().Items() {
+            self.Triangles().Add(i + baseIndex)
+        }
+        for i2 in other.Lines().Items() {
+            self.Lines().Add(i2 + baseIndex)
+        }
+    }
+
+    fn Copy(self) Mesh {
+        const m = NewMesh()
+        m.SetName(self.Name())
+        m.Vertices().AddAll(self.Vertices())
+        m.Normals().AddAll(self.Normals())
+        m.Uvs().AddAll(self.Uvs())
+        m.Triangles().AddAll(self.Triangles())
+        m.Scalars().AddAll(self.Scalars())
+        m.Lines().AddAll(self.Lines())
+        m.SetColor(self.Color())
+        m.SetRoughness(self.Roughness())
+        m.SetMetallic(self.Metallic())
+        m.SetClearcoat(self.Clearcoat())
+        m.SetMaterial(self.Material())
+        m.SetVisible(self.Visible())
+        m.SetDoubleSided(self.DoubleSided())
+        return m
+    }
+
+    fn Translate(self, d Vec3) void {
+        for i in range(0, self.Vertices().Size(), 1) {
+            self.Vertices().Set(i, .Some(self.Vertices().At(i).Add(d)))
+        }
+    }
+
+    fn ScaleBy(self, s f64) void {
+        for i in range(0, self.Vertices().Size(), 1) {
+            self.Vertices().Set(i, .Some(self.Vertices().At(i).Scale(s)))
+        }
+    }
+
+    fn SurfaceArea(self) f64 {
+        var a = 0.0
+        var t = 0
+        while t + 2 < self.Triangles().Size() {
+            const p Option<Vec3> = .Some(self.Vertices().At(self.Triangles().At(t)))
+            a += self.Vertices().At(self.Triangles().At(t + 1)).Sub(valueVec3(p)).Cross(self.Vertices().At(self.Triangles().At(t + 2)).Sub(valueVec3(p))).Length() / 2.0
+            t += 3
+        }
+        return a
+    }
+
+    fn SliceY(self, y f64) cells.List<Vec3> {
+        const pts = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        var t = 0
+        while t + 2 < self.Triangles().Size() {
+            const items = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+            items.Add(self.Vertices().At(self.Triangles().At(t)))
+            items.Add(self.Vertices().At(self.Triangles().At(t + 1)))
+            items.Add(self.Vertices().At(self.Triangles().At(t + 2)))
+            const tri = items.Clone()
+            for e in range(0, 3, 1) {
+                const a = tri.At(e)
+                const b = tri.At((e + 1) % 3)
+                if (a.Y - y) * (b.Y - y) < 0.0 || a.Y == y && b.Y != y {
+                    const k = (y - a.Y) / (b.Y - a.Y)
+                    pts.Add(a.Lerp(b, k))
+                }
+            }
+            t += 3
+        }
+        return pts
+    }
+}
+
+fn NoMesh() Mesh { Mesh { cell = cells.NullCell<meshData>() } }
+
+fn meshFields() meshData {
+
+    meshData {
+        name = ""
+        vertices = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        normals = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+        uvs = cells.Reals()
+        triangles = cells.Ints()
+        scalars = cells.Reals()
+        lines = cells.Ints()
+        color = NewRgba(0.8, 0.8, 0.8, 1.0)
+        roughness = 0.7
+        metallic = 0.0
+        clearcoat = 0.0
+        material = ""
+        visible = true
+        doubleSided = true
+    }
+}
+
+fn freshMesh() Mesh {
+
+    Mesh { cell = cells.NewCell(meshFields()) }
+}
+
+fn NewMesh() Mesh {
+    const made = freshMesh()
+    made
+}
+
+fn MeshFromScene(src scene.Mesh) Mesh {
+    const m = NewMesh()
+    m.SetName(src.Name())
+    const n = src.VertexCount()
+    const remap = values.IntsFilled(n, 0)
+    for i in range(0, n, 1) {
+        remap.Set(i, -1)
+    }
+    const hasNormals = src.Normals().Size() == n * 3
+    const hasUvs = src.Uvs().Size() == n * 2
+    var i = 0
+    while i < src.Triangles().Size() {
+        const v = values.IntOfU32(src.Triangles().At(i))
+        if remap.At(v) < 0 {
+            remap.Set(v, m.Vertices().Size())
+            m.Vertices().Add(NewVec3(src.Positions().At(v * 3), src.Positions().At(v * 3 + 1), src.Positions().At(v * 3 + 2)))
+            if hasNormals {
+                m.Normals().Add(NewVec3(src.Normals().At(v * 3), src.Normals().At(v * 3 + 1), src.Normals().At(v * 3 + 2)))
+            }
+            if hasUvs {
+                m.Uvs().Add(src.Uvs().At(v * 2))
+                m.Uvs().Add(src.Uvs().At(v * 2 + 1))
+            }
+        }
+        m.Triangles().Add(remap.At(v))
+        i += 1
+    }
+    const c = src.Material().Color()
+    m.SetColor(NewRgba(c.Red, c.Green, c.Blue, c.Alpha))
+    m.SetRoughness(src.Material().Roughness())
+    m.SetMetallic(src.Material().Metallic())
+    m.SetDoubleSided(src.Material().DoubleSided())
+    return m
+}
+
+fn MeshHullPerimeterXz(pts cells.List<Vec3>) f64 {
+    const n = pts.Size()
+    if n < 3 return 0.0
+    const sorted = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    sorted.AddAll(pts)
+    sorted.Sort(fn(a Vec3, b Vec3) i32 {
+        -1 if a.X < b.X else (1 if a.X > b.X else (-1 if a.Z < b.Z else (1 if a.Z > b.Z else 0)))
+    })
+    const hull = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
+    for pass in range(0, 2, 1) {
+        const start = hull.Size()
+        for k in range(0, n, 1) {
+            const p Option<Vec3> = .Some(sorted.At(k if pass == 0 else n - 1 - k))
+            while hull.Size() >= start + 2 {
+                const a Option<Vec3> = .Some(hull.At(hull.Size() - 2))
+                const b Option<Vec3> = .Some(hull.At(hull.Size() - 1))
+                const cr = (valueVec3(b).X - valueVec3(a).X) * (valueVec3(p).Z - valueVec3(a).Z) - (valueVec3(b).Z - valueVec3(a).Z) * (valueVec3(p).X - valueVec3(a).X)
+                if cr <= 0.0 {
+                    discard hull.RemoveAt(hull.Size() - 1)
+                } else {
+                    break
+                }
+            }
+            hull.Add(valueVec3(p))
+        }
+        discard hull.RemoveAt(hull.Size() - 1)
+    }
+    var per = 0.0
+    for i in range(0, hull.Size(), 1) {
+        const a Option<Vec3> = .Some(hull.At(i))
+        const b Option<Vec3> = .Some(hull.At((i + 1) % hull.Size()))
+        per += numeric.Hypot(valueVec3(b).X - valueVec3(a).X, valueVec3(b).Z - valueVec3(a).Z)
+    }
+    return per
+}

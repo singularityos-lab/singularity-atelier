@@ -1,0 +1,259 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import std.text as strings
+
+struct gradeRuleData {
+    number i32
+    name String
+    steps cells.Map<String, shapes.Point>
+}
+
+struct GradeRule implements cells.Handle<GradeRule> {
+    cell cells.Cell<gradeRuleData>
+
+    fn Clone(self) GradeRule { GradeRule { cell = self.cell.Clone() } }
+
+    fn Same(self, other GradeRule) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Number(self) i32 { cells.Read(self.cell, fn(data gradeRuleData) i32 { data.number }) }
+
+    fn SetNumber(self, value i32) void { self.cell.Edit(fn(&data gradeRuleData) void capture(value) { data.number = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data gradeRuleData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data gradeRuleData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Steps(self) cells.Map<String, shapes.Point> { cells.Read(self.cell, fn(data gradeRuleData) cells.Map<String, shapes.Point> { data.steps.Clone() }) }
+
+    fn SetSteps(self, value cells.Map<String, shapes.Point>) void { self.cell.Edit(fn(&data gradeRuleData) void capture(value) { data.steps = value.Clone() }) }
+
+    fn Step(self, size String) shapes.Point {
+        return values.ValueOr<shapes.Point>(self.Steps().Get(size), shapes.ZeroPoint()) if self.Steps().Has(size) else shapes.NewPoint(0.0, 0.0)
+    }
+
+    fn SetStep(self, size String, dx f64, dy f64) void {
+        self.Steps().Set(strings.Copy(size), shapes.NewPoint(dx, dy))
+    }
+
+    fn SetUniform(self, table MeasurementTable, dx f64, dy f64) void {
+        for s in table.Sizes().Items() {
+            self.Steps().Set(strings.Copy(s), shapes.NewPoint(dx, dy))
+        }
+    }
+}
+
+fn NoGradeRule() GradeRule { GradeRule { cell = cells.NullCell<gradeRuleData>() } }
+
+fn gradeRuleFields() gradeRuleData {
+
+    gradeRuleData {
+        number = 0
+        name = ""
+        steps = cells.TextMap<shapes.Point>(fn(value shapes.Point) shapes.Point { value })
+    }
+}
+
+fn freshGradeRule() GradeRule {
+
+    GradeRule { cell = cells.NewCell(gradeRuleFields()) }
+}
+
+fn NewGradeRule(number i32) GradeRule {
+    const made = freshGradeRule()
+    made.SetNumber(number)
+    made
+}
+
+struct gradeRuleTableData {
+    rules cells.List<GradeRule>
+}
+
+struct GradeRuleTable implements cells.Handle<GradeRuleTable> {
+    cell cells.Cell<gradeRuleTableData>
+
+    fn Clone(self) GradeRuleTable { GradeRuleTable { cell = self.cell.Clone() } }
+
+    fn Same(self, other GradeRuleTable) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Rules(self) cells.List<GradeRule> { cells.Read(self.cell, fn(data gradeRuleTableData) cells.List<GradeRule> { data.rules.Clone() }) }
+
+    fn SetRules(self, value cells.List<GradeRule>) void { self.cell.Edit(fn(&data gradeRuleTableData) void capture(value) { data.rules = value.Clone() }) }
+
+    fn Find(self, number i32) GradeRule {
+        for r in self.Rules().Items() {
+            if r.Number() == number return r
+        }
+        return NoGradeRule()
+    }
+
+    fn Ensure(self, number i32) GradeRule {
+        var r = self.Find(number)
+        if r.IsNull() {
+            r = NewGradeRule(number)
+            self.Rules().Add(r.Clone())
+        }
+        return r
+    }
+
+    fn NextNumber(self) i32 {
+        var n = 1
+        for r in self.Rules().Items() {
+            n = numeric.MaxInt(n, r.Number() + 1)
+        }
+        return n
+    }
+
+    fn Delta(self, number i32, size String, table MeasurementTable) shapes.Point {
+        const r = self.Find(number)
+        if r.IsNull() return shapes.NewPoint(0.0, 0.0)
+        const idx = table.SizeIndex(size)
+        const baseIdx = table.BaseIndex()
+        if idx < 0 return shapes.NewPoint(0.0, 0.0)
+        var dx = 0.0
+        var dy = 0.0
+        if idx > baseIdx {
+            for i in range(baseIdx + 1, idx + 1, 1) {
+                const s = r.Step(table.Sizes().At(i))
+                dx += s.X
+                dy += s.Y
+            }
+        } else {
+            if idx < baseIdx {
+                for i in range(idx + 1, baseIdx + 1, 1) {
+                    const s = r.Step(table.Sizes().At(i))
+                    dx -= s.X
+                    dy -= s.Y
+                }
+            }
+        }
+        return shapes.NewPoint(dx, dy)
+    }
+}
+
+fn NoGradeRuleTable() GradeRuleTable { GradeRuleTable { cell = cells.NullCell<gradeRuleTableData>() } }
+
+fn gradeRuleTableFields() gradeRuleTableData {
+
+    gradeRuleTableData {
+        rules = cells.Handles<GradeRule>()
+    }
+}
+
+fn freshGradeRuleTable() GradeRuleTable {
+
+    GradeRuleTable { cell = cells.NewCell(gradeRuleTableFields()) }
+}
+
+fn NewGradeRuleTable() GradeRuleTable {
+    const made = freshGradeRuleTable()
+    made
+}
+
+struct gradingData {
+    made bool
+}
+
+struct Grading implements cells.Handle<Grading> {
+    cell cells.Cell<gradingData>
+
+    fn Clone(self) Grading { Grading { cell = self.cell.Clone() } }
+
+    fn Same(self, other Grading) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoGrading() Grading { Grading { cell = cells.NullCell<gradingData>() } }
+
+fn gradingFields() gradingData {
+
+    gradingData {
+        made = true
+    }
+}
+
+fn freshGrading() Grading {
+
+    Grading { cell = cells.NewCell(gradingFields()) }
+}
+
+fn NewGrading() Grading {
+    const made = freshGrading()
+    made
+}
+
+fn GradingNest(pattern Pattern, sizes cells.List<String>) cells.Map<String, PatternResult> {
+    const map = cells.TextMap<PatternResult>(fn(value PatternResult) PatternResult { value.Clone() })
+    const found = sizes.Clone()
+    const list = found.Clone() if !found.IsNull() else pattern.AllSizes()
+    for s in list.Items() {
+        map.Set(strings.Copy(s), pattern.Evaluate(.Some(strings.Copy(s))))
+    }
+    return map
+}
+
+fn GradingNestByMeasurements(pattern Pattern) cells.Map<String, PatternResult> {
+    const saved = pattern.Grading()
+    pattern.SetGrading("measurements")
+    const map = GradingNest(pattern, cells.NullList<String>())
+    pattern.SetGrading(strings.Copy(saved))
+    return map
+}
+
+fn GradingAnchorOffset(baseGeom PieceGeometry, graded PieceGeometry, anchor String) shapes.Point {
+    if anchor == "none" return shapes.NewPoint(0.0, 0.0)
+    if anchor == "grain" && baseGeom.HasGrain() && graded.HasGrain() return shapes.NewPoint(baseGeom.GrainA().X - graded.GrainA().X, baseGeom.GrainA().Y - graded.GrainA().Y)
+    const bb = baseGeom.Bounds()
+    const gb = graded.Bounds()
+    if anchor == "center" return shapes.NewPoint(bb.Cx() - gb.Cx(), bb.Cy() - gb.Cy())
+    return shapes.NewPoint(bb.X - gb.X, bb.Y - gb.Y)
+}
+
+fn GradingDeriveRules(pattern Pattern, bySize cells.Map<String, PatternResult>) void {
+    const table = pattern.Table()
+    for p in pattern.Points().Items() {
+        var moves = false
+        for i in range(1, table.Sizes().Size(), 1) {
+            const prev = values.ValueOr<PatternResult>(bySize.Get(table.Sizes().At(i - 1)), NoPatternResult())
+            const cur = values.ValueOr<PatternResult>(bySize.Get(table.Sizes().At(i)), NoPatternResult())
+            if prev.IsNull() || cur.IsNull() || !prev.Points().Has(p.IdValue()) || !cur.Points().Has(p.IdValue()) continue
+            const a Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(prev.Points().Get(p.IdValue()), shapes.ZeroPoint()))
+            const b Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(cur.Points().Get(p.IdValue()), shapes.ZeroPoint()))
+            if shapes.ValuePoint(a).Distance(shapes.ValuePoint(b)) > 1e-6 {
+                moves = true
+            }
+        }
+        if !moves continue
+        const number = p.Rule() if p.Rule() != 0 else pattern.Rules().NextNumber()
+        const rule = pattern.Rules().Ensure(number)
+        rule.SetName(p.Name())
+        var i = 1
+        while i < table.Sizes().Size() {
+            const prev = values.ValueOr<PatternResult>(bySize.Get(table.Sizes().At(i - 1)), NoPatternResult())
+            const cur = values.ValueOr<PatternResult>(bySize.Get(table.Sizes().At(i)), NoPatternResult())
+            if prev.IsNull() || cur.IsNull() || !prev.Points().Has(p.IdValue()) || !cur.Points().Has(p.IdValue()) {
+                i += 1
+                continue
+            }
+            const a Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(prev.Points().Get(p.IdValue()), shapes.ZeroPoint()))
+            const b Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(cur.Points().Get(p.IdValue()), shapes.ZeroPoint()))
+            rule.SetStep(table.Sizes().At(i), shapes.ValuePoint(b).X - shapes.ValuePoint(a).X, shapes.ValuePoint(b).Y - shapes.ValuePoint(a).Y)
+            i += 1
+        }
+        p.SetRule(number)
+    }
+}
