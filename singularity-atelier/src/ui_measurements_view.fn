@@ -193,7 +193,7 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
                 const s = t.Sizes().At(i2)
                 const e = sit.NewEntry()
                 e.SetWidthChars(6)
-                unported(\"193\", "assignment to Sit.Editable.xalign")
+                e.EditableSetAlignment(1.0)
                 e.AddCssClass("atelier-value")
                 var v = 0.0
                 var failure Option<values.Fault> = .None
@@ -238,7 +238,7 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
             }
             const step = sit.NewEntry()
             step.SetWidthChars(5)
-            unported(\"216\", "assignment to Sit.Editable.xalign")
+            step.EditableSetAlignment(1.0)
             step.SetText(shapes.PathDataFmt(m.SizeStep(), 2))
             step.SetTooltipText(i18n.Tr("Change per size for sizes without their own value"))
             const mm4 = mm.Clone()
@@ -347,7 +347,7 @@ fn freshMeasurementsView() MeasurementsView {
 
 fn NewMeasurementsView(win AtelierWindow, project Project, history History) MeasurementsView {
     const made = freshMeasurementsView()
-    unported(\"16\", "base constructor")
+    unported("16", "base constructor")
     made.SetWin(win.Clone())
     made.SetProject(project.Clone())
     made.SetHistory(history.Clone())
@@ -377,22 +377,22 @@ fn NewMeasurementsView(win AtelierWindow, project Project, history History) Meas
     const std = DialogsHeaderButton(tg, i18n.Tr("Standard Table"), NewConfirmedFunc(fn() void {
 
     }), false)
-    const owner2 = made.Clone()
-    discard std.OnClicked(fn() void capture(std, $owner2) {
+    const owner6 = made.Clone()
+    discard std.OnClicked(fn() void capture(std, $owner6) {
         const m = sinty.NewContextMenu(std)
-        const owner2 = owner2.Clone()
+        const owner2 = owner6.Clone()
         m.AddItem(i18n.Tr("Women EU 34 to 46"), "", fn() void capture($owner2) {
             owner2.Replace(MeasurementTableStandardWomen())
         })
-        const owner3 = owner2.Clone()
+        const owner3 = owner6.Clone()
         m.AddItem(i18n.Tr("Men EU 44 to 56"), "", fn() void capture($owner3) {
             owner3.Replace(MeasurementTableStandardMen())
         })
-        const owner4 = owner2.Clone()
+        const owner4 = owner6.Clone()
         m.AddItem(i18n.Tr("Girls EU 104 to 152"), "", fn() void capture($owner4) {
             owner4.Replace(MeasurementTableStandardKids(true))
         })
-        const owner5 = owner2.Clone()
+        const owner5 = owner6.Clone()
         m.AddItem(i18n.Tr("Boys EU 104 to 152"), "", fn() void capture($owner5) {
             owner5.Replace(MeasurementTableStandardKids(false))
         })
@@ -401,20 +401,20 @@ fn NewMeasurementsView(win AtelierWindow, project Project, history History) Meas
     body.Append(tg.AsWidget())
     const mg = sinty.NewDescribedPreferencesGroup(i18n.Tr("Measurements"), i18n.Tr("Values in the table units. A formula overrides the values and can use other measurements. Click a size to make it the base size."))
     mg.Root.SetVexpand(true)
-    const owner3 = made.Clone()
-    discard DialogsHeaderButton(mg, i18n.Tr("Add Size"), NewConfirmedFunc(fn() void capture($owner3) {
-        owner3.AddSize()
+    const owner7 = made.Clone()
+    discard DialogsHeaderButton(mg, i18n.Tr("Add Size"), NewConfirmedFunc(fn() void capture($owner7) {
+        owner7.AddSize()
     }), false)
     const t4 = t.Clone()
-    const owner4 = made.Clone()
-    discard DialogsHeaderButton(mg, i18n.Tr("Add Measurement"), NewConfirmedFunc(fn() void capture($t4, $owner4) {
+    const owner8 = made.Clone()
+    discard DialogsHeaderButton(mg, i18n.Tr("Add Measurement"), NewConfirmedFunc(fn() void capture($t4, $owner8) {
         var n = t4.Items().Size() + 1
         while !t4.Find("m" + format.I32(n)).IsNull() {
             n += 1
         }
         t4.Items().Add(NewMeasurement("m" + format.I32(n), 0.0))
-        owner4.SetChangedAny(true)
-        owner4.Fill()
+        owner8.SetChangedAny(true)
+        owner8.Fill()
     }), false)
     const scroll = sit.NewScrolledWindow()
     scroll.SetVexpand(true)
@@ -441,16 +441,16 @@ fn NewMeasurementsView(win AtelierWindow, project Project, history History) Meas
     spacer.SetHexpand(true)
     bottom.Append(spacer)
     const exportCsv = sit.NewButtonWithLabel(i18n.Tr("Export…"))
-    const owner5 = made.Clone()
-    discard exportCsv.OnClicked(fn() void capture($owner5) {
-        owner5.ExportTable()
+    const owner9 = made.Clone()
+    discard exportCsv.OnClicked(fn() void capture($owner9) {
+        owner9.ExportTable()
     })
     bottom.Append(exportCsv)
     const done = sit.NewButtonWithLabel(i18n.Tr("Done"))
     done.AddCssClass("suggested-action")
-    const owner6 = made.Clone()
-    discard done.OnClicked(fn() void capture($owner6) {
-        owner6.base().CloseDialog()
+    const owner10 = made.Clone()
+    discard done.OnClicked(fn() void capture($owner10) {
+        owner10.base().CloseDialog()
     })
     made.base().SetCancelButton(done)
     bottom.Append(done)

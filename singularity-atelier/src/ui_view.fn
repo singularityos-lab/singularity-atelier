@@ -108,7 +108,7 @@ methods zoomCanvasSort {
 }
 
 struct ZoomCanvas implements cells.Handle<ZoomCanvas> {
-    native Option<sit.DrawingArea>
+    native Option<sit.CustomWidget>
     cell cells.Cell<zoomCanvasData>
     sort zoomCanvasSort
 
@@ -120,7 +120,7 @@ struct ZoomCanvas implements cells.Handle<ZoomCanvas> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn base(self) sit.DrawingArea { values.Must(self.native) }
+    fn base(self) sit.CustomWidget { values.Must(self.native) }
 
     fn Zoom(self) f64 { cells.Read(self.cell, fn(data zoomCanvasData) f64 { data.zoom }) }
 
@@ -220,28 +220,30 @@ struct ZoomCanvas implements cells.Handle<ZoomCanvas> {
         return false
     }
 
-    fn ReadSample(self, ev Unported_Sit_Event_, x f64, y f64) shapes.StrokeSample {
+    fn ReadSample(self, ev Option<sit.InputEvent>, time u32, x f64, y f64) shapes.StrokeSample {
         const d = self.ToDoc(x, y)
         var p = 1.0
         var tx = 0.0
         var ty = 0.0
-        if !ev.IsNone() {
-            var v = 0.0
-            if unported(\"177\", "call Sit.Event.get_axis on Sit.Event?") {
-                p = v
+        match ev {
+            Some(event): {
+                match event.GetAxis(.Pressure) {
+                    Some(value): { p = value }
+                    None: {}
+                }
+                match event.GetAxis(.XTilt) {
+                    Some(value): { tx = value }
+                    None: {}
+                }
+                match event.GetAxis(.YTilt) {
+                    Some(value): { ty = value }
+                    None: {}
+                }
+                if fromSource(event.GetDevice(), .Mouse) { p = 0.65 }
             }
-            if unported(\"178\", "call Sit.Event.get_axis on Sit.Event?") {
-                tx = v
-            }
-            if unported(\"179\", "call Sit.Event.get_axis on Sit.Event?") {
-                ty = v
-            }
-            const dev = unported(\"180\", "call Sit.Event.get_device on Sit.Event?")
-            if !dev.IsNone() && values.Must(dev).GetSource() == sit.InputSource.Mouse {
-                p = 0.65
-            }
+            None: {}
         }
-        return shapes.NewStrokeSample(d.X, d.Y, numeric.Clamp(p, 0.0, 1.0), tx, ty, f64.From(unported(\"183\", "call Sit.Event.get_time on Sit.Event?") if !ev.IsNone() else 0) / 1000.0)
+        shapes.NewStrokeSample(d.X, d.Y, numeric.Clamp(p, 0.0, 1.0), tx, ty, f64.From(time) / 1000.0)
     }
 
     fn ChangedView(self) void {
@@ -355,10 +357,11 @@ struct ZoomCanvas implements cells.Handle<ZoomCanvas> {
             self.SetGpuDrawn(self.SnapshotContent(snapshot))
             snapshot.Restore()
         }
-        unported(\"271\", "call Sit.Widget.snapshot")
+        const canvas = self.Clone()
+        snapshot.AppendCairo(0.0, 0.0, f64.From(self.base().GetWidth()), f64.From(self.base().GetHeight()), fn(cr sit.Canvas) void capture($canvas) { canvas.OnDraw(cr, canvas.base().GetWidth(), canvas.base().GetHeight()) })
     }
 
-    fn OnDraw(self, area sit.DrawingArea, cr sit.Canvas, w i32, h i32) void {
+    fn OnDraw(self, cr sit.Canvas, w i32, h i32) void {
         if !self.GpuDrawn() {
             self.DrawBackground(cr, w, h)
         }
@@ -688,4 +691,228 @@ fn ZoomCanvasDrawGrid(cr sit.Canvas, viewValue shapes.Rect, step f64, zoom f64, 
     }
     cr.Stroke()
     cr.Restore()
+}
+
+fn fromSource(device Option<sit.Device>, source sit.InputSource) bool {
+    match device {
+        Some(found): found.GetSource() == source
+        None: false
+    }
+}
+
+methods ZoomCanvas {
+    /// Sets the widget up with the gestures of every canvas.
+    fn wire(self) void {
+        self.base().SetHexpand(true)
+        self.base().SetVexpand(true)
+        self.base().SetFocusable(true)
+        self.base().SetCanFocus(true)
+        const painted = self.Clone()
+        self.base().OnDraw(fn(snapshot sit.Snapshot, width i32, height i32) void capture($painted) {
+            discard width
+            discard height
+            painted.Snapshot(snapshot)
+        })
+        const scroll = sit.NewEventControllerScroll(sit.EventControllerScrollFlagsBothAxes())
+        const owner2 = self.Clone()
+        discard scroll.OnScroll(fn(dx f64, dy f64) bool capture(scroll, $owner2) {
+            const st = scroll.GetCurrentEventState()
+            if owner2.WheelZooms() || (st & sit.ModifierTypeControlMask()) != 0 {
+                owner2.ZoomAt(owner2.PointerX(), owner2.PointerY(), 1.15 if dy < 0.0 else 1.0 / 1.15)
+            } else {
+                if (st & sit.ModifierTypeShiftMask()) != 0 {
+                    owner2.SetPanX(owner2.PanX() - dy * 30.0)
+                    owner2.ChangedView()
+                } else {
+                    owner2.SetPanX(owner2.PanX() - dx * 30.0)
+                    owner2.SetPanY(owner2.PanY() - dy * 30.0)
+                    owner2.ChangedView()
+                }
+            }
+            return true
+        })
+        self.base().AddController(scroll)
+        const motion = sit.NewEventControllerMotion()
+        const owner3 = self.Clone()
+        discard motion.OnMotion(fn(x f64, y f64) void capture($owner3) {
+            owner3.SetPointerX(x)
+            owner3.SetPointerY(y)
+            owner3.Hover(owner3.ToDoc(x, y))
+        })
+        self.base().AddController(motion)
+        const mid = sit.NewGestureDrag()
+        mid.SetButton(2)
+        const owner4 = self.Clone()
+        discard mid.OnDragBegin(fn(x f64, y f64) void capture($owner4) {
+            owner4.SetPanStartX(owner4.PanX())
+            owner4.SetPanStartY(owner4.PanY())
+        })
+        const owner5 = self.Clone()
+        discard mid.OnDragUpdate(fn(dx f64, dy f64) void capture($owner5) {
+            owner5.SetPanX(owner5.PanStartX() + dx)
+            owner5.SetPanY(owner5.PanStartY() + dy)
+            owner5.ChangedView()
+        })
+        self.base().AddController(mid)
+        const zg = sit.NewGestureZoom()
+        const owner6 = self.Clone()
+        discard zg.OnBegin(fn(seq sit.EventSequence) void capture($owner6, zg) {
+            owner6.SetZoomStart(owner6.Zoom())
+            owner6.SetPanStartX(owner6.PanX())
+            owner6.SetPanStartY(owner6.PanY())
+            var cx = 0.0
+            var cy = 0.0
+            const found = zg.GetBoundingBoxCenter()
+            match found {
+                Some(place): {
+                    cx = place.X
+                    cy = place.Y
+                }
+                None: {}
+            }
+            discard (!found.IsNone())
+            owner6.SetPinchDoc(owner6.ToDoc(cx, cy))
+        })
+        const owner7 = self.Clone()
+        discard zg.OnScaleChanged(fn(s f64) void capture(zg, $owner7) {
+            var cx = 0.0
+            var cy = 0.0
+            const found = zg.GetBoundingBoxCenter()
+            match found {
+                Some(place): {
+                    cx = place.X
+                    cy = place.Y
+                }
+                None: {}
+            }
+            discard (!found.IsNone())
+            owner7.SetZoom(numeric.Clamp(owner7.ZoomStart() * s, 0.02, 64.0))
+            const now = owner7.FromDoc(owner7.PinchDoc().X, owner7.PinchDoc().Y)
+            owner7.SetPanX(owner7.PanX() + (cx - now.X))
+            owner7.SetPanY(owner7.PanY() + (cy - now.Y))
+            owner7.ChangedView()
+        })
+        self.base().AddController(zg)
+        const rg = sit.NewGestureRotate()
+        const turning = self.Clone()
+        discard rg.OnBegin(fn(seq sit.EventSequence) void capture($turning) {
+            discard seq
+            turning.SetRotStart(turning.Rotation())
+        })
+        const turned = self.Clone()
+        discard rg.OnAngleChanged(fn(angle f64, delta f64) void capture(rg, $turned) {
+            discard angle
+            if !turned.AllowRotation() return
+            var cx = 0.0
+            var cy = 0.0
+            match rg.GetBoundingBoxCenter() {
+                Some(place): {
+                    cx = place.X
+                    cy = place.Y
+                }
+                None: {}
+            }
+            const d = turned.ToDoc(cx, cy)
+            turned.SetRotation(turned.RotStart() + delta * 180.0 / numeric.Pi())
+            const now = turned.FromDoc(d.X, d.Y)
+            turned.SetPanX(turned.PanX() + (cx - now.X))
+            turned.SetPanY(turned.PanY() + (cy - now.Y))
+            turned.ChangedView()
+        })
+        self.base().AddController(rg)
+        rg.Group(zg.ControllerId())
+        const keys = sit.NewEventControllerKey()
+        const owner8 = self.Clone()
+        discard keys.OnKeyPressed(fn(kv u32, code u32, st u32) bool capture($owner8) {
+            if kv == sit.Keyspace() {
+                owner8.SetSpaceDown(true)
+                return true
+            }
+            return owner8.KeyPressed(kv, st)
+        })
+        const owner9 = self.Clone()
+        discard keys.OnKeyReleased(fn(kv u32, code u32, st u32) void capture($owner9) {
+            if kv == sit.Keyspace() {
+                owner9.SetSpaceDown(false)
+            }
+        })
+        self.base().AddController(keys)
+        const drag = sit.NewGestureDrag()
+        drag.SetButton(0)
+        const owner10 = self.Clone()
+        discard drag.OnDragBegin(fn(x f64, y f64) void capture($owner10, drag) {
+            discard owner10.base().GrabFocus()
+            const ev = drag.GetCurrentEvent()
+            const b = drag.GetCurrentButton()
+            if b == 2 {
+                discard drag.SetState(sit.EventSequenceState.Denied)
+                return
+            }
+            if owner10.SpaceDown() {
+                owner10.SetPanning(true)
+                owner10.SetPanStartX(owner10.PanX())
+                owner10.SetPanStartY(owner10.PanY())
+                return
+            }
+            owner10.SetPanning(false)
+            const touch = fromSource(drag.GetCurrentEventDevice(), .Touchscreen)
+            if touch && !owner10.TouchDraws() {
+                owner10.SetPanning(true)
+                owner10.SetPanStartX(owner10.PanX())
+                owner10.SetPanStartY(owner10.PanY())
+                return
+            }
+            owner10.Press(owner10.ToDoc(x, y), b, drag.GetCurrentEventState(), owner10.ReadSample(ev, drag.GetCurrentEventTime(), x, y))
+        })
+        const owner11 = self.Clone()
+        discard drag.OnDragUpdate(fn(dx f64, dy f64) void capture(drag, $owner11) {
+            var sx = 0.0
+            var sy = 0.0
+            const found = drag.GetStartPoint()
+            match found {
+                Some(place): {
+                    sx = place[0]
+                    sy = place[1]
+                }
+                None: {}
+            }
+            discard (!found.IsNone())
+            if owner11.Panning() {
+                owner11.SetPanX(owner11.PanStartX() + dx)
+                owner11.SetPanY(owner11.PanStartY() + dy)
+                owner11.ChangedView()
+                return
+            }
+            const ev = drag.GetCurrentEvent()
+            owner11.Move(owner11.ToDoc(sx + dx, sy + dy), drag.GetCurrentEventState(), owner11.ReadSample(ev, drag.GetCurrentEventTime(), sx + dx, sy + dy))
+        })
+        const owner12 = self.Clone()
+        discard drag.OnDragEnd(fn(dx f64, dy f64) void capture(drag, $owner12) {
+            var sx = 0.0
+            var sy = 0.0
+            const found = drag.GetStartPoint()
+            match found {
+                Some(place): {
+                    sx = place[0]
+                    sy = place[1]
+                }
+                None: {}
+            }
+            discard (!found.IsNone())
+            if owner12.Panning() {
+                owner12.SetPanning(false)
+                return
+            }
+            const ev = drag.GetCurrentEvent()
+            owner12.Release(owner12.ToDoc(sx + dx, sy + dy), drag.GetCurrentEventState())
+        })
+        self.base().AddController(drag)
+        const ctx = sit.NewGestureClick()
+        ctx.SetButton(3)
+        const owner13 = self.Clone()
+        discard ctx.OnPressed(fn(n i32, x f64, y f64) void capture($owner13) {
+            owner13.ContextMenu(owner13.ToDoc(x, y), x, y)
+        })
+        self.base().AddController(ctx)
+    }
 }

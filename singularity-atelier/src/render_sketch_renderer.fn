@@ -294,6 +294,7 @@ fn SketchRendererGrainPattern() drawing.Ink {
                 data.Set(o + 3, v)
             }
         }
+        surf.Store(pixels)
         const p = drawing.PictureInk(surf)
         p.SetExtend(sit.CanvasExtend.Repeat)
         var m = sit.IdentityMatrix()

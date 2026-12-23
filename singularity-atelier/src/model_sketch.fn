@@ -6,7 +6,6 @@ import sinty.i18n
 import sinty.numeric
 import sinty.samples
 import sinty.shapes
-import sinty.streams
 import sinty.values
 import sit
 import std.format

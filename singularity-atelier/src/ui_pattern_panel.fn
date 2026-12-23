@@ -140,7 +140,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
 
     fn SetUnit(self, u String) void {
         if u == self.Pattern().Unit() return
-        self.Win().base().AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Formulas keep their numbers; new values are read in %s"), u)))
+        self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Formulas keep their numbers; new values are read in %s"), u)))
         self.Canvas().History().Checkpoint()
         self.Pattern().SetUnit(strings.Copy(u))
         self.Canvas().Project().Touch("pattern")
@@ -169,7 +169,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
         self.Canvas().History().Checkpoint()
         GradingDeriveRules(self.Pattern(), GradingNestByMeasurements(self.Pattern()))
         self.Canvas().Project().Touch("pattern")
-        self.Win().base().AddToast(sinty.NewToast(i18n.Fill1(i18n.TrN("%d grade rule", "%d grade rules", self.Pattern().Rules().Rules().Size()), format.I32(self.Pattern().Rules().Rules().Size()))))
+        self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrN("%d grade rule", "%d grade rules", self.Pattern().Rules().Rules().Size()), format.I32(self.Pattern().Rules().Rules().Size()))))
     }
 
     fn EditRules(self) void {
@@ -180,9 +180,9 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
         var failure Option<values.Fault> = .None
         while true {
             self.Canvas().History().Checkpoint()
-            AamaImportRules(unported(\"97\", "interface call AtelierPlugin.GradeRuleProvider.rules"), self.Pattern())
+            AamaImportRules(unported("97", "interface call AtelierPlugin.GradeRuleProvider.rules"), self.Pattern())
             self.Canvas().Project().Touch("pattern")
-            self.Win().base().AddToast(sinty.NewToast(i18n.Fill1(i18n.TrN("%d grade rule", "%d grade rules", self.Pattern().Rules().Rules().Size()), format.I32(self.Pattern().Rules().Rules().Size()))))
+            self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrN("%d grade rule", "%d grade rules", self.Pattern().Rules().Rules().Size()), format.I32(self.Pattern().Rules().Rules().Size()))))
             break
         }
         match failure {
@@ -217,7 +217,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
             }
         }
         if target.IsNull() {
-            self.Win().base().AddToast(sinty.NewToast(i18n.Tr("Add a fabric to the bill of materials first")))
+            self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("Add a fabric to the bill of materials first")))
             return
         }
         self.Canvas().History().Checkpoint()
@@ -226,7 +226,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
         target.SetFromMarker(true)
         target.SetWidthCm(m.FabricWidth() / 10.0)
         self.Canvas().Project().Touch("techpack")
-        self.Win().base().AddToast(sinty.NewToast(i18n.Fill2(i18n.Tr("%s: %s m per garment"), target.Name(), shapes.PathDataFmt(per, 3))))
+        self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.Fill2(i18n.Tr("%s: %s m per garment"), target.Name(), shapes.PathDataFmt(per, 3))))
     }
 
     fn Build(self) void {
@@ -386,7 +386,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
                     }
                 }
                 if target.IsNull() {
-                    owner.Win().base().AddToast(sinty.NewToast(i18n.Tr("The apex must be a point of a piece outline")))
+                    owner.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("The apex must be a point of a piece outline")))
                     return
                 }
                 owner.Canvas().History().Checkpoint()
@@ -407,7 +407,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
                         if raised.Matches("Singularity.Apps.Atelier.PatternOpError") {
                             const e = raised.Clone()
                             owner.Canvas().History().Undo()
-                            owner.Win().base().AddToast(sinty.NewToast(e.Message))
+                            owner.Win().base().AddLiveToast(sinty.NewLiveToast(e.Message))
                         } else {
                         }
                     }
@@ -466,7 +466,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
                     Some(raised): {
                         if raised.Matches("Singularity.Apps.Atelier.PatternOpError") {
                             const e = raised.Clone()
-                            owner.Win().base().AddToast(sinty.NewToast(e.Message))
+                            owner.Win().base().AddLiveToast(sinty.NewLiveToast(e.Message))
                         } else {
                         }
                     }
@@ -555,7 +555,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
 
     fn FormulaRow(self, g sinty.PreferencesGroup, title String, valueValue String, setter FormulaSet) sit.Entry {
         const row = NewFieldRow(title)
-        row.base().SetText(valueValue)
+        row.base().Entry.SetText(strings.Copy(valueValue))
         const e = row.Field()
         e.AddCssClass("atelier-value")
         self.UpdateStatus(row.base().AsWidget(), e.GetText())
@@ -675,14 +675,14 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
         const kinds2 = kinds.Clone()
         const kd2 = kd.Clone()
         const p3 = p.Clone()
-        const owner2 = self.Clone()
-        discard kd.OnNotify("selected", fn() void capture($kinds2, $kd2, $p3, $owner2) {
+        const owner3 = self.Clone()
+        discard kd.OnNotify("selected", fn() void capture($kinds2, $kd2, $p3, $owner3) {
             const k = kinds2.At(values.IntOfU32(kd2.Selected()))
             if k == p3.Kind() return
-            owner2.Canvas().History().Checkpoint()
+            owner3.Canvas().History().Checkpoint()
             p3.SetKind(k)
-            owner2.Canvas().Project().Touch("pattern")
-            const owner2 = owner2.Clone()
+            owner3.Canvas().Project().Touch("pattern")
+            const owner2 = owner3.Clone()
             discard sit.AddIdle(200, fn() bool capture($owner2) {
                 owner2.FillInspector()
                 return false
@@ -697,13 +697,13 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
             const idx = i
             const isc = curveRef.At(i)
             const d = self.RefRow(g, labelsRef.At(i), refs.At(i), isc)
-            const owner3 = self.Clone()
+            const owner4 = self.Clone()
             const d2 = d.Clone()
             const p4 = p.Clone()
-            discard d.OnNotify("selected", fn() void capture($owner3, $d2, isc, $p4, idx) {
-                const id = owner3.RefId(d2, isc)
+            discard d.OnNotify("selected", fn() void capture($owner4, $d2, isc, $p4, idx) {
+                const id = owner4.RefId(d2, isc)
                 if strings.Equal(id, p4.IdValue()) return
-                owner3.Canvas().History().Checkpoint()
+                owner4.Canvas().History().Checkpoint()
                 if idx == 0 {
                     p4.SetA(strings.Copy(id))
                 }
@@ -716,7 +716,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
                 if idx != 0 && idx != 1 && idx != 2 {
                     p4.SetD(strings.Copy(id))
                 }
-                owner3.Canvas().Project().Touch("pattern")
+                owner4.Canvas().Project().Touch("pattern")
             })
         }
         for f in labelsF.Items() {
@@ -758,17 +758,17 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
         }
         const rule = DialogsSpinRow(g, i18n.Tr("Grade Rule"), 0.0, 999.0, 1.0, f64.From(p.Rule()), 0, .Some(i18n.Tr("Used when grading by rules")))
         const p4 = p.Clone()
-        const owner3 = self.Clone()
-        discard rule.OnValueChanged(fn() void capture($p4, rule, $owner3) {
+        const owner4 = self.Clone()
+        discard rule.OnValueChanged(fn() void capture($p4, rule, $owner4) {
             p4.SetRule(values.IntOfF64(rule.GetValue()))
-            owner3.Canvas().Project().Touch("pattern")
+            owner4.Canvas().Project().Touch("pattern")
         })
         const hidden = DialogsSwitchRow(g, i18n.Tr("Hide in the Draft"), p.Hidden(), .None)
         const p5 = p.Clone()
-        const owner4 = self.Clone()
-        discard hidden.OnNotify("active", fn() void capture($p5, hidden, $owner4) {
+        const owner5 = self.Clone()
+        discard hidden.OnNotify("active", fn() void capture($p5, hidden, $owner5) {
             p5.SetHidden(hidden.GetActive())
-            owner4.Canvas().base.base().QueueDraw()
+            owner5.Canvas().base.base().QueueDraw()
         })
         const deps = self.Pattern().DependentsOf(p.IdValue())
         if deps.Size() > 0 {
@@ -875,14 +875,14 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
             owner.Canvas().Project().Touch("pattern")
         })
         const kd = DialogsChoiceRow(g, i18n.Tr("Shape"), cells.TextsOf([i18n.Tr("Straight Lines"), i18n.Tr("Handles"), i18n.Tr("Smooth Through Points"), i18n.Tr("Part of a Curve")]), c.Kind().Value())
-        const owner2 = self.Clone()
+        const owner3 = self.Clone()
         const c3 = c.Clone()
         const kd2 = kd.Clone()
-        discard kd.OnNotify("selected", fn() void capture($owner2, $c3, $kd2) {
-            owner2.Canvas().History().Checkpoint()
+        discard kd.OnNotify("selected", fn() void capture($owner3, $c3, $kd2) {
+            owner3.Canvas().History().Checkpoint()
             c3.SetKind(CurveKindOf(values.IntOfU32(kd2.Selected())))
-            owner2.Canvas().Project().Touch("pattern")
-            const owner2 = owner2.Clone()
+            owner3.Canvas().Project().Touch("pattern")
+            const owner2 = owner3.Clone()
             discard sit.AddIdle(200, fn() bool capture($owner2) {
                 owner2.FillInspector()
                 return false
@@ -1074,13 +1074,13 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
             const rowTitle = format.I32(i) + ". " + cells.OrEmpty(labelText)
             const row = sinty.NewExpanderRow(rowTitle, cells.OrEmpty(rowSub), "")
             const sa = sinty.NewEntryRow(i18n.Tr("Allowance After"), "")
-            sa.SetText(nd.SaAfter())
+            sa.Entry.SetText(nd.SaAfter())
             const nd2 = nd.Clone()
             discard sa.OnChanged(fn() void capture($nd2, sa) {
-                nd2.SetSaAfter(cells.Strip(sa.Text()))
+                nd2.SetSaAfter(cells.Strip(sa.Entry.GetText()))
             })
             const owner11 = self.Clone()
-            discard sa.OnEntryActivated(fn() void capture($owner11) {
+            discard sa.Entry.OnActivate(fn() void capture($owner11) {
                 owner11.Canvas().Project().Touch("pattern")
             })
             row.AddRow(sa.AsWidget())
@@ -1445,7 +1445,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
     }
 
     fn RulesDialog(self) void {
-        const dlg = unported(\"909\", "NewAppDialog wants parent sit.IsWindow, title String, width i32, modal bool")
+        const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
         dlg.Window.SetTitle(i18n.Tr("Grade Rules"))
         dlg.Window.SetTransientFor(self.Win())
         dlg.Window.SetDefaultSize(720, 520)
@@ -1571,7 +1571,7 @@ fn NewPatternPanel(win AtelierWindow, canvas PatternCanvas) PatternPanel {
     })
     const win2 = win.Clone()
     discard canvas.OnMessage(fn(m String) void capture($win2) {
-        win2.base().AddToast(sinty.NewToast(m))
+        win2.base().AddLiveToast(sinty.NewLiveToast(m))
     })
     const owner2 = made.Clone()
     discard canvas.OnRequestPoint(fn(x f64, y f64) void capture($owner2) {

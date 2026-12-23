@@ -73,9 +73,9 @@ fn CloudActionsMimeTypes() cells.List<String> {
 }
 
 fn CloudActionsOpen(window sit.Window, openFile CloudFileFunc) void {
-    const file = unported(\"16\", "function Singularity.Accounts.CloudFileDialog.open")
+    const file = unported("16", "function Singularity.Accounts.CloudFileDialog.open")
     if !file.IsNone() {
-        openFile.Call(unported(\"17\", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?"))
+        openFile.Call(unported("17", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?"))
     }
 }
 
@@ -93,12 +93,12 @@ fn CloudActionsSave(window AtelierWindow, name String) void {
     var dir Option<String> = .None
     var failure Option<values.Fault> = .None
     while true {
-        dir = .Some(unported(\"29\", "function GLib.DirUtils.make_tmp"))
+        dir = .Some(unported("29", "function GLib.DirUtils.make_tmp"))
         break
     }
     match failure {
         Some(e): {
-            window.base().AddToast(sinty.NewToast(e.Message))
+            window.base().AddLiveToast(sinty.NewLiveToast(e.Message))
             return
         }
         None: {}
@@ -121,38 +121,38 @@ fn CloudActionsSave(window AtelierWindow, name String) void {
     }
     var cloud Unported_Singularity_Accounts_CloudFile_ = .None
     if source.QueryExists() {
-        cloud = unported(\"41\", "function Singularity.Accounts.CloudFileDialog.save")
+        cloud = unported("41", "function Singularity.Accounts.CloudFileDialog.save")
     }
     discard values.RemoveFile(cells.OrEmpty(source.GetPath()))
     discard values.RemoveFile(cells.OrEmpty(dir))
     if cloud.IsNone() return
     var failure3 Option<values.Fault> = .None
     while true {
-        const done = window.WriteTo(cells.OrEmpty(unported(\"46\", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?").GetPath())) else fault {
+        const done = window.WriteTo(cells.OrEmpty(unported("46", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?").GetPath())) else fault {
             failure3 = .Some(fault)
             break
         }
         discard done
         break
     }
-    window.base().AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Saved to %s"), CloudActionsAccountName(unported(\"49\", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?")))))
+    window.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Saved to %s"), CloudActionsAccountName(unported("49", "member Singularity.Accounts.CloudFile.local of Singularity.Accounts.CloudFile?")))))
 }
 
 fn CloudActionsSyncBack(window sinty.AppWindow, file platform.File) void {
-    if unported(\"53\", "function Singularity.Accounts.CloudFile.for_local").IsNone() return
+    if unported("53", "function Singularity.Accounts.CloudFile.for_local").IsNone() return
     const file2 = file.Clone()
     fibers.Start(fn() void capture(window, $file2) {
-        unported(\"54\", "function Singularity.Accounts.CloudFile.sync_back")
+        unported("54", "function Singularity.Accounts.CloudFile.sync_back")
         var failure Option<values.Fault> = .None
         while true {
             if  {
-                window.AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Saved to %s"), CloudActionsAccountName(file2))))
+                window.AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Saved to %s"), CloudActionsAccountName(file2))))
             }
             break
         }
         match failure {
             Some(e): {
-                window.AddToast(sinty.NewToast(i18n.Fill2(i18n.Tr("Not saved to %s: %s"), CloudActionsAccountName(file2), e.Message)))
+                window.AddLiveToast(sinty.NewLiveToast(i18n.Fill2(i18n.Tr("Not saved to %s: %s"), CloudActionsAccountName(file2), e.Message)))
             }
             None: {}
         }
@@ -160,7 +160,7 @@ fn CloudActionsSyncBack(window sinty.AppWindow, file platform.File) void {
 }
 
 fn CloudActionsAccountName(file platform.File) String {
-    const cloud = unported(\"64\", "function Singularity.Accounts.CloudFile.for_local")
-    const account = unported(\"65\", "function Singularity.Accounts.Manager.get_default").GetAccount(unported(\"65\", "member Singularity.Accounts.CloudFile.account_id of Singularity.Accounts.CloudFile?")) if !cloud.IsNone() else .None
+    const cloud = unported("64", "function Singularity.Accounts.CloudFile.for_local")
+    const account = unported("65", "function Singularity.Accounts.Manager.get_default").GetAccount(unported("65", "member Singularity.Accounts.CloudFile.account_id of Singularity.Accounts.CloudFile?")) if !cloud.IsNone() else .None
     return values.Must(account).DisplayName() if !account.IsNone() else i18n.Tr("Online Account")
 }

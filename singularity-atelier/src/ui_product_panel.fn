@@ -625,7 +625,7 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
         }
     })
     views.AddRow(viewRow.AsWidget())
-    const packageRow = unported(\"82\", "NewSwitchRow wants title String, subtitle String, active bool")
+    const packageRow = sinty.NewSwitchRow(i18n.Tr("Package Outline"), i18n.Tr("Side profile, wheels and axle lines of the chosen package"), false)
     packageRow.SetActive(made.ShowPackage())
     const owner3 = made.Clone()
     const viewValue3 = viewValue.Clone()
@@ -652,7 +652,7 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
         viewValue4.base.Base().QueueDraw()
     })
     ops.AddRow(compRow.AsWidget())
-    const symRow = unported(\"100\", "NewSwitchRow wants title String, subtitle String, active bool")
+    const symRow = sinty.NewSwitchRow(i18n.Tr("Symmetry"), i18n.Tr("Mirrors every move across the centre plane"), false)
     symRow.SetActive(made.Symmetry())
     const owner5 = made.Clone()
     discard symRow.OnActiveChanged(fn() void capture($owner5, symRow) {
@@ -792,145 +792,145 @@ fn NewProductPanel(project Project, history History, viewValue View3D) ProductPa
     const surf = sinty.NewDescribedPreferencesGroup(i18n.Tr("Build Surfaces"), i18n.Tr("Revolve, extrude and sweep use the last curve, loft joins all curves"))
     made.SetRadiusRow(sinty.NewSpinRow(i18n.Tr("Depth or Diameter"), i18n.Tr("In millimetres"), 1.0, 2000.0, 1.0, 40.0))
     surf.AddRow(made.RadiusRow().AsWidget())
-    const owner22 = made.Clone()
-    made.ActionRow(surf, i18n.Tr("Surface of Revolution"), .Some(i18n.Tr("Turns the last curve around the vertical axis")), i18n.Tr("Revolve"), NewEdit(fn() bool capture($owner22) {
-        const owner22 = owner22.Clone()
-        owner22.Build(NewBuild(fn() void capture($owner22) {
+    const owner23 = made.Clone()
+    made.ActionRow(surf, i18n.Tr("Surface of Revolution"), .Some(i18n.Tr("Turns the last curve around the vertical axis")), i18n.Tr("Revolve"), NewEdit(fn() bool capture($owner23) {
+        const owner22 = owner23.Clone()
+        owner23.Build(NewBuild(fn() void capture($owner22) {
             const done = owner22.Editor().Revolve() else fault { panic(fault.Message) }
             discard done
         }))
     }))
-    const owner23 = made.Clone()
-    made.ActionRow(surf, i18n.Tr("Extrusion"), .Some(i18n.Tr("Pulls the last curve by the depth")), i18n.Tr("Extrude"), NewEdit(fn() bool capture($owner23) {
-        const owner23 = owner23.Clone()
-        owner23.Build(NewBuild(fn() void capture($owner23) {
-            const done = owner23.Editor().Extrude(owner23.RadiusRow().Spin.GetValue()) else fault { panic(fault.Message) }
-            discard done
-        }))
-    }))
-    const owner24 = made.Clone()
-    made.ActionRow(surf, i18n.Tr("Sweep"), .Some(i18n.Tr("Moves a circle of the diameter along the last curve")), i18n.Tr("Sweep"), NewEdit(fn() bool capture($owner24) {
-        const owner24 = owner24.Clone()
-        owner24.Build(NewBuild(fn() void capture($owner24) {
-            const done = owner24.Editor().Sweep(owner24.RadiusRow().Spin.GetValue()) else fault { panic(fault.Message) }
-            discard done
-        }))
-    }))
     const owner25 = made.Clone()
-    made.ActionRow(surf, i18n.Tr("Loft"), .Some(i18n.Tr("Joins all curves with one surface")), i18n.Tr("Loft"), NewEdit(fn() bool capture($owner25) {
-        const owner25 = owner25.Clone()
-        owner25.Build(NewBuild(fn() void capture($owner25) {
-            const done = owner25.Editor().Loft() else fault { panic(fault.Message) }
+    made.ActionRow(surf, i18n.Tr("Extrusion"), .Some(i18n.Tr("Pulls the last curve by the depth")), i18n.Tr("Extrude"), NewEdit(fn() bool capture($owner25) {
+        const owner24 = owner25.Clone()
+        owner25.Build(NewBuild(fn() void capture($owner24) {
+            const done = owner24.Editor().Extrude(owner24.RadiusRow().Spin.GetValue()) else fault { panic(fault.Message) }
             discard done
         }))
     }))
-    const owner26 = made.Clone()
-    made.ActionRow(surf, i18n.Tr("Built Surfaces"), .Some(i18n.Tr("Removes every built surface")), i18n.Tr("Clear"), NewEdit(fn() bool capture($owner26) {
-        owner26.Editor().ClearSurfaces()
+    const owner27 = made.Clone()
+    made.ActionRow(surf, i18n.Tr("Sweep"), .Some(i18n.Tr("Moves a circle of the diameter along the last curve")), i18n.Tr("Sweep"), NewEdit(fn() bool capture($owner27) {
+        const owner26 = owner27.Clone()
+        owner27.Build(NewBuild(fn() void capture($owner26) {
+            const done = owner26.Editor().Sweep(owner26.RadiusRow().Spin.GetValue()) else fault { panic(fault.Message) }
+            discard done
+        }))
+    }))
+    const owner29 = made.Clone()
+    made.ActionRow(surf, i18n.Tr("Loft"), .Some(i18n.Tr("Joins all curves with one surface")), i18n.Tr("Loft"), NewEdit(fn() bool capture($owner29) {
+        const owner28 = owner29.Clone()
+        owner29.Build(NewBuild(fn() void capture($owner28) {
+            const done = owner28.Editor().Loft() else fault { panic(fault.Message) }
+            discard done
+        }))
+    }))
+    const owner30 = made.Clone()
+    made.ActionRow(surf, i18n.Tr("Built Surfaces"), .Some(i18n.Tr("Removes every built surface")), i18n.Tr("Clear"), NewEdit(fn() bool capture($owner30) {
+        owner30.Editor().ClearSurfaces()
     }))
     made.base.base().Append(surf.AsWidget())
-    const owner27 = made.Clone()
-    discard viewValue.OnPick(fn(value1 i32, value2 i32, value3 i32) void capture($owner27) { discard owner27.OnPick(value1, value2, value3) })
-    const owner28 = made.Clone()
-    discard viewValue.base.OnOverlay(fn(o scene.Overlay) void capture($owner28) {
-        if !owner28.base.base().GetMapped() || owner28.Model().IsEmpty() return
+    const owner31 = made.Clone()
+    discard viewValue.OnPick(fn(value1 i32, value2 i32, value3 i32) void capture($owner31) { discard owner31.OnPick(value1, value2, value3) })
+    const owner32 = made.Clone()
+    discard viewValue.base.OnOverlay(fn(o scene.Overlay) void capture($owner32) {
+        if !owner32.base.base().GetMapped() || owner32.Model().IsEmpty() return
         const hot = sit.Rgba { Red = 1.0 Green = 0.6000000238418579 Blue = 0.10000000149011612 Alpha = 1.0 }
-        if owner28.Component() == "vertex" && owner28.SelectedVertex() >= 0 && owner28.SelectedVertex() < owner28.Model().Cage().Vertices().Size() {
-            const v Option<Vec3> = .Some(owner28.Model().Cage().Vertices().At(owner28.SelectedVertex()))
+        if owner32.Component() == "vertex" && owner32.SelectedVertex() >= 0 && owner32.SelectedVertex() < owner32.Model().Cage().Vertices().Size() {
+            const v Option<Vec3> = .Some(owner32.Model().Cage().Vertices().At(owner32.SelectedVertex()))
             o.Point(scene.NewVec3(valueVec3(v).X, valueVec3(v).Y, valueVec3(v).Z), hot, 11.0, false)
         }
-        if owner28.Component() == "edge" && owner28.EdgeA() >= 0 && owner28.EdgeA() < owner28.Model().Cage().Vertices().Size() && owner28.EdgeB() < owner28.Model().Cage().Vertices().Size() {
-            const a2 Option<Vec3> = .Some(owner28.Model().Cage().Vertices().At(owner28.EdgeA()))
-            const b2 Option<Vec3> = .Some(owner28.Model().Cage().Vertices().At(owner28.EdgeB()))
+        if owner32.Component() == "edge" && owner32.EdgeA() >= 0 && owner32.EdgeA() < owner32.Model().Cage().Vertices().Size() && owner32.EdgeB() < owner32.Model().Cage().Vertices().Size() {
+            const a2 Option<Vec3> = .Some(owner32.Model().Cage().Vertices().At(owner32.EdgeA()))
+            const b2 Option<Vec3> = .Some(owner32.Model().Cage().Vertices().At(owner32.EdgeB()))
             o.Line(scene.NewVec3(valueVec3(a2).X, valueVec3(a2).Y, valueVec3(a2).Z), scene.NewVec3(valueVec3(b2).X, valueVec3(b2).Y, valueVec3(b2).Z), hot, 3.5, false)
         }
-        if owner28.ShowPackage() && owner28.Model().Vehicle() != "" {
-            owner28.DrawPackage(o)
+        if owner32.ShowPackage() && owner32.Model().Vehicle() != "" {
+            owner32.DrawPackage(o)
         }
     })
-    const owner29 = made.Clone()
+    const owner33 = made.Clone()
     const viewValue6 = viewValue.Clone()
-    discard viewValue.OnToolPressed(fn(x f64, y f64, stateValue u32) bool capture($owner29, $viewValue6) {
-        if !owner29.base.base().GetMapped() || viewValue6.PlaneMode() != "" || owner29.Model().IsEmpty() return false
+    discard viewValue.OnToolPressed(fn(x f64, y f64, stateValue u32) bool capture($owner33, $viewValue6) {
+        if !owner33.base.base().GetMapped() || viewValue6.PlaneMode() != "" || owner33.Model().IsEmpty() return false
         var hit = scene.ZeroHit()
-        if owner29.Component() == "vertex" {
-            const found = owner29.VertexAt(x, y)
+        if owner33.Component() == "vertex" {
+            const found = owner33.VertexAt(x, y)
             if found < 0 return false
-            owner29.SetSelectedVertex(found)
-            const v Option<Vec3> = .Some(owner29.Model().Cage().Vertices().At(found))
-            owner29.SetDragLast(scene.NewVec3(valueVec3(v).X, valueVec3(v).Y, valueVec3(v).Z))
+            owner33.SetSelectedVertex(found)
+            const v Option<Vec3> = .Some(owner33.Model().Cage().Vertices().At(found))
+            owner33.SetDragLast(scene.NewVec3(valueVec3(v).X, valueVec3(v).Y, valueVec3(v).Z))
         } else {
-            if owner29.Component() == "edge" {
+            if owner33.Component() == "edge" {
                 var ea = 0
                 var eb = 0
-                if !owner29.EdgeAt(x, y, &ea, &eb) return false
-                owner29.SetEdgeA(ea)
-                owner29.SetEdgeB(eb)
-                const m2 = owner29.Model().Cage().Vertices().At(ea).Lerp(owner29.Model().Cage().Vertices().At(eb), 0.5)
-                owner29.SetDragLast(scene.NewVec3(m2.X, m2.Y, m2.Z))
+                if !owner33.EdgeAt(x, y, &ea, &eb) return false
+                owner33.SetEdgeA(ea)
+                owner33.SetEdgeB(eb)
+                const m2 = owner33.Model().Cage().Vertices().At(ea).Lerp(owner33.Model().Cage().Vertices().At(eb), 0.5)
+                owner33.SetDragLast(scene.NewVec3(m2.X, m2.Y, m2.Z))
             } else {
-                if owner29.SelectedFace() < 0 || owner29.SelectedFace() >= owner29.Model().Faces().Size() return false
-                if !viewValue6.base.PickAt(x, y, &hit) || owner29.NearestFace(NewVec3(hit.Point.X, hit.Point.Y, hit.Point.Z)) != owner29.SelectedFace() return false
-                owner29.SetDragLast(hit.Point)
+                if owner33.SelectedFace() < 0 || owner33.SelectedFace() >= owner33.Model().Faces().Size() return false
+                if !viewValue6.base.PickAt(x, y, &hit) || owner33.NearestFace(NewVec3(hit.Point.X, hit.Point.Y, hit.Point.Z)) != owner33.SelectedFace() return false
+                owner33.SetDragLast(hit.Point)
             }
         }
-        owner29.SetDragging(true)
-        owner29.Editor().BeginDrag()
-        owner29.Refresh()
+        owner33.SetDragging(true)
+        owner33.Editor().BeginDrag()
+        owner33.Refresh()
         return true
     })
-    const owner30 = made.Clone()
+    const owner34 = made.Clone()
     const viewValue7 = viewValue.Clone()
-    discard viewValue.OnToolDragged(fn(x f64, y f64, stateValue u32) void capture($owner30, $viewValue7) {
-        if !owner30.Dragging() return
+    discard viewValue.OnToolDragged(fn(x f64, y f64, stateValue u32) void capture($owner34, $viewValue7) {
+        if !owner34.Dragging() return
         var r = scene.ZeroVec3()
         var u = scene.ZeroVec3()
         var f = scene.ZeroVec3()
         var at = scene.ZeroVec3()
         viewValue7.base.Camera().Basis(&r, &u, &f)
-        if !viewValue7.base.Ray(x, y).Plane(owner30.DragLast(), f, &at) return
-        var delta = NewVec3(at.X - owner30.DragLast().X, at.Y - owner30.DragLast().Y, at.Z - owner30.DragLast().Z)
+        if !viewValue7.base.Ray(x, y).Plane(owner34.DragLast(), f, &at) return
+        var delta = NewVec3(at.X - owner34.DragLast().X, at.Y - owner34.DragLast().Y, at.Z - owner34.DragLast().Z)
         var ids = cells.Ints()
-        if owner30.Component() == "vertex" {
-            ids.Add(owner30.SelectedVertex())
+        if owner34.Component() == "vertex" {
+            ids.Add(owner34.SelectedVertex())
         } else {
-            if owner30.Component() == "edge" {
-                ids.Add(owner30.EdgeA())
-                ids.Add(owner30.EdgeB())
+            if owner34.Component() == "edge" {
+                ids.Add(owner34.EdgeA())
+                ids.Add(owner34.EdgeB())
             } else {
                 if (stateValue & sit.ModifierTypeShiftMask()) == 0 {
-                    const n = owner30.Model().FaceNormal(owner30.SelectedFace())
+                    const n = owner34.Model().FaceNormal(owner34.SelectedFace())
                     delta = n.Scale(delta.Dot(n))
                 }
-                for i in owner30.Model().Faces().At(owner30.SelectedFace()).Items() {
+                for i in owner34.Model().Faces().At(owner34.SelectedFace()).Items() {
                     ids.Add(i)
                 }
             }
         }
-        owner30.Editor().DragVertices(ids, delta, owner30.Symmetry())
-        owner30.SetDragLast(scene.NewVec3(owner30.DragLast().X + delta.X, owner30.DragLast().Y + delta.Y, owner30.DragLast().Z + delta.Z))
-        viewValue7.SetMeshes(owner30.Scene(), false)
+        owner34.Editor().DragVertices(ids, delta, owner34.Symmetry())
+        owner34.SetDragLast(scene.NewVec3(owner34.DragLast().X + delta.X, owner34.DragLast().Y + delta.Y, owner34.DragLast().Z + delta.Z))
+        viewValue7.SetMeshes(owner34.Scene(), false)
     })
-    const owner31 = made.Clone()
-    discard viewValue.OnToolReleased(fn(x f64, y f64) void capture($owner31) {
-        if !owner31.Dragging() return
-        owner31.SetDragging(false)
-        owner31.Editor().EndDrag()
+    const owner35 = made.Clone()
+    discard viewValue.OnToolReleased(fn(x f64, y f64) void capture($owner35) {
+        if !owner35.Dragging() return
+        owner35.SetDragging(false)
+        owner35.Editor().EndDrag()
     })
-    const owner32 = made.Clone()
-    discard viewValue.OnPlanePoint(fn(value1 f64, value2 f64, value3 bool) void capture($owner32) { discard owner32.OnPlanePoint(value1, value2, value3) })
-    const owner33 = made.Clone()
+    const owner36 = made.Clone()
+    discard viewValue.OnPlanePoint(fn(value1 f64, value2 f64, value3 bool) void capture($owner36) { discard owner36.OnPlanePoint(value1, value2, value3) })
+    const owner37 = made.Clone()
     const viewValue8 = viewValue.Clone()
-    discard viewValue.OnPlaneStrokeDone(fn() void capture($owner33, $viewValue8) {
-        if owner33.Editor().EndStroke() {
-            owner33.Refresh()
+    discard viewValue.OnPlaneStrokeDone(fn() void capture($owner37, $viewValue8) {
+        if owner37.Editor().EndStroke() {
+            owner37.Refresh()
         } else {
-            viewValue8.SetMeshes(owner33.Scene(), false)
+            viewValue8.SetMeshes(owner37.Scene(), false)
         }
     })
-    const owner34 = made.Clone()
-    discard history.OnRestored(fn() void capture($owner34) {
-        owner34.SetSelectedFace(-1)
+    const owner38 = made.Clone()
+    discard history.OnRestored(fn() void capture($owner38) {
+        owner38.SetSelectedFace(-1)
     })
     if made.Model().IsEmpty() && made.Model().Surfaces().Size() == 0 && made.Model().Sketches().Size() == 0 {
         made.Model().MakeCube(200.0)

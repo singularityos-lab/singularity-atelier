@@ -721,19 +721,19 @@ struct LayerList implements cells.Handle<LayerList> {
         textsValue.SetHexpand(true)
         textsValue.SetValign(sit.Align.Center)
         textsValue.SetMarginStart(6)
-        const name = unported(\"262\", "new Sit.EditableLabel (Sit.EditableLabel)")
-        unported(\"263\", "call Sit.Widget.add_css_class on Sit.EditableLabel")
-        unported(\"264\", "assignment to Sit.Editable.editable")
+        const name = unported("262", "new Sit.EditableLabel (Sit.EditableLabel)")
+        unported("263", "call Sit.Widget.add_css_class on Sit.EditableLabel")
+        unported("264", "assignment to Sit.Editable.editable")
         const dbl = sit.NewGestureClick()
         discard dbl.OnPressed(fn(n i32, x f64, y f64) void capture(name) {
             if n == 2 {
-                unported(\"268\", "assignment to Sit.Editable.editable")
-                unported(\"269\", "call Sit.EditableLabel.start_editing on Sit.EditableLabel")
+                unported("268", "assignment to Sit.Editable.editable")
+                unported("269", "call Sit.EditableLabel.start_editing on Sit.EditableLabel")
             }
         })
-        unported(\"272\", "call Sit.Widget.add_controller on Sit.EditableLabel")
-        unported(\"273\", "signal GLib.Object.notify")
-        textsValue.Append(unported(\"279\", "widget from Sit.EditableLabel"))
+        unported("272", "call Sit.Widget.add_controller on Sit.EditableLabel")
+        unported("273", "signal GLib.Object.notify")
+        textsValue.Append(unported("279", "widget from Sit.EditableLabel"))
         if it.Subtitle() != "" {
             const sub = sit.NewLabel(it.Subtitle())
             sub.AddCssClass("caption")

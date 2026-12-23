@@ -148,7 +148,7 @@ fn DialogsConfirm(parent sit.Window, title String, body String, actionValue Stri
 }
 
 fn DialogsForm(parent sit.Window, title String, actionValue String, &body sit.Box, done ConfirmedFunc) sinty.AppDialog {
-    const dlg = unported(\"66\", "NewAppDialog wants parent sit.IsWindow, title String, width i32, modal bool")
+    const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
     dlg.Window.SetTitle(title)
     dlg.Window.SetTransientFor(parent)
     dlg.Window.SetDefaultSize(440, -1)
@@ -177,7 +177,7 @@ fn DialogsForm(parent sit.Window, title String, actionValue String, &body sit.Bo
 
 fn DialogsEntryRow(g sinty.PreferencesGroup, title String, valueValue String, placeholder Option<String>) sit.Entry {
     const row = NewFieldRow(title)
-    row.base().SetText(valueValue)
+    row.base().Entry.SetText(strings.Copy(valueValue))
     if !placeholder.IsNone() {
         row.Field().SetPlaceholderText(cells.OrEmpty(placeholder))
     }
@@ -319,7 +319,7 @@ fn freshFieldRow() FieldRow {
 
 fn NewFieldRow(title String) FieldRow {
     const made = freshFieldRow()
-    unported(\"188\", "base constructor")
+    unported("188", "base constructor")
     made
 }
 

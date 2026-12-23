@@ -596,7 +596,7 @@ struct BodyData implements cells.Handle<BodyData> {
             const scale = BodyDataF32(d, &o)
             const at = i * self.Nv() * 3
             if absolute {
-                unported(\"308\", "function GLib.Memory.copy")
+                unported("308", "function GLib.Memory.copy")
                 o += self.Nv() * 12
             } else {
                 var k = 0
@@ -913,7 +913,7 @@ fn BodyDataGetDefault() BodyData {
         SetBodyDataInstance(NewBodyData())
         var failure Option<values.Fault> = .None
         while true {
-            const bytes = unported(\"207\", "function GLib.resources_lookup_data")
+            const bytes = unported("207", "function GLib.resources_lookup_data")
             BodyDataInstance().Parse(bytes)
             break
         }
@@ -955,7 +955,7 @@ fn BodyDataI16(d values.Octets, &o i32) i32 {
 
 fn BodyDataF32(d values.Octets, &o i32) f64 {
     var v = 0.0
-    unported(\"243\", "function GLib.Memory.copy")
+    unported("243", "function GLib.Memory.copy")
     o += 4
     return v
 }
@@ -1033,7 +1033,7 @@ struct BodyShape implements cells.Handle<BodyShape> {
         s.SetStature(self.Stature())
         s.SetCup(self.Cup())
         s.SetScale(self.Scale())
-        unported(\"502\", "call GLib.HashTable.foreach on GLib.HashTable<string,double?>")
+        unported("502", "call GLib.HashTable.foreach on GLib.HashTable<string,double?>")
         return s
     }
 
@@ -1701,8 +1701,8 @@ struct Body implements cells.Handle<Body> {
         const sum = samples.NewSingles(n * 3)
         const count = values.IntsFilled(n, 0)
         for pass in range(0, 5, 1) {
-            unported(\"854\", "function GLib.Memory.set")
-            unported(\"855\", "function GLib.Memory.set")
+            unported("854", "function GLib.Memory.set")
+            unported("855", "function GLib.Memory.set")
             var t = 0
             while t + 2 < tri.Size() {
                 if weight.At(values.IntOfU32(tri.At(t))) == 0.0 && weight.At(values.IntOfU32(tri.At(t + 1))) == 0.0 && weight.At(values.IntOfU32(tri.At(t + 2))) == 0.0 {
@@ -1883,8 +1883,8 @@ struct Body implements cells.Handle<Body> {
         const count = values.IntsFilled(n, 0)
         const factors = samples.DoublesOf([0.5, -0.52, 0.5, -0.52])
         for k in factors.Items() {
-            unported(\"1050\", "function GLib.Memory.set")
-            unported(\"1051\", "function GLib.Memory.set")
+            unported("1050", "function GLib.Memory.set")
+            unported("1051", "function GLib.Memory.set")
             var t = 0
             while t + 2 < tri.Size() {
                 for e in range(0, 3, 1) {

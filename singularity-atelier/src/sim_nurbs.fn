@@ -404,9 +404,9 @@ struct NurbsSurface implements cells.Handle<NurbsSurface> {
                 const j = sv - self.DegreeV() + b
                 const f = bu.At(a) * bv.At(b) * self.Weight(i, j)
                 const p = self.Point(i, j)
-                x += p.X * f
-                y += p.Y * f
-                z += p.Z * f
+                x = x + p.X * f
+                y = y + p.Y * f
+                z = z + p.Z * f
                 w += f
                 b += 1
             }

@@ -1,6 +1,7 @@
 package main
 
 import sinty
+import sinty.assets
 import sinty.cells
 import sinty.i18n
 import sinty.numeric
@@ -48,12 +49,12 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
     fn Fill(self) void {
         self.Group().Clear()
         DialogsClear(self.EmptyBox())
-        const items = unported(\"34\", "function Singularity.Assets.AssetLibrary.get_default").List(self.Kind(), unported(\"34\", "member Singularity.Widgets.SearchEntry.text of Singularity.Widgets.SearchEntry"))
-        self.Search().Root.SetVisible(items.Size() > 0 || unported(\"35\", "member Singularity.Widgets.SearchEntry.text of Singularity.Widgets.SearchEntry") != "")
-        self.Group().Root.SetVisible(items.Size() > 0 || unported(\"36\", "member Singularity.Widgets.SearchEntry.text of Singularity.Widgets.SearchEntry") != "")
+        const items = assets.AssetLibraryGetDefault().List(.Some(self.Kind()), .Some(unported("34", "member Singularity.Widgets.SearchEntry.text of Singularity.Widgets.SearchEntry")))
+        self.Search().Root.SetVisible(items.Size() > 0 || unported("35", "member Singularity.Widgets.SearchEntry.text of Singularity.Widgets.SearchEntry") != "")
+        self.Group().Root.SetVisible(items.Size() > 0 || unported("36", "member Singularity.Widgets.SearchEntry.text of Singularity.Widgets.SearchEntry") != "")
         if items.Size() == 0 {
             self.Group().Root.SetVisible(false)
-            if unported(\"39\", "member Singularity.Widgets.SearchEntry.text of Singularity.Widgets.SearchEntry") != "" {
+            if unported("39", "member Singularity.Widgets.SearchEntry.text of Singularity.Widgets.SearchEntry") != "" {
                 const st = sinty.NewStatusPage("", "", "")
                 st.SetIconName("system-search")
                 st.SetTitle(i18n.Tr("No Matches"))
@@ -62,7 +63,7 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
                 clear.SetHalign(sit.Align.Center)
                 const owner = self.Clone()
                 discard clear.OnClicked(fn() void capture($owner) {
-                    unported(\"46\", "assignment to Singularity.Widgets.SearchEntry.text")
+                    unported("46", "assignment to Singularity.Widgets.SearchEntry.text")
                 })
                 st.SetChild(.Some(clear.AsWidget()))
                 self.EmptyBox().Append(st.Root)
@@ -70,19 +71,19 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
             }
             const title = i18n.Tr("Fabrics") if self.Kind() == "fabric" else (i18n.Tr("Trims") if self.Kind() == "trim" else i18n.Tr("Colours"))
             const wp = sinty.NewWelcomePage("", "", "")
-            unported(\"53\", "assignment to Singularity.Widgets.WelcomePage.is_section")
+            unported("53", "assignment to Singularity.Widgets.WelcomePage.is_section")
             wp.SetEmbedded(true)
-            unported(\"55\", "assignment to Singularity.Widgets.WelcomePage.app_icon_name")
+            unported("55", "assignment to Singularity.Widgets.WelcomePage.app_icon_name")
             wp.SetTitle(title)
             wp.SetSubtitle(i18n.Tr("No fabrics in the library yet. Add them once and use them in every project.") if self.Kind() == "fabric" else (i18n.Tr("No trims in the library yet. Add buttons, zips and labels once and reuse them.") if self.Kind() == "trim" else i18n.Tr("No colours in the library yet. Add them by hand or import a palette.")))
             const owner = self.Clone()
             wp.AddAction("document-new", i18n.Tr("Add a Fabric") if self.Kind() == "fabric" else (i18n.Tr("Add a Trim") if self.Kind() == "trim" else i18n.Tr("Add a Colour")), i18n.Tr("Name, colour, code and colour book") if self.Kind() == "color" else i18n.Tr("Name, colour, code and supplier"), fn() void capture($owner) {
-                owner.Edit(.None)
+                owner.Edit(assets.NoAsset())
             })
             if self.Kind() == "color" {
                 const owner2 = self.Clone()
                 wp.AddAction("x-office-drawing", i18n.Tr("Import a Palette"), i18n.Tr("GIMP palettes and Adobe swatch exchange files"), fn() void capture($owner2) {
-                    const w = unported(\"60\", "cast from Sit.Root? to Singularity.Apps.Atelier.AtelierWindow?")
+                    const w = unported("60", "cast from Sit.Root? to Singularity.Apps.Atelier.AtelierWindow?")
                     if !w.IsNull() {
                         w.Import("palette")
                     }
@@ -92,13 +93,13 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
             return
         }
         for a in items.Items() {
-            const asset = a
+            const asset = a.Clone()
             var sub Option<String> = .None
             if a.Kind() == "fabric" {
-                const wt = unported(\"70\", "Field wants key String, fallback String") + " g/m²" if unported(\"70\", "Field wants key String, fallback String") != "" else ""
-                sub = .Some(unported(\"71\", "Field wants key String, fallback String") + " " + wt)
+                const wt = a.GetField("weight", "") + " g/m²" if a.GetField("weight", "") != "" else ""
+                sub = .Some(a.GetField("composition", "") + " " + wt)
             } else {
-                sub = .Some(unported(\"73\", "Field wants key String, fallback String") + " " + unported(\"73\", "Field wants key String, fallback String"))
+                sub = .Some(a.GetField("code", "") + " " + a.GetField("supplier", ""))
             }
             const row = sinty.NewActionRow(a.Name(), cells.OrEmpty(.Some(cells.Strip(cells.OrEmpty(sub))) if cells.Strip(cells.OrEmpty(sub)) != "" else .None))
             const sw = sit.NewDrawingArea()
@@ -108,13 +109,13 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
             const asset2 = asset.Clone()
             sw.SetDrawFunc(fn(d sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($asset2) {
                 cr.Arc(f64.From(w) / 2.0, f64.From(h) / 2.0, 12.0, 0.0, 2.0 * numeric.Pi())
-                RgbaParse(.Some(asset2.Field("color", "#b8b8b8")), NewRgba(0.0, 0.0, 0.0, 1.0)).Apply(cr, 1.0)
+                RgbaParse(.Some(asset2.GetField("color", "#b8b8b8")), NewRgba(0.0, 0.0, 0.0, 1.0)).Apply(cr, 1.0)
                 cr.FillPreserve()
                 cr.SetSourceRgba(0.5, 0.5, 0.5, 0.35)
                 cr.SetLineWidth(1.0)
                 cr.Stroke()
                 if asset2.Kind() == "trim" {
-                    Draw(cr, asset2.Field("trim", "button"), f64.From(w) / 2.0, f64.From(h) / 2.0, 16.0, 0.0, NewRgba(0.95, 0.95, 0.95, 1.0), NewRgba(0.1, 0.1, 0.1, 1.0))
+                    Draw(cr, asset2.GetField("trim", "button"), f64.From(w) / 2.0, f64.From(h) / 2.0, 16.0, 0.0, NewRgba(0.95, 0.95, 0.95, 1.0), NewRgba(0.1, 0.1, 0.1, 1.0))
                 }
             })
             row.AddPrefix(sw)
@@ -125,26 +126,27 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
             const owner = self.Clone()
             const asset3 = asset.Clone()
             discard more.OnClicked(fn() void capture($owner, $asset3) {
-                owner.Edit(.Some(asset3))
+                owner.Edit(asset3)
             })
             row.AddSuffix(more)
             const drag = sit.NewDragSource()
             drag.SetActions(sit.DragActionCopy())
-            discard drag.OnPrepare(fn(x f64, y f64) Option<sit.ContentProvider> {
-                .Some(sit.NewContentProviderForValue(unported(\"100\", "function Singularity.Assets.AssetLibrary.drag_text")))
+            const asset4 = asset.Clone()
+            discard drag.OnPrepare(fn(x f64, y f64) Option<sit.ContentProvider> capture($asset4) {
+                .Some(sit.NewContentProviderForValue(assets.AssetLibraryDragText(asset4)))
             })
             row.Row.AddController(drag)
             self.Group().AddRow(row.AsWidget())
         }
     }
 
-    fn Edit(self, existing Option<sinty.Asset>) void {
+    fn Edit(self, existing assets.Asset) void {
         const win = values.Must(self.base().GetRoot()).AsWindow()
         if win.IsNone() return
-        const a Option<sinty.Asset> = .Some(values.Must(existing).Copy() if !existing.IsNone() else sinty.NewAsset())
-        if existing.IsNone() {
-            values.Must(a).SetKind(self.Kind())
-            values.Must(a).SetApp("dev.sinty.atelier")
+        const a = existing.Copy() if !existing.IsNull() else assets.NewAsset()
+        if existing.IsNull() {
+            a.SetKind(self.Kind())
+            a.SetApp("dev.sinty.atelier")
         }
         var body Option<sit.Box> = .None
         const entries = cells.TextMap<sit.Entry>(fn(value sit.Entry) sit.Entry { value })
@@ -155,10 +157,10 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
         const weaves = cells.TextsOf(["plain", "twill", "check", "stripe"])
         const presets = FabricPresetAll()
         var dtitle = i18n.Tr("Add to Library")
-        if !existing.IsNone() {
-            dtitle = i18n.Fill1(i18n.Tr("Edit %s"), values.Must(a).Name())
+        if !existing.IsNull() {
+            dtitle = i18n.Fill1(i18n.Tr("Edit %s"), a.Name())
         }
-        const daction = i18n.Tr("Save") if !existing.IsNone() else i18n.Tr("Add")
+        const daction = i18n.Tr("Save") if !existing.IsNull() else i18n.Tr("Add")
         var result sit.Box = unported("", "no empty value for Sit.Box")
         const entries2 = entries.Clone()
         const a2 = a.Clone()
@@ -173,32 +175,38 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
             for key in entries2.Keys().Items() {
                 const entry = entries2.At(key)
                 if key == "name" {
-                    values.Must(a2).SetName(cells.Strip(entry.GetText()))
+                    a2.SetName(cells.Strip(entry.GetText()))
                 } else {
-                    values.Must(a2).SetField(key, cells.Strip(entry.GetText()))
+                    a2.SetField(key, cells.Strip(entry.GetText()))
                 }
             }
             if !color2.Get().IsNone() {
-                values.Must(a2).SetField("color", DialogsFromGdk(values.Must(color2.Get()).Color()).ToHex(false))
+                a2.SetField("color", DialogsFromGdk(values.Must(color2.Get()).Color()).ToHex(false))
             }
             if !weave2.Get().IsNull() {
-                values.Must(a2).SetField("weave", weaves2.At(values.IntOfU32(weave2.Get().Selected())))
+                a2.SetField("weave", weaves2.At(values.IntOfU32(weave2.Get().Selected())))
             }
             if !trim2.Get().IsNull() {
-                values.Must(a2).SetField("trim", Kinds().At(values.IntOfU32(trim2.Get().Selected())))
+                a2.SetField("trim", Kinds().At(values.IntOfU32(trim2.Get().Selected())))
             }
             if !physics2.Get().IsNull() {
-                values.Must(a2).SetField("physics", presets2.At(values.IntOfU32(physics2.Get().Selected())).IdValue())
+                a2.SetField("physics", presets2.At(values.IntOfU32(physics2.Get().Selected())).IdValue())
             }
-            if values.Must(a2).Name() == "" {
-                values.Must(a2).SetName(i18n.Tr("Unnamed"))
+            if a2.Name() == "" {
+                a2.SetName(i18n.Tr("Unnamed"))
             }
             var failure Option<values.Fault> = .None
             while true {
-                if !existing2.IsNone() {
-                    unported(\"134\", "function Singularity.Assets.AssetLibrary.get_default").Update(values.Must(a2.Clone()))
+                if !existing2.IsNull() {
+                    const got = assets.AssetLibraryGetDefault().Update(a2) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
                 } else {
-                    unported(\"135\", "function Singularity.Assets.AssetLibrary.get_default").Add(values.Must(a2.Clone()))
+                    const got = assets.AssetLibraryGetDefault().Add(a2) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
                 }
                 break
             }
@@ -211,24 +219,24 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
         }))
         body = .Some(result)
         const dlg = outcome
-        const g = sinty.NewPreferencesGroup(i18n.Tr("Fabric") if values.Must(a).Kind() == "fabric" else (i18n.Tr("Trim") if values.Must(a).Kind() == "trim" else i18n.Tr("Colour")))
-        entries.Set("name", DialogsEntryRow(g, i18n.Tr("Name"), values.Must(a).Name(), .None))
-        color.Set(.Some(sinty.NewColorPickerButton(DialogsToGdk(RgbaParse(.Some(values.Must(a).Field("color", "#b8b8b8")), NewRgba(0.0, 0.0, 0.0, 1.0))))))
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Fabric") if a.Kind() == "fabric" else (i18n.Tr("Trim") if a.Kind() == "trim" else i18n.Tr("Colour")))
+        entries.Set("name", DialogsEntryRow(g, i18n.Tr("Name"), a.Name(), .None))
+        color.Set(.Some(sinty.NewColorPickerButton(DialogsToGdk(RgbaParse(.Some(a.GetField("color", "#b8b8b8")), NewRgba(0.0, 0.0, 0.0, 1.0))))))
         values.Must(color.Get()).Button.SetValign(sit.Align.Center)
         const crow = sinty.NewActionRow(i18n.Tr("Colour"), "")
         crow.AddSuffix(values.Must(color.Get()).Button)
         g.AddRow(crow.AsWidget())
-        entries.Set("code", DialogsEntryRow(g, i18n.Tr("Code"), unported(\"147\", "Field wants key String, fallback String"), .None))
-        if values.Must(a).Kind() == "fabric" {
-            entries.Set("composition", DialogsEntryRow(g, i18n.Tr("Composition"), unported(\"149\", "Field wants key String, fallback String"), .Some(i18n.Tr("For example 100% cotton"))))
-            entries.Set("weight", DialogsEntryRow(g, i18n.Tr("Weight"), unported(\"150\", "Field wants key String, fallback String"), .Some(i18n.Tr("Grams per square metre"))))
-            entries.Set("width", DialogsEntryRow(g, i18n.Tr("Width"), unported(\"151\", "Field wants key String, fallback String"), .Some(i18n.Tr("Centimetres"))))
-            entries.Set("price", DialogsEntryRow(g, i18n.Tr("Price per Metre"), unported(\"152\", "Field wants key String, fallback String"), .None))
-            entries.Set("supplier", DialogsEntryRow(g, i18n.Tr("Supplier"), unported(\"153\", "Field wants key String, fallback String"), .None))
-            entries.Set("image", DialogsEntryRow(g, i18n.Tr("Swatch Image"), unported(\"154\", "Field wants key String, fallback String"), .Some(i18n.Tr("Path of a repeating image"))))
+        entries.Set("code", DialogsEntryRow(g, i18n.Tr("Code"), a.GetField("code", ""), .None))
+        if a.Kind() == "fabric" {
+            entries.Set("composition", DialogsEntryRow(g, i18n.Tr("Composition"), a.GetField("composition", ""), .Some(i18n.Tr("For example 100% cotton"))))
+            entries.Set("weight", DialogsEntryRow(g, i18n.Tr("Weight"), a.GetField("weight", ""), .Some(i18n.Tr("Grams per square metre"))))
+            entries.Set("width", DialogsEntryRow(g, i18n.Tr("Width"), a.GetField("width", ""), .Some(i18n.Tr("Centimetres"))))
+            entries.Set("price", DialogsEntryRow(g, i18n.Tr("Price per Metre"), a.GetField("price", ""), .None))
+            entries.Set("supplier", DialogsEntryRow(g, i18n.Tr("Supplier"), a.GetField("supplier", ""), .None))
+            entries.Set("image", DialogsEntryRow(g, i18n.Tr("Swatch Image"), a.GetField("image", ""), .Some(i18n.Tr("Path of a repeating image"))))
             var ws = 0
             for i in range(0, weaves.Size(), 1) {
-                if weaves.At(i) == values.Must(a).Field("weave", "plain") {
+                if weaves.At(i) == a.GetField("weave", "plain") {
                     ws = i
                 }
             }
@@ -237,39 +245,42 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
             var psel = 0
             for i in range(0, presets.Size(), 1) {
                 pl.Add(presets.At(i).Name())
-                if presets.At(i).IdValue() == values.Must(a).Field("physics", "cotton") {
+                if presets.At(i).IdValue() == a.GetField("physics", "cotton") {
                     psel = i
                 }
             }
             physics.Set(DialogsChoiceRow(g, i18n.Tr("Behaves Like"), pl, psel))
         } else {
-            if values.Must(a).Kind() == "trim" {
+            if a.Kind() == "trim" {
                 var ts = 0
                 var tl = cells.Texts()
                 for i in range(0, Kinds().Size(), 1) {
                     tl.Add(TrimsLabel(Kinds().At(i)))
-                    if Kinds().At(i) == values.Must(a).Field("trim", "button") {
+                    if Kinds().At(i) == a.GetField("trim", "button") {
                         ts = i
                     }
                 }
                 trim.Set(DialogsChoiceRow(g, i18n.Tr("Kind"), tl, ts))
-                entries.Set("size", DialogsEntryRow(g, i18n.Tr("Size"), values.Must(a).Field("size", "10"), .Some(i18n.Tr("Millimetres on the drawing"))))
-                entries.Set("cost", DialogsEntryRow(g, i18n.Tr("Unit Cost"), unported(\"174\", "Field wants key String, fallback String"), .None))
-                entries.Set("supplier", DialogsEntryRow(g, i18n.Tr("Supplier"), unported(\"175\", "Field wants key String, fallback String"), .None))
+                entries.Set("size", DialogsEntryRow(g, i18n.Tr("Size"), a.GetField("size", "10"), .Some(i18n.Tr("Millimetres on the drawing"))))
+                entries.Set("cost", DialogsEntryRow(g, i18n.Tr("Unit Cost"), a.GetField("cost", ""), .None))
+                entries.Set("supplier", DialogsEntryRow(g, i18n.Tr("Supplier"), a.GetField("supplier", ""), .None))
             } else {
-                entries.Set("book", DialogsEntryRow(g, i18n.Tr("Colour Book"), unported(\"177\", "Field wants key String, fallback String"), .None))
+                entries.Set("book", DialogsEntryRow(g, i18n.Tr("Colour Book"), a.GetField("book", ""), .None))
             }
         }
         values.Must(body).Append(g.AsWidget())
-        if !existing.IsNone() {
+        if !existing.IsNull() {
             const dg = sinty.NewPreferencesGroup(i18n.Tr("Library"))
-            const del = unported(\"182\", "NewConfirmRow wants title String, subtitle String, iconName String")
+            const del = sinty.NewConfirmRow(i18n.Tr("Remove from Library"), i18n.Tr("Projects that use it keep their copy"), "")
             del.SetConfirmLabel(i18n.Tr("Remove"))
             const existing3 = existing.Clone()
             discard del.OnConfirmed(fn() void capture($existing3, dlg) {
                 var failure Option<values.Fault> = .None
                 while true {
-                    unported(\"186\", "function Singularity.Assets.AssetLibrary.get_default").Remove(values.Must(existing3).Id())
+                    const got = assets.AssetLibraryGetDefault().Remove(existing3.IdValue()) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
                     break
                 }
                 dlg.CloseDialog()
@@ -307,17 +318,20 @@ fn NewLibraryPage(kind String) LibraryPage {
     made.SetGroup(sinty.NewDescribedPreferencesGroup(title, i18n.Tr("Shared with the other creative apps through the asset library.")))
     const owner = made.Clone()
     discard DialogsHeaderButton(made.Group(), i18n.Tr("Add"), NewConfirmedFunc(fn() void capture($owner) {
-        owner.Edit(.None)
+        owner.Edit(assets.NoAsset())
     }), false)
-    made.SetSearch(unported(\"19\", "NewSearchEntry wants placeholder String"))
-    unported(\"20\", "assignment to Singularity.Widgets.SearchEntry.placeholder_text")
-    unported(\"21\", "signal Singularity.Widgets.SearchEntry.search_changed")
+    made.SetSearch(sinty.NewSearchEntry(""))
+    unported("20", "assignment to Singularity.Widgets.SearchEntry.placeholder_text")
+    unported("21", "signal Singularity.Widgets.SearchEntry.search_changed")
     made.base().Append(made.Search().AsWidget())
     made.base().Append(made.Group().AsWidget())
     made.SetEmptyBox(sit.NewBox(sit.Orientation.Vertical, 0))
     made.EmptyBox().SetVexpand(true)
     made.base().Append(made.EmptyBox())
-    unported(\"27\", "signal Singularity.Assets.AssetLibrary.changed")
+    const owner2 = made.Clone()
+    discard assets.AssetLibraryGetDefault().OnChanged(fn() void capture($owner2) {
+        owner2.Fill()
+    })
     made.Fill()
     made
 }

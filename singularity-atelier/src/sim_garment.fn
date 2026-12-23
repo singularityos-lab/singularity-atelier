@@ -817,8 +817,8 @@ struct GarmentSim implements cells.Handle<GarmentSim> {
                 var lx = 0.0
                 var lz = 0.0
                 self.Limb().At((u - bounds.Cx()) * side, rear, &lx, &lz)
-                x += (axis.X + lx - x) * k
-                z += (axis.Z + lz - z) * k
+                x = x + (axis.X + lx - x) * k
+                z = z + (axis.Z + lz - z) * k
             }
             return NewVec3(x, y3, z)
         }

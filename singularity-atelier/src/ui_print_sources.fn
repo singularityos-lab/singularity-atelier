@@ -36,8 +36,8 @@ struct SketchPrintSource implements cells.Handle<SketchPrintSource> {
 
     fn Paginate(self, f Unported_Singularity_Print_PageFormat) Result<i32, values.Fault> {
         self.SetFormat(.Some(f))
-        unported(\"20\", "assignment to Singularity.Print.PageSource.page_width")
-        unported(\"21\", "assignment to Singularity.Print.PageSource.page_height")
+        unported("20", "assignment to Singularity.Print.PageSource.page_width")
+        unported("21", "assignment to Singularity.Print.PageSource.page_height")
         return .Ok(1)
     }
 
@@ -46,15 +46,15 @@ struct SketchPrintSource implements cells.Handle<SketchPrintSource> {
         var b = self.Sketch().Bounds()
         if b.IsEmpty() return
         b = b.Inflate(10.0)
-        const sc = numeric.Min(unported(\"30\", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") / b.W, unported(\"30\", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") / b.H)
+        const sc = numeric.Min(unported("30", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") / b.W, unported("30", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") / b.H)
         cr.Save()
-        cr.Translate(unported(\"32\", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?") + (unported(\"32\", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") - b.W * sc) / 2.0, unported(\"32\", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?") + (unported(\"32\", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") - b.H * sc) / 2.0)
+        cr.Translate(unported("32", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?") + (unported("32", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") - b.W * sc) / 2.0, unported("32", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?") + (unported("32", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") - b.H * sc) / 2.0)
         cr.Scale(sc, sc)
         cr.Translate(-b.X, -b.Y)
         cr.Rectangle(b.X, b.Y, b.W, b.H)
         cr.Clip()
-        SketchRendererDraw(cr, self.Sketch(), NoStroke(), NoSketchLayer(), unported(\"37\", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
-        if unported(\"38\", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?") {
+        SketchRendererDraw(cr, self.Sketch(), NoStroke(), NoSketchLayer(), unported("37", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
+        if unported("38", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?") {
             SketchRendererDrawGuides(cr, self.Sketch().Guides(), sc, b)
         }
         cr.Restore()
@@ -79,11 +79,11 @@ fn freshSketchPrintSource() SketchPrintSource {
 fn NewSketchPrintSource(sketch Sketch, title String) SketchPrintSource {
     const made = freshSketchPrintSource()
     made.SetSketch(sketch.Clone())
-    unported(\"11\", "assignment to Singularity.Print.PageSource.title")
-    const x = unported(\"12\", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
-    unported(\"13\", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported(\"14\", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported(\"15\", "assignment to Singularity.Print.PageSource.extra_options")
+    unported("11", "assignment to Singularity.Print.PageSource.title")
+    const x = unported("12", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
+    unported("13", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
+    unported("14", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
+    unported("15", "assignment to Singularity.Print.PageSource.extra_options")
     made
 }
 
@@ -131,9 +131,9 @@ struct PatternPrintSource implements cells.Handle<PatternPrintSource> {
 
     fn Paginate(self, f Unported_Singularity_Print_PageFormat) Result<i32, values.Fault> {
         self.SetFormat(.Some(f))
-        unported(\"71\", "assignment to Singularity.Print.PageSource.page_width")
-        unported(\"72\", "assignment to Singularity.Print.PageSource.page_height")
-        const size = unported(\"73\", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?")
+        unported("71", "assignment to Singularity.Print.PageSource.page_width")
+        unported("72", "assignment to Singularity.Print.PageSource.page_height")
+        const size = unported("73", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?")
         self.SetNest(cells.NullMap<String, PatternResult>())
         if size == "all" {
             self.SetNest(GradingNest(self.Pattern(), cells.NullList<String>()))
@@ -142,7 +142,7 @@ struct PatternPrintSource implements cells.Handle<PatternPrintSource> {
         } else {
             self.SetResult(self.Pattern().Evaluate(.Some(strings.Copy(size))))
         }
-        if unported(\"81\", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?") == "fit" {
+        if unported("81", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?") == "fit" {
             self.SetTiler(NoPatternTiler())
             return .Ok(1)
         }
@@ -152,20 +152,20 @@ struct PatternPrintSource implements cells.Handle<PatternPrintSource> {
                 area = area.Union(PatternPrintPrintArea(r, true))
             }
         }
-        self.SetTiler(NewPatternTiler(area, unported(\"87\", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat"), unported(\"87\", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat"), unported(\"87\", "call Singularity.Print.ExtraOptions.get_number on Singularity.Print.ExtraOptions?")))
+        self.SetTiler(NewPatternTiler(area, unported("87", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat"), unported("87", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat"), unported("87", "call Singularity.Print.ExtraOptions.get_number on Singularity.Print.ExtraOptions?")))
         return .Ok(self.Tiler().Count())
     }
 
     fn RenderPage(self, cr sit.Canvas, index i32) void {
         if self.Format().IsNone() || self.Result().IsNull() return
         if !self.Tiler().IsNull() {
-            PatternPrintDrawTile(cr, self.Tiler(), index, unported(\"94\", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?"), unported(\"94\", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?"), unported(\"94\", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"), unported(\"94\", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"), self.Result(), true, self.Pattern() if !self.Nest().IsNull() else NoPattern(), self.Nest())
+            PatternPrintDrawTile(cr, self.Tiler(), index, unported("94", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?"), unported("94", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?"), unported("94", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"), unported("94", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"), self.Result(), true, self.Pattern() if !self.Nest().IsNull() else NoPattern(), self.Nest())
             return
         }
         const b = PatternPrintPrintArea(self.Result(), true)
-        const sc = numeric.Min(unported(\"98\", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") / b.W, unported(\"98\", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") / b.H)
+        const sc = numeric.Min(unported("98", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") / b.W, unported("98", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") / b.H)
         cr.Save()
-        cr.Translate(unported(\"100\", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?") + (unported(\"100\", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") - b.W * sc) / 2.0, unported(\"100\", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?") + (unported(\"100\", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") - b.H * sc) / 2.0)
+        cr.Translate(unported("100", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?") + (unported("100", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?") - b.W * sc) / 2.0, unported("100", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?") + (unported("100", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?") - b.H * sc) / 2.0)
         cr.Scale(sc, sc)
         cr.Translate(-b.X, -b.Y)
         if !self.Nest().IsNull() {
@@ -198,9 +198,9 @@ fn freshPatternPrintSource() PatternPrintSource {
 fn NewPatternPrintSource(pattern Pattern, title String, overlapMm i32) PatternPrintSource {
     const made = freshPatternPrintSource()
     made.SetPattern(pattern.Clone())
-    unported(\"52\", "assignment to Singularity.Print.PageSource.title")
-    const x = unported(\"53\", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
-    unported(\"54\", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
+    unported("52", "assignment to Singularity.Print.PageSource.title")
+    const x = unported("53", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
+    unported("54", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
     const sizes = pattern.AllSizes()
     var ids = cells.TextsOf(["all"])
     var labels = cells.TextsOf([i18n.Tr("All Sizes Nested")])
@@ -208,11 +208,11 @@ fn NewPatternPrintSource(pattern Pattern, title String, overlapMm i32) PatternPr
         ids.Add(strings.Copy(s))
         labels.Add(strings.Copy(s))
     }
-    unported(\"62\", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
-    unported(\"63\", "call Singularity.Print.ExtraOptions.add_number on Singularity.Print.ExtraOptions")
-    unported(\"64\", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported(\"65\", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported(\"66\", "assignment to Singularity.Print.PageSource.extra_options")
+    unported("62", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
+    unported("63", "call Singularity.Print.ExtraOptions.add_number on Singularity.Print.ExtraOptions")
+    unported("64", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
+    unported("65", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
+    unported("66", "assignment to Singularity.Print.PageSource.extra_options")
     made
 }
 
@@ -245,16 +245,16 @@ struct FlatsPrintSource implements cells.Handle<FlatsPrintSource> {
 
     fn Paginate(self, f Unported_Singularity_Print_PageFormat) Result<i32, values.Fault> {
         self.SetFormat(.Some(f))
-        unported(\"130\", "assignment to Singularity.Print.PageSource.page_width")
-        unported(\"131\", "assignment to Singularity.Print.PageSource.page_height")
+        unported("130", "assignment to Singularity.Print.PageSource.page_width")
+        unported("131", "assignment to Singularity.Print.PageSource.page_height")
         return .Ok(numeric.MaxInt(1, self.Project().Flats().Size()))
     }
 
     fn RenderPage(self, cr sit.Canvas, index i32) void {
         if self.Format().IsNone() || index >= self.Project().Flats().Size() return
-        const found = self.Project().FindColorway(unported(\"137\", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?"))
+        const found = self.Project().FindColorway(unported("137", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?"))
         const cw = found.Clone() if !found.IsNull() else self.Project().Colorway()
-        TechPackLayoutDrawSheetFit(cr, self.Project().Flats().At(index), cw, unported(\"138\", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?"), unported(\"138\", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?"), unported(\"138\", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?"), unported(\"138\", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?"), unported(\"138\", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
+        TechPackLayoutDrawSheetFit(cr, self.Project().Flats().At(index), cw, unported("138", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?"), unported("138", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?"), unported("138", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat?"), unported("138", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat?"), unported("138", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
     }
 }
 
@@ -276,17 +276,17 @@ fn freshFlatsPrintSource() FlatsPrintSource {
 fn NewFlatsPrintSource(project Project, title String) FlatsPrintSource {
     const made = freshFlatsPrintSource()
     made.SetProject(project.Clone())
-    unported(\"115\", "assignment to Singularity.Print.PageSource.title")
-    const x = unported(\"116\", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
+    unported("115", "assignment to Singularity.Print.PageSource.title")
+    const x = unported("116", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
     var ids = cells.Texts()
     var labels = cells.Texts()
     for c in project.Colorways().Items() {
         ids.Add(c.Name())
         labels.Add(c.Name())
     }
-    unported(\"123\", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
-    unported(\"124\", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported(\"125\", "assignment to Singularity.Print.PageSource.extra_options")
+    unported("123", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
+    unported("124", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
+    unported("125", "assignment to Singularity.Print.PageSource.extra_options")
     made
 }
 
@@ -324,19 +324,19 @@ struct TechPackPrintSource implements cells.Handle<TechPackPrintSource> {
 
     fn Paginate(self, f Unported_Singularity_Print_PageFormat) Result<i32, values.Fault> {
         self.SetFormat(.Some(f))
-        unported(\"167\", "assignment to Singularity.Print.PageSource.page_width")
-        unported(\"168\", "assignment to Singularity.Print.PageSource.page_height")
-        self.Layout().SetColorway(unported(\"169\", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?"))
-        self.Layout().SetIncludePattern(unported(\"170\", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
-        self.Layout().SetIncludeColorways(unported(\"171\", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
-        self.Layout().SetIncludeSketch(unported(\"172\", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
-        self.Layout().Build(unported(\"173\", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat"), unported(\"173\", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat"))
+        unported("167", "assignment to Singularity.Print.PageSource.page_width")
+        unported("168", "assignment to Singularity.Print.PageSource.page_height")
+        self.Layout().SetColorway(unported("169", "call Singularity.Print.ExtraOptions.get_choice on Singularity.Print.ExtraOptions?"))
+        self.Layout().SetIncludePattern(unported("170", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
+        self.Layout().SetIncludeColorways(unported("171", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
+        self.Layout().SetIncludeSketch(unported("172", "call Singularity.Print.ExtraOptions.get_bool on Singularity.Print.ExtraOptions?"))
+        self.Layout().Build(unported("173", "member Singularity.Print.PageFormat.content_width of Singularity.Print.PageFormat"), unported("173", "member Singularity.Print.PageFormat.content_height of Singularity.Print.PageFormat"))
         return .Ok(self.Layout().Pages().Size())
     }
 
     fn RenderPage(self, cr sit.Canvas, index i32) void {
         if self.Format().IsNone() return
-        self.Layout().DrawPage(cr, index, unported(\"179\", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?"), unported(\"179\", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?"))
+        self.Layout().DrawPage(cr, index, unported("179", "member Singularity.Print.PageFormat.margin_left of Singularity.Print.PageFormat?"), unported("179", "member Singularity.Print.PageFormat.margin_top of Singularity.Print.PageFormat?"))
     }
 }
 
@@ -359,19 +359,19 @@ fn freshTechPackPrintSource() TechPackPrintSource {
 fn NewTechPackPrintSource(project Project) TechPackPrintSource {
     const made = freshTechPackPrintSource()
     made.SetProject(project.Clone())
-    unported(\"149\", "assignment to Singularity.Print.PageSource.title")
+    unported("149", "assignment to Singularity.Print.PageSource.title")
     made.SetLayout(NewTechPackLayout(project))
-    const x = unported(\"151\", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
+    const x = unported("151", "new Singularity.Print.ExtraOptions (Singularity.Print.ExtraOptions)")
     var ids = cells.Texts()
     var labels = cells.Texts()
     for c in project.Colorways().Items() {
         ids.Add(c.Name())
         labels.Add(c.Name())
     }
-    unported(\"158\", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
-    unported(\"159\", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported(\"160\", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported(\"161\", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
-    unported(\"162\", "assignment to Singularity.Print.PageSource.extra_options")
+    unported("158", "call Singularity.Print.ExtraOptions.add_choice on Singularity.Print.ExtraOptions")
+    unported("159", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
+    unported("160", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
+    unported("161", "call Singularity.Print.ExtraOptions.add_switch on Singularity.Print.ExtraOptions")
+    unported("162", "assignment to Singularity.Print.PageSource.extra_options")
     made
 }

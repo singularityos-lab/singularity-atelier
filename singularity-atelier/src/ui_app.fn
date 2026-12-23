@@ -63,11 +63,11 @@ struct AtelierApp implements cells.Handle<AtelierApp> {
     }
 
     fn Startup(self) void {
-        unported(\"38\", "emission of GLib.Application.startup")
-        unported(\"39\", "assignment to Singularity.Application.about_version")
-        unported(\"40\", "assignment to Singularity.Application.about_license")
+        unported("38", "emission of GLib.Application.startup")
+        unported("39", "assignment to Singularity.Application.about_version")
+        unported("40", "assignment to Singularity.Application.about_license")
         sit.IconThemeGetForDisplay(values.Must(sit.DisplayGetDefault())).AddResourcePath("/dev/sinty/atelier/icons")
-        unported(\"42\", "function Singularity.Application.add_app_css")
+        unported("42", "function Singularity.Application.add_app_css")
         const newAction = sit.NewSimpleAction("new", .Some("s"))
         const owner = self.Clone()
         const chosen = fn(v appcore.Variant) void capture($owner) {
@@ -96,7 +96,7 @@ struct AtelierApp implements cells.Handle<AtelierApp> {
         const owner3 = self.Clone()
         const chosen3 = fn(parameter appcore.Variant) void capture($owner3) {
             const windows = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { false })
-            for w in unported(\"66\", "call GLib.List.copy on #collections.List<sit.Window>").Items() {
+            for w in unported("66", "call GLib.List.copy on #collections.List<sit.Window>").Items() {
                 windows.Add(w)
             }
             for w2 in windows.Items() {
@@ -109,8 +109,8 @@ struct AtelierApp implements cells.Handle<AtelierApp> {
         const chosen4 = fn(parameter appcore.Variant) void {
             var failure Option<values.Fault> = .None
             while true {
-                const shell = unported(\"73\", "function GLib.Bus.get_proxy_sync")
-                unported(\"74\", "call Singularity.Shell.ShellService.open_app_settings on Singularity.Shell.ShellService?")
+                const shell = unported("73", "function GLib.Bus.get_proxy_sync")
+                unported("74", "call Singularity.Shell.ShellService.open_app_settings on Singularity.Shell.ShellService?")
                 break
             }
             match failure {
@@ -159,19 +159,19 @@ struct AtelierApp implements cells.Handle<AtelierApp> {
     }
 
     fn BuildPlan(self, request sinty.StartupRequest) sinty.StartupPlan {
-        const plan = unported(\"159\", "NewStartupPlan wants kind StartupPlanKind")
+        const plan = unported("159", "NewStartupPlan wants kind StartupPlanKind")
         plan.Version = "atelier-1"
         if request.Kind == sinty.StartupRequestKind.Service {
-            unported(\"162\", "call Singularity.Startup.Task.reaches on Singularity.Startup.Task")
+            unported("162", "call Singularity.Startup.Task.reaches on Singularity.Startup.Task")
             return plan
         }
         if request.Kind == sinty.StartupRequestKind.Open {
             const files = request.Files()
-            unported(\"170\", "call Singularity.Startup.Task.reaches on Singularity.Startup.Task")
-            unported(\"176\", "call Singularity.Startup.Task.reaches on Singularity.Startup.Task")
+            unported("170", "call Singularity.Startup.Task.reaches on Singularity.Startup.Task")
+            unported("176", "call Singularity.Startup.Task.reaches on Singularity.Startup.Task")
             return plan
         }
-        unported(\"182\", "call Singularity.Startup.Task.reaches on Singularity.Startup.Task")
+        unported("182", "call Singularity.Startup.Task.reaches on Singularity.Startup.Task")
         return plan
     }
 
@@ -235,7 +235,7 @@ struct AtelierApp implements cells.Handle<AtelierApp> {
 
     fn RebuildWindow(self, kind String, data appcore.Variant) Result<Option<sit.Window>, values.Fault> {
         if kind != "atelier" return .Ok(.None)
-        for old in unported(\"236\", "call GLib.List.copy on #collections.List<sit.Window>").Items() {
+        for old in unported("236", "call GLib.List.copy on #collections.List<sit.Window>").Items() {
             const aw = AtelierWindowOf(.Some(old))
             if !aw.IsNull() && aw.IsEmpty() {
                 aw.base().Destroy()
@@ -277,10 +277,10 @@ fn freshAtelierApp() AtelierApp {
 
 fn NewAtelierApp() AtelierApp {
     const made = freshAtelierApp()
-    unported(\"10\", "property application_id")
-    made.base().Native.SetFlags(unported(\"10\", "enum value GLib.ApplicationFlags.HANDLES_OPEN"))
-    unported(\"11\", "call GLib.Application.add_main_option")
-    const schema = unported(\"12\", "call lookup on GLib.SettingsSchemaSource?")
+    unported("10", "property application_id")
+    made.base().Native.SetFlags(unported("10", "enum value GLib.ApplicationFlags.HANDLES_OPEN"))
+    unported("11", "call GLib.Application.add_main_option")
+    const schema = unported("12", "call lookup on GLib.SettingsSchemaSource?")
     if !schema.IsNone() {
         made.SetSettings(appcore.NewSettings("dev.sinty.atelier"))
     }
@@ -310,12 +310,12 @@ fn Main(args cells.List<String>) i32 {
     var localeDir = "/usr/share/locale"
     var failure Option<values.Fault> = .None
     while true {
-        const exe = readLink("/proc/self/exe")
+        const exe = unported("361", "function GLib.FileUtils.read_link")
         localeDir = values.JoinPath([values.DirectoryName(values.DirectoryName(exe)), "share", "locale"])
         break
     }
-    unported(\"365\", "function GLib.Intl.bindtextdomain")
-    unported(\"366\", "function GLib.Intl.bind_textdomain_codeset")
-    unported(\"367\", "function GLib.Intl.textdomain")
+    unported("365", "function GLib.Intl.bindtextdomain")
+    unported("366", "function GLib.Intl.bind_textdomain_codeset")
+    unported("367", "function GLib.Intl.textdomain")
     return NewAtelierApp().base().Native.Run(args.Clone())
 }

@@ -1,4 +1,59 @@
 package main
 
+import sinty.values
+import std.text as strings
 
+/// A plugin that saves the project in a format of its own.
+struct Exporter {
+    handle u64
 
+    fn IdValue(self) String { pluginText(self.handle, 0) }
+
+    fn Title(self) String { pluginText(self.handle, 1) }
+
+    fn Suffix(self) String { pluginText(self.handle, 2) }
+
+    /// Turns the project, given as JSON, into the bytes of the file.
+    fn Export(self, projectJson String) Result<values.Octets, values.Fault> {
+        const made = runPlugin(self.handle, 0, projectJson) else fault { return .Err(fault) }
+        .Ok(values.OctetsOfText(made))
+    }
+}
+
+/// A plugin that gives grade rules for a pattern.
+struct GradeRuleProvider {
+    handle u64
+
+    fn IdValue(self) String { pluginText(self.handle, 3) }
+
+    fn Title(self) String { pluginText(self.handle, 4) }
+
+    /// Gives the text of the rule file for the pattern, given as JSON.
+    fn Rules(self, patternJson String) Result<String, values.Fault> { runPlugin(self.handle, 1, patternJson) }
+}
+
+fn pluginText(handle u64, which i32) String {
+    var result = ""
+    pluginTextInto(handle, which, &result)
+    result
+}
+
+fn runPlugin(handle u64, kind i32, input String) Result<String, values.Fault> {
+    var result = ""
+    var problem = ""
+    const done = pluginRun(handle, kind, input, &result, &problem)
+    if done == 0 return .Err(values.NewFault("AtelierPlugin.FAILED", problem))
+    .Ok(strings.Copy(result))
+}
+
+/// Loads the library of a plugin; 0 when it cannot be used.
+fn loadPlugin(path String) u64 { pluginLoad(path) }
+
+fn pluginOffers(handle u64, kind i32) bool {
+    pluginOffersKind(handle, kind) != 0
+}
+
+extern c fn pluginLoad(path String) u64 as atelier_plugin_load
+extern c fn pluginOffersKind(handle u64, kind i32) i32 as atelier_plugin_offers
+extern c fn pluginTextInto(handle u64, which i32, &result String) void as atelier_plugin_text
+extern c fn pluginRun(handle u64, kind i32, input String, &result String, &problem String) i32 as atelier_plugin_run

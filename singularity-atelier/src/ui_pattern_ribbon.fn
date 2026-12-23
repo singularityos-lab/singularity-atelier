@@ -125,13 +125,13 @@ struct PatternRibbon implements cells.Handle<PatternRibbon> {
         discard c.AddSeparator()
         const solid = c.AddMenu("atelier-cube-symbolic", i18n.Tr("Develop a Solid"), i18n.Tr("Flat Pieces for Bags, Cylinders and Cones"))
         solid.Item.SetLabelInCompact(true)
-        const owner = self.Clone()
-        solid.SetBuilder(fn(menu sinty.ContextMenu) void capture($owner) {
+        const owner2 = self.Clone()
+        solid.SetBuilder(fn(menu sinty.ContextMenu) void capture($owner2) {
             const solids = values.GridOf<String>(cells.TextsOf(["gusset", i18n.Tr("Bag with Gusset…"), "boxed-corners", i18n.Tr("Bag with Boxed Corners…"), "two-piece", i18n.Tr("Wrap and Side Panels…"), "cylinder", i18n.Tr("Cylinder or Duffel…"), "cone", i18n.Tr("Bucket or Cone…")]), 2)
             var i = 0
             while i < solids.Rows() {
                 const id = solids.At(i, 0)
-                const owner = owner.Clone()
+                const owner = owner2.Clone()
                 const id2 = strings.Copy(id)
                 menu.AddItem(solids.At(i, 1), "", fn() void capture($owner, $id2) {
                     if !owner.Panel().IsNull() {
@@ -171,7 +171,7 @@ struct PatternRibbon implements cells.Handle<PatternRibbon> {
         for prov in PluginHostGetDefault().RuleProviders().Items() {
             const provider = prov
             const owner4 = self.Clone()
-            discard self.Button(c, "application-x-addon-symbolic", unported(\"104\", "member AtelierPlugin.GradeRuleProvider.title of AtelierPlugin.GradeRuleProvider"), i18n.Tr("Grade Rules from a Plugin"), false, NewConfirmedFunc(fn() void capture($owner4, provider) {
+            discard self.Button(c, "application-x-addon-symbolic", unported("104", "member AtelierPlugin.GradeRuleProvider.title of AtelierPlugin.GradeRuleProvider"), i18n.Tr("Grade Rules from a Plugin"), false, NewConfirmedFunc(fn() void capture($owner4, provider) {
                 if !owner4.Panel().IsNull() {
                     owner4.Panel().ApplyRuleProvider(provider)
                 }

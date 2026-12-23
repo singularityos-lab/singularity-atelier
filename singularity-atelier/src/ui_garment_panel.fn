@@ -368,7 +368,7 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
     }
 
     fn ToggleRow(self, group sinty.PreferencesGroup, title String, key String) void {
-        const row = unported(\"244\", "NewSwitchRow wants title String, subtitle String, active bool")
+        const row = sinty.NewSwitchRow(title, "", false)
         row.SetActive(self.Project().Garment().LookText(key, "0") == "1")
         const owner = self.Clone()
         const key2 = strings.Copy(key)
@@ -472,9 +472,9 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         const importRow = sinty.NewActionRow(i18n.Tr("Own Body"), i18n.Tr("A scanned or modelled body from an OBJ, glTF or FBX file"))
         const importBtn = sit.NewButtonWithLabel(i18n.Tr("Import"))
         importBtn.SetValign(sit.Align.Center)
-        const owner2 = self.Clone()
-        discard importBtn.OnClicked(fn() void capture($owner2) {
-            const owner2 = owner2.Clone()
+        const owner3 = self.Clone()
+        discard importBtn.OnClicked(fn() void capture($owner3) {
+            const owner2 = owner3.Clone()
             fibers.Start(fn() void capture($owner2) {
                 const outcome = DialogsOpen(values.Must(owner2.Window()), i18n.Tr("Choose a Body"), i18n.Tr("3D models"), cells.TextsOf(["obj", "gltf", "glb", "fbx"]))
                 const file = outcome.Clone()
@@ -494,12 +494,12 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
             sizes.Add(self.Size())
         }
         self.SetSizeRow(.Some(sinty.NewSelectionRow(i18n.Tr("Size"), values.PlainTexts(sizes), self.Size())))
-        const owner3 = self.Clone()
-        discard values.Must(self.SizeRow()).OnSelected(fn(s2 String) void capture($owner3) {
-            owner3.SetSize(strings.Copy(s2))
-            owner3.SetStale(true)
-            owner3.RebuildMeasures()
-            owner3.Refresh()
+        const owner4 = self.Clone()
+        discard values.Must(self.SizeRow()).OnSelected(fn(s2 String) void capture($owner4) {
+            owner4.SetSize(strings.Copy(s2))
+            owner4.SetStale(true)
+            owner4.RebuildMeasures()
+            owner4.Refresh()
         })
         avatar.AddRow(values.Must(self.SizeRow()).AsWidget())
         var poseLabels = cells.Texts()
@@ -507,15 +507,15 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
             poseLabels.Add(BodyPoseLabel(id))
         }
         const poseRow = sinty.NewSelectionRow(i18n.Tr("Pose"), values.PlainTexts(poseLabels), BodyPoseLabel(self.Project().Garment().Pose()))
-        const owner4 = self.Clone()
-        discard poseRow.OnSelected(fn(label String) void capture($owner4) {
+        const owner5 = self.Clone()
+        discard poseRow.OnSelected(fn(label String) void capture($owner5) {
             for id2 in BodyPoseIds().Items() {
                 if strings.Equal(BodyPoseLabel(id2), label) {
-                    owner4.Project().Garment().SetPose(strings.Copy(id2))
+                    owner5.Project().Garment().SetPose(strings.Copy(id2))
                 }
             }
-            owner4.Project().Touch("garment")
-            owner4.BodyChanged()
+            owner5.Project().Touch("garment")
+            owner5.BodyChanged()
         })
         avatar.AddRow(poseRow.AsWidget())
         const hairIds = values.NewVar<cells.List<String>>(cells.TextsOf(["none"]), fn(value cells.List<String>) cells.List<String> { value.Clone() })
@@ -528,15 +528,15 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         }
         const hairRow = sinty.NewSelectionRow(i18n.Tr("Hair"), values.PlainTexts(hairLabels), GarmentPanelHairLabel(self.Hair()))
         const hairIds2 = hairIds.Clone()
-        const owner5 = self.Clone()
-        discard hairRow.OnSelected(fn(label String) void capture($hairIds2, $owner5) {
+        const owner6 = self.Clone()
+        discard hairRow.OnSelected(fn(label String) void capture($hairIds2, $owner6) {
             for h3 in hairIds2.Get().Items() {
                 if strings.Equal(GarmentPanelHairLabel(h3), label) {
-                    owner5.Project().Garment().SetAvatarHair(strings.Copy(h3))
+                    owner6.Project().Garment().SetAvatarHair(strings.Copy(h3))
                 }
             }
-            owner5.Project().Touch("garment")
-            owner5.BodyChanged()
+            owner6.Project().Touch("garment")
+            owner6.BodyChanged()
         })
         avatar.AddRow(hairRow.AsWidget())
         const shadeNames = cells.TextsOf([i18n.Tr("Black"), i18n.Tr("Dark Brown"), i18n.Tr("Brown"), i18n.Tr("Chestnut"), i18n.Tr("Auburn"), i18n.Tr("Red"), i18n.Tr("Blonde"), i18n.Tr("Platinum"), i18n.Tr("Grey"), i18n.Tr("White"), i18n.Tr("Blue"), i18n.Tr("Pink")])
@@ -551,27 +551,27 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         const hairPicker = sinty.NewColorPickerButton(sit.Rgba { Red = values.Single(startColor.R) Green = values.Single(startColor.G) Blue = values.Single(startColor.B) Alpha = 1.0 })
         const shadeRow = sinty.NewSelectionRow(i18n.Tr("Hair Colour"), values.PlainTexts(shadeNames), currentShade)
         const shadeNames2 = shadeNames.Clone()
-        const owner6 = self.Clone()
+        const owner7 = self.Clone()
         const shadeValues2 = shadeValues.Clone()
-        discard shadeRow.OnSelected(fn(label String) void capture($shadeNames2, $owner6, $shadeValues2, hairPicker) {
+        discard shadeRow.OnSelected(fn(label String) void capture($shadeNames2, $owner7, $shadeValues2, hairPicker) {
             for i in range(0, shadeNames2.Size(), 1) {
                 if strings.Equal(shadeNames2.At(i), label) {
-                    owner6.Project().Garment().SetAvatarHairColor(shadeValues2.At(i))
+                    owner7.Project().Garment().SetAvatarHairColor(shadeValues2.At(i))
                 }
             }
-            const c = RgbaParse(.Some(owner6.Project().Garment().AvatarHairColor()), NewRgba(0.0, 0.0, 0.0, 1.0))
+            const c = RgbaParse(.Some(owner7.Project().Garment().AvatarHairColor()), NewRgba(0.0, 0.0, 0.0, 1.0))
             hairPicker.SetColor(sit.Rgba { Red = values.Single(c.R) Green = values.Single(c.G) Blue = values.Single(c.B) Alpha = 1.0 })
-            owner6.Project().Touch("garment")
-            owner6.BodyChanged()
+            owner7.Project().Touch("garment")
+            owner7.BodyChanged()
         })
         avatar.AddRow(shadeRow.AsWidget())
         const customRow = sinty.NewActionRow(i18n.Tr("Custom Hair Colour"), "")
         hairPicker.Button.SetValign(sit.Align.Center)
-        const owner7 = self.Clone()
-        discard hairPicker.OnColorChanged(fn(colValue sinty.Color) void capture($owner7) {
-            owner7.Project().Garment().SetAvatarHairColor(NewRgba(colValue.Red, colValue.Green, colValue.Blue, 1.0).ToHex(false))
-            owner7.Project().Touch("garment")
-            owner7.BodyChanged()
+        const owner8 = self.Clone()
+        discard hairPicker.OnColorChanged(fn(colValue sinty.Color) void capture($owner8) {
+            owner8.Project().Garment().SetAvatarHairColor(NewRgba(colValue.Red, colValue.Green, colValue.Blue, 1.0).ToHex(false))
+            owner8.Project().Touch("garment")
+            owner8.BodyChanged()
         })
         customRow.AddSuffix(hairPicker.Button)
         avatar.AddRow(customRow.AsWidget())
@@ -600,14 +600,14 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         discard self.NumberRow(posing, i18n.Tr("Legs Apart"), .Some(i18n.Tr("In degrees")), "pose_leg", 0.0, 35.0, 1.0, 0, 6.0, true)
         page.Append(posing.AsWidget())
         const tape = sinty.NewPreferencesGroup(i18n.Tr("Tape Measure"))
-        const tapeSwitch = unported(\"432\", "NewSwitchRow wants title String, subtitle String, active bool")
-        const owner8 = self.Clone()
-        discard tapeSwitch.OnActiveChanged(fn() void capture($owner8, tapeSwitch) {
-            owner8.SetMeasuring(tapeSwitch.GetActive())
-            if !owner8.Measuring() {
-                owner8.SetTapeRing(cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false }))
+        const tapeSwitch = sinty.NewSwitchRow(i18n.Tr("Measure on Click"), i18n.Tr("Click the body to read the circumference at that height"), false)
+        const owner9 = self.Clone()
+        discard tapeSwitch.OnActiveChanged(fn() void capture($owner9, tapeSwitch) {
+            owner9.SetMeasuring(tapeSwitch.GetActive())
+            if !owner9.Measuring() {
+                owner9.SetTapeRing(cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false }))
             }
-            owner8.View().base.Base().QueueDraw()
+            owner9.View().base.Base().QueueDraw()
         })
         tape.AddRow(tapeSwitch.AsWidget())
         self.SetTapeRow(sinty.NewActionRow(i18n.Tr("No Measurement Yet"), ""))
@@ -751,12 +751,12 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         if f.IsNull() return
         const g = sinty.NewPreferencesGroup(f.Name())
         const nameRow = sinty.NewEntryRow(i18n.Tr("Name"), "")
-        nameRow.SetText(f.Name())
+        nameRow.Entry.SetText(f.Name())
         const f2 = f.Clone()
         const owner = self.Clone()
-        discard nameRow.OnEntryActivated(fn() void capture(nameRow, $f2, $owner) {
-            if cells.Strip(nameRow.Text()) == "" return
-            f2.SetName(cells.Strip(nameRow.Text()))
+        discard nameRow.Entry.OnActivate(fn() void capture(nameRow, $f2, $owner) {
+            if cells.Strip(nameRow.Entry.GetText()) == "" return
+            f2.SetName(cells.Strip(nameRow.Entry.GetText()))
             owner.Project().Touch("garment")
             owner.RebuildFabricList()
             owner.RebuildFabricProps()
@@ -795,11 +795,11 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         const texRow = sinty.NewActionRow(i18n.Tr("Print"), values.BaseName(f.Texture()) if f.Texture() != "" else i18n.Tr("No image"))
         const choose = sit.NewButtonWithLabel(i18n.Tr("Choose"))
         choose.SetValign(sit.Align.Center)
-        const f5 = f.Clone()
-        const owner4 = self.Clone()
-        discard choose.OnClicked(fn() void capture($f5, $owner4) {
-            const owner4 = owner4.Clone()
-            const f5 = f5.Clone()
+        const f6 = f.Clone()
+        const owner5 = self.Clone()
+        discard choose.OnClicked(fn() void capture($f6, $owner5) {
+            const owner4 = owner5.Clone()
+            const f5 = f6.Clone()
             fibers.Start(fn() void capture($owner4, $f5) {
                 const outcome = DialogsOpen(values.Must(owner4.Window()), i18n.Tr("Choose an Image"), i18n.Tr("Images"), cells.TextsOf(["png", "jpg", "jpeg", "webp"]))
                 const file = outcome.Clone()
@@ -814,13 +814,13 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         if f.Texture() != "" {
             const clear = sit.NewButtonWithLabel(i18n.Tr("Remove"))
             clear.SetValign(sit.Align.Center)
-            const f6 = f.Clone()
-            const owner5 = self.Clone()
-            discard clear.OnClicked(fn() void capture($f6, $owner5) {
-                f6.SetTexture("")
-                owner5.FabricChanged(f6, false)
-                owner5.RebuildFabricList()
-                owner5.RebuildFabricProps()
+            const f7 = f.Clone()
+            const owner6 = self.Clone()
+            discard clear.OnClicked(fn() void capture($f7, $owner6) {
+                f7.SetTexture("")
+                owner6.FabricChanged(f7, false)
+                owner6.RebuildFabricList()
+                owner6.RebuildFabricProps()
             })
             texRow.AddSuffix(clear)
         }
@@ -875,21 +875,21 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
             x.SetWeaveScale(v)
         }))
         if self.Project().Garment().Fabrics().Size() > 1 {
-            const owner5 = self.Clone()
-            const f6 = f.Clone()
-            discard DialogsButtonRow(look, i18n.Tr("Remove the Fabric"), .Some(i18n.Tr("Its pieces go back to the first fabric")), i18n.Tr("Remove"), NewConfirmedFunc(fn() void capture($owner5, $f6) {
-                discard owner5.Project().Garment().Fabrics().Remove(f6)
-                for key in owner5.Project().Garment().PieceFabrics().Keys().Copy().Items() {
-                    if cells.IsText(owner5.Project().Garment().PieceFabrics().Get(key), f6.IdValue()) {
-                        discard owner5.Project().Garment().PieceFabrics().Unset(key)
+            const owner6 = self.Clone()
+            const f7 = f.Clone()
+            discard DialogsButtonRow(look, i18n.Tr("Remove the Fabric"), .Some(i18n.Tr("Its pieces go back to the first fabric")), i18n.Tr("Remove"), NewConfirmedFunc(fn() void capture($owner6, $f7) {
+                discard owner6.Project().Garment().Fabrics().Remove(f7)
+                for key in owner6.Project().Garment().PieceFabrics().Keys().Copy().Items() {
+                    if cells.IsText(owner6.Project().Garment().PieceFabrics().Get(key), f7.IdValue()) {
+                        discard owner6.Project().Garment().PieceFabrics().Unset(key)
                     }
                 }
-                owner5.SetSelectedFabric(owner5.Project().Garment().Fabrics().At(0).IdValue())
-                owner5.Project().Touch("garment")
-                owner5.ApplyFabrics()
-                owner5.RebuildFabricList()
-                owner5.RebuildFabricProps()
-                owner5.RebuildPieceBox()
+                owner6.SetSelectedFabric(owner6.Project().Garment().Fabrics().At(0).IdValue())
+                owner6.Project().Touch("garment")
+                owner6.ApplyFabrics()
+                owner6.RebuildFabricList()
+                owner6.RebuildFabricProps()
+                owner6.RebuildPieceBox()
             }))
         }
         self.FabricProps().Append(look.AsWidget())
@@ -957,12 +957,12 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         if piece.IsNull() return
         const g = sinty.NewPreferencesGroup(piece.Name())
         const nameRow = sinty.NewEntryRow(i18n.Tr("Name"), "")
-        nameRow.SetText(piece.Name())
+        nameRow.Entry.SetText(piece.Name())
         const piece2 = piece.Clone()
         const owner = self.Clone()
-        discard nameRow.OnEntryActivated(fn() void capture(nameRow, $piece2, $owner) {
-            if cells.Strip(nameRow.Text()) == "" return
-            piece2.SetName(cells.Strip(nameRow.Text()))
+        discard nameRow.Entry.OnActivate(fn() void capture(nameRow, $piece2, $owner) {
+            if cells.Strip(nameRow.Entry.GetText()) == "" return
+            piece2.SetName(cells.Strip(nameRow.Entry.GetText()))
             owner.Canvas().PieceEdited()
             owner.RebuildShapeBox()
             owner.RebuildPieceBox()
@@ -987,7 +987,7 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
             owner2.Canvas().PieceEdited()
         })
         g.AddRow(placeRow.AsWidget())
-        const pairRow = unported(\"748\", "NewSwitchRow wants title String, subtitle String, active bool")
+        const pairRow = sinty.NewSwitchRow(i18n.Tr("Symmetric Pair"), i18n.Tr("Cuts and places a mirrored second piece"), false)
         pairRow.SetActive(piece.Pair())
         const piece4 = piece.Clone()
         const owner3 = self.Clone()
@@ -1220,13 +1220,13 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
             self.EmitMessage(i18n.Tr("Add pattern pieces before simulating"))
             return
         }
-        unported(\"913\", "function GLib.AtomicInt.set")
+        unported("913", "function GLib.AtomicInt.set")
         self.SimulateButton().SetLabel(i18n.Tr("Stop"))
         self.StatusRow().SetTitle(i18n.Tr("Simulating"))
         const local = self.Sim()
         self.SetRateTime(values.MonotonicMicros())
-        self.SetRateSteps(unported(\"918\", "function GLib.AtomicInt.get"))
-        self.SetWorker(.Some(unported(\"919\", "new GLib.Thread<void*> (GLib.Thread)")))
+        self.SetRateSteps(unported("918", "function GLib.AtomicInt.get"))
+        self.SetWorker(.Some(unported("919", "new GLib.Thread<void*> (GLib.Thread)")))
         const owner = self.Clone()
         self.SetTickId(self.View().base.Base().AddTickCallback(fn(w sit.FrameClock) bool capture($owner) {
             if owner.Sim().IsNull() return false
@@ -1234,7 +1234,7 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
             owner.View().base.Base().QueueDraw()
             const now = values.MonotonicMicros()
             if now - owner.RateTime() > 500000 {
-                const done = unported(\"935\", "function GLib.AtomicInt.get")
+                const done = unported("935", "function GLib.AtomicInt.get")
                 const fps = f64.From(done - owner.RateSteps()) * 1e6 / values.RealOfI64(now - owner.RateTime())
                 owner.SetRateSteps(done)
                 owner.SetRateTime(now)
@@ -1246,9 +1246,9 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
 
     fn Stop(self) void {
         if self.Running() == 0 return
-        unported(\"947\", "function GLib.AtomicInt.set")
+        unported("947", "function GLib.AtomicInt.set")
         if !self.Worker().IsNone() {
-            unported(\"948\", "call GLib.Thread.join on GLib.Thread<void*>?")
+            unported("948", "call GLib.Thread.join on GLib.Thread<void*>?")
         }
         self.SetWorker(.None)
         if self.TickId() != 0 {
@@ -1603,7 +1603,7 @@ fn NewGarmentPanel(project Project, viewValue View3D, canvas GarmentCanvas) Garm
         discard made.Pages().AddTitled(made.AvatarPage(), "avatar", i18n.Tr("Avatar"))
     }
     discard made.Pages().AddTitled(made.FabricPage(), "fabric", i18n.Tr("Fabric"))
-    const tabs = unported(\"90\", "new Singularity.Widgets.BubbleSwitcher (Singularity.Widgets.BubbleSwitcher)")
+    const tabs = sinty.NewBubbleSwitcher()
     tabs.Root.SetMarginTop(4)
     tabs.Root.SetMarginBottom(8)
     made.base.base().Append(tabs.Root)

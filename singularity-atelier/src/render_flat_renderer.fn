@@ -1,5 +1,6 @@
 package main
 
+import sinty.assets
 import sinty.cells
 import sinty.drawing
 import sinty.i18n
@@ -209,9 +210,9 @@ fn FlatRendererDrawStitch(cr sit.Canvas, basePts cells.List<shapes.Point>, st St
 
 fn FlatRendererFabricPattern(it FlatItem) drawing.Ink {
     if it.FabricId() == "" return drawing.NoInk()
-    const asset = sinty.DefaultAssetLibrary().Find(it.FabricId())
-    if assetFound.IsNone() return drawing.NoInk()
-    const img = asset.Field("image", "")
+    const asset = assets.AssetLibraryGetDefault().Find(it.FabricId())
+    if asset.IsNull() return drawing.NoInk()
+    const img = asset.GetField("image", "")
     var surf = drawing.NoPicture()
     if FlatRendererFabricCache().IsNull() {
         SetFlatRendererFabricCache(cells.TextMap<drawing.Picture>(fn(value drawing.Picture) drawing.Picture { value.Clone() }))
@@ -238,8 +239,8 @@ fn FlatRendererFabricPattern(it FlatItem) drawing.Ink {
         }
     }
     if surf.IsNull() {
-        const colValue = RgbaParse(.Some(values.Must(asset).Field("color", "#b0b0b0")), NewRgba(0.0, 0.0, 0.0, 1.0))
-        const weave = values.Must(asset).Field("weave", "plain")
+        const colValue = RgbaParse(.Some(asset.GetField("color", "#b0b0b0")), NewRgba(0.0, 0.0, 0.0, 1.0))
+        const weave = asset.GetField("weave", "plain")
         surf = drawing.NewPicture(16, 16)
         const c = surf.Canvas()
         colValue.Apply(c, 1.0)

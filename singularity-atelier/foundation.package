@@ -1,0 +1,37 @@
+format foundation.package/v1
+name singularity-atelier
+version 0.1.0
+language 1
+fcs strict
+target linux
+source src
+dependency sit 1.0.0 path ../../libsinty-own/sit/foundation/sit
+dependency sit.gio 1.0.0 path ../../libsinty-own/sit/foundation/gio
+dependency sinty 0.1.62 path ../../libsinty-own/repo/sinty
+dependency sinty.appcore 0.1.0 path ../../libsinty-own/repo/appcore
+dependency sinty.assets 0.1.0 path ../../libsinty-own/repo/assets
+dependency sinty.cells 0.1.0 path ../../libsinty-own/repo/cells
+dependency sinty.drawing 0.1.0 path ../../libsinty-own/repo/drawing
+dependency sinty.fibers 0.1.0 path ../../libsinty-own/repo/fibers
+dependency sinty.i18n 0.1.6 path ../../libsinty-own/repo/i18n
+dependency sinty.imaging 0.1.2 path ../../libsinty-own/repo/imaging
+dependency sinty.jsondoc 0.1.0 path ../../libsinty-own/repo/jsondoc
+dependency sinty.numeric 0.1.4 path ../../libsinty-own/repo/numeric
+dependency sinty.platform 0.1.0 path ../../libsinty-own/repo/platform
+dependency sinty.samples 0.1.0 path ../../libsinty-own/repo/samples
+dependency sinty.scene 0.1.0 path ../../libsinty-own/repo/scene
+dependency sinty.shapes 0.1.0 path ../../libsinty-own/repo/shapes
+dependency sinty.values 0.1.0 path ../../libsinty-own/repo/values
+dependency sinty.xmldoc 0.1.0 path ../../libsinty-own/repo/xmldoc
+dependency gvariant ^0.1.0 registry foundation
+native_source native/cloth.c target linux
+native_source native/mesher.c target linux
+native_source native/sdf.c target linux
+native_source native/garment.c target linux
+native_source native/colour.c target linux
+native_source native/encode.c target linux
+native_source native/plugins.c target linux
+native_link lcms2 target linux
+native_link gstreamer-1.0 target linux
+native_link m target linux
+foreign c atelier-native 0.1.0 path native abi c/v1

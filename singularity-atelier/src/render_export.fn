@@ -4,8 +4,10 @@ import sinty.cells
 import sinty.drawing
 import sinty.i18n
 import sinty.imaging
+import sinty.numeric
 import sinty.shapes
 import sinty.values
+import sit.gio as gio
 import std.text as strings
 
 struct exportData {

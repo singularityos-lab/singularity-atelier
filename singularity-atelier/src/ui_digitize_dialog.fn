@@ -180,7 +180,7 @@ struct DigitizeDialog implements cells.Handle<DigitizeDialog> {
         self.SetOutline(outcome.Clone())
         self.SetOutlinePhoto(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
         if self.Outline().IsNull() {
-            self.Win().base().AddToast(sinty.NewToast(cells.OrEmpty(err)))
+            self.Win().base().AddLiveToast(sinty.NewLiveToast(cells.OrEmpty(err)))
         } else {
             const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
             items.Add(shapes.NewPoint(0.0, 0.0))
@@ -245,7 +245,7 @@ fn freshDigitizeDialog() DigitizeDialog {
 
 fn NewDigitizeDialog(win AtelierWindow, photo drawing.Picture) DigitizeDialog {
     const made = freshDigitizeDialog()
-    unported(\"24\", "base constructor")
+    unported("24", "base constructor")
     made.SetWin(win.Clone())
     made.SetDig(NewDigitizer(photo))
     made.base().Window.SetTitle(i18n.Tr("Pattern from Photo"))

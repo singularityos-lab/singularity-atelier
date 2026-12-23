@@ -74,7 +74,7 @@ struct TestScript implements cells.Handle<TestScript> {
             return
         }
         values.PrintError("script: finished\n")
-        unported(\"50\", "function GLib.Object.unref")
+        unported("50", "function GLib.Object.unref")
     }
 
     fn Run(self, line String) Result<u32, values.Fault> {
@@ -529,7 +529,7 @@ struct TestScript implements cells.Handle<TestScript> {
         }
         if subject == "shot" {
             const dir = cells.Or(values.EnvironmentText("ATELIER_SHOTS"), values.TemporaryDirectory())
-            unported(\"442\", "function GLib.Process.spawn_command_line_async")
+            unported("442", "function GLib.Process.spawn_command_line_async")
             return .Ok(900)
         }
         if subject == "click" {
@@ -541,7 +541,7 @@ struct TestScript implements cells.Handle<TestScript> {
             return .Ok(800)
         }
         if subject == "spin" {
-            const row = unported(\"452\", "cast from Singularity.Widgets.ActionRow? to Singularity.Widgets.SpinRow?")
+            const row = unported("452", "cast from Singularity.Widgets.ActionRow? to Singularity.Widgets.SpinRow?")
             if row.IsNone() {
                 return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", "no spin row " + a.At(1)))
             }
@@ -549,12 +549,12 @@ struct TestScript implements cells.Handle<TestScript> {
             return .Ok(600)
         }
         if subject == "choose" {
-            const row = unported(\"458\", "cast from Singularity.Widgets.ActionRow? to Singularity.Widgets.SelectionRow?")
+            const row = unported("458", "cast from Singularity.Widgets.ActionRow? to Singularity.Widgets.SelectionRow?")
             if row.IsNone() {
                 return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", "no selection row " + a.At(1)))
             }
             values.Must(row).SetCurrentValue(values.Replaced(a.At(2), "_", " "))
-            unported(\"461\", "emission of Singularity.Widgets.SelectionRow.selected")
+            unported("461", "emission of Singularity.Widgets.SelectionRow.selected")
             return .Ok(600)
         }
         if subject == "scroll" {
@@ -562,12 +562,12 @@ struct TestScript implements cells.Handle<TestScript> {
             if row.IsNone() {
                 return .Err(values.NewFault("Singularity.Apps.Atelier.FormatError.INVALID", "no row " + rest))
             }
-            const scrolled = values.Must(values.Must(row).Row.GetAncestor(unported(\"467\", "typeof"))).AsScrolledWindow()
-            var at = values.Must(unported(\"468\", "function Graphene.Point.zero"))
+            const scrolled = values.Must(values.Must(row).Row.GetAncestor(unported("467", "typeof"))).AsScrolledWindow()
+            var at = values.Must(unported("468", "function Graphene.Point.zero"))
             var holds = !scrolled.IsNone()
             if holds {
-                const area = unported(\"469\", "function Graphene.Point.zero")
-                holds = unported(\"469\", "ComputePoint takes only target Widget, x f64, y f64")
+                const area = unported("469", "function Graphene.Point.zero")
+                holds = unported("469", "ComputePoint takes only target Widget, x f64, y f64")
             }
             if holds {
                 values.Must(scrolled).GetVadjustment().SetValue(at.Y - 12.0)
@@ -601,7 +601,7 @@ struct TestScript implements cells.Handle<TestScript> {
         }
         if subject == "close-dialogs" {
             const others = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { false })
-            for w in unported(\"497\", "call GLib.List.copy on #collections.List<sit.Window>").Items() {
+            for w in unported("497", "call GLib.List.copy on #collections.List<sit.Window>").Items() {
                 if !w.Same(self.Win()) {
                     others.Add(w)
                 }
@@ -679,7 +679,7 @@ fn TestScriptMaybeRun(win AtelierWindow) void {
     const s = NewTestScript()
     s.SetWin(win.Clone())
     s.SetLines(cells.Split(cells.OrEmpty(text), "\n", 0))
-    unported(\"25\", "call GLib.Object.ref on x")
+    unported("25", "call GLib.Object.ref on x")
     const s2 = s.Clone()
     discard sit.AddTimeout(0, 900, fn() bool capture($s2) {
         s2.Step()
@@ -711,7 +711,7 @@ fn TestScriptFaceText(w Option<sit.WidgetRef>) Option<String> {
 }
 
 fn TestScriptFindRow(w sit.WidgetRef, title String) Option<sinty.ActionRow> {
-    if unported(\"73\", "type test Singularity.Widgets.ActionRow") && unported(\"73\", "cast from Sit.Widget to Singularity.Widgets.ActionRow").Title() == title && w.GetMapped() return .Some(unported(\"73\", "cast from Sit.Widget to Singularity.Widgets.ActionRow"))
+    if unported("73", "type test Singularity.Widgets.ActionRow") && unported("73", "cast from Sit.Widget to Singularity.Widgets.ActionRow").Title() == title && w.GetMapped() return .Some(unported("73", "cast from Sit.Widget to Singularity.Widgets.ActionRow"))
     var c = w.GetFirstChild()
     while !c.IsNone() {
         const r = TestScriptFindRow(values.Must(c), title)

@@ -80,7 +80,7 @@ fn AtelierIntentsList(valuesValue cells.List<String>) String {
         b.Append(valuesValue.At(i))
         b.Append("\"")
     }
-    return unported(\"29\", "member GLib.StringBuilder.str of void")
+    return unported("29", "member GLib.StringBuilder.str of void")
 }
 
 fn AtelierIntentsWindow(app AtelierApp, needProject bool) AtelierWindow {
@@ -222,14 +222,14 @@ fn AtelierIntentsSaved(w AtelierWindow) jsondoc.Node {
 }
 
 fn AtelierIntentsInstall(app AtelierApp) void {
-    const agent = unported(\"152\", "member Singularity.Application.agent of Singularity.Application")
-    unported(\"153\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported(\"157\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported(\"171\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported(\"186\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported(\"204\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported(\"218\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported(\"229\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported(\"246\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
-    unported(\"259\", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    const agent = unported("152", "member Singularity.Application.agent of Singularity.Application")
+    unported("153", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported("157", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported("171", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported("186", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported("204", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported("218", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported("229", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported("246", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
+    unported("259", "AddIntent takes only name String, description String, schema String, risk IntentRisk")
 }

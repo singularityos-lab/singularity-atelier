@@ -1,6 +1,7 @@
 package main
 
 import sinty
+import sinty.assets
 import sinty.cells
 import sinty.i18n
 import sinty.numeric
@@ -519,7 +520,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
             g.SetCurveScale(v.W / 800.0)
         }
         if self.Canvas().Tool() == "brush" && (g.RulerOn() || g.EllipseOn() || g.CurveOn()) {
-            self.Win().base().AddToast(sinty.NewToast(i18n.Tr("Draw near a guide to follow it; use Move Guides to place it")))
+            self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("Draw near a guide to follow it; use Move Guides to place it")))
         }
         self.Canvas().base.base().QueueDraw()
     }
@@ -550,21 +551,21 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
             if b.IdValue() == self.Canvas().Brush().IdValue() {
                 row.AddSuffix(sit.NewImageFromIconName("object-select-symbolic"))
             }
-            const owner = self.Clone()
+            const owner2 = self.Clone()
             const br3 = br.Clone()
-            discard row.OnActivated(fn() void capture($owner, $br3) {
-                const found = owner.Canvas().Project().Sketch().FindBrush(br3.IdValue())
+            discard row.OnActivated(fn() void capture($owner2, $br3) {
+                const found = owner2.Canvas().Project().Sketch().FindBrush(br3.IdValue())
                 if found.IsNull() return
-                owner.Canvas().SetBrush(found.Copy())
-                owner.SizeSpin().SetValue(owner.Canvas().Brush().Size())
-                owner.OpacitySpin().SetValue(owner.Canvas().Brush().Opacity() * 100.0)
-                owner.CurveEditor().SetCurve(owner.Canvas().Brush().PressureCurve())
-                owner.CurveEditor().base().QueueDraw()
-                if owner.Canvas().Tool() != "brush" && owner.Canvas().Tool() != "tape" {
-                    owner.Canvas().SetTool("brush")
-                    owner.SyncTool()
+                owner2.Canvas().SetBrush(found.Copy())
+                owner2.SizeSpin().SetValue(owner2.Canvas().Brush().Size())
+                owner2.OpacitySpin().SetValue(owner2.Canvas().Brush().Opacity() * 100.0)
+                owner2.CurveEditor().SetCurve(owner2.Canvas().Brush().PressureCurve())
+                owner2.CurveEditor().base().QueueDraw()
+                if owner2.Canvas().Tool() != "brush" && owner2.Canvas().Tool() != "tape" {
+                    owner2.Canvas().SetTool("brush")
+                    owner2.SyncTool()
                 }
-                const owner = owner.Clone()
+                const owner = owner2.Clone()
                 discard sit.AddIdle(200, fn() bool capture($owner) {
                     owner.FillBrushes()
                     return false
@@ -586,8 +587,8 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
             })
             self.Swatches().Append(b)
         }
-        for a in unported(\"383\", "List wants kind String, query String").Items() {
-            const c = RgbaParse(.Some(unported(\"384\", "Field wants key String, fallback String")), NewRgba(0.0, 0.0, 0.0, 1.0))
+        for a in assets.AssetLibraryGetDefault().List(.Some("color"), .None).Items() {
+            const c = RgbaParse(.Some(a.GetField("color", "")), NewRgba(0.0, 0.0, 0.0, 1.0))
             const b = DialogsSwatch(c, a.Name())
             const owner = self.Clone()
             discard b.OnClicked(fn() void capture($owner, c) {
@@ -695,72 +696,72 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
                 l.SetLocked(v)
             }
         })
-        const owner4 = self.Clone()
-        discard self.LayerList().OnRenamed(fn(id String, name String) void capture($owner4) {
-            const l = owner4.Canvas().Project().Sketch().FindLayer(id)
+        const owner5 = self.Clone()
+        discard self.LayerList().OnRenamed(fn(id String, name String) void capture($owner5) {
+            const l = owner5.Canvas().Project().Sketch().FindLayer(id)
             if l.IsNull() return
-            owner4.Canvas().History().Checkpoint()
+            owner5.Canvas().History().Checkpoint()
             l.SetName(strings.Copy(name))
-            owner4.Canvas().Project().Touch("layers")
-            const owner4 = owner4.Clone()
+            owner5.Canvas().Project().Touch("layers")
+            const owner4 = owner5.Clone()
             discard sit.AddIdle(200, fn() bool capture($owner4) {
                 owner4.FillLayers()
                 return false
             })
         })
-        const owner5 = self.Clone()
-        discard self.LayerList().OnExpandedChanged(fn(id String, e bool) void capture($owner5) {
-            if e {
-                discard owner5.Collapsed().Remove(id)
-            } else {
-                discard owner5.Collapsed().Add(strings.Copy(id))
-            }
-            owner5.FillLayers()
-        })
         const owner6 = self.Clone()
-        discard self.LayerList().OnOptions(fn(id String, anchor sit.WidgetRef) void capture($owner6) {
-            const l = owner6.Canvas().Project().Sketch().FindLayer(id)
-            if !l.IsNull() {
-                owner6.LayerMenu(anchor, l)
+        discard self.LayerList().OnExpandedChanged(fn(id String, e bool) void capture($owner6) {
+            if e {
+                discard owner6.Collapsed().Remove(id)
+            } else {
+                discard owner6.Collapsed().Add(strings.Copy(id))
             }
+            owner6.FillLayers()
         })
         const owner7 = self.Clone()
-        discard self.LayerList().OnAddRequested(fn(anchor sit.WidgetRef) void capture($owner7) {
-            owner7.AddMenu(anchor)
-        })
-        const owner8 = self.Clone()
-        discard self.LayerList().OnDuplicateRequested(fn(id String) void capture($owner8) {
-            const l = owner8.Canvas().Project().Sketch().FindLayer(id)
+        discard self.LayerList().OnOptions(fn(id String, anchor sit.WidgetRef) void capture($owner7) {
+            const l = owner7.Canvas().Project().Sketch().FindLayer(id)
             if !l.IsNull() {
-                owner8.DuplicateLayer(l)
+                owner7.LayerMenu(anchor, l)
             }
         })
+        const owner8 = self.Clone()
+        discard self.LayerList().OnAddRequested(fn(anchor sit.WidgetRef) void capture($owner8) {
+            owner8.AddMenu(anchor)
+        })
         const owner9 = self.Clone()
-        discard self.LayerList().OnDeleteRequested(fn(id String) void capture($owner9) {
+        discard self.LayerList().OnDuplicateRequested(fn(id String) void capture($owner9) {
             const l = owner9.Canvas().Project().Sketch().FindLayer(id)
             if !l.IsNull() {
-                owner9.DeleteLayer(l)
+                owner9.DuplicateLayer(l)
             }
         })
         const owner10 = self.Clone()
-        discard self.LayerList().OnRaiseRequested(fn(id String) void capture($owner10) {
+        discard self.LayerList().OnDeleteRequested(fn(id String) void capture($owner10) {
             const l = owner10.Canvas().Project().Sketch().FindLayer(id)
             if !l.IsNull() {
-                owner10.MoveLayer(l, 1)
+                owner10.DeleteLayer(l)
             }
         })
         const owner11 = self.Clone()
-        discard self.LayerList().OnLowerRequested(fn(id String) void capture($owner11) {
+        discard self.LayerList().OnRaiseRequested(fn(id String) void capture($owner11) {
             const l = owner11.Canvas().Project().Sketch().FindLayer(id)
             if !l.IsNull() {
-                owner11.MoveLayer(l, -1)
+                owner11.MoveLayer(l, 1)
             }
         })
         const owner12 = self.Clone()
+        discard self.LayerList().OnLowerRequested(fn(id String) void capture($owner12) {
+            const l = owner12.Canvas().Project().Sketch().FindLayer(id)
+            if !l.IsNull() {
+                owner12.MoveLayer(l, -1)
+            }
+        })
+        const owner13 = self.Clone()
         const sk2 = sk.Clone()
-        discard self.LayerList().OnMoved(fn(src String, target String) void capture($owner12, $sk2) {
-            const l = owner12.Canvas().Project().Sketch().FindLayer(src)
-            const t = owner12.Canvas().Project().Sketch().FindLayer(target)
+        discard self.LayerList().OnMoved(fn(src String, target String) void capture($owner13, $sk2) {
+            const l = owner13.Canvas().Project().Sketch().FindLayer(src)
+            const t = owner13.Canvas().Project().Sketch().FindLayer(target)
             if l.IsNull() || t.IsNull() return
             var from = sk2.Layers()
             for top in sk2.Layers().Items() {
@@ -775,13 +776,13 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
                 }
             }
             if l.Kind() == LayerKind.Group && !into.Same(sk2.Layers()) return
-            owner12.Canvas().History().Checkpoint()
+            owner13.Canvas().History().Checkpoint()
             discard from.Remove(l)
             const idx = into.IndexOf(t)
             into.Insert(into.Size() if idx < 0 else idx + 1, l.Clone())
-            owner12.Canvas().Project().Touch("layers")
-            owner12.FillLayers()
-            owner12.Canvas().base.base().QueueDraw()
+            owner13.Canvas().Project().Touch("layers")
+            owner13.FillLayers()
+            owner13.Canvas().base.base().QueueDraw()
         })
     }
 
