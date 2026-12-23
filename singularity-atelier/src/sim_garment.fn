@@ -1254,17 +1254,17 @@ fn NewGarmentSim(result PatternResult, settings GarmentSettings, body Body, dres
 
 fn GarmentSimPhysical(f FabricPreset) Fabric {
     Fabric {
-        StretchU = numeric.Single(f.StretchWeft())
-        StretchV = numeric.Single(f.StretchWarp())
-        Shear = numeric.Single(f.Shear())
-        BendU = numeric.Single(f.BendWeft())
-        BendV = numeric.Single(f.BendWarp())
-        Density = numeric.Single(f.Density())
-        Friction = numeric.Single(f.Friction())
-        Thickness = numeric.Single(f.Thickness())
-        Damping = numeric.Single(f.Damping())
-        ShrinkU = numeric.Single(f.ShrinkWeft())
-        ShrinkV = numeric.Single(f.ShrinkWarp())
+        StretchU = values.Single(f.StretchWeft())
+        StretchV = values.Single(f.StretchWarp())
+        Shear = values.Single(f.Shear())
+        BendU = values.Single(f.BendWeft())
+        BendV = values.Single(f.BendWarp())
+        Density = values.Single(f.Density())
+        Friction = values.Single(f.Friction())
+        Thickness = values.Single(f.Thickness())
+        Damping = values.Single(f.Damping())
+        ShrinkU = values.Single(f.ShrinkWeft())
+        ShrinkV = values.Single(f.ShrinkWarp())
     }
 }
 

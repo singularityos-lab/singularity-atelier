@@ -233,7 +233,7 @@ fn GradingDeriveRules(pattern Pattern, bySize cells.Map<String, PatternResult>) 
             if prev.IsNull() || cur.IsNull() || !prev.Points().Has(p.IdValue()) || !cur.Points().Has(p.IdValue()) continue
             const a Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(prev.Points().Get(p.IdValue()), shapes.ZeroPoint()))
             const b Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(cur.Points().Get(p.IdValue()), shapes.ZeroPoint()))
-            if shapes.ValuePoint(a).Distance(shapes.ValuePoint(b)) > 1e-6 {
+            if values.Must<shapes.Point>(a).Distance(values.Must<shapes.Point>(b)) > 1e-6 {
                 moves = true
             }
         }
@@ -251,7 +251,7 @@ fn GradingDeriveRules(pattern Pattern, bySize cells.Map<String, PatternResult>) 
             }
             const a Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(prev.Points().Get(p.IdValue()), shapes.ZeroPoint()))
             const b Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(cur.Points().Get(p.IdValue()), shapes.ZeroPoint()))
-            rule.SetStep(table.Sizes().At(i), shapes.ValuePoint(b).X - shapes.ValuePoint(a).X, shapes.ValuePoint(b).Y - shapes.ValuePoint(a).Y)
+            rule.SetStep(table.Sizes().At(i), values.Must<shapes.Point>(b).X - values.Must<shapes.Point>(a).X, values.Must<shapes.Point>(b).Y - values.Must<shapes.Point>(a).Y)
             i += 1
         }
         p.SetRule(number)

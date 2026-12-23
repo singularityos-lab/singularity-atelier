@@ -443,5 +443,6 @@ fn meshIoMain() i32 {
 
 test "mesh io" {
     SetFailures(0)
+    useAvatar()
     if meshIoMain() != 0 { panic("mesh io failed") }
 }

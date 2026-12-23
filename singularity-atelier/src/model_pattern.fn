@@ -2065,7 +2065,7 @@ struct Evaluator implements cells.Handle<Evaluator> {
                     if baseResult.Points().Has(p.IdValue()) {
                         const at Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(baseResult.Points().Get(p.IdValue()), shapes.ZeroPoint()))
                         const dlt = self.Pattern().Rules().Delta(p.Rule(), self.Size(), self.Pattern().Table())
-                        self.Result().Points().Set(p.IdValue(), shapes.NewPoint(shapes.ValuePoint(at).X + dlt.X, shapes.ValuePoint(at).Y + dlt.Y))
+                        self.Result().Points().Set(p.IdValue(), shapes.NewPoint(values.Must<shapes.Point>(at).X + dlt.X, values.Must<shapes.Point>(at).Y + dlt.Y))
                     } else {
                         if baseResult.Errors().Has(p.IdValue()) {
                             self.Result().Errors().Set(p.IdValue(), cells.OrEmpty(baseResult.Errors().Get(p.IdValue())))
@@ -2540,7 +2540,7 @@ struct Evaluator implements cells.Handle<Evaluator> {
                 pts = self.CurvePoints(node.RefId(), node.Reverse())
                 if pts.Size() > 1 && !last.IsNone() && !node.Reverse() {
                     const rev = shapes.Reversed(pts)
-                    if rev.At(0).Distance(shapes.ValuePoint(last)) + 1e-6 < pts.At(0).Distance(shapes.ValuePoint(last)) {
+                    if rev.At(0).Distance(values.Must<shapes.Point>(last)) + 1e-6 < pts.At(0).Distance(values.Must<shapes.Point>(last)) {
                         pts = rev.Copy()
                     }
                 }
@@ -2633,7 +2633,7 @@ struct Evaluator implements cells.Handle<Evaluator> {
         for d in piece.Drills().Items() {
             if !self.Result().Points().Has(d.Point()) continue
             const p Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(self.Result().Points().Get(d.Point()), shapes.ZeroPoint()))
-            g.Drills().Add(shapes.NewPoint(shapes.ValuePoint(p).X + d.Dx(), shapes.ValuePoint(p).Y + d.Dy()))
+            g.Drills().Add(shapes.NewPoint(values.Must<shapes.Point>(p).X + d.Dx(), values.Must<shapes.Point>(p).Y + d.Dy()))
             g.DrillSizes().Add(d.Diameter())
         }
         for il in piece.Internals().Items() {

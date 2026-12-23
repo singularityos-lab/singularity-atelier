@@ -831,7 +831,7 @@ fn FbxScalar(w String) FbxProp {
     if w == "F" || w == "N" return FbxPropC(false)
     if strings.Contains(w, ".") || strings.Contains(w, "e") || strings.Contains(w, "E") return FbxPropD(values.ParseReal(w))
     const v = numeric.ParseInt64(w)
-    if v > i64.From(values.MaxI32()) || v < i64.From(values.MinI32()) return FbxPropL(v)
+    if v > i64.From(2147483647) || v < i64.From(-2147483648) return FbxPropL(v)
     return FbxPropI(values.IntOfI64(v))
 }
 

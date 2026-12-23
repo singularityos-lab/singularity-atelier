@@ -27,6 +27,7 @@ dependency sinty.streams 0.1.0 path ../../libsinty-own/repo/streams
 dependency sinty.values 0.1.0 path ../../libsinty-own/repo/values
 dependency sinty.xmldoc 0.1.0 path ../../libsinty-own/repo/xmldoc
 dependency gvariant ^0.1.0 registry foundation
+dependency texts ^0.1.15 registry foundation
 native_source native/cloth.c target linux
 native_source native/mesher.c target linux
 native_source native/sdf.c target linux

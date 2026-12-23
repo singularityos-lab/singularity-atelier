@@ -471,5 +471,6 @@ fn simMain() i32 {
 
 test "sim" {
     SetFailures(0)
+    useAvatar()
     if simMain() != 0 { panic("sim failed") }
 }

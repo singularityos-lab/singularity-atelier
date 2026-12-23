@@ -581,7 +581,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
             o.Y = q.Y
         }
         const prev Option<shapes.StrokeSample> = .Some(self.Live().Samples().At(self.Live().Samples().Size() - 1))
-        if numeric.Hypot(o.X - shapes.ValueStrokeSample(prev).X, o.Y - shapes.ValueStrokeSample(prev).Y) < 0.6 / self.base.Zoom() return
+        if numeric.Hypot(o.X - values.Must<shapes.StrokeSample>(prev).X, o.Y - values.Must<shapes.StrokeSample>(prev).Y) < 0.6 / self.base.Zoom() return
         self.Live().Samples().Add(o)
         self.ArmHold()
         self.base.base().QueueDraw()
@@ -590,21 +590,21 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
     fn TapeUpdate(self, s shapes.StrokeSample) void {
         if self.Live().IsNull() return
         const a Option<shapes.StrokeSample> = .Some(self.Live().Samples().At(0))
-        const dx = s.X - shapes.ValueStrokeSample(a).X
-        const dy = s.Y - shapes.ValueStrokeSample(a).Y
+        const dx = s.X - values.Must<shapes.StrokeSample>(a).X
+        const dy = s.Y - values.Must<shapes.StrokeSample>(a).Y
         const len = numeric.Hypot(dx, dy)
         if self.TapeDir().X == 0.0 && self.TapeDir().Y == 0.0 && len > 12.0 / self.base.Zoom() {
             self.SetTapeDir(shapes.NewPoint(dx / len, dy / len))
         }
         const dir = shapes.NewPoint(dx / numeric.Max(len, 1e-6), dy / numeric.Max(len, 1e-6)) if self.TapeDir().X == 0.0 && self.TapeDir().Y == 0.0 else self.TapeDir()
-        const ctrl = shapes.NewPoint(shapes.ValueStrokeSample(a).X + dir.X * len / 2.0, shapes.ValueStrokeSample(a).Y + dir.Y * len / 2.0)
+        const ctrl = shapes.NewPoint(values.Must<shapes.StrokeSample>(a).X + dir.X * len / 2.0, values.Must<shapes.StrokeSample>(a).Y + dir.Y * len / 2.0)
         self.Live().Samples().Clear()
-        self.Live().Samples().Add(shapes.ValueStrokeSample(a))
+        self.Live().Samples().Add(values.Must<shapes.StrokeSample>(a))
         const n = numeric.MaxInt(2, values.IntOfF64(len / 3.0))
         for i in range(1, n + 1, 1) {
             const t = f64.From(i) / f64.From(n)
             const u = 1.0 - t
-            self.Live().Samples().Add(shapes.NewStrokeSample(u * u * shapes.ValueStrokeSample(a).X + 2.0 * u * t * ctrl.X + t * t * s.X, u * u * shapes.ValueStrokeSample(a).Y + 2.0 * u * t * ctrl.Y + t * t * s.Y, 1.0, 0.0, 0.0, 0.0))
+            self.Live().Samples().Add(shapes.NewStrokeSample(u * u * values.Must<shapes.StrokeSample>(a).X + 2.0 * u * t * ctrl.X + t * t * s.X, u * u * values.Must<shapes.StrokeSample>(a).Y + 2.0 * u * t * ctrl.Y + t * t * s.Y, 1.0, 0.0, 0.0, 0.0))
         }
         self.base.base().QueueDraw()
     }
@@ -619,7 +619,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
         self.SetLive(NoStroke())
         if st.Samples().Size() == 1 {
             const s0 Option<shapes.StrokeSample> = .Some(st.Samples().At(0))
-            st.Samples().Add(shapes.NewStrokeSample(shapes.ValueStrokeSample(s0).X + 0.01, shapes.ValueStrokeSample(s0).Y, shapes.ValueStrokeSample(s0).Pressure, 0.0, 0.0, 0.0))
+            st.Samples().Add(shapes.NewStrokeSample(values.Must<shapes.StrokeSample>(s0).X + 0.01, values.Must<shapes.StrokeSample>(s0).Y, values.Must<shapes.StrokeSample>(s0).Pressure, 0.0, 0.0, 0.0))
         }
         if self.Predictive() && self.Held() == ShapeGuess.None && (self.Snapper().IsNull() || !self.Snapper().Active()) && st.Kind() != BrushKind.Eraser {
             const pts = StrokeRecognizerPredictive(st.Centers(), 1.2)
@@ -634,7 +634,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
                     }
                     const k = values.IntOfF64(f64.From(old.Size() - 1) * acc / total) if total > 0.0 else 0
                     const src Option<shapes.StrokeSample> = .Some(old.At(numeric.ClampInt(k, 0, old.Size() - 1)))
-                    st.Samples().Add(shapes.NewStrokeSample(pts.At(i).X, pts.At(i).Y, shapes.ValueStrokeSample(src).Pressure, shapes.ValueStrokeSample(src).TiltX, shapes.ValueStrokeSample(src).TiltY, shapes.ValueStrokeSample(src).Time))
+                    st.Samples().Add(shapes.NewStrokeSample(pts.At(i).X, pts.At(i).Y, values.Must<shapes.StrokeSample>(src).Pressure, values.Must<shapes.StrokeSample>(src).TiltX, values.Must<shapes.StrokeSample>(src).TiltY, values.Must<shapes.StrokeSample>(src).Time))
                 }
             }
         }
@@ -850,7 +850,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
             var i = 0
             while i < src.Samples().Size() && i < dst.Samples().Size() {
                 const smp Option<shapes.StrokeSample> = .Some(src.Samples().At(i))
-                const q = fnValue.Call(shapes.NewPoint(shapes.ValueStrokeSample(smp).X, shapes.ValueStrokeSample(smp).Y))
+                const q = fnValue.Call(shapes.NewPoint(values.Must<shapes.StrokeSample>(smp).X, values.Must<shapes.StrokeSample>(smp).Y))
                 smp.X = q.X
                 smp.Y = q.Y
                 dst.Samples().Set(i, smp)
@@ -985,7 +985,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
             s.SetSamples(cells.NewList<shapes.StrokeSample>(fn(value shapes.StrokeSample) shapes.StrokeSample { value }, fn(left shapes.StrokeSample, right shapes.StrokeSample) bool { false }))
             for i in range(0, pts.Size(), 1) {
                 const src Option<shapes.StrokeSample> = .Some(old.At(values.IntOfF64(f64.From(i) / numeric.Max(1.0, f64.From(pts.Size() - 1)) * f64.From(old.Size() - 1))))
-                s.Samples().Add(shapes.NewStrokeSample(pts.At(i).X, pts.At(i).Y, shapes.ValueStrokeSample(src).Pressure, shapes.ValueStrokeSample(src).TiltX, shapes.ValueStrokeSample(src).TiltY, shapes.ValueStrokeSample(src).Time))
+                s.Samples().Add(shapes.NewStrokeSample(pts.At(i).X, pts.At(i).Y, values.Must<shapes.StrokeSample>(src).Pressure, values.Must<shapes.StrokeSample>(src).TiltX, values.Must<shapes.StrokeSample>(src).TiltY, values.Must<shapes.StrokeSample>(src).Time))
             }
         }
         self.Project().Touch("sketch")
@@ -998,7 +998,7 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
             var i = 0
             while i < self.EditStroke().Samples().Size() {
                 const s Option<shapes.StrokeSample> = .Some(self.EditStroke().Samples().At(i))
-                if numeric.Hypot(shapes.ValueStrokeSample(s).X - p.X, shapes.ValueStrokeSample(s).Y - p.Y) < 7.0 / self.base.Zoom() {
+                if numeric.Hypot(values.Must<shapes.StrokeSample>(s).X - p.X, values.Must<shapes.StrokeSample>(s).Y - p.Y) < 7.0 / self.base.Zoom() {
                     self.SetEditIndex(i)
                     self.History().Checkpoint()
                     self.DragOrig().Clear()
@@ -1024,8 +1024,8 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
             if d > reach continue
             const w = 0.5 + 0.5 * numeric.Cos(numeric.Pi() * f64.From(d) / f64.From(reach + 1))
             const s Option<shapes.StrokeSample> = .Some(orig.Samples().At(i))
-            s.X = shapes.ValueStrokeSample(s).X + dx * w
-            s.Y = shapes.ValueStrokeSample(s).Y + dy * w
+            s.X = values.Must<shapes.StrokeSample>(s).X + dx * w
+            s.Y = values.Must<shapes.StrokeSample>(s).Y + dy * w
             self.EditStroke().Samples().Set(i, s)
         }
         self.Project().Touch("sketch")
@@ -1040,12 +1040,12 @@ struct SketchCanvas implements cells.Handle<SketchCanvas> {
         for st in self.Layer().Strokes().Items() {
             for i in range(0, st.Samples().Size(), 1) {
                 const s Option<shapes.StrokeSample> = .Some(st.Samples().At(i))
-                const d = numeric.Hypot(shapes.ValueStrokeSample(s).X - p.X, shapes.ValueStrokeSample(s).Y - p.Y)
+                const d = numeric.Hypot(values.Must<shapes.StrokeSample>(s).X - p.X, values.Must<shapes.StrokeSample>(s).Y - p.Y)
                 if d > r continue
                 var w = 1.0 - d / r
                 w = w * w
-                s.X = shapes.ValueStrokeSample(s).X + dx * w
-                s.Y = shapes.ValueStrokeSample(s).Y + dy * w
+                s.X = values.Must<shapes.StrokeSample>(s).X + dx * w
+                s.Y = values.Must<shapes.StrokeSample>(s).Y + dy * w
                 st.Samples().Set(i, s)
             }
         }

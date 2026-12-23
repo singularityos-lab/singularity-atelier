@@ -904,5 +904,6 @@ fn formatsMain() i32 {
 
 test "formats" {
     SetFailures(0)
+    useAvatar()
     if formatsMain() != 0 { panic("formats failed") }
 }

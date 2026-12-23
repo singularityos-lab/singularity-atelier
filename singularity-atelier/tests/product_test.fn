@@ -249,5 +249,6 @@ fn productMain() i32 {
 
 test "product" {
     SetFailures(0)
+    useAvatar()
     if productMain() != 0 { panic("product failed") }
 }

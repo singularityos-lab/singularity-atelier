@@ -9,6 +9,7 @@ import sinty.values
 import sit
 import sit.gio as gio
 import std.text as strings
+import texts
 
 fn applicationId() String { "dev.sinty.atelier" }
 

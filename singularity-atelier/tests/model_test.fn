@@ -340,7 +340,7 @@ fn modelDarts() void {
     }
     Check(apexCount == 1, "apex appears once")
     const first Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(after.Points().Get(piece.Nodes().At(0).RefId()), shapes.ZeroPoint()))
-    Check(Near(shapes.ValuePoint(first).Distance(values.ValueOr<shapes.Point>(after.Points().Get(l1.IdValue()), shapes.ZeroPoint())), 40.0, 1e-6), "old dart closed: the rotated side meets leg one")
+    Check(Near(values.Must<shapes.Point>(first).Distance(values.ValueOr<shapes.Point>(after.Points().Get(l1.IdValue()), shapes.ZeroPoint())), 40.0, 1e-6), "old dart closed: the rotated side meets leg one")
     var opened = false
     for i in range(0, piece.Nodes().Size(), 1) {
         if piece.Nodes().At(i).RefId() == ap.IdValue() {

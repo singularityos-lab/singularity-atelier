@@ -333,8 +333,8 @@ fn PatternRendererDrawDraft(cr sit.Canvas, pattern Pattern, r PatternResult, st 
             }
             if !from.IsNone() && r.Points().Has(cells.OrEmpty(from)) {
                 const f Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(r.Points().Get(cells.OrEmpty(from)), shapes.ZeroPoint()))
-                cr.MoveTo(shapes.ValuePoint(f).X, shapes.ValuePoint(f).Y)
-                cr.LineTo(shapes.ValuePoint(at).X, shapes.ValuePoint(at).Y)
+                cr.MoveTo(values.Must<shapes.Point>(f).X, values.Must<shapes.Point>(f).Y)
+                cr.LineTo(values.Must<shapes.Point>(at).X, values.Must<shapes.Point>(at).Y)
             }
         }
         cr.Stroke()
@@ -349,12 +349,12 @@ fn PatternRendererDrawDraft(cr sit.Canvas, pattern Pattern, r PatternResult, st 
         if !r.Points().Has(p.IdValue()) || p.Hidden() && !(!selected.IsNull() && selected.Has(p.IdValue())) continue
         const at Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(r.Points().Get(p.IdValue()), shapes.ZeroPoint()))
         const sel = !selected.IsNull() && selected.Has(p.IdValue())
-        cr.Arc(shapes.ValuePoint(at).X, shapes.ValuePoint(at).Y, st.Px(4.5 if sel else 3.0), 0.0, 2.0 * numeric.Pi())
+        cr.Arc(values.Must<shapes.Point>(at).X, values.Must<shapes.Point>(at).Y, st.Px(4.5 if sel else 3.0), 0.0, 2.0 * numeric.Pi())
         (st.Error() if err else (st.Selected() if sel else st.Accent())).Apply(cr, 1.0)
         cr.Fill()
         if st.ShowLabels() {
             layout.SetText(p.Name())
-            cr.MoveTo(shapes.ValuePoint(at).X + st.Px(5.0), shapes.ValuePoint(at).Y - st.Px(16.0))
+            cr.MoveTo(values.Must<shapes.Point>(at).X + st.Px(5.0), values.Must<shapes.Point>(at).Y - st.Px(16.0))
             st.Ink().Apply(cr, 0.85)
             layout.Show(cr)
         }
@@ -415,11 +415,11 @@ fn PatternRendererDrawPiece(cr sit.Canvas, g PieceGeometry, st PatternStyle, siz
     for i in range(0, g.Drills().Size(), 1) {
         const d Option<shapes.Point> = .Some(g.Drills().At(i))
         const rr = (g.DrillSizes().At(i) if i < g.DrillSizes().Size() else 3.0) / 2.0
-        cr.Arc(shapes.ValuePoint(d).X, shapes.ValuePoint(d).Y, rr, 0.0, 2.0 * numeric.Pi())
-        cr.MoveTo(shapes.ValuePoint(d).X - rr * 2.0, shapes.ValuePoint(d).Y)
-        cr.LineTo(shapes.ValuePoint(d).X + rr * 2.0, shapes.ValuePoint(d).Y)
-        cr.MoveTo(shapes.ValuePoint(d).X, shapes.ValuePoint(d).Y - rr * 2.0)
-        cr.LineTo(shapes.ValuePoint(d).X, shapes.ValuePoint(d).Y + rr * 2.0)
+        cr.Arc(values.Must<shapes.Point>(d).X, values.Must<shapes.Point>(d).Y, rr, 0.0, 2.0 * numeric.Pi())
+        cr.MoveTo(values.Must<shapes.Point>(d).X - rr * 2.0, values.Must<shapes.Point>(d).Y)
+        cr.LineTo(values.Must<shapes.Point>(d).X + rr * 2.0, values.Must<shapes.Point>(d).Y)
+        cr.MoveTo(values.Must<shapes.Point>(d).X, values.Must<shapes.Point>(d).Y - rr * 2.0)
+        cr.LineTo(values.Must<shapes.Point>(d).X, values.Must<shapes.Point>(d).Y + rr * 2.0)
         valueRgba(ink).Apply(cr, 1.0)
         cr.Stroke()
     }

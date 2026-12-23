@@ -59,3 +59,18 @@ fn Finish(name String) i32 {
     values.Print(name + ": ok\n")
     return 0
 }
+
+/// Reads the avatar from the source tree, since no program is installed here.
+fn useAvatar() void {
+    if !BodyDataInstance().IsNull() return
+    match BodyDataFromFile("../data/avatar/body.bin") {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+/// Points the program at the sample plugin that was built for the tests.
+fn usePlugins() void {
+    if !values.EnvironmentText("SINGULARITY_ATELIER_PLUGIN_PATH").IsNone() return
+    discard platform.SetEnvironment("SINGULARITY_ATELIER_PLUGIN_PATH", values.JoinPath([platform.CurrentDirectory(), "tests", "plugins"]), true)
+}

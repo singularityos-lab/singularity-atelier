@@ -61,5 +61,6 @@ fn pluginMain() i32 {
 
 test "plugin" {
     SetFailures(0)
+    usePlugins()
     if pluginMain() != 0 { panic("plugin failed") }
 }

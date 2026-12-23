@@ -747,7 +747,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
         } else {
             if !self.Canvas().Result().IsNull() && self.Canvas().Result().Points().Has(p.IdValue()) {
                 const at Option<shapes.Point> = .Some(values.ValueOr<shapes.Point>(self.Canvas().Result().Points().Get(p.IdValue()), shapes.ZeroPoint()))
-                const pos = sinty.NewActionRow(i18n.TrIn("singularity-atelier", "Position"), shapes.PathDataFmt(shapes.ValuePoint(at).X / self.Pattern().UnitMm(), 2) + ", " + shapes.PathDataFmt(shapes.ValuePoint(at).Y / self.Pattern().UnitMm(), 2) + " " + self.Pattern().Unit())
+                const pos = sinty.NewActionRow(i18n.TrIn("singularity-atelier", "Position"), shapes.PathDataFmt(values.Must<shapes.Point>(at).X / self.Pattern().UnitMm(), 2) + ", " + shapes.PathDataFmt(values.Must<shapes.Point>(at).Y / self.Pattern().UnitMm(), 2) + " " + self.Pattern().Unit())
                 g.AddRow(pos.AsWidget())
             }
         }

@@ -521,7 +521,7 @@ struct Stroke implements cells.Handle<Stroke> {
     fn Transform(self, m sit.Matrix) void {
         for i in range(0, self.Samples().Size(), 1) {
             const s Option<shapes.StrokeSample> = .Some(self.Samples().At(i))
-            const moved = m.TransformPoint(shapes.ValueStrokeSample(s).X, shapes.ValueStrokeSample(s).Y)
+            const moved = m.TransformPoint(values.Must<shapes.StrokeSample>(s).X, values.Must<shapes.StrokeSample>(s).Y)
             s.X = moved[0]
             s.Y = moved[1]
             self.Samples().Set(i, s)
@@ -552,11 +552,11 @@ struct Stroke implements cells.Handle<Stroke> {
         while i < self.Samples().Size() {
             const a Option<shapes.StrokeSample> = .Some(self.Samples().At(i))
             if i == 0 {
-                best = numeric.Hypot(shapes.ValueStrokeSample(a).X - x, shapes.ValueStrokeSample(a).Y - y)
+                best = numeric.Hypot(values.Must<shapes.StrokeSample>(a).X - x, values.Must<shapes.StrokeSample>(a).Y - y)
             }
             if i + 1 < self.Samples().Size() {
                 const b Option<shapes.StrokeSample> = .Some(self.Samples().At(i + 1))
-                best = numeric.Min(best, shapes.PathDataSegmentDistance(shapes.NewPoint(shapes.ValueStrokeSample(a).X, shapes.ValueStrokeSample(a).Y), shapes.NewPoint(shapes.ValueStrokeSample(b).X, shapes.ValueStrokeSample(b).Y), x, y))
+                best = numeric.Min(best, shapes.PathDataSegmentDistance(shapes.NewPoint(values.Must<shapes.StrokeSample>(a).X, values.Must<shapes.StrokeSample>(a).Y), shapes.NewPoint(values.Must<shapes.StrokeSample>(b).X, values.Must<shapes.StrokeSample>(b).Y), x, y))
             }
             i += 1
         }
@@ -576,14 +576,14 @@ struct Stroke implements cells.Handle<Stroke> {
             var speed = 0.0
             if i > 0 {
                 const p Option<shapes.StrokeSample> = .Some(self.Samples().At(i - 1))
-                const dt = shapes.ValueStrokeSample(s).Time - shapes.ValueStrokeSample(p).Time
+                const dt = values.Must<shapes.StrokeSample>(s).Time - values.Must<shapes.StrokeSample>(p).Time
                 if dt > 1e-4 {
-                    speed = numeric.Hypot(shapes.ValueStrokeSample(s).X - shapes.ValueStrokeSample(p).X, shapes.ValueStrokeSample(s).Y - shapes.ValueStrokeSample(p).Y) / dt
+                    speed = numeric.Hypot(values.Must<shapes.StrokeSample>(s).X - values.Must<shapes.StrokeSample>(p).X, values.Must<shapes.StrokeSample>(s).Y - values.Must<shapes.StrokeSample>(p).Y) / dt
                 }
             }
-            raw.Set(i, shapes.NewPoint(shapes.ValueStrokeSample(s).X, shapes.ValueStrokeSample(s).Y))
-            w.Set(i, b.WidthFor(shapes.ValueStrokeSample(s), speed))
-            al.Set(i, b.AlphaFor(shapes.ValueStrokeSample(s)))
+            raw.Set(i, shapes.NewPoint(values.Must<shapes.StrokeSample>(s).X, values.Must<shapes.StrokeSample>(s).Y))
+            w.Set(i, b.WidthFor(values.Must<shapes.StrokeSample>(s), speed))
+            al.Set(i, b.AlphaFor(values.Must<shapes.StrokeSample>(s)))
         }
         if self.SmoothCurve() && n > 3 {
             var sm = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })

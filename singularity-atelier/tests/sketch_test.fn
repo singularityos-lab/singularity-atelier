@@ -277,15 +277,17 @@ fn sketchTimelapse() void {
     }
     Check(TimelapseOrdered(sk).Size() == 6, "time-lapse order covers every stroke")
     const dir = TmpDir()
+    const loop = fibers.NewMainLoop()
     const result = values.NewVar<Option<String>>(.None, fn(value Option<String>) Option<String> { cells.CopyOption(value) })
     const error = values.NewVar<Option<String>>(.None, fn(value Option<String>) Option<String> { cells.CopyOption(value) })
     const sk2 = sk.Clone()
     const dir2 = strings.Copy(dir)
     const result2 = result.Clone()
     const error2 = error.Clone()
+    const loop2 = loop.Clone()
     const done = values.NewVar<bool>(false, fn(value bool) bool { value })
     const done2 = done.Clone()
-    fibers.Start(fn() void capture($sk2, $dir2, $result2, $error2, $done2) {
+    fibers.Start(fn() void capture($sk2, $dir2, $result2, $error2, $loop2) {
         const outcome = TimelapseExport(sk2, dir2, .None)
         var failure Option<values.Fault> = .None
         while true {
@@ -302,9 +304,9 @@ fn sketchTimelapse() void {
             }
             None: {}
         }
-        done2.Set(true)
+        loop2.Quit()
     })
-    while !done.Get() { discard sit.Iterate(true) }
+    loop.Run()
     if !error.Get().IsNone() && strings.Contains(cells.OrEmpty(error.Get()), "not available") {
         values.PrintError("time-lapse video skipped: " + cells.OrEmpty(error.Get()) + "\n")
         return
