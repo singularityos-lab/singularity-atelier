@@ -230,7 +230,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
     fn BuildWelcome(self) sit.WidgetRef {
         const wp = sinty.NewWelcomePage("", "", "")
         self.SetWelcomePage(wp)
-        wp.SetAppIconName("dev.sinty.atelier")
+        wp.SetIconName("dev.sinty.atelier")
         wp.SetTitle(i18n.TrIn("singularity-atelier", "Atelier"))
         wp.SetSubtitle(i18n.TrIn("singularity-atelier", "Sketch, make patterns, grade sizes and prepare tech packs"))
         const owner = self.Clone()
@@ -258,24 +258,21 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         self.RecentWrap().Append(self.RecentGroup().AsWidget())
         sinty.ApplyViewEdge(self.RecentWrap())
         wp.SetExtraWidget(self.RecentWrap())
-        return wp.AsWidget()
+        return wp.Root.AsWidget()
     }
 
     fn FillRecent(self) void {
         self.RecentGroup().Clear()
-        const items = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { false })
+        const items = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value.Copy() }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { left.Uri == right.Uri })
         const found = values.Must(sit.RecentManagerGetDefault()).GetItems()
-        const each = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { false })
-        for at in range(0, found.Len(), 1) {
-            const taken = found.At(at, fn(value sit.RecentInfo) sit.RecentInfo { value }) else { break }
-            each.Add(taken)
-        }
-        for info in each.Items() {
+        const kept = items.Clone()
+        found.Each(fn(index i32, info sit.RecentInfo) void capture($kept) {
+            discard index
             const u = values.Down(info.GetUri())
             if (strings.EndsWith(u, ".atelier") || strings.EndsWith(u, ".dxf") || strings.EndsWith(u, ".sm2d") || strings.EndsWith(u, ".val")) && info.Exists() {
-                items.Add(info)
+                kept.Add(info.Copy())
             }
-        }
+        })
         items.Sort(fn(a sit.RecentInfo, b sit.RecentInfo) i32 {
             platform.DateTimeFromUnixLocal(b.Modified).Compare(platform.DateTimeFromUnixLocal(a.Modified))
         })
@@ -439,7 +436,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 owner11.PatternCanvas().SwitchMode(n)
             }
         })
-        self.PatternRibbon().base().Attach(self.Clone())
+        self.PatternRibbon().base().Attach(self.base())
         self.PatternRibbon().base().Tabs().Root.SetVisible(false)
         self.SetMode3dSwitch(sinty.NewSidebarTabs(.None))
         self.Mode3dSwitch().Switcher.AddOption("garment", i18n.TrIn("singularity-atelier", "Garment"))
@@ -549,7 +546,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             }
             None: {}
         }
-        discard self.WorkStack().AddNamed(self.WithPalette(self.PatternCanvas().base, self.PatternPanel().Palette().base().AsWidget(), .Some(self.PatternRibbon().base().Root)), "pattern")
+        discard self.WorkStack().AddNamed(self.WithPalette(self.PatternCanvas().base, self.PatternPanel().Palette().base().AsWidget(), .Some(self.PatternRibbon().base())), "pattern")
         discard self.SideStack().AddNamed(self.PatternPanel().base.base(), "pattern")
         const found = self.PatternRibbon().base().ActiveContext()
         const startMode = strings.Copy(found) if found != "" else "draft"
@@ -895,7 +892,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                     break
                 }
                 discard done
-                CloudActionsSyncBack(self.base().Window, platform.FileForPath(cells.OrEmpty(self.Project().Path())))
+                CloudActionsSyncBack(self.base(), platform.FileForPath(cells.OrEmpty(self.Project().Path())))
                 break
             }
             match failure {
@@ -1104,21 +1101,21 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         const chosen = fn(parameter appcore.Variant) void capture($owner) {
             owner.Save(false)
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("save-as", .None)
         const owner2 = self.Clone()
         const chosen2 = fn(parameter appcore.Variant) void capture($owner2) {
             owner2.Save(true)
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("save-online", .None)
         const owner3 = self.Clone()
         const chosen3 = fn(parameter appcore.Variant) void capture($owner3) {
             CloudActionsSaveProject(owner3)
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen3) { chosen3(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen3) { chosen3(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("open-online", .None)
         const owner6 = self.Clone()
@@ -1131,14 +1128,14 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 }))
             })
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen4) { chosen4(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen4) { chosen4(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("close-project", .None)
         const owner7 = self.Clone()
         const chosen5 = fn(parameter appcore.Variant) void capture($owner7) {
             owner7.CloseProject()
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen5) { chosen5(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen5) { chosen5(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("undo", .None)
         const owner8 = self.Clone()
@@ -1147,7 +1144,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 owner8.History().Undo()
             }
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen6) { chosen6(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen6) { chosen6(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("redo", .None)
         const owner9 = self.Clone()
@@ -1156,7 +1153,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 owner9.History().Redo()
             }
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen7) { chosen7(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen7) { chosen7(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("delete", .None)
         const owner10 = self.Clone()
@@ -1174,14 +1171,14 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 }
             }
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen8) { chosen8(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen8) { chosen8(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         const ws = sit.NewSimpleActionStateful("workspace", .Some("s"), appcore.VariantString("sketch").Value())
         const owner11 = self.Clone()
         const chosen9 = fn(v appcore.Variant) void capture($owner11) {
             owner11.ShowWorkspace(v.GetString())
         }
-        discard ws.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen9) { chosen9(appcore.VariantFrom(value)) })
+        discard ws.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen9) { chosen9(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(ws)
         const tool = sit.NewSimpleAction("tool", .Some("s"))
         const owner12 = self.Clone()
@@ -1190,7 +1187,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             owner12.SketchCanvas().SetTool(v.GetString())
             owner12.SketchPanel().SyncTool()
         }
-        discard tool.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen10) { chosen10(appcore.VariantFrom(value)) })
+        discard tool.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen10) { chosen10(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(tool)
         a = sit.NewSimpleAction("zoom-in", .None)
         const owner13 = self.Clone()
@@ -1200,7 +1197,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 c.ZoomIn()
             }
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen11) { chosen11(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen11) { chosen11(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("zoom-out", .None)
         const owner14 = self.Clone()
@@ -1210,7 +1207,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 c.ZoomOut()
             }
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen12) { chosen12(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen12) { chosen12(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("zoom-fit", .None)
         const owner15 = self.Clone()
@@ -1232,7 +1229,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 }
             }
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen13) { chosen13(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen13) { chosen13(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("fullscreen", .None)
         const owner16 = self.Clone()
@@ -1243,14 +1240,14 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 owner16.base().Window.Fullscreen()
             }
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen14) { chosen14(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen14) { chosen14(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("toggle-sidebar", .None)
         const owner17 = self.Clone()
         const chosen15 = fn(parameter appcore.Variant) void capture($owner17) {
             owner17.base().SetSidebarVisible(!owner17.base().SidebarVisible())
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen15) { chosen15(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen15) { chosen15(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("print", .None)
         const owner19 = self.Clone()
@@ -1260,28 +1257,28 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 owner18.PrintCurrent()
             })
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen16) { chosen16(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen16) { chosen16(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("export-pdf", .None)
         const owner20 = self.Clone()
         const chosen17 = fn(parameter appcore.Variant) void capture($owner20) {
             owner20.Export("techpack-pdf")
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen17) { chosen17(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen17) { chosen17(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("export", .Some("s"))
         const owner21 = self.Clone()
         const chosen18 = fn(v appcore.Variant) void capture($owner21) {
             owner21.Export(v.GetString())
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen18) { chosen18(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen18) { chosen18(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
         a = sit.NewSimpleAction("import", .Some("s"))
         const owner22 = self.Clone()
         const chosen19 = fn(v appcore.Variant) void capture($owner22) {
             owner22.Import(v.GetString())
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen19) { chosen19(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen19) { chosen19(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
     }
 
@@ -1389,7 +1386,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         }
         if strings.StartsWith(what, "plugin:") {
             const offered = PluginHostGetDefault().FindExporter(cells.Substring(what, 7, -1)) else { return }
-            const exporter = offered.Clone()
+            const exporter = Exporter { handle = offered.handle }
             const exported = p.Clone()
             self.SaveAs(offered.Title(), offered.Suffix(), offered.Title(), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($exporter, $exported) {
                 const document = exporter.Export(NativeFormatToJson(exported)) else fault { return .Err(fault) }
@@ -1464,22 +1461,9 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
                 const f2 = f.Clone()
                 const owner = owner2.Clone()
                 fibers.Start(fn() void capture($p2, $f2, $owner) {
-                    const outcome2 = TimelapseExport(p2.Sketch(), cells.OrEmpty(f2.GetPath()), .Some(owner.base().Window))
-                    var failure Option<values.Fault> = .None
-                    while true {
-                        const got = outcome2 else fault {
-                            failure = .Some(fault)
-                            break
-                        }
-                        const result = strings.Copy(got)
-                        owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-atelier", "Time-lapse saved as %s"), values.BaseName(result))))
-                        break
-                    }
-                    match failure {
-                        Some(e): {
-                            owner.ShowError(i18n.TrIn("singularity-atelier", "Can't Export"), e.Message)
-                        }
-                        None: {}
+                    match TimelapseExport(p2.Sketch(), cells.OrEmpty(f2.GetPath()), .Some(owner.base().Window)) {
+                        Ok(result): owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-atelier", "Time-lapse saved as %s"), values.BaseName(result))))
+                        Err(e): owner.ShowError(i18n.TrIn("singularity-atelier", "Can't Export"), e.Message)
                     }
                 })
             })
@@ -1911,7 +1895,7 @@ fn atelierWindowFields() atelierWindowData {
 }
 
 fn freshAtelierWindow(app AtelierApp) AtelierWindow {
-    const base = sinty.AppHost { Application = sinty.ApplicationHandle(app.base()) }.NewWindow(i18n.TrIn("singularity-atelier", "Atelier"), 1360, 860)
+    const base = app.Host().NewWindow(i18n.TrIn("singularity-atelier", "Atelier"), 1360, 860)
     AtelierWindow { native = .Some(base) cell = cells.NewCell(atelierWindowFields()) }
 }
 
@@ -1984,7 +1968,7 @@ fn sameNative(left sit.Window, right sit.Window) bool {
 }
 
 fn filesOfDrop(value sit.ContentValue) cells.List<platform.File> {
-    const found = cells.Handles<platform.File>()
+    const found = cells.NewList<platform.File>(fn(value platform.File) platform.File { value.Clone() }, fn(left platform.File, right platform.File) bool { left.Same(right) })
     var listed = value.GetFiles()
     while true {
         const each = listed.PopFront() else { break }

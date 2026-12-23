@@ -766,14 +766,14 @@ struct LayerList implements cells.Handle<LayerList> {
         drag.SetActions(sit.DragActionMove())
         const it5 = it.Clone()
         discard drag.OnPrepare(fn(x f64, y f64) Option<sit.ContentProvider> capture($it5) {
-            .Some(sit.NewContentProviderForValue("atelier-layer:" + it5.IdValue()))
+            .Some(sit.NewContentProviderForValue(sit.ContentValueOfString("atelier-layer:" + it5.IdValue())))
         })
         row.AddController(drag)
-        const drop = sit.NewDropTarget(jsondoc.ValueKind.Text, sit.DragActionMove())
+        const drop = sit.NewDropTarget(sit.ContentTypeString(), sit.DragActionMove())
         const it6 = it.Clone()
         const owner4 = self.Clone()
         discard drop.OnDrop(fn(val sit.ContentValue, x f64, y f64) bool capture($it6, $owner4) {
-            const s = val
+            const s = val.GetString()
             if !strings.StartsWith(s, "atelier-layer:") return false
             const src = cells.Substring(s, 14, -1)
             if strings.Equal(src, it6.IdValue()) return false
@@ -791,7 +791,7 @@ fn layerListFields() layerListData {
 
     layerListData {
         list = .None
-        rows = cells.NewMap<sit.ListBoxRow, LayerItem>(fn(value sit.ListBoxRow) sit.ListBoxRow { value }, fn(left sit.ListBoxRow, right sit.ListBoxRow) bool { left.Same(right) }, fn(value sit.ListBoxRow) u64 { value.Id() }, fn(value LayerItem) LayerItem { value.Clone() })
+        rows = cells.NewMap<sit.ListBoxRow, LayerItem>(fn(value sit.ListBoxRow) sit.ListBoxRow { value }, fn(left sit.ListBoxRow, right sit.ListBoxRow) bool { left.Id().Slot == right.Id().Slot && left.Id().Generation == right.Id().Generation }, fn(value sit.ListBoxRow) u64 { u64.From(value.Id().Slot) }, fn(value LayerItem) LayerItem { value.Clone() })
         activeId = ""
         bar = NoControlStrip()
         dup = .None
@@ -828,7 +828,7 @@ fn NewLayerList() LayerList {
     made.List().AddCssClass("sx-layer-rows")
     const owner = made.Clone()
     discard made.List().OnRowSelected(fn(r sit.ListBoxRow) void capture($owner) {
-        if r.IsNull() || !owner.Rows().Has(r) return
+        if !owner.Rows().Has(r) return
         const it = values.ValueOr<LayerItem>(owner.Rows().Get(r), NoLayerItem())
         if strings.Equal(it.IdValue(), owner.ActiveId()) return
         owner.SetActiveId(it.IdValue())

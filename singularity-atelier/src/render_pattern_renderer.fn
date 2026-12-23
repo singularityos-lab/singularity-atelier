@@ -244,29 +244,28 @@ fn PatternRendererInternalsPath(g PieceGeometry) sit.Path {
     return b.ToPath()
 }
 
-fn PatternRendererSnapshotPiece(s sit.Snapshot, g PieceGeometry, outline sit.Path, seam Option<sit.Path>, internals Option<sit.Path>, st PatternStyle, selected bool, outlineColor Option<Rgba>) void {
+fn PatternRendererSnapshotPiece(s sit.Snapshot, g PieceGeometry, outline cells.Cell<sit.Path>, seam cells.Cell<sit.Path>, internals cells.Cell<sit.Path>, st PatternStyle, selected bool, outlineColor Option<Rgba>) void {
     if g.Cut().Size() < 3 && g.Seam().Size() < 3 return
     const found = outlineColor
     const ink Option<Rgba> = .Some(valueRgba(found) if !found.IsNone() else valueRgba(.Some(st.Ink())))
     if !st.PrintMode() {
-        s.AppendFill(outline, .Winding, PatternRendererRgba(st.PieceFill(), 1.0 if selected else 0.8))
+        const fill = PatternRendererRgba(st.PieceFill(), 1.0 if selected else 0.8)
+        outline.With(fn(path sit.Path) void capture(s, fill) { s.AppendFill(path, .Winding, fill) })
     }
-    s.AppendStroke(outline, PatternRendererStroke(st.Px(2.2 if selected else 1.5)), PatternRendererRgba(st.Selected() if selected else valueRgba(ink), 1.0))
-    if !seam.IsNone() && st.ShowSeam() && g.Cut().Size() > 2 && g.Seam().Size() > 2 && !g.Piece().BuiltIn() {
+    const edge = PatternRendererStroke(st.Px(2.2 if selected else 1.5))
+    const edgeColor = PatternRendererRgba(st.Selected() if selected else valueRgba(ink), 1.0)
+    outline.With(fn(path sit.Path) void capture(s, edge, edgeColor) { s.AppendStroke(path, edge, edgeColor) })
+    if !seam.IsNull() && st.ShowSeam() && g.Cut().Size() > 2 && g.Seam().Size() > 2 && !g.Piece().BuiltIn() {
         var dashed = PatternRendererStroke(st.Px(0.9))
         dashed.SetDash([st.Px(6.0), st.Px(3.0)])
-        match seam {
-            Some(path): s.AppendStroke(path, dashed, PatternRendererRgba(valueRgba(ink), 0.8))
-            None: {}
-        }
+        const faint = PatternRendererRgba(valueRgba(ink), 0.8)
+        seam.With(fn(path sit.Path) void capture(s, dashed, faint) { s.AppendStroke(path, dashed, faint) })
     }
-    if !internals.IsNone() && g.Internals().Size() > 0 {
+    if !internals.IsNull() && g.Internals().Size() > 0 {
         var dashed = PatternRendererStroke(st.Px(1.1))
         dashed.SetDash([st.Px(8.0), st.Px(3.0), st.Px(2.0), st.Px(3.0)])
-        match internals {
-            Some(path): s.AppendStroke(path, dashed, PatternRendererRgba(valueRgba(ink), 0.8))
-            None: {}
-        }
+        const faint = PatternRendererRgba(valueRgba(ink), 0.8)
+        internals.With(fn(path sit.Path) void capture(s, dashed, faint) { s.AppendStroke(path, dashed, faint) })
     }
 }
 

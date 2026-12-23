@@ -763,7 +763,7 @@ fn spinInside(w sit.WidgetRef) Option<sit.SpinButton> {
 
 fn runScreenshot(command String) void {
     match gio.SpawnCommandLineAsync(command) {
-        Ok(_): {}
+        Ok: {}
         Err(_): {}
     }
 }

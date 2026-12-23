@@ -69,7 +69,7 @@ fn AtelierIntentsText(args jsondoc.Object, key String) String {
 }
 
 fn AtelierIntentsObj(o jsondoc.Object) jsondoc.Node {
-    const node = jsondoc.NewNode(jsondoc.NodeType.Object)
+    var node = jsondoc.NewNode(jsondoc.NodeType.Object)
     node.SetObject(o)
     return node
 }

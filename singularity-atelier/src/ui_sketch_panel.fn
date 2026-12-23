@@ -1093,8 +1093,8 @@ fn freshSketchPanel() SketchPanel {
 
 fn NewSketchPanel(win AtelierWindow, canvas SketchCanvas) SketchPanel {
     const made = freshSketchPanel()
-    made.base().SetOrientation(sit.Orientation.Vertical)
-    made.base().SetSpacing(0)
+    made.base.base().SetOrientation(sit.Orientation.Vertical)
+    made.base.base().SetSpacing(0)
     made.base.base().AddCssClass("sx-inspector")
     made.base.base().SetMarginBottom(12)
     made.base.base().SetMarginEnd(6)

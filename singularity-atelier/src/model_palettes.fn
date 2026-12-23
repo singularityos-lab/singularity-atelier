@@ -272,16 +272,6 @@ fn ColorManagerLabToRgb(l f64, a f64, b f64) Rgba {
     NewRgba(numeric.Clamp(output.At(0), 0.0, 1.0), numeric.Clamp(output.At(1), 0.0, 1.0), numeric.Clamp(output.At(2), 0.0, 1.0), 1.0)
 }
 
-fn ColorManagerFinv(t f64) f64 {
-    return t * t * t if t > 6.0 / 29.0 else 3.0 * (6.0 / 29.0) * (6.0 / 29.0) * (t - 4.0 / 29.0)
-}
-
-fn ColorManagerGamma(v f64) f64 {
-    var v2 = v
-    v2 = numeric.Clamp(v2, 0.0, 1.0)
-    return 12.92 * v2 if v2 <= 0.0031308 else 1.055 * numeric.Pow(v2, 1.0 / 2.4) - 0.055
-}
-
 fn ColorManagerCmykToRgb(c f64, m f64, y f64, k f64) Rgba {
     return NewRgba((1.0 - c) * (1.0 - k), (1.0 - m) * (1.0 - k), (1.0 - y) * (1.0 - k), 1.0)
 }

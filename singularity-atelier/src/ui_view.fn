@@ -25,7 +25,7 @@ struct zoomCanvasData {
     spaceDown bool
     panning bool
     gpuDrawn bool
-    gridPath Option<sit.Path>
+    gridPath cells.Cell<sit.Path>
     gridKey samples.Doubles
     viewChangedEvent cells.Signal<bool>
     drawnEvent cells.Signal<bool>
@@ -186,9 +186,9 @@ struct ZoomCanvas implements cells.Handle<ZoomCanvas> {
 
     fn SetGpuDrawn(self, value bool) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.gpuDrawn = value }) }
 
-    fn GridPath(self) Option<sit.Path> { cells.Read(self.cell, fn(data zoomCanvasData) Option<sit.Path> { data.gridPath }) }
+    fn GridPath(self) cells.Cell<sit.Path> { cells.Read(self.cell, fn(data zoomCanvasData) cells.Cell<sit.Path> { data.gridPath.Clone() }) }
 
-    fn SetGridPath(self, value Option<sit.Path>) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.gridPath = value }) }
+    fn SetGridPath(self, value cells.Cell<sit.Path>) void { self.cell.Edit(fn(&data zoomCanvasData) void capture(value) { data.gridPath = value.Clone() }) }
 
     fn GridKey(self) samples.Doubles { cells.Read(self.cell, fn(data zoomCanvasData) samples.Doubles { data.gridKey.Clone() }) }
 
@@ -587,7 +587,7 @@ struct ZoomCanvas implements cells.Handle<ZoomCanvas> {
         const y0 = numeric.Floor(viewValue.Y / step2) * step2
         const color = sit.Rgba { Red = 1.0 Green = 1.0 Blue = 1.0 Alpha = 0.05999999865889549 } if dark else sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.05999999865889549 }
         const key = samples.DoublesOf([x0, y0, viewValue.X, viewValue.Y, viewValue.X2(), viewValue.Y2(), step2])
-        var same = !self.GridPath().IsNone() && self.GridKey().Size() == key.Size()
+        var same = !self.GridPath().IsNull() && self.GridKey().Size() == key.Size()
         var i = 0
         while same && i < key.Size() {
             if self.GridKey().At(i) != key.At(i) {
@@ -596,10 +596,10 @@ struct ZoomCanvas implements cells.Handle<ZoomCanvas> {
             i += 1
         }
         if same {
-            snapshot.AppendStroke(values.Must(self.GridPath()), sit.NewStroke(values.Single(1.0 / zoom)), color)
+            strokeGrid(snapshot, self.GridPath(), zoom, color)
             return
         }
-        const b = sit.NewPathBuilder()
+        var b = sit.NewPathBuilder()
         var x = x0
         while x <= viewValue.X2() {
             b.MoveTo(values.Single(x), values.Single(viewValue.Y))
@@ -612,9 +612,9 @@ struct ZoomCanvas implements cells.Handle<ZoomCanvas> {
             b.LineTo(values.Single(viewValue.X2()), values.Single(y))
             y += step2
         }
-        self.SetGridPath(.Some(b.ToPath()))
+        self.SetGridPath(cells.NewCell(b.ToPath()))
         self.SetGridKey(key.Copy())
-        snapshot.AppendStroke(values.Must(self.GridPath()), sit.NewStroke(values.Single(1.0 / zoom)), color)
+        strokeGrid(snapshot, self.GridPath(), zoom, color)
     }
 
     fn AsFlatsCanvas(self) FlatsCanvas { self.sort.asFlatsCanvas(self) }
@@ -655,7 +655,7 @@ fn zoomCanvasFields() zoomCanvasData {
         spaceDown = false
         panning = false
         gpuDrawn = false
-        gridPath = .None
+        gridPath = cells.NullCell<sit.Path>()
         gridKey = samples.NewDoubles(0)
         viewChangedEvent = cells.NewSignal<bool>()
         drawnEvent = cells.NewSignal<bool>()
@@ -914,4 +914,11 @@ methods ZoomCanvas {
         })
         self.base().AddController(ctx)
     }
+}
+
+/// Strokes the lines of the grid, one screen pixel wide at any zoom.
+fn strokeGrid(snapshot sit.Snapshot, grid cells.Cell<sit.Path>, zoom f64, color sit.Rgba) void {
+    grid.With(fn(path sit.Path) void capture(snapshot, zoom, color) {
+        snapshot.AppendStroke(path, sit.NewStroke(values.Single(1.0 / zoom)), color)
+    })
 }

@@ -551,11 +551,11 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
         row.base().Entry.SetText(strings.Copy(valueValue))
         const e = row.Field()
         e.AddCssClass("atelier-value")
-        self.UpdateStatus(row.base().AsWidget(), e.GetText())
+        self.UpdateStatus(row.base().Action(), e.GetText())
         const owner = self.Clone()
         const row2 = row.Clone()
         discard e.OnChanged(fn() void capture($owner, $row2, e) {
-            owner.UpdateStatus(row2.base().AsWidget(), e.GetText())
+            owner.UpdateStatus(row2.base().Action(), e.GetText())
         })
         const owner2 = self.Clone()
         const setter2 = setter.Clone()
@@ -1157,7 +1157,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
             const p2 = pair.Clone()
             const owner = self.Clone()
             const p22 = p2.Clone()
-            discard DialogsButtonRow(self.SeamsGroup(), (pa.Name() if !pa.IsNull() else "") + " " + format.I32(pair.EdgeA()) + ", " + (pb.Name() if !pb.IsNull() else "") + " " + format.I32(pair.EdgeB()), .Some(i18n.Fill(i18n.TrIn("singularity-atelier", "%s and %s %s, difference %s"), values.TextList([shapes.PathDataFmt(chk.LengthA() / self.Pattern().UnitMm(), 2), shapes.PathDataFmt(chk.LengthB() / self.Pattern().UnitMm(), 2), self.Pattern().Unit(), shapes.PathDataFmt(diff, 2)]))), i18n.TrIn("singularity-atelier", "Walk"), NewConfirmedFunc(fn() void capture($owner, $p22) {
+            discard DialogsButtonRow(self.SeamsGroup(), (pa.Name() if !pa.IsNull() else "") + " " + format.I32(pair.EdgeA()) + ", " + (pb.Name() if !pb.IsNull() else "") + " " + format.I32(pair.EdgeB()), .Some(i18n.Fill(i18n.TrIn("singularity-atelier", "%s and %s %s, difference %s"), values.PlainTexts(values.TextList([shapes.PathDataFmt(chk.LengthA() / self.Pattern().UnitMm(), 2), shapes.PathDataFmt(chk.LengthB() / self.Pattern().UnitMm(), 2), self.Pattern().Unit(), shapes.PathDataFmt(diff, 2)])))), i18n.TrIn("singularity-atelier", "Walk"), NewConfirmedFunc(fn() void capture($owner, $p22) {
                 owner.Canvas().StartWalk(p22)
             }))
         }

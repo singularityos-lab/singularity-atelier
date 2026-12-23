@@ -21,9 +21,9 @@ struct piecePathsData {
     cut cells.List<shapes.Point>
     seam cells.List<shapes.Point>
     matrix samples.Doubles
-    outline Option<sit.Path>
-    seamPath Option<sit.Path>
-    internals Option<sit.Path>
+    outline cells.Cell<sit.Path>
+    seamPath cells.Cell<sit.Path>
+    internals cells.Cell<sit.Path>
 }
 
 struct PiecePaths implements cells.Handle<PiecePaths> {
@@ -49,17 +49,17 @@ struct PiecePaths implements cells.Handle<PiecePaths> {
 
     fn SetMatrix(self, value samples.Doubles) void { self.cell.Edit(fn(&data piecePathsData) void capture(value) { data.matrix = value.Clone() }) }
 
-    fn Outline(self) sit.Path { cells.Read(self.cell, fn(data piecePathsData) sit.Path { values.Must(data.outline) }) }
+    fn Outline(self) cells.Cell<sit.Path> { cells.Read(self.cell, fn(data piecePathsData) cells.Cell<sit.Path> { data.outline.Clone() }) }
 
-    fn SetOutline(self, value sit.Path) void { self.cell.Edit(fn(&data piecePathsData) void capture(value) { data.outline = .Some(value) }) }
+    fn SetOutline(self, value cells.Cell<sit.Path>) void { self.cell.Edit(fn(&data piecePathsData) void capture(value) { data.outline = value.Clone() }) }
 
-    fn SeamPath(self) Option<sit.Path> { cells.Read(self.cell, fn(data piecePathsData) Option<sit.Path> { data.seamPath }) }
+    fn SeamPath(self) cells.Cell<sit.Path> { cells.Read(self.cell, fn(data piecePathsData) cells.Cell<sit.Path> { data.seamPath.Clone() }) }
 
-    fn SetSeamPath(self, value Option<sit.Path>) void { self.cell.Edit(fn(&data piecePathsData) void capture(value) { data.seamPath = value }) }
+    fn SetSeamPath(self, value cells.Cell<sit.Path>) void { self.cell.Edit(fn(&data piecePathsData) void capture(value) { data.seamPath = value.Clone() }) }
 
-    fn Internals(self) sit.Path { cells.Read(self.cell, fn(data piecePathsData) sit.Path { values.Must(data.internals) }) }
+    fn Internals(self) cells.Cell<sit.Path> { cells.Read(self.cell, fn(data piecePathsData) cells.Cell<sit.Path> { data.internals.Clone() }) }
 
-    fn SetInternals(self, value sit.Path) void { self.cell.Edit(fn(&data piecePathsData) void capture(value) { data.internals = .Some(value) }) }
+    fn SetInternals(self, value cells.Cell<sit.Path>) void { self.cell.Edit(fn(&data piecePathsData) void capture(value) { data.internals = value.Clone() }) }
 }
 
 fn NoPiecePaths() PiecePaths { PiecePaths { cell = cells.NullCell<piecePathsData>() } }
@@ -70,9 +70,9 @@ fn piecePathsFields() piecePathsData {
         cut = cells.NullList<shapes.Point>()
         seam = cells.NullList<shapes.Point>()
         matrix = samples.NoDoubles()
-        outline = .None
-        seamPath = .None
-        internals = .None
+        outline = cells.NullCell<sit.Path>()
+        seamPath = cells.NullCell<sit.Path>()
+        internals = cells.NullCell<sit.Path>()
     }
 }
 
@@ -356,9 +356,9 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
         entry.SetCut(g.Cut())
         entry.SetSeam(g.Seam())
         entry.SetMatrix(valuesValue.Copy())
-        entry.SetOutline(PatternRendererPolyPath(shape.Cut() if shape.Cut().Size() > 2 else shape.Seam(), true))
-        entry.SetSeamPath(.Some(PatternRendererPolyPath(shape.Seam(), true)) if shape.Seam().Size() > 2 else .None)
-        entry.SetInternals(PatternRendererInternalsPath(shape))
+        entry.SetOutline(cells.NewCell(PatternRendererPolyPath(shape.Cut() if shape.Cut().Size() > 2 else shape.Seam(), true)))
+        entry.SetSeamPath(cells.NewCell(PatternRendererPolyPath(shape.Seam(), true)) if shape.Seam().Size() > 2 else cells.NullCell<sit.Path>())
+        entry.SetInternals(cells.NewCell(PatternRendererInternalsPath(shape)))
         self.PiecePaths().Set(g.Clone(), entry.Clone())
         return entry
     }
@@ -377,7 +377,7 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
                 ps.SetPieceFill(NewRgba(0.98, 0.95, 0.88, 0.35))
             }
             const p = self.PathsFor(g)
-            PatternRendererSnapshotPiece(snapshot, g, p.Outline(), p.SeamPath(), .Some(p.Internals()), ps, cells.IsText(self.SelectedPiece(), g.Piece().IdValue()), .None)
+            PatternRendererSnapshotPiece(snapshot, g, p.Outline(), p.SeamPath(), p.Internals(), ps, cells.IsText(self.SelectedPiece(), g.Piece().IdValue()), .None)
         }
         return true
     }
@@ -485,7 +485,7 @@ struct PatternCanvas implements cells.Handle<PatternCanvas> {
         if self.Mode() == "walk" && !self.WalkPair().IsNull() && !self.Result().IsNull() {
             const chk = SeamsWalk(self.Result(), self.WalkPair())
             if !chk.IsNull() {
-                info = i18n.Fill(i18n.TrIn("singularity-atelier", "Seam lengths %s and %s %s, difference %s"), values.TextList([shapes.PathDataFmt(chk.LengthA() / self.Pattern().UnitMm(), 2), shapes.PathDataFmt(chk.LengthB() / self.Pattern().UnitMm(), 2), self.Pattern().Unit(), shapes.PathDataFmt(chk.Difference() / self.Pattern().UnitMm(), 2)]))
+                info = i18n.Fill(i18n.TrIn("singularity-atelier", "Seam lengths %s and %s %s, difference %s"), values.PlainTexts(values.TextList([shapes.PathDataFmt(chk.LengthA() / self.Pattern().UnitMm(), 2), shapes.PathDataFmt(chk.LengthB() / self.Pattern().UnitMm(), 2), self.Pattern().Unit(), shapes.PathDataFmt(chk.Difference() / self.Pattern().UnitMm(), 2)])))
             }
         }
         if !self.Result().IsNull() && self.Result().Errors().Size() > 0 {

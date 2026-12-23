@@ -169,7 +169,7 @@ struct PatternRibbon implements cells.Handle<PatternRibbon> {
             }
         }))
         for prov in PluginHostGetDefault().RuleProviders().Items() {
-            const provider = prov.Clone()
+            const provider = GradeRuleProvider { handle = prov.handle }
             const owner4 = self.Clone()
             discard self.Button(c, "application-x-addon-symbolic", prov.Title(), i18n.TrIn("singularity-atelier", "Grade Rules from a Plugin"), false, NewConfirmedFunc(fn() void capture($owner4, $provider) {
                 if !owner4.Panel().IsNull() {

@@ -73,7 +73,7 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
             const wp = sinty.NewWelcomePage("", "", "")
             wp.SetSection(true)
             wp.SetEmbedded(true)
-            wp.SetAppIconName("dev.sinty.atelier")
+            wp.SetIconName("dev.sinty.atelier")
             wp.SetTitle(title)
             wp.SetSubtitle(i18n.TrIn("singularity-atelier", "No fabrics in the library yet. Add them once and use them in every project.") if self.Kind() == "fabric" else (i18n.TrIn("singularity-atelier", "No trims in the library yet. Add buttons, zips and labels once and reuse them.") if self.Kind() == "trim" else i18n.TrIn("singularity-atelier", "No colours in the library yet. Add them by hand or import a palette.")))
             const owner = self.Clone()
@@ -133,7 +133,7 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
             drag.SetActions(sit.DragActionCopy())
             const asset4 = asset.Clone()
             discard drag.OnPrepare(fn(x f64, y f64) Option<sit.ContentProvider> capture($asset4) {
-                .Some(sit.NewContentProviderForValue(assets.AssetLibraryDragText(asset4)))
+                .Some(sit.NewContentProviderForValue(sit.ContentValueOfString(assets.AssetLibraryDragText(asset4))))
             })
             row.Row.AddController(drag)
             self.Group().AddRow(row.AsWidget())
