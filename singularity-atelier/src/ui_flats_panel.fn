@@ -223,7 +223,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
             const e2 = e.Clone()
             const sh2 = sh3.Clone()
             const sc2 = sc.Clone()
-            const outcome = DialogsForm(values.Must(values.Must(owner2.base.base().GetRoot()).AsWindow()), i18n.TrIn("singularity-atelier", "Drawing"), i18n.TrIn("singularity-atelier", "Apply"), &result, NewConfirmedFunc(fn() void capture($owner, $e2, $sh2, $sc2) {
+            const outcome = DialogsForm(values.Must(WindowAround(owner2.base.base().AsWidget())), i18n.TrIn("singularity-atelier", "Drawing"), i18n.TrIn("singularity-atelier", "Apply"), &result, NewConfirmedFunc(fn() void capture($owner, $e2, $sh2, $sc2) {
                 owner.History().Checkpoint()
                 if cells.Strip(values.Must(e2.Get()).GetText()) != "" {
                     sh2.SetName(cells.Strip(values.Must(e2.Get()).GetText()))
@@ -763,7 +763,7 @@ struct FlatsPanel implements cells.Handle<FlatsPanel> {
             const e2 = e.Clone()
             const owner4 = owner5.Clone()
             const cw3 = cw4.Clone()
-            const outcome = DialogsForm(values.Must(values.Must(owner5.base.base().GetRoot()).AsWindow()), i18n.TrIn("singularity-atelier", "Rename Colorway"), i18n.TrIn("singularity-atelier", "Rename"), &result, NewConfirmedFunc(fn() void capture($e2, $owner4, $cw3) {
+            const outcome = DialogsForm(values.Must(WindowAround(owner5.base.base().AsWidget())), i18n.TrIn("singularity-atelier", "Rename Colorway"), i18n.TrIn("singularity-atelier", "Rename"), &result, NewConfirmedFunc(fn() void capture($e2, $owner4, $cw3) {
                 const nm = cells.Strip(values.Must(e2.Get()).GetText())
                 if nm == "" || !owner4.Project().FindColorway(nm).IsNull() return
                 owner4.History().Checkpoint()

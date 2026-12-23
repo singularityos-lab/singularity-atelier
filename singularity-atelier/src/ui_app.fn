@@ -59,7 +59,7 @@ struct AtelierApp implements cells.Handle<AtelierApp> {
     /// Returns the open windows of the application.
     fn Windows(self) cells.List<sit.Window> {
         var found = self.base().Native.GetWindows()
-        const windows = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { left.Id().Slot == right.Id().Slot && left.Id().Generation == right.Id().Generation })
+        const windows = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { sameNative(left, right) })
         for at in range(0, found.Len(), 1) {
             const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
             windows.Add(taken)

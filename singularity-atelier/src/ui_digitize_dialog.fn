@@ -248,6 +248,7 @@ fn NewDigitizeDialog(win AtelierWindow, photo drawing.Picture) DigitizeDialog {
     made.SetWin(win.Clone())
     made.SetDig(NewDigitizer(photo))
     made.base().Window.SetTitle(i18n.TrIn("singularity-atelier", "Pattern from Photo"))
+    made.base().Window.SetTransientFor(win.base().Window)
     made.base().Window.SetDefaultSize(980, 720)
     const box = sit.NewBox(sit.Orientation.Horizontal, 12)
     box.SetMarginStart(18)

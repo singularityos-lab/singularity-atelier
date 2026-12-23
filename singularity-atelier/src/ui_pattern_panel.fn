@@ -1442,7 +1442,7 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
     fn RulesDialog(self) void {
         const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
         dlg.Window.SetTitle(i18n.TrIn("singularity-atelier", "Grade Rules"))
-        dlg.Window.SetTransientFor(self.Win())
+        dlg.Window.SetTransientFor(self.Win().base().Window)
         dlg.Window.SetDefaultSize(720, 520)
         const scroll = sit.NewScrolledWindow()
         scroll.SetVexpand(true)

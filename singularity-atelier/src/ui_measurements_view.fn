@@ -68,7 +68,7 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
             self.Project().Touch("measurements")
         }
         self.EmitClosed()
-        self.base().CloseDialog()
+        self.base().CloseDialogBase()
     }
 
     fn Table(self) MeasurementTable {
@@ -351,7 +351,10 @@ fn NewMeasurementsView(win AtelierWindow, project Project, history History) Meas
     made.SetProject(project.Clone())
     made.SetHistory(history.Clone())
     made.base().Window.SetTitle(i18n.TrIn("singularity-atelier", "Measurements"))
+    made.base().Window.SetTransientFor(win.base().Window)
     made.base().Window.SetDefaultSize(980, 640)
+    const closing = made.Clone()
+    made.base().OverrideCloseDialog(fn() void capture($closing) { closing.CloseDialog() })
     history.Checkpoint()
     const t = made.Table()
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
@@ -448,7 +451,7 @@ fn NewMeasurementsView(win AtelierWindow, project Project, history History) Meas
     done.AddCssClass("suggested-action")
     const owner10 = made.Clone()
     discard done.OnClicked(fn() void capture($owner10) {
-        owner10.base().CloseDialog()
+        owner10.CloseDialog()
     })
     made.base().SetCancelButton(done)
     bottom.Append(done)

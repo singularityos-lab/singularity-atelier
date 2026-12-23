@@ -1381,7 +1381,7 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
     }
 
     fn Window(self) Option<sit.Window> {
-        return values.Must(self.base.base().GetRoot()).AsWindow()
+        return WindowAround(self.base.base().AsWidget())
     }
 
     fn ExportList(self) cells.List<Mesh> {

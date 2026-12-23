@@ -470,7 +470,7 @@ struct ProductPanel implements cells.Handle<ProductPanel> {
         fibers.Start(fn() void capture(d, $owner, $kind2) {
             var failure Option<values.Fault> = .None
             while true {
-                const file = appcore.ChooseSave(values.Must(owner.base.base().GetRoot()).AsWindow(), d) else fault {
+                const file = appcore.ChooseSave(WindowAround(owner.base.base().AsWidget()), d) else fault {
                     failure = .Some(fault)
                     break
                 }

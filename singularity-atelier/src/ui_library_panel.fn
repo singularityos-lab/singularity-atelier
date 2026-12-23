@@ -141,7 +141,7 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
     }
 
     fn Edit(self, existing assets.Asset) void {
-        const win = values.Must(self.base().GetRoot()).AsWindow()
+        const win = WindowAround(self.base().AsWidget())
         if win.IsNone() return
         const a = existing.Copy() if !existing.IsNull() else assets.NewAsset()
         if existing.IsNull() {
@@ -285,7 +285,7 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
                 }
                 dlg.CloseDialog()
             })
-            dg.AddRow(del)
+            dg.AddRow(del.Action.AsWidget())
             values.Must(body).Append(dg.AsWidget())
         }
         dlg.OpenDialog()
@@ -329,9 +329,10 @@ fn NewLibraryPage(kind String) LibraryPage {
     made.EmptyBox().SetVexpand(true)
     made.base().Append(made.EmptyBox())
     const owner2 = made.Clone()
-    discard assets.AssetLibraryGetDefault().OnChanged(fn() void capture($owner2) {
+    const listening = assets.AssetLibraryGetDefault().OnChanged(fn() void capture($owner2) {
         owner2.Fill()
     })
+    discard made.base().OnDestroy(fn() void capture(listening) { assets.AssetLibraryGetDefault().DisconnectHandler(listening) })
     made.Fill()
     made
 }

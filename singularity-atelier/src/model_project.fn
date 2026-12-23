@@ -507,6 +507,7 @@ struct historyData {
     images cells.Map<String, values.Octets>
     limit i32
     restoredEvent cells.Signal<bool>
+    restoredLateEvent cells.Signal<bool>
     changedEvent cells.Signal<bool>
 }
 
@@ -543,7 +544,13 @@ struct History implements cells.Handle<History> {
 
     fn OnRestored(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.restoredEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
 
-    fn EmitRestored(self) void { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.restoredEvent.Clone() }).Emit(true) }
+    /// Calls the handler after every handler of OnRestored.
+    fn OnRestoredLate(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.restoredLateEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitRestored(self) void {
+        cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.restoredEvent.Clone() }).Emit(true)
+        cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.restoredLateEvent.Clone() }).Emit(true)
+    }
 
     fn ForgetRestored(self, id u64) void { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.restoredEvent.Clone() }).Disconnect(id) }
 
@@ -688,6 +695,7 @@ fn historyFields() historyData {
         images = cells.TextMap<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() })
         limit = 80
         restoredEvent = cells.NewSignal<bool>()
+        restoredLateEvent = cells.NewSignal<bool>()
         changedEvent = cells.NewSignal<bool>()
     }
 }

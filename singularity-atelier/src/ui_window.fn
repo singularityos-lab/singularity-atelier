@@ -484,7 +484,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         self.SetProject(p.Clone())
         self.SetHistory(NewHistory(p))
         const owner = self.Clone()
-        discard self.History().OnRestored(fn() void capture($owner) {
+        discard self.History().OnRestoredLate(fn() void capture($owner) {
             owner.RefreshAll()
         })
         const owner2 = self.Clone()
@@ -540,9 +540,14 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         discard self.SideStack().AddNamed(self.SketchPanel().base.base(), "sketch")
         self.SetPatternCanvas(NewPatternCanvas(self.Project(), self.History()))
         self.SetPatternPanel(NewPatternPanel(self, self.PatternCanvas()))
-        const ribbonParent = values.Must(self.PatternRibbon().base().Root.GetParent()).AsBox()
-        if !ribbonParent.IsNone() {
-            values.Must(ribbonParent).Remove(self.PatternRibbon().base().Root)
+        match self.PatternRibbon().base().Root.GetParent() {
+            Some(holder): {
+                match holder.AsBox() {
+                    Some(box): box.Remove(self.PatternRibbon().base().Root)
+                    None: {}
+                }
+            }
+            None: {}
         }
         discard self.WorkStack().AddNamed(self.WithPalette(self.PatternCanvas().base, self.PatternPanel().Palette().base().AsWidget(), .Some(self.PatternRibbon().base().Root)), "pattern")
         discard self.SideStack().AddNamed(self.PatternPanel().base.base(), "pattern")
@@ -557,7 +562,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             owner3.PatternRibbon().Sync()
         })
         const owner4 = self.Clone()
-        discard values.Must(self.PatternCanvas()).OnNotify("mode", fn() void capture($owner4) {
+        discard self.PatternCanvas().OnNotify("mode", fn() void capture($owner4) {
             const n = owner4.PatternCanvas().Mode()
             if !strings.Equal(owner4.PatternRibbon().base().ActiveContext(), n) && n != "walk" {
                 owner4.PatternRibbon().base().SetActiveContext(n)
@@ -1210,6 +1215,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         a = sit.NewSimpleAction("zoom-fit", .None)
         const owner15 = self.Clone()
         const chosen13 = fn(parameter appcore.Variant) void capture($owner15) {
+            if owner15.SketchCanvas().IsNull() return
             if owner15.Workspace() == "sketch" {
                 owner15.SketchCanvas().FitAll()
             } else {
@@ -1385,8 +1391,8 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
             const offered = PluginHostGetDefault().FindExporter(cells.Substring(what, 7, -1)) else { return }
             const exporter = offered.Clone()
             const exported = p.Clone()
-            self.SaveAs(offered.Title(), offered.Suffix(), offered.Title(), NewSaveFunc(fn(path String) Result<bool, values.Fault> {
-                const document = exporter.Export(NativeFormatToJson(exported)) else fault { panic(fault.Message) }
+            self.SaveAs(offered.Title(), offered.Suffix(), offered.Title(), NewSaveFunc(fn(path String) Result<bool, values.Fault> capture($exporter, $exported) {
+                const document = exporter.Export(NativeFormatToJson(exported)) else fault { return .Err(fault) }
                 const done = values.WriteFile(path, document) else fault { return .Err(fault) }
                 discard done
                 .Ok(true)
@@ -1939,7 +1945,7 @@ fn NewAtelierWindow(app AtelierApp) AtelierWindow {
     const drop = sit.NewDropTarget(sit.ContentTypeFileList(), sit.DragActionCopy())
     const owner2 = made.Clone()
     discard drop.OnDrop(fn(valueValue sit.ContentValue, x f64, y f64) bool capture($owner2) {
-        for f in appcore.FilesOf(list).Items() {
+        for f in filesOfDrop(valueValue).Items() {
             owner2.OpenFile(f)
         }
         return true

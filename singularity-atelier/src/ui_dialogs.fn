@@ -69,6 +69,12 @@ fn NewDialogs() Dialogs {
     made
 }
 
+/// Returns the window that shows a widget, or nothing while no window does.
+fn WindowAround(widget sit.WidgetRef) Option<sit.Window> {
+    const root = widget.GetRoot() else { return .None }
+    root.AsWindow()
+}
+
 fn DialogsFilters(name String, suffixes cells.List<String>) sinty.FileFilters {
     const store = sinty.NewFileFilters()
     const f = sit.NewFileFilter()
