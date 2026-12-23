@@ -352,11 +352,11 @@ fn NewParser(s String) Parser {
 }
 
 fn ParserIdentStart(c u8) bool {
-    return cells.IsLetter(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 35 || c == 64 || i32.From(values.SmallOfU8(c)) >= 0x80
+    return cells.IsLetter(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 35 || c == 64 || c >= 0x80
 }
 
 fn ParserIdentChar(c u8) bool {
-    return cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 35 || c == 64 || c == 46 || i32.From(values.SmallOfU8(c)) >= 0x80
+    return cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 35 || c == 64 || c == 46 || c >= 0x80
 }
 
 struct exprData {

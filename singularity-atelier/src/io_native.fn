@@ -258,7 +258,7 @@ fn NativeFormatToJson(p Project) String {
     b.EndObject()
     const gen = jsondoc.NewGenerator()
     gen.SetPretty(true)
-    discard gen.IsNull()
+    gen.SetIndent(1)
     gen.SetRoot(b.GetRoot())
     return gen.ToData()
 }

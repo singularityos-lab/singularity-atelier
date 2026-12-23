@@ -965,7 +965,7 @@ fn FbxBytesStr(d values.Octets, start i32, len i32) String {
         copy.Write(0, d, start, len2)
     }
     copy.Set(len2, 0)
-    return copy.Text()
+    return values.TextFrom(copy, 0)
 }
 
 fn FbxReadBinNode(d values.Octets, &p i32, depth i32) Result<FbxNode, values.Fault> {
