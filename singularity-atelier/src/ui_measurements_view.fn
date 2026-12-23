@@ -207,9 +207,7 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
                 }
                 match failure {
                     Some(raised): {
-                        if raised.Matches("Singularity.Apps.Atelier.ExprError") {
-                        } else {
-                        }
+                        discard raised
                     }
                     None: {}
                 }

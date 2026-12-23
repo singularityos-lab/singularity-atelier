@@ -60,7 +60,7 @@ struct Pom implements cells.Handle<Pom> {
     fn ValueFor(self, pattern Pattern, size String, &error Option<String>) f64 {
         error = .None
         if self.Values().Has(size) return values.ValueOr<f64>(self.Values().Get(size), values.Gap())
-        if self.Link() == "" return 0.0
+        if self.Link() == "" return values.Gap()
         var failure Option<values.Fault> = .None
         while true {
             const got = pattern.EvalFormula(self.Link(), size) else fault {
@@ -74,8 +74,7 @@ struct Pom implements cells.Handle<Pom> {
                 if raised.Matches("Singularity.Apps.Atelier.ExprError") {
                     const e = raised.Clone()
                     error = .Some(strings.Copy(e.Message))
-                    return 0.0
-                } else {
+                    return values.Gap()
                 }
             }
             None: {}

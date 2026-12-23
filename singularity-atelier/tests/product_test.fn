@@ -141,6 +141,7 @@ fn productCurvesAndSurfaces() void {
                     const e = raised.Clone()
                     refused = e.Message != ""
                 } else {
+                    Check(false, raised.Message)
                 }
             }
             None: {}
@@ -203,6 +204,7 @@ fn productCurvesAndSurfaces() void {
                 const e = raised.Clone()
                 Check(false, "surface: " + e.Message)
             } else {
+                Check(false, raised.Message)
             }
         }
         None: {}

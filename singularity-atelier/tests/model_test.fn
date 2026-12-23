@@ -86,6 +86,7 @@ fn modelExpr() void {
                 const e = raised.Clone()
                 Check(false, "expr: " + e.Message)
             } else {
+                Check(false, raised.Message)
             }
         }
         None: {}
@@ -138,6 +139,7 @@ fn modelMeasurements() void {
                 const e = raised.Clone()
                 Check(false, "measurements: " + e.Message)
             } else {
+                Check(false, raised.Message)
             }
         }
         None: {}
@@ -209,6 +211,7 @@ fn modelPoints() void {
                 const err = raised.Clone()
                 Check(false, err.Message)
             } else {
+                Check(false, raised.Message)
             }
         }
         None: {}
@@ -320,6 +323,7 @@ fn modelDarts() void {
                 const e = raised.Clone()
                 Check(false, e.Message)
             } else {
+                Check(false, raised.Message)
             }
         }
         None: {}

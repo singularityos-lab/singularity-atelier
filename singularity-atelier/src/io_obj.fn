@@ -253,6 +253,12 @@ fn ObjReorder(m Mesh, src cells.List<i32>) void {
     }
 }
 
+/// Reads the number in a column, or zero when the line is too short.
+fn realPart(parts cells.List<String>, column i32) f64 {
+    if column < parts.Size() return values.ParseReal(parts.At(column))
+    0.0
+}
+
 fn ObjParse(text String, mtlText Option<String>) Result<cells.List<Mesh>, values.Fault> {
     const mats = cells.TextMap<MatInfo>(fn(value MatInfo) MatInfo { value.Clone() })
     if !mtlText.IsNone() {
@@ -311,11 +317,11 @@ fn ObjParse(text String, mtlText Option<String>) Result<cells.List<Mesh>, values
             pos.Add(NewVec3(values.ParseReal(p.At(1)), values.ParseReal(p.At(2)), values.ParseReal(p.At(3))))
         }
         if subject == "vt" {
-            tex.Add(values.ParseReal(p.At(1)))
-            tex.Add(values.ParseReal(p.At(2)) if p.Size() > 2 else 0.0)
+            tex.Add(realPart(p, 1))
+            tex.Add(realPart(p, 2))
         }
         if subject == "vn" {
-            nor.Add(NewVec3(values.ParseReal(p.At(1)), values.ParseReal(p.At(2)), values.ParseReal(p.At(3))))
+            nor.Add(NewVec3(realPart(p, 1), realPart(p, 2), realPart(p, 3)))
         }
         if subject == "o" || subject == "g" {
             pendingName = p.At(1) if p.Size() > 1 else "mesh"

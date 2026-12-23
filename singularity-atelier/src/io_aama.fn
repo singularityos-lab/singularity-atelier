@@ -193,7 +193,7 @@ fn AamaExport(pattern Pattern, opts AamaExportOptions) String {
             const cut = AamaFlipAll(g.Cut(), k)
             w.Polyline("1", cut, true)
             for p in cut.Items() {
-                w.Point("2", p, 0.0)
+                w.Point("2", p, values.Gap())
             }
             if g.Seam().Size() > 2 && !g.Piece().BuiltIn() {
                 w.Polyline("14", AamaFlipAll(g.Seam(), k), true)
@@ -213,7 +213,7 @@ fn AamaExport(pattern Pattern, opts AamaExportOptions) String {
                 w.Line("7", AamaFlip(g.GrainA(), k), AamaFlip(g.GrainB(), k))
             }
             for d in g.Drills().Items() {
-                w.Point("13", AamaFlip(d, k), 0.0)
+                w.Point("13", AamaFlip(d, k), values.Gap())
             }
             for il in g.Internals().Items() {
                 w.Polyline("8", AamaFlipAll(il.Pts(), k), false)

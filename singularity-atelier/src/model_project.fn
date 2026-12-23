@@ -1,6 +1,5 @@
 package main
 
-import gvariant
 import sinty.appcore
 import sinty.cells
 import sinty.i18n
@@ -709,14 +708,4 @@ fn NewHistory(project Project) History {
     const made = freshHistory()
     made.SetProject(project.Clone())
     made
-}
-
-fn variantOfOctets(data values.Octets) appcore.Variant {
-    const plain = gvariant.FromBytes("ay", data.ToBytes()) else { return appcore.NoVariant() }
-    appcore.VariantOf($plain)
-}
-
-fn octetsOfVariant(data appcore.Variant) values.Octets {
-    if data.IsNull() return values.NewOctets(0)
-    values.OctetsOfBytes(data.Value().Bytes())
 }

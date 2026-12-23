@@ -128,7 +128,8 @@ fn TablesToCsv(sh Sheet) String {
 fn TablesParseCsv(text String) cells.List<cells.List<String>> {
     const rows = cells.Handles<cells.List<String>>()
     var sep u8 = 44
-    const first = cells.Split(text, "\n", 0).At(0)
+    const lines = cells.Split(text, "\n", 0)
+    const first = lines.At(0) if lines.Size() > 0 else ""
     if cells.Split(first, ";", 0).Size() > cells.Split(first, ",", 0).Size() {
         sep = 59
     } else {
@@ -209,9 +210,7 @@ fn TablesMeasurementsSheet(t MeasurementTable) Sheet {
             }
             match failure {
                 Some(raised): {
-                    if raised.Matches("Singularity.Apps.Atelier.ExprError") {
-                    } else {
-                    }
+                    discard raised
                 }
                 None: {}
             }

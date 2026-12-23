@@ -277,7 +277,6 @@ struct MeasurementTable implements cells.Handle<MeasurementTable> {
                 if raised.Matches("Singularity.Apps.Atelier.ExprError") {
                     const e = raised.Clone()
                     return false
-                } else {
                 }
             }
             None: {}

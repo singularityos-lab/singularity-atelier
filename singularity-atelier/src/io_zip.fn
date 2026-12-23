@@ -129,7 +129,7 @@ struct ZipReader implements cells.Handle<ZipReader> {
         const start = values.IntOfI64(first)
         const end = values.IntOfI64(last)
         const raw = self.Data().Slice(start, end)
-        if i32.From(e.Method()) == 0 return .Ok(raw.Copy())
+        if i32.From(e.Method()) == 0 return .Ok(raw.Copy() if raw.Size() > 0 else values.NoOctets())
         if i32.From(e.Method()) != 8 {
             return .Err(values.NewFault("Singularity.Apps.Atelier.ZipError.UNSUPPORTED", "compression method " + format.U16(e.Method())))
         }

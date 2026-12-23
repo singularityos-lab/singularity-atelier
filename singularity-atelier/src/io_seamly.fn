@@ -313,9 +313,7 @@ fn SeamlyWriteMeasurements(t MeasurementTable) String {
                 }
                 match failure {
                     Some(raised): {
-                        if raised.Matches("Singularity.Apps.Atelier.ExprError") {
-                        } else {
-                        }
+                        discard raised
                     }
                     None: {}
                 }

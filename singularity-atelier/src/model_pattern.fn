@@ -1959,7 +1959,6 @@ struct Evaluator implements cells.Handle<Evaluator> {
                         if raised.Matches("Singularity.Apps.Atelier.ExprError") {
                             const e = raised.Clone()
                             return false
-                        } else {
                         }
                     }
                     None: {}
@@ -2085,7 +2084,6 @@ struct Evaluator implements cells.Handle<Evaluator> {
                     if raised.Matches("Singularity.Apps.Atelier.ExprError") {
                         const e = raised.Clone()
                         self.Result().Errors().Set(p.IdValue(), strings.Copy(e.Message))
-                    } else {
                     }
                 }
                 None: {}
@@ -2116,7 +2114,6 @@ struct Evaluator implements cells.Handle<Evaluator> {
                             if raised.Matches("Singularity.Apps.Atelier.ExprError") {
                                 const e = raised.Clone()
                                 self.Result().Errors().Set(c.IdValue(), strings.Copy(e.Message))
-                            } else {
                             }
                         }
                         None: {}
@@ -2521,7 +2518,6 @@ struct Evaluator implements cells.Handle<Evaluator> {
                 if raised.Matches("Singularity.Apps.Atelier.ExprError") {
                     const e = raised.Clone()
                     g.SetError(strings.Copy(e.Message))
-                } else {
                 }
             }
             None: {}
@@ -2578,7 +2574,6 @@ struct Evaluator implements cells.Handle<Evaluator> {
                         if raised.Matches("Singularity.Apps.Atelier.ExprError") {
                             const e = raised.Clone()
                             g.SetError(strings.Copy(e.Message))
-                        } else {
                         }
                     }
                     None: {}

@@ -49,6 +49,7 @@ fn seamlyOpenPattern(patternFile String, measureFile String, &report SeamlyRepor
                 Check(false, patternFile + ": " + e.Message)
                 return NoPattern()
             } else {
+                Check(false, raised.Message)
             }
         }
         None: {}
@@ -171,6 +172,7 @@ fn seamlyPattern(file String, measures String, minPoints i32, pieces i32) void {
                 const e = raised.Clone()
                 Check(false, e.Message)
             } else {
+                Check(false, raised.Message)
             }
         }
         None: {}

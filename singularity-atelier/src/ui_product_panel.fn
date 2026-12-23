@@ -256,7 +256,6 @@ struct ProductPanel implements cells.Handle<ProductPanel> {
                     const e = raised.Clone()
                     self.EmitMessage(e.Message)
                     return false
-                } else {
                 }
             }
             None: {}

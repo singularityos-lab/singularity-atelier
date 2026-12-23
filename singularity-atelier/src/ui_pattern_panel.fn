@@ -403,7 +403,6 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
                             const e = raised.Clone()
                             owner.Canvas().History().Undo()
                             owner.Win().base().AddLiveToast(sinty.NewLiveToast(e.Message))
-                        } else {
                         }
                     }
                     None: {}
@@ -462,7 +461,6 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
                         if raised.Matches("Singularity.Apps.Atelier.PatternOpError") {
                             const e = raised.Clone()
                             owner.Win().base().AddLiveToast(sinty.NewLiveToast(e.Message))
-                        } else {
                         }
                     }
                     None: {}
@@ -599,7 +597,6 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
                     const e = raised.Clone()
                     row.SetSubtitle(e.Message)
                     row.Row.AddCssClass("atelier-formula-error")
-                } else {
                 }
             }
             None: {}

@@ -106,8 +106,8 @@ fn ColorBookParseAse(data values.Octets, fallbackName String) Result<ColorBook, 
         const typeValue = ColorBookBe16(data, pos)
         const len = ColorBookBe32(data, pos + 2)
         const start = pos + 6
+        if i64.From(start) + i64.From(len) > i64.From(data.Size()) break
         const next = start + values.IntOfU32(len)
-        if next > data.Size() break
         if i32.From(typeValue) == 0x0001 {
             var p = start
             const nameLen = ColorBookBe16(data, p)
@@ -122,6 +122,7 @@ fn ColorBookParseAse(data values.Octets, fallbackName String) Result<ColorBook, 
                 k += 1
             }
             p += i32.From(nameLen) * 2
+            if p + 4 > data.Size() break
             const model = cells.Substring(data.Slice(p, p + 4).Text(), 0, 4)
             p += 4
             var colValue = NewRgba(0.0, 0.0, 0.0, 1.0)
@@ -153,10 +154,12 @@ fn ColorBookParseAse(data values.Octets, fallbackName String) Result<ColorBook, 
 }
 
 fn ColorBookBe16(d values.Octets, p i32) u16 {
+    if p + 2 > d.Size() return 0
     return values.UshortOfI32((i32.From(d.At(p)) << 8) | i32.From(d.At(p + 1)))
 }
 
 fn ColorBookBe32(d values.Octets, p i32) u32 {
+    if p + 4 > d.Size() return 0
     return (((u32.From(d.At(p)) << 24) | (u32.From(d.At(p + 1)) << 16)) | (u32.From(d.At(p + 2)) << 8)) | u32.From(d.At(p + 3))
 }
 

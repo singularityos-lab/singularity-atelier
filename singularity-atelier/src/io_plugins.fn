@@ -96,9 +96,7 @@ struct PluginHost implements cells.Handle<PluginHost> {
                 }
                 match failure {
                     Some(raised): {
-                        if raised.Matches("Singularity.Apps.Atelier.ExprError") {
-                        } else {
-                        }
+                        discard raised
                     }
                     None: {}
                 }
@@ -140,7 +138,10 @@ fn NewPluginHost() PluginHost {
         const names = values.ListDirectory(d) else { continue }
         for name in names.Items() {
             const sub = values.JoinPath([strings.Copy(d), strings.Copy(name)])
-            if values.IsDirectory(sub) { addPluginFiles(sub, found) }
+            if values.IsDirectory(sub) {
+                addPluginFiles(sub, found)
+                addNestedPluginFiles(sub, found)
+            }
         }
     }
     for file in found.Items() { made.load(file) }
@@ -182,6 +183,15 @@ fn PluginHostSearchDirs() cells.List<String> {
 }
 
 /// Adds the descriptions of the plugins that lie in a folder.
+/// Adds the plugin files of the folders inside a folder.
+fn addNestedPluginFiles(folder String, found cells.List<String>) void {
+    const names = values.ListDirectory(folder) else { return }
+    for name in names.Items() {
+        const inner = values.JoinPath([strings.Copy(folder), strings.Copy(name)])
+        if values.IsDirectory(inner) { addPluginFiles(inner, found) }
+    }
+}
+
 fn addPluginFiles(folder String, found cells.List<String>) void {
     const names = values.ListDirectory(folder) else { return }
     for name in names.Items() {
@@ -195,6 +205,8 @@ methods PluginHost {
         const read = keys.LoadFromFile(file, 0) else { return }
         discard read
         const name = keys.GetString("Plugin", "Module") else { return }
+        const title = keys.GetString("Plugin", "Name") else { return }
+        discard title
         if self.Loaded().Contains(name) return
         const handle = loadPlugin(values.JoinPath([values.DirectoryName(file), "lib" + name + ".so"]))
         if handle == 0 return
