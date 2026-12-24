@@ -2,7 +2,7 @@ format foundation.lock/v1
 root cutlist 0.1.0
 target linux
 native c atelier-cut-list - sha256:642230cfecbd4a54fdbde9d92ec9b203cdcea55069f5c6eb50c858f892244495
-foreign c atelier-cut-list-native 0.1.0 path native abi c/v1 sha256:8a257e863971e2893f8c18d6a1efb7314e736db39629604cfd836621599e5729
+foreign c atelier-cut-list-native 0.1.0 path native abi c/v1 sha256:3adfa960bc706bf83daa349f3f6bac94f70de4c291b349708c0de19d0465f1ea
 package sinty.cells 0.1.0 sha256:93815137316952ac02bb30ee984c023bdfd62b698c64da9df565f186ae183ce7 path ../../libsinty-own/repo/cells
 package sinty.collections 0.1.2 sha256:88bdbf198127a2d81d8f094c2f9847a64dd219dced83d58aefc0b7ada103f95e registry foundation
 package sinty.json 0.1.4 sha256:72c84bfb81a2cfba6cd2f069fd92175659d794d2c9907fa65f4947e1781dd249 path ../../libsinty-own/repo/json
