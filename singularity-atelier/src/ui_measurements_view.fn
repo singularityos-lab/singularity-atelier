@@ -133,7 +133,9 @@ struct MeasurementsView implements cells.Handle<MeasurementsView> {
         while true {
             c = self.Grid().GetFirstChild()
             if !(!c.IsNone()) break
-            self.Grid().Remove(values.Must(c))
+            const child = values.Must(c)
+            self.Grid().Remove(child)
+            sit.ReleaseWidget(child)
         }
         const t = self.Table()
         self.Grid().Attach(self.Head(i18n.TrIn("singularity-atelier", "Name")), 0, 0, 1, 1)

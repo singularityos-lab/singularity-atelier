@@ -620,7 +620,9 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         while true {
             c = self.MeasureBox().GetFirstChild()
             if !(!c.IsNone()) break
-            self.MeasureBox().Remove(values.Must(c))
+            const child = values.Must(c)
+            self.MeasureBox().Remove(child)
+            sit.ReleaseWidget(child)
         }
         const unit = self.Project().Pattern().UnitMm()
         const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-atelier", "Measurements"), i18n.Fill1(i18n.TrIn("singularity-atelier", "In %s. The avatar follows the size chart until a value is changed here."), self.Project().Pattern().Unit()))
@@ -680,7 +682,9 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         while true {
             c = self.FabricList().GetFirstChild()
             if !(!c.IsNone()) break
-            self.FabricList().Remove(values.Must(c))
+            const child = values.Must(c)
+            self.FabricList().Remove(child)
+            sit.ReleaseWidget(child)
         }
         const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-atelier", "Fabrics"))
         const owner = self.Clone()
@@ -741,7 +745,9 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         while true {
             c = self.FabricProps().GetFirstChild()
             if !(!c.IsNone()) break
-            self.FabricProps().Remove(values.Must(c))
+            const child = values.Must(c)
+            self.FabricProps().Remove(child)
+            sit.ReleaseWidget(child)
         }
         const f = self.Project().Garment().FindFabric(self.SelectedFabric())
         if f.IsNull() return
@@ -913,7 +919,9 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         while true {
             c = self.PieceBox().GetFirstChild()
             if !(!c.IsNone()) break
-            self.PieceBox().Remove(values.Must(c))
+            const child = values.Must(c)
+            self.PieceBox().Remove(child)
+            sit.ReleaseWidget(child)
         }
         const piece = self.Project().Pattern().FindPiece(self.Canvas().SelectedPiece())
         const g = sinty.NewDescribedPreferencesGroup(piece.Name() if !piece.IsNull() else i18n.TrIn("singularity-atelier", "Pieces"), cells.OrEmpty(.None if !piece.IsNull() else .Some(i18n.TrIn("singularity-atelier", "Click a piece in the pattern window to change only that one."))))
@@ -947,7 +955,9 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         while true {
             c = self.ShapeBox().GetFirstChild()
             if !(!c.IsNone()) break
-            self.ShapeBox().Remove(values.Must(c))
+            const child = values.Must(c)
+            self.ShapeBox().Remove(child)
+            sit.ReleaseWidget(child)
         }
         const piece = self.Project().Pattern().FindPiece(self.Canvas().SelectedPiece())
         if piece.IsNull() return
@@ -1005,7 +1015,9 @@ struct GarmentPanel implements cells.Handle<GarmentPanel> {
         while true {
             c = self.SeamBox().GetFirstChild()
             if !(!c.IsNone()) break
-            self.SeamBox().Remove(values.Must(c))
+            const child = values.Must(c)
+            self.SeamBox().Remove(child)
+            sit.ReleaseWidget(child)
         }
         const index = self.Canvas().SelectedSeam()
         if index < 0 || index >= self.Project().Garment().Seams().Size() return

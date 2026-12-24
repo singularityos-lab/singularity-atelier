@@ -221,6 +221,7 @@ fn DialogsPopup(m sinty.ContextMenu) void {
     discard m.Popover.OnClosed(fn() void capture(m) {
         discard sit.AddIdle(200, fn() bool capture(m) {
             m.Popover.Unparent()
+            sit.ReleaseWidget(m.Popover)
             return false
         })
     })
@@ -252,7 +253,9 @@ fn DialogsClear(box sit.Box) void {
     while true {
         c = box.GetFirstChild()
         if !(!c.IsNone()) break
-        box.Remove(values.Must(c))
+        const child = values.Must(c)
+        box.Remove(child)
+        sit.ReleaseWidget(child)
     }
 }
 

@@ -497,6 +497,7 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
         discard vehicles.Popover.OnClosed(fn() void capture(vehicles) {
             discard sit.AddIdle(200, fn() bool capture(vehicles) {
                 vehicles.Popover.Unparent()
+                sit.ReleaseWidget(vehicles.Popover)
                 return false
             })
         })

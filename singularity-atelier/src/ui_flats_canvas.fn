@@ -716,6 +716,7 @@ struct FlatsCanvas implements cells.Handle<FlatsCanvas> {
         discard m.Popover.OnClosed(fn() void capture(m) {
             discard sit.AddIdle(200, fn() bool capture(m) {
                 m.Popover.Unparent()
+                sit.ReleaseWidget(m.Popover)
                 return false
             })
         })

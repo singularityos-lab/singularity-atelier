@@ -345,6 +345,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         discard menu.Popover.OnClosed(fn() void capture(menu) {
             discard sit.AddIdle(200, fn() bool capture(menu) {
                 menu.Popover.Unparent()
+                sit.ReleaseWidget(menu.Popover)
                 return false
             })
         })
@@ -510,12 +511,16 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         while true {
             c = self.WorkStack().GetFirstChild()
             if !(!c.IsNone()) break
-            self.WorkStack().Remove(values.Must(c))
+            const child = values.Must(c)
+            self.WorkStack().Remove(child)
+            sit.ReleaseWidget(child)
         }
         while true {
             c = self.SideStack().GetFirstChild()
             if !(!c.IsNone()) break
-            self.SideStack().Remove(values.Must(c))
+            const child = values.Must(c)
+            self.SideStack().Remove(child)
+            sit.ReleaseWidget(child)
         }
         self.SetSketchCanvas(NewSketchCanvas(self.Project(), self.History()))
         self.SketchCanvas().SetStabilizer(f64.From(self.App().GetInt("stabilizer", 35)) / 100.0)
