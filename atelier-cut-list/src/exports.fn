@@ -1,0 +1,65 @@
+package cutlist
+
+extern c fn exporterId() *const u8 as cut_list_exporter_id
+
+extern c fn exporterTitle() *const u8 as cut_list_exporter_title
+
+extern c fn exporterSuffix() *const u8 as cut_list_exporter_suffix
+
+extern c fn exporterExport(project *const u8, data **u8, size *usize, problem **u8) i32 as cut_list_exporter_export
+
+extern c fn rulesId() *const u8 as cut_list_rules_id
+
+extern c fn rulesTitle() *const u8 as cut_list_rules_title
+
+extern c fn rulesText(pattern *const u8, data **u8, size *usize, problem **u8) i32 as cut_list_rules_text
+
+extern c fn releaseData(data *u8) void as cut_list_release
+
+/// The name Atelier knows the exporter by.
+extern c fn ExporterId() *const u8 as atelier_exporter_id {
+    // SAFETY: returns a constant text.
+    unsafe { return exporterId() }
+}
+
+/// The name the export menu shows.
+extern c fn ExporterTitle() *const u8 as atelier_exporter_title {
+    // SAFETY: returns a constant text.
+    unsafe { return exporterTitle() }
+}
+
+/// The ending of the exported file.
+extern c fn ExporterSuffix() *const u8 as atelier_exporter_suffix {
+    // SAFETY: returns a constant text.
+    unsafe { return exporterSuffix() }
+}
+
+/// Writes the cut list of a project given as JSON.
+extern c fn ExporterExport(project *const u8, data **u8, size *usize, problem **u8) i32 as atelier_exporter_export {
+    // SAFETY: Atelier passes a text and places for the result.
+    unsafe { return exporterExport(project, data, size, problem) }
+}
+
+/// The name Atelier knows the grade rules by.
+extern c fn RulesId() *const u8 as atelier_rules_id {
+    // SAFETY: returns a constant text.
+    unsafe { return rulesId() }
+}
+
+/// The name the list of rules shows.
+extern c fn RulesTitle() *const u8 as atelier_rules_title {
+    // SAFETY: returns a constant text.
+    unsafe { return rulesTitle() }
+}
+
+/// Writes the grade rules for a pattern given as JSON.
+extern c fn RulesText(pattern *const u8, data **u8, size *usize, problem **u8) i32 as atelier_rules_text {
+    // SAFETY: Atelier passes a text and places for the result.
+    unsafe { return rulesText(pattern, data, size, problem) }
+}
+
+/// Frees what an export or the rules gave.
+extern c fn Release(data *u8) void as atelier_plugin_release {
+    // SAFETY: Atelier hands back a result once.
+    unsafe { releaseData(data) }
+}

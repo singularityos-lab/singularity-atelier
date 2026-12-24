@@ -6,7 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define EXPORT __attribute__((visibility("default")))
 #define N_(text) dgettext("singularity-atelier", text)
 
 extern int32_t atelier_cut_list_pieces(const fdn_string *project);
@@ -37,24 +36,24 @@ static int32_t run(int32_t (*make)(const fdn_string *), const char *input, char 
     return made;
 }
 
-EXPORT const char *atelier_exporter_id(void) { return "cut-list"; }
+const char *cut_list_exporter_id(void) { return "cut-list"; }
 
-EXPORT const char *atelier_exporter_title(void) { return N_("Cut List (CSV)"); }
+const char *cut_list_exporter_title(void) { return N_("Cut List (CSV)"); }
 
-EXPORT const char *atelier_exporter_suffix(void) { return "csv"; }
+const char *cut_list_exporter_suffix(void) { return "csv"; }
 
-EXPORT int32_t atelier_exporter_export(const char *project, char **data, size_t *size, char **error)
+int32_t cut_list_exporter_export(const char *project, char **data, size_t *size, char **error)
 {
     return run(atelier_cut_list_pieces, project, data, size, error);
 }
 
-EXPORT const char *atelier_rules_id(void) { return "company-rules"; }
+const char *cut_list_rules_id(void) { return "company-rules"; }
 
-EXPORT const char *atelier_rules_title(void) { return N_("Example Company Rules"); }
+const char *cut_list_rules_title(void) { return N_("Example Company Rules"); }
 
-EXPORT int32_t atelier_rules_text(const char *pattern, char **data, size_t *size, char **error)
+int32_t cut_list_rules_text(const char *pattern, char **data, size_t *size, char **error)
 {
     return run(atelier_cut_list_rules, pattern, data, size, error);
 }
 
-EXPORT void atelier_plugin_release(void *data) { free(data); }
+void cut_list_release(void *data) { free(data); }
