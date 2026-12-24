@@ -38,5 +38,6 @@ native_source native/encode.c target linux
 native_source native/plugins.c target linux
 native_link lcms2 target linux
 native_link gstreamer-1.0 target linux
+native_link glib-2.0 target linux
 native_link m target linux
 foreign c atelier-native 0.1.0 path native abi c/v1
