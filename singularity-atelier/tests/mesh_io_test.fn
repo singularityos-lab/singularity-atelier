@@ -58,6 +58,24 @@ fn meshIoLe32(d values.Octets, p i32) u32 {
     return ((u32.From(d.At(p)) | (u32.From(d.At(p + 1)) << 8)) | (u32.From(d.At(p + 2)) << 16)) | (u32.From(d.At(p + 3)) << 24)
 }
 
+fn meshIoOutside(dir String, meshes cells.List<Mesh>, whole String, uri String, name String) Result<bool, values.Fault> {
+    const lead = "data:application/octet-stream;base64,"
+    const from = cells.IndexOf(whole, lead, 0)
+    const until = cells.IndexOf(whole, "\"", from)
+    const embedded = cells.Substring(whole, from, until - from)
+    const bpath = values.JoinPath([strings.Copy(dir), strings.Copy(name)])
+    const done = values.WriteFile(bpath, values.DecodeBase64(cells.Substring(embedded, cells.Length(lead), -1))) else fault { return .Err(fault) }
+    discard done
+    const gpath = values.JoinPath([strings.Copy(dir), "outside.gltf"])
+    const done2 = values.WriteFile(gpath, values.OctetsOfText(values.Replaced(whole, embedded, uri))) else fault { return .Err(fault) }
+    discard done2
+    const got = GltfLoad(gpath) else fault { return .Err(fault) }
+    meshIoCompare(meshes, got, 0.01, "gltf with its buffer in " + name)
+    discard values.RemoveFile(bpath)
+    discard values.RemoveFile(gpath)
+    .Ok(true)
+}
+
 fn meshIoGlb() Result<bool, values.Fault> {
     const meshes = meshIoSample()
     const data = GltfWrite(meshes, true, 0.001)
@@ -92,6 +110,10 @@ fn meshIoGlb() Result<bool, values.Fault> {
     Check(strings.Contains(cells.OrEmpty(text), "data:application/octet-stream;base64,"), "gltf embeds its buffer")
     const got4 = GltfLoad(gpath) else fault { return .Err(fault) }
     meshIoCompare(meshes, got4, 0.01, "gltf")
+    const done3 = meshIoOutside(dir, meshes, cells.OrEmpty(text), "cloth%20data.bin", "cloth data.bin") else fault { return .Err(fault) }
+    discard done3
+    const done4 = meshIoOutside(dir, meshes, cells.OrEmpty(text), "half%.bin", "half%.bin") else fault { return .Err(fault) }
+    discard done4
     discard values.RemoveFile(gpath)
     discard values.RemoveFile(dir)
     .Ok(true)

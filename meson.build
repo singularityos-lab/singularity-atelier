@@ -21,11 +21,16 @@ elif get_option('foundation_binary') == ''
     install: true,
     install_dir: get_option('bindir')
   )
+  cut_list_bundle = custom_target('cut-list-bundle',
+    output: 'cut-list-bundle',
+    command: [foundationc, 'build-library', meson.current_source_dir() / 'atelier-cut-list',
+              '--backend', 'llvm', '--kind', 'shared', '-o', '@OUTPUT@'],
+    build_always_stale: true
+  )
   custom_target('atelier-cut-list',
+    input: cut_list_bundle,
     output: 'libatelier-cut-list.so',
-    command: [foundationc, 'build', meson.current_source_dir() / 'atelier-cut-list',
-              '--backend', 'llvm', '-o', '@OUTPUT@'],
-    build_always_stale: true,
+    command: ['cp', '@INPUT@' / 'lib' / 'libatelier-cut-list.so', '@OUTPUT@'],
     build_by_default: true,
     install: true,
     install_dir: plugin_dir
