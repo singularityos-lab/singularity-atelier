@@ -20,6 +20,7 @@ extern c fn garmentCollide(
     margin f64,
     offset f64
 ) void as atelier_garment_collide
+extern c fn garmentDistance(handle u64, x f64, y f64, z f64, part i32) f64 as atelier_garment_distance
 extern c fn garmentAddFabric(handle u64, fabric *const Fabric) i32 as atelier_garment_add_fabric
 extern c fn garmentSetFabric(handle u64, index i32, fabric *const Fabric) void as atelier_garment_set_fabric
 extern c fn garmentAddParticle(handle u64, x f64, y f64, z f64, u f64, v f64, piece i32) void as atelier_garment_add_particle
@@ -97,6 +98,18 @@ struct Cloth {
         unsafe {
             garmentCollide(self.handle, positions.Data(0), vertices, corners.Data(), triangles.Size(), cell, margin, offset)
         }
+    }
+
+    /// Returns how far a place is from the surface the cloth rests on, negative inside it.
+    fn Distance(self, at Vec3) f64 { garmentDistance(self.handle, at.X, at.Y, at.Z, -1) }
+
+    /// Returns the direction that leaves that surface fastest.
+    fn Slope(self, at Vec3) Vec3 {
+        NewVec3(
+            garmentDistance(self.handle, at.X, at.Y, at.Z, 0),
+            garmentDistance(self.handle, at.X, at.Y, at.Z, 1),
+            garmentDistance(self.handle, at.X, at.Y, at.Z, 2)
+        )
     }
 
     fn AddFabric(self, fabric Fabric) i32 {

@@ -288,21 +288,9 @@ fn sketchTimelapse() void {
     const done = values.NewVar<bool>(false, fn(value bool) bool { value })
     const done2 = done.Clone()
     fibers.Start(fn() void capture($sk2, $dir2, $result2, $error2, $loop2) {
-        const outcome = TimelapseExport(sk2, dir2, .None)
-        var failure Option<values.Fault> = .None
-        while true {
-            const got = outcome else fault {
-                failure = .Some(fault)
-                break
-            }
-            result2.Set(.Some(strings.Copy(got)))
-            break
-        }
-        match failure {
-            Some(e): {
-                error2.Set(.Some(strings.Copy(e.Message)))
-            }
-            None: {}
+        match TimelapseExport(sk2, dir2, .None) {
+            Ok(path): { result2.Set(.Some(strings.Copy(path))) }
+            Err(fault): { error2.Set(.Some(strings.Copy(fault.Message))) }
         }
         loop2.Quit()
     })

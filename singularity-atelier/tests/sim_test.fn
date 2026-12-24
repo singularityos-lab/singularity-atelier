@@ -6,6 +6,7 @@ import sinty.samples
 import sinty.scene
 import sinty.values
 import std.format
+import std.text as strings
 
 fn simStandardBody(pose String) Body {
     const table = MeasurementTableStandardWomen()
@@ -96,8 +97,8 @@ fn simAdopt() void {
     const ownValue = BodyBuild(BodyFitFit(BodyDimsFromTable(table, "40"), "female", 0.0, 0.45), BodyPoseNamed("a-pose"), NoBodyLook())
     const src = MeshFromScene(ownValue.Mesh())
     for i in range(0, src.Vertices().Size(), 1) {
-        const v Option<Vec3> = .Some(src.Vertices().At(i))
-        src.Vertices().Set(i, .Some(NewVec3(valueVec3(v).X / 1000.0 + 3.0, -valueVec3(v).Z / 1000.0 - 2.0, valueVec3(v).Y / 1000.0 + 0.5)))
+        const v = src.Vertices().At(i)
+        src.Vertices().Set(i, NewVec3(v.X / 1000.0 + 3.0, -v.Z / 1000.0 - 2.0, v.Y / 1000.0 + 0.5))
     }
     const list = cells.Handles<Mesh>()
     list.Add(src.Clone())
@@ -251,7 +252,7 @@ fn simCollider() void {
 
 fn simHangingPatch() void {
     const cloth = NewCloth(true)
-    const fabric = cloth.AddFabric(GarmentSimPhysical(FabricPresetFind("cotton")))
+    const fabric = cloth.AddFabric(GarmentSimPhysical(FabricPresetFind(.Some("cotton"))))
     const n = 16
     for j in range(0, n, 1) {
         for i in range(0, n, 1) {
@@ -288,7 +289,7 @@ fn simBending() void {
     var droop = samples.NewDoubles(0)
     for id in cells.TextsOf(["silk", "denim"]).Items() {
         const cloth = NewCloth(true)
-        const fabric = cloth.AddFabric(GarmentSimPhysical(FabricPresetFind(id)))
+        const fabric = cloth.AddFabric(GarmentSimPhysical(FabricPresetFind(.Some(strings.Copy(id)))))
         const n = 7
         for j in range(0, n, 1) {
             for i in range(0, n, 1) {

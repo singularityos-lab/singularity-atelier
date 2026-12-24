@@ -295,7 +295,7 @@ fn formatsProductNative() void {
     rows.Add(p.Product().Sketches().At(0).ToNurbs(60, false))
     const second = p.Product().Sketches().At(0).ToNurbs(60, false)
     for i in range(0, second.Ctrl().Size(), 1) {
-        second.Ctrl().Set(i, .Some(second.Ctrl().At(i).Add(NewVec3(0.0, 0.0, 80.0))))
+        second.Ctrl().Set(i, second.Ctrl().At(i).Add(NewVec3(0.0, 0.0, 80.0)))
     }
     rows.Add(second.Clone())
     p.Product().Nurbs().Add(NurbsSurfaceLoft(rows))
