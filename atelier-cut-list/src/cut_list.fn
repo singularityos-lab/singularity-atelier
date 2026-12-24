@@ -26,7 +26,11 @@ extern c fn listPieces(project String) i32 as atelier_cut_list_pieces {
     }
     const pieces = root.GetObject().GetObjectMember("pattern").GetArrayMember("pieces")
     var rows = "piece,code,material,quantity,pair,on_fold\n"
-    for i in range(0, pieces.GetLength(), 1) { rows = rows + row(pieces.GetObjectElement(i)) }
+    var i u32 = 0
+    while i < pieces.GetLength() {
+        rows = rows + row(pieces.GetObjectElement(i))
+        i += 1
+    }
     give(rows)
     1
 }
@@ -39,9 +43,17 @@ extern c fn makeRules(pattern String) i32 as atelier_cut_list_rules {
     }
     const sizes = root.GetObject().GetArrayMember("sizes")
     var rules = "ASTM/D6673/RUL\nUNITS: METRIC\nSIZE LIST:"
-    for i in range(0, sizes.GetLength(), 1) { rules = rules + " " + sizes.GetStringElement(i) }
+    var i u32 = 0
+    while i < sizes.GetLength() {
+        rules = rules + " " + sizes.GetStringElement(i)
+        i += 1
+    }
     rules = rules + "\nRULE: DELTA 900\n"
-    for i in range(0, sizes.GetLength(), 1) { rules = rules + ("0,0" if i == 0 else " 5,0") }
+    i = 0
+    while i < sizes.GetLength() {
+        rules = rules + ("0,0" if i == 0 else " 5,0")
+        i += 1
+    }
     give(rules + "\nEND\n")
     1
 }
