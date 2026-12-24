@@ -320,7 +320,7 @@ fn NewLibraryPage(kind String) LibraryPage {
     discard DialogsHeaderButton(made.Group(), i18n.TrIn("singularity-atelier", "Add"), NewConfirmedFunc(fn() void capture($owner) {
         owner.Edit(assets.NoAsset())
     }), false)
-    made.SetSearch(sinty.NewSearchEntry(""))
+    made.SetSearch(sinty.NewSearchEntry(i18n.Fill1(i18n.TrIn("singularity-atelier", "Search %s"), values.Down(title))))
     const typed = made.Clone()
     discard made.Search().Entry.OnSearchChanged(fn() void capture($typed) { typed.Fill() })
     made.base().Append(made.Search().AsWidget())
