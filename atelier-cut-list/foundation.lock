@@ -1,0 +1,21 @@
+format foundation.lock/v1
+root atelier-cut-list 0.1.0
+target linux
+native c atelier-cut-list - sha256:642230cfecbd4a54fdbde9d92ec9b203cdcea55069f5c6eb50c858f892244495
+foreign c atelier-cut-list-native 0.1.0 path native abi c/v1 sha256:8a257e863971e2893f8c18d6a1efb7314e736db39629604cfd836621599e5729
+package sinty.cells 0.1.0 sha256:93815137316952ac02bb30ee984c023bdfd62b698c64da9df565f186ae183ce7 path ../../libsinty-own/repo/cells
+package sinty.collections 0.1.2 sha256:88bdbf198127a2d81d8f094c2f9847a64dd219dced83d58aefc0b7ada103f95e registry foundation
+package sinty.json 0.1.4 sha256:72c84bfb81a2cfba6cd2f069fd92175659d794d2c9907fa65f4947e1781dd249 path ../../libsinty-own/repo/json
+package sinty.jsondoc 0.1.0 sha256:d053620097476cb612c7f83e5dbbf99279313b15c127f705e834c48943cd6a80 path ../../libsinty-own/repo/jsondoc
+package sinty.values 0.1.0 sha256:039af94e11b2d9ed8bb0dab14bb6698b4a0634e76e833a4c706a5f75358b410a path ../../libsinty-own/repo/values
+package texts 0.1.15 sha256:961d67d441c18041d282dbe616d643eba360eaa2ec1671c8c41671858d9e9abe registry foundation
+edge atelier-cut-list sinty.cells
+edge atelier-cut-list sinty.jsondoc
+edge sinty.cells sinty.collections
+edge sinty.cells texts
+edge sinty.json sinty.collections
+edge sinty.jsondoc sinty.cells
+edge sinty.jsondoc sinty.json
+edge sinty.jsondoc sinty.values
+edge sinty.values sinty.cells
+edge sinty.values texts
