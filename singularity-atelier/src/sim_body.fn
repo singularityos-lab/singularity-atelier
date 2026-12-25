@@ -1565,6 +1565,20 @@ struct sliceLevels {
 
 fn cornerAt(corners samples.Doubles, at i32) i32 { values.IntOfF64(corners.At(at)) }
 
+fn cornerNumber(corners samples.Doubles, at i32) u32 { values.UintOfI32(cornerAt(corners, at)) }
+
+/// Adds to every corner of a triangle the place of the next one.
+fn addNeighbours(tri samples.Doubles, t i32, places samples.Singles, sum samples.Singles, count samples.Doubles) void {
+    for e in range(0, 3, 1) {
+        const a = cornerAt(tri, t + e)
+        const b = cornerAt(tri, t + (e + 1) % 3)
+        for c in range(0, 3, 1) {
+            sum.Set(a * 3 + c, values.Single(sum.At(a * 3 + c) + places.At(b * 3 + c)))
+        }
+        count.Set(a, count.At(a) + 1.0)
+    }
+}
+
 fn flatCorners(tri cells.List<u32>) samples.Doubles {
     const corners = samples.NewDoubles(tri.Size())
     var at = 0
@@ -1765,42 +1779,37 @@ struct Body implements cells.Handle<Body> {
 
     fn SmoothCover(self) void {
         if self.Shape().Gender() != "female" return
-        const tri = self.Data().Triangles()
+        const tri = self.Data().Corners()
         const n = self.Data().Nrender()
         const front = self.Joint("spine02", false, false).Z + 45.0 * self.Shape().Scale()
         const weight = samples.NewSingles(n)
+        const rest = self.Rest()
+        const part = self.Data().Part()
+        const bust = self.Measures().YBust()
         for i in range(0, n, 1) {
-            if i32.From(self.Data().Part().At(i)) != i32.From(BodyDataPartTorso()) continue
-            const y = self.Rest().At(i * 3 + 1)
-            const band = numeric.Min(y - (self.Measures().YBust() - 75.0), self.Measures().YBust() + 55.0 - y) / 20.0
-            weight.Set(i, values.Single(numeric.Clamp(band, 0.0, 1.0) * numeric.Clamp((self.Rest().At(i * 3 + 2) - front) / 20.0, 0.0, 1.0)))
+            if i32.From(part.At(i)) != i32.From(BodyDataPartTorso()) continue
+            const y = rest.At(i * 3 + 1)
+            const band = numeric.Min(y - (bust - 75.0), bust + 55.0 - y) / 20.0
+            weight.Set(i, values.Single(numeric.Clamp(band, 0.0, 1.0) * numeric.Clamp((rest.At(i * 3 + 2) - front) / 20.0, 0.0, 1.0)))
         }
         const sum = samples.NewSingles(n * 3)
-        const count = values.IntsFilled(n, 0)
+        const count = samples.NewDoubles(n)
         for pass in range(0, 5, 1) {
             sum.Fill(0.0)
-            for i in range(0, n, 1) { count.Set(i, 0) }
+            count.Fill(0.0)
             var t = 0
             while t + 2 < tri.Size() {
-                if weight.At(values.IntOfU32(tri.At(t))) == 0.0 && weight.At(values.IntOfU32(tri.At(t + 1))) == 0.0 && weight.At(values.IntOfU32(tri.At(t + 2))) == 0.0 {
-                    t += 3
-                    continue
-                }
-                for e in range(0, 3, 1) {
-                    const a = tri.At(t + e)
-                    const b = tri.At(t + (e + 1) % 3)
-                    sum.Set(values.IntOfU32(values.MulU32(a, 3)), values.Single(sum.At(values.IntOfU32(values.MulU32(a, 3))) + self.Rest().At(values.IntOfU32(values.MulU32(b, 3)))))
-                    sum.Set(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 1)), values.Single(sum.At(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 1))) + self.Rest().At(values.IntOfU32(values.AddU32(values.MulU32(b, 3), 1)))))
-                    sum.Set(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 2)), values.Single(sum.At(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 2))) + self.Rest().At(values.IntOfU32(values.AddU32(values.MulU32(b, 3), 2)))))
-                    count.Set(values.IntOfU32(a), count.At(values.IntOfU32(a)) + 1)
+                if weight.At(cornerAt(tri, t)) != 0.0 || weight.At(cornerAt(tri, t + 1)) != 0.0 || weight.At(cornerAt(tri, t + 2)) != 0.0 {
+                    addNeighbours(tri, t, rest, sum, count)
                 }
                 t += 3
             }
             for i in range(0, n, 1) {
-                if weight.At(i) == 0.0 || count.At(i) == 0 continue
+                if weight.At(i) == 0.0 || count.At(i) == 0.0 continue
                 const k = values.Single(weight.At(i) * 0.5)
                 for c in range(0, 3, 1) {
-                    self.Rest().Set(i * 3 + c, values.Single(self.Rest().At(i * 3 + c) + values.Single(values.Single(values.Single(sum.At(i * 3 + c) / f64.From(count.At(i))) - self.Rest().At(i * 3 + c)) * k)))
+                    const here = rest.At(i * 3 + c)
+                    rest.Set(i * 3 + c, values.Single(here + values.Single(values.Single(values.Single(sum.At(i * 3 + c) / count.At(i)) - here) * k)))
                 }
             }
         }
@@ -1955,30 +1964,26 @@ struct Body implements cells.Handle<Body> {
     }
 
     fn Soften(self, pos samples.Singles, n i32) void {
-        const tri = self.Data().Triangles()
+        const tri = self.Data().Corners()
         const sum = samples.NewSingles(n * 3)
-        const count = values.IntsFilled(n, 0)
+        const count = samples.NewDoubles(n)
+        const part = self.Data().Part()
         const factors = samples.DoublesOf([0.5, -0.52, 0.5, -0.52])
         for k in factors.Items() {
             sum.Fill(0.0)
-            for i in range(0, n, 1) { count.Set(i, 0) }
+            count.Fill(0.0)
             var t = 0
             while t + 2 < tri.Size() {
-                for e in range(0, 3, 1) {
-                    const a = tri.At(t + e)
-                    const b = tri.At(t + (e + 1) % 3)
-                    sum.Set(values.IntOfU32(values.MulU32(a, 3)), values.Single(sum.At(values.IntOfU32(values.MulU32(a, 3))) + pos.At(values.IntOfU32(values.MulU32(b, 3)))))
-                    sum.Set(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 1)), values.Single(sum.At(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 1))) + pos.At(values.IntOfU32(values.AddU32(values.MulU32(b, 3), 1)))))
-                    sum.Set(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 2)), values.Single(sum.At(values.IntOfU32(values.AddU32(values.MulU32(a, 3), 2))) + pos.At(values.IntOfU32(values.AddU32(values.MulU32(b, 3), 2)))))
-                    count.Set(values.IntOfU32(a), count.At(values.IntOfU32(a)) + 1)
-                }
+                addNeighbours(tri, t, pos, sum, count)
                 t += 3
             }
             for i in range(0, n, 1) {
-                if count.At(i) == 0 || i32.From(self.Data().Part().At(i)) == i32.From(BodyDataPartHead()) || i32.From(self.Data().Part().At(i)) == i32.From(BodyDataPartArm()) continue
+                const where = i32.From(part.At(i))
+                if count.At(i) == 0.0 || where == i32.From(BodyDataPartHead()) || where == i32.From(BodyDataPartArm()) continue
                 const f = values.Single(k)
                 for c in range(0, 3, 1) {
-                    pos.Set(i * 3 + c, values.Single(pos.At(i * 3 + c) + values.Single(values.Single(values.Single(sum.At(i * 3 + c) / f64.From(count.At(i))) - pos.At(i * 3 + c)) * f)))
+                    const here = pos.At(i * 3 + c)
+                    pos.Set(i * 3 + c, values.Single(here + values.Single(values.Single(values.Single(sum.At(i * 3 + c) / count.At(i)) - here) * f)))
                 }
             }
         }
@@ -2047,7 +2052,7 @@ struct Body implements cells.Handle<Body> {
         const left = self.Data().Bone("eye.L")
         const right = self.Data().Bone("eye.R")
         if left < 0 || right < 0 return
-        const tri = self.Data().Triangles()
+        const tri = self.Data().Corners()
         const female = self.Shape().Gender() == "female" || self.Shape().Gender() == "girl"
         const n0 = self.Data().Nrender()
         const low = samples.NewSingles(n0)
@@ -2111,20 +2116,20 @@ struct Body implements cells.Handle<Body> {
         const axis = NewVec3(0.0, 0.0, 1.0).RotateX(-self.Look().GazeY() * numeric.Pi() / 180.0).RotateY(self.Look().GazeX() * numeric.Pi() / 180.0)
         var t = 0
         while t + 2 < tri.Size() {
-            const b = i32.From(self.Data().SkinBone().At(values.IntOfU32(values.MulU32(tri.At(t), 4))))
+            const b = i32.From(self.Data().SkinBone().At(values.IntOfU32(values.MulU32(cornerNumber(tri, t), 4))))
             const e = 0 if b == left else (1 if b == right else -1)
-            if e < 0 || i32.From(self.Data().SkinWeight().At(values.IntOfU32(values.MulU32(tri.At(t), 4)))) < 250 || seen.At(e) == 0 {
-                if gone.At(values.IntOfU32(tri.At(t))) && gone.At(values.IntOfU32(tri.At(t + 1))) && gone.At(values.IntOfU32(tri.At(t + 2))) {
+            if e < 0 || i32.From(self.Data().SkinWeight().At(values.IntOfU32(values.MulU32(cornerNumber(tri, t), 4)))) < 250 || seen.At(e) == 0 {
+                if gone.At(cornerAt(tri, t)) && gone.At(cornerAt(tri, t + 1)) && gone.At(cornerAt(tri, t + 2)) {
                     t += 3
                     continue
                 }
-                if self.Data().Brow().At(values.IntOfU32(tri.At(t))) > 0.0 || self.Data().Brow().At(values.IntOfU32(tri.At(t + 1))) > 0.0 || self.Data().Brow().At(values.IntOfU32(tri.At(t + 2))) > 0.0 {
+                if self.Data().Brow().At(cornerAt(tri, t)) > 0.0 || self.Data().Brow().At(cornerAt(tri, t + 1)) > 0.0 || self.Data().Brow().At(cornerAt(tri, t + 2)) > 0.0 {
                     const dark = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
                     const bare = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
                     const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
-                    items2.Add(tri.At(t))
-                    items2.Add(tri.At(t + 1))
-                    items2.Add(tri.At(t + 2))
+                    items2.Add(cornerNumber(tri, t))
+                    items2.Add(cornerNumber(tri, t + 1))
+                    items2.Add(cornerNumber(tri, t + 2))
                     grown.Clip(items2, brow, dark, bare)
                     for q in range(0, dark.Size(), 1) {
                         brows.Add(dark.At(q))
@@ -2135,13 +2140,13 @@ struct Body implements cells.Handle<Body> {
                     t += 3
                     continue
                 }
-                if self.Data().Lips().At(values.IntOfU32(tri.At(t))) > 0.0 || self.Data().Lips().At(values.IntOfU32(tri.At(t + 1))) > 0.0 || self.Data().Lips().At(values.IntOfU32(tri.At(t + 2))) > 0.0 {
+                if self.Data().Lips().At(cornerAt(tri, t)) > 0.0 || self.Data().Lips().At(cornerAt(tri, t + 1)) > 0.0 || self.Data().Lips().At(cornerAt(tri, t + 2)) > 0.0 {
                     const red = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
                     const plain = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
                     const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
-                    items2.Add(tri.At(t))
-                    items2.Add(tri.At(t + 1))
-                    items2.Add(tri.At(t + 2))
+                    items2.Add(cornerNumber(tri, t))
+                    items2.Add(cornerNumber(tri, t + 1))
+                    items2.Add(cornerNumber(tri, t + 2))
                     grown.Clip(items2, self.Data().Lips(), red, plain)
                     for q in range(0, red.Size(), 1) {
                         mouth.Add(red.At(q))
@@ -2157,9 +2162,9 @@ struct Body implements cells.Handle<Body> {
                 const restIn = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
                 const restOut = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
                 const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
-                items2.Add(tri.At(t))
-                items2.Add(tri.At(t + 1))
-                items2.Add(tri.At(t + 2))
+                items2.Add(cornerNumber(tri, t))
+                items2.Add(cornerNumber(tri, t + 1))
+                items2.Add(cornerNumber(tri, t + 2))
                 grown.Clip(items2, low, inside, outside)
                 for q in range(0, inside.Size(), 1) {
                     wear.Add(inside.At(q))
@@ -2184,18 +2189,18 @@ struct Body implements cells.Handle<Body> {
             }
             var far = 0.0
             for k in range(0, 3, 1) {
-                const v = tri.At(t + k)
+                const v = cornerNumber(tri, t + k)
                 const dir = NewVec3(self.Posed().At(values.IntOfU32(values.MulU32(v, 3))), self.Posed().At(values.IntOfU32(values.AddU32(values.MulU32(v, 3), 1))), self.Posed().At(values.IntOfU32(values.AddU32(values.MulU32(v, 3), 2)))).Sub(centre.At(e)).Normalized()
                 far = numeric.Max(far, numeric.Acos(numeric.Clamp(dir.Dot(axis), -1.0, 1.0)))
             }
             for k in range(0, 3, 1) {
                 if far < 0.2 {
-                    pupil.Add(tri.At(t + k))
+                    pupil.Add(cornerNumber(tri, t + k))
                 } else {
                     if far < 0.56 {
-                        iris.Add(tri.At(t + k))
+                        iris.Add(cornerNumber(tri, t + k))
                     } else {
-                        white.Add(tri.At(t + k))
+                        white.Add(cornerNumber(tri, t + k))
                     }
                 }
             }
