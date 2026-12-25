@@ -3,6 +3,7 @@ package main
 import sinty.appcore
 import sinty.cells
 import sinty.i18n
+import sinty.live
 import sinty.values
 import std.format
 import std.text as strings
@@ -501,6 +502,7 @@ fn ProjectCreate(trade String) Project {
 
 struct historyData {
     project Project
+    shared live.SharedDocument
     undoStack cells.List<String>
     redoStack cells.List<String>
     images cells.Map<String, values.Octets>
@@ -524,6 +526,26 @@ struct History implements cells.Handle<History> {
     fn Project(self) Project { cells.Read(self.cell, fn(data historyData) Project { data.project.Clone() }) }
 
     fn SetProject(self, value Project) void { self.cell.Edit(fn(&data historyData) void capture(value) { data.project = value.Clone() }) }
+
+    /// The project as people share it, or a null one.
+    fn Shared(self) live.SharedDocument { cells.Read(self.cell, fn(data historyData) live.SharedDocument { data.shared.Clone() }) }
+
+    fn SetShared(self, value live.SharedDocument) void { self.cell.Edit(fn(&data historyData) void capture(value) { data.shared = value.Clone() }) }
+
+    fn stateNow(self) String {
+        const now = NativeFormatToJson(self.Project())
+        if !self.Shared().IsNull() { self.Shared().Remember(now) }
+        now
+    }
+
+    /// Shows the project with what other people changed.
+    fn TakeShared(self, source String) Result<bool, values.Fault> {
+        self.KeepImages()
+        const taken = takePictures(source, self.Images()) else fault { return .Err(fault) }
+        discard taken
+        self.show(source)
+        .Ok(true)
+    }
 
     fn UndoStack(self) cells.List<String> { cells.Read(self.cell, fn(data historyData) cells.List<String> { data.undoStack.Clone() }) }
 
@@ -582,7 +604,7 @@ struct History implements cells.Handle<History> {
 
     fn Snapshot(self) String {
         self.KeepImages()
-        return NativeFormatToJson(self.Project())
+        return self.stateNow()
     }
 
     fn Checkpoint(self) void {
@@ -600,6 +622,14 @@ struct History implements cells.Handle<History> {
     }
 
     fn Restore(self, jsonValue String) void {
+        if self.Shared().IsNull() {
+            self.show(jsonValue)
+            return
+        }
+        self.show(self.Shared().Rebase(jsonValue))
+    }
+
+    fn show(self, jsonValue String) void {
         var failure Option<values.Fault> = .None
         while true {
             const got = NativeFormatFromJson(jsonValue) else fault {
@@ -629,14 +659,14 @@ struct History implements cells.Handle<History> {
     fn Undo(self) void {
         if self.UndoStack().Size() == 0 return
         self.KeepImages()
-        self.RedoStack().Add(NativeFormatToJson(self.Project()))
+        self.RedoStack().Add(self.stateNow())
         self.Restore(self.UndoStack().RemoveAt(self.UndoStack().Size() - 1))
     }
 
     fn Redo(self) void {
         if self.RedoStack().Size() == 0 return
         self.KeepImages()
-        self.UndoStack().Add(NativeFormatToJson(self.Project()))
+        self.UndoStack().Add(self.stateNow())
         self.Restore(self.RedoStack().RemoveAt(self.RedoStack().Size() - 1))
     }
 
@@ -689,6 +719,7 @@ fn historyFields() historyData {
 
     historyData {
         project = NoProject()
+        shared = live.NoSharedDocument()
         undoStack = cells.Texts()
         redoStack = cells.Texts()
         images = cells.TextMap<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() })

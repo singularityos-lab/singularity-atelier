@@ -136,6 +136,8 @@ if iride.found()
   )
 endif
 
+install_data('data/capabilities/dev.sinty.Collab.Pattern1.ini',
+  install_dir: get_option('datadir') / 'singularity' / 'capabilities')
 atelier_service_conf = configuration_data()
 atelier_service_conf.set('bindir', get_option('prefix') / get_option('bindir'))
 configure_file(

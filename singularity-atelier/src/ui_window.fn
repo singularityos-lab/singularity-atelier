@@ -8,6 +8,7 @@ import sinty.cells
 import sinty.drawing
 import sinty.fibers
 import sinty.i18n
+import sinty.live
 import sinty.numeric
 import sinty.platform
 import sinty.printing
@@ -70,6 +71,7 @@ struct atelierWindowData {
     productPanel ProductPanel
     panel3dStack Option<sit.Stack>
     closeConfirmed bool
+    joining live.SharedDocument
     exportPath Option<String>
     exportError values.Fault
     patternDirty bool
@@ -77,11 +79,25 @@ struct atelierWindowData {
     workspace String
 }
 
+struct weakAtelierWindow {
+    native Option<sinty.AppWindow>
+    cell cells.Weak<atelierWindowData>
+
+    fn Clone(self) weakAtelierWindow { weakAtelierWindow { native = self.native cell = self.cell.Clone() } }
+
+    fn Get(self) AtelierWindow { AtelierWindow { native = self.native cell = self.cell.Get() } }
+}
+
 struct AtelierWindow implements cells.Handle<AtelierWindow> {
     native Option<sinty.AppWindow>
     cell cells.Cell<atelierWindowData>
 
     fn Clone(self) AtelierWindow { AtelierWindow { native = self.native cell = self.cell.Clone() } }
+
+    fn Weak(self) weakAtelierWindow { weakAtelierWindow { native = self.native cell = self.cell.Weak() } }
+
+    /// Shows a short message over the project.
+    fn Toast(self, message String) void { self.base().AddLiveToast(sinty.NewLiveToast(message)) }
 
     fn Same(self, other AtelierWindow) bool { self.cell.Same(other.cell) }
 
@@ -198,6 +214,15 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
     fn Panel3dStack(self) Option<sit.Stack> { cells.Read(self.cell, fn(data atelierWindowData) Option<sit.Stack> { data.panel3dStack }) }
 
     fn SetPanel3dStack(self, value Option<sit.Stack>) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.panel3dStack = value }) }
+
+    /// The project of another person this window waits for.
+    fn Joining(self) live.SharedDocument { cells.Read(self.cell, fn(data atelierWindowData) live.SharedDocument { data.joining.Clone() }) }
+
+    fn SetJoining(self, value live.SharedDocument) void { self.cell.Edit(fn(&data atelierWindowData) void capture(value) { data.joining = value.Clone() }) }
+
+    fn stopSharing(self) void { if !self.History().IsNull() && !self.History().Shared().IsNull() { self.History().Shared().Stop() } }
+
+    fn shareChange(self) void { if !self.History().IsNull() && !self.History().Shared().IsNull() { self.History().Shared().Changed() } }
 
     fn CloseConfirmed(self) bool { cells.Read(self.cell, fn(data atelierWindowData) bool { data.closeConfirmed }) }
 
@@ -453,6 +478,15 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         discard self.Track(self.base().AddBubbleIcon("document-print-symbolic", i18n.TrIn("singularity-atelier", "Print (Ctrl+P)"), fn() void capture($owner13) {
             owner13.Run("print", appcore.NoVariant())
         }).AsWidget())
+        const sharer = self.Weak()
+        match live.AddWorkTogether(self.base(), fn() live.SharedDocument capture($sharer) {
+            const w = sharer.Get()
+            if w.IsNull() return live.NoSharedDocument()
+            TogetherOf(w)
+        }) {
+            Some(button): { discard self.Track(button) }
+            None: {}
+        }
     }
 
     fn ExportTable(self) values.Grid<String> {
@@ -479,8 +513,15 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
     }
 
     fn LoadProject(self, p Project) void {
+        self.stopSharing()
         self.SetProject(p.Clone())
         self.SetHistory(NewHistory(p))
+        if !self.Joining().IsNull() {
+            self.History().SetShared(self.Joining())
+            self.SetJoining(live.NoSharedDocument())
+        }
+        const sharer = self.Clone()
+        discard self.History().OnChanged(fn() void capture($sharer) { sharer.shareChange() })
         const owner = self.Clone()
         discard self.History().OnRestoredLate(fn() void capture($owner) {
             owner.RefreshAll()
@@ -488,6 +529,7 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         const owner2 = self.Clone()
         discard p.OnChanged(fn(what String) void capture($owner2) {
             owner2.UpdateTitle()
+            owner2.shareChange()
             if what == "pattern" || what == "measurements" {
                 owner2.SetPatternDirty(true)
                 if owner2.Workspace() == "3d" && !owner2.GarmentPanel().IsNull() {
@@ -1091,11 +1133,13 @@ struct AtelierWindow implements cells.Handle<AtelierWindow> {
         if self.Project().Modified() {
             const owner = self.Clone()
             DialogsConfirm(self.base().Window, i18n.TrIn("singularity-atelier", "Close Without Saving?"), i18n.TrIn("singularity-atelier", "Unsaved changes will be lost."), i18n.TrIn("singularity-atelier", "Close"), NewConfirmedFunc(fn() void capture($owner) {
+                owner.stopSharing()
                 owner.SetProject(NoProject())
                 owner.ShowWelcome()
             }), true)
             return
         }
+        self.stopSharing()
         self.SetProject(NoProject())
         self.ShowWelcome()
     }
@@ -1891,6 +1935,7 @@ fn atelierWindowFields() atelierWindowData {
         productPanel = NoProductPanel()
         panel3dStack = .None
         closeConfirmed = false
+        joining = live.NoSharedDocument()
         exportPath = .None
         exportError = values.NoFault()
         patternDirty = false

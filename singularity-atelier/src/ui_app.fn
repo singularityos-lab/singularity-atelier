@@ -4,6 +4,7 @@ import sinty
 import sinty.appcore
 import sinty.cells
 import sinty.i18n
+import sinty.live
 import sinty.platform
 import sinty.values
 import sit
@@ -196,6 +197,8 @@ struct AtelierState implements sinty.AppState<AtelierState> {
         })
         self.app.BuildMenu()
         AtelierIntentsInstall(self.app)
+        const joiner = self.app.Clone()
+        live.ServeInvitations(host, togetherKind(), "/dev/sinty/atelier/Collab", fn(session String, snapshot String, from String) void capture($joiner) { TogetherJoin(joiner, session, snapshot, from) })
         self.app.InstallAccels()
     }
 

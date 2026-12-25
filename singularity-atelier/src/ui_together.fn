@@ -1,0 +1,110 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.jsondoc
+import sinty.live
+import sinty.values
+import std.text as strings
+
+fn togetherKind() String { "Pattern" }
+
+fn withPictures(p Project) String {
+    const source = NativeFormatToJson(p)
+    const root = jsondoc.FromText(source) else { return source }
+    const pictures = jsondoc.NewArray()
+    for l in p.Sketch().AllLayers().Items() {
+        if l.Kind() != LayerKind.Image || l.ImageData().IsNull() continue
+        const picture = jsondoc.NewObject()
+        picture.SetStringMember("id", l.IdValue())
+        picture.SetStringMember("data", values.EncodeBase64(l.ImageData()))
+        pictures.AddObjectElement(picture)
+    }
+    root.GetObject().SetArrayMember("pictures", pictures)
+    jsondoc.ToString(root, false)
+}
+
+fn takePictures(source String, into cells.Map<String, values.Octets>) Result<bool, values.Fault> {
+    const root = jsondoc.FromText(source) else fault { return .Err(fault) }
+    if root.GetNodeType() != jsondoc.NodeType.Object || !root.GetObject().HasMember("pictures") return .Ok(false)
+    for entry in root.GetObject().GetArrayMember("pictures").GetElements().Items() {
+        const picture = entry.GetObject()
+        into.Set(picture.GetStringMember("id"), values.DecodeBase64(picture.GetStringMember("data")))
+    }
+    .Ok(true)
+}
+
+fn projectFromShared(source String) Result<Project, values.Fault> {
+    const pictures = cells.TextMap<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() })
+    const taken = takePictures(source, pictures) else fault { return .Err(fault) }
+    discard taken
+    const p = NativeFormatFromJson(source) else fault { return .Err(fault) }
+    for l in p.Sketch().AllLayers().Items() {
+        if l.Kind() == LayerKind.Image && pictures.Has(l.IdValue()) { l.SetImageData(pictures.At(l.IdValue())) }
+    }
+    .Ok(p)
+}
+
+fn claimIds(p Project, floor i32) void {
+    if p.Sketch().NextId() < floor { p.Sketch().SetNextId(floor) }
+    if p.Pattern().NextId() < floor { p.Pattern().SetNextId(floor) }
+    if p.Techpack().NextId() < floor { p.Techpack().SetNextId(floor) }
+    for sheet in p.Flats().Items() { if sheet.NextId() < floor { sheet.SetNextId(floor) } }
+}
+
+fn newSharedProject(window AtelierWindow) live.SharedDocument {
+    const reader = window.Weak()
+    const writer = window.Weak()
+    const titled = window.Weak()
+    const claimer = window.Weak()
+    const teller = window.Weak()
+    live.NewSharedDocument(togetherKind(), "atelier-live", cells.TextsOf(["active_colorway", "sketch/next_id", "pattern/next_id", "techpack/next_id", "flats/*/next_id"]), live.SharedDocumentHooks {
+        Read = fn() String capture($reader) {
+            const w = reader.Get()
+            if w.IsNull() || w.Project().IsNull() return "{}"
+            withPictures(w.Project())
+        }
+        Write = fn(source String) Result<bool, values.Fault> capture($writer) {
+            const w = writer.Get()
+            if w.IsNull() return .Ok(false)
+            if !w.Project().IsNull() return w.History().TakeShared(source)
+            const p = projectFromShared(source) else fault { return .Err(fault) }
+            w.LoadProject(p)
+            w.ShowWorkspace("pattern")
+            .Ok(true)
+        }
+        Title = fn() String capture($titled) {
+            const w = titled.Get()
+            if w.IsNull() || w.Project().IsNull() || w.Project().Title() == "" return i18n.TrIn("singularity-atelier", "Untitled")
+            w.Project().Title()
+        }
+        Busy = fn() bool { false }
+        Claim = fn(floor i32) void capture($claimer) {
+            const w = claimer.Get()
+            if !w.IsNull() && !w.Project().IsNull() { claimIds(w.Project(), floor) }
+        }
+        Tell = fn(message String) void capture($teller) {
+            const w = teller.Get()
+            if !w.IsNull() { w.Toast(message) }
+        }
+    })
+}
+
+/// Returns the shared project of the window, made anew when the last one ended.
+fn TogetherOf(window AtelierWindow) live.SharedDocument {
+    if window.Project().IsNull() return live.NoSharedDocument()
+    const held = window.History().Shared()
+    if !held.IsNull() && !held.Ended() return held
+    const made = newSharedProject(window)
+    window.History().SetShared(made)
+    made
+}
+
+/// Opens a window on the project another person shares.
+fn TogetherJoin(app AtelierApp, session String, snapshot String, from String) void {
+    const window = NewAtelierWindow(app)
+    window.base().Present()
+    const made = newSharedProject(window)
+    window.SetJoining(made)
+    made.Join(session, snapshot, from)
+}
