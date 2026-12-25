@@ -12,6 +12,7 @@ if get_option('legacy_vala')
   subdir('legacy')
 elif get_option('foundation_binary') == ''
   foundationc = find_program('foundationc')
+  run_command('foundation', 'package', 'prepare', meson.current_source_dir() / 'singularity-atelier', check: true)
   custom_target('singularity-atelier',
     output: 'singularity-atelier',
     command: [foundationc, 'build', meson.current_source_dir() / 'singularity-atelier',
@@ -21,6 +22,7 @@ elif get_option('foundation_binary') == ''
     install: true,
     install_dir: get_option('bindir')
   )
+  run_command('foundation', 'package', 'prepare', meson.current_source_dir() / 'atelier-cut-list', check: true)
   cut_list_bundle = custom_target('cut-list-bundle',
     output: 'cut-list-bundle',
     command: [foundationc, 'build-library', meson.current_source_dir() / 'atelier-cut-list',
