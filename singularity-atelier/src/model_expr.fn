@@ -2,6 +2,7 @@ package main
 
 import sinty.cells
 import sinty.numeric
+import sinty.scan
 import sinty.values
 import std.text as strings
 
@@ -62,7 +63,7 @@ fn KindOf(value i32) Kind {
 }
 
 struct parserData {
-    src String
+    src scan.Text
     pos i32
 }
 
@@ -77,36 +78,36 @@ struct Parser implements cells.Handle<Parser> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Src(self) String { cells.Read(self.cell, fn(data parserData) String { strings.Copy(data.src) }) }
+    fn Src(self) scan.Text { cells.Read(self.cell, fn(data parserData) scan.Text { data.src.Clone() }) }
 
-    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data parserData) void capture(value) { data.src = strings.Copy(value) }) }
+    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data parserData) void capture(value) { data.src = scan.NewText(strings.Copy(value)) }) }
 
     fn Pos(self) i32 { cells.Read(self.cell, fn(data parserData) i32 { data.pos }) }
 
     fn SetPos(self, value i32) void { self.cell.Edit(fn(&data parserData) void capture(value) { data.pos = value }) }
 
     fn AtEnd(self) bool {
-        return self.Pos() >= cells.Length(self.Src())
+        return self.Pos() >= self.Src().Len()
     }
 
     fn Rest(self) String {
-        return cells.Substring(self.Src(), self.Pos(), -1)
+        return self.Src().Substring(self.Pos(), -1)
     }
 
     fn SkipWs(self) void {
-        while self.Pos() < cells.Length(self.Src()) && cells.IsSpace(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), self.Pos())))) {
+        while self.Pos() < self.Src().Len() && cells.IsSpace(values.UintOfI8(values.SmallOfU8(self.Src().ByteAt(self.Pos())))) {
             self.SetPos(self.Pos() + 1)
         }
     }
 
     fn Peek(self) u8 {
         self.SkipWs()
-        return cells.ByteAt(self.Src(), self.Pos()) if self.Pos() < cells.Length(self.Src()) else 0
+        return self.Src().ByteAt(self.Pos()) if self.Pos() < self.Src().Len() else 0
     }
 
     fn Accept(self, s String) bool {
         self.SkipWs()
-        if strings.StartsWith(cells.Substring(self.Src(), self.Pos(), -1), s) {
+        if strings.StartsWith(self.Src().Substring(self.Pos(), -1), s) {
             self.SetPos(self.Pos() + cells.Length(s))
             return true
         }
@@ -234,7 +235,7 @@ struct Parser implements cells.Handle<Parser> {
 
     fn ParseUnary(self) Result<Expr, values.Fault> {
         const c = self.Peek()
-        if c == 45 || c == 43 || c == 33 && !(self.Pos() + 1 < cells.Length(self.Src()) && cells.ByteAt(self.Src(), self.Pos() + 1) == 61) {
+        if c == 45 || c == 43 || c == 33 && !(self.Pos() + 1 < self.Src().Len() && self.Src().ByteAt(self.Pos() + 1) == 61) {
             self.SetPos(self.Pos() + 1)
             const e = NewExpr(Kind.Unary)
             e.SetOp(c)
@@ -273,17 +274,17 @@ struct Parser implements cells.Handle<Parser> {
         }
         if cells.IsDigit(values.UintOfI8(values.SmallOfU8(c))) || c == 46 {
             const start = self.Pos()
-            while self.Pos() < cells.Length(self.Src()) && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), self.Pos())))) || cells.ByteAt(self.Src(), self.Pos()) == 46) {
+            while self.Pos() < self.Src().Len() && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(self.Src().ByteAt(self.Pos())))) || self.Src().ByteAt(self.Pos()) == 46) {
                 self.SetPos(self.Pos() + 1)
             }
-            if self.Pos() < cells.Length(self.Src()) && (cells.ByteAt(self.Src(), self.Pos()) == 101 || cells.ByteAt(self.Src(), self.Pos()) == 69) {
+            if self.Pos() < self.Src().Len() && (self.Src().ByteAt(self.Pos()) == 101 || self.Src().ByteAt(self.Pos()) == 69) {
                 const save = self.Pos()
                 self.SetPos(self.Pos() + 1)
-                if self.Pos() < cells.Length(self.Src()) && (cells.ByteAt(self.Src(), self.Pos()) == 43 || cells.ByteAt(self.Src(), self.Pos()) == 45) {
+                if self.Pos() < self.Src().Len() && (self.Src().ByteAt(self.Pos()) == 43 || self.Src().ByteAt(self.Pos()) == 45) {
                     self.SetPos(self.Pos() + 1)
                 }
-                if self.Pos() < cells.Length(self.Src()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), self.Pos())))) {
-                    while self.Pos() < cells.Length(self.Src()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), self.Pos())))) {
+                if self.Pos() < self.Src().Len() && cells.IsDigit(values.UintOfI8(values.SmallOfU8(self.Src().ByteAt(self.Pos())))) {
+                    while self.Pos() < self.Src().Len() && cells.IsDigit(values.UintOfI8(values.SmallOfU8(self.Src().ByteAt(self.Pos())))) {
                         self.SetPos(self.Pos() + 1)
                     }
                 } else {
@@ -292,7 +293,7 @@ struct Parser implements cells.Handle<Parser> {
             }
             const e = NewExpr(Kind.Number)
             var v = 0.0
-            if !values.TryReal(cells.Substring(self.Src(), start, self.Pos() - start), &v) {
+            if !values.TryReal(self.Src().Substring(start, self.Pos() - start), &v) {
                 return .Err(values.NewFault("Singularity.Apps.Atelier.ExprError.SYNTAX", "Bad number"))
             }
             e.SetNumber(v)
@@ -300,10 +301,10 @@ struct Parser implements cells.Handle<Parser> {
         }
         if ParserIdentStart(c) {
             const start = self.Pos()
-            while self.Pos() < cells.Length(self.Src()) && ParserIdentChar(cells.ByteAt(self.Src(), self.Pos())) {
+            while self.Pos() < self.Src().Len() && ParserIdentChar(self.Src().ByteAt(self.Pos())) {
                 self.SetPos(self.Pos() + 1)
             }
-            const id = cells.Substring(self.Src(), start, self.Pos() - start)
+            const id = self.Src().Substring(start, self.Pos() - start)
             if self.Peek() == 40 {
                 self.SetPos(self.Pos() + 1)
                 const e = NewExpr(Kind.Call)
@@ -334,7 +335,7 @@ fn NoParser() Parser { Parser { cell = cells.NullCell<parserData>() } }
 fn parserFields() parserData {
 
     parserData {
-        src = ""
+        src = scan.NewText("")
         pos = 0
     }
 }

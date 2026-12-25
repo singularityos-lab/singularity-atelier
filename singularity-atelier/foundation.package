@@ -17,6 +17,7 @@ dependency sinty.fibers ^0.1.0 registry foundation
 dependency sinty.i18n ^0.1.7 registry foundation
 dependency sinty.imaging ^0.2.0 registry foundation
 dependency sinty.jsondoc ^0.1.0 registry foundation
+dependency sinty.live ^0.1.1 registry foundation
 dependency sinty.numeric ^0.1.5 registry foundation
 dependency sinty.platform ^0.1.0 registry foundation
 dependency sinty.samples ^0.1.0 registry foundation
@@ -29,6 +30,7 @@ dependency sinty.values ^0.1.0 registry foundation
 dependency sinty.xmldoc ^0.1.0 registry foundation
 dependency gvariant ^0.1.0 registry foundation
 dependency texts ^0.1.15 registry foundation
+dependency sinty.scan ^0.1.0 registry foundation
 native_source native/cloth.c target linux
 native_source native/mesher.c target linux
 native_source native/sdf.c target linux

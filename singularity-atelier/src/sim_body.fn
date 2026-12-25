@@ -352,6 +352,7 @@ struct bodyDataData {
     nv i32
     nrender i32
     triangles cells.List<u32>
+    corners samples.Doubles
     boneNames cells.List<String>
     boneParent cells.List<i32>
     boneHead cells.List<i32>
@@ -407,6 +408,11 @@ struct BodyData implements cells.Handle<BodyData> {
     fn Triangles(self) cells.List<u32> { cells.Read(self.cell, fn(data bodyDataData) cells.List<u32> { data.triangles.Clone() }) }
 
     fn SetTriangles(self, value cells.List<u32>) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.triangles = value.Clone() }) }
+
+    fn SetCorners(self, value samples.Doubles) void { self.cell.Edit(fn(&data bodyDataData) void capture(value) { data.corners = value.Clone() }) }
+
+    /// The corners of the triangles, quick to read by place.
+    fn Corners(self) samples.Doubles { cells.Read(self.cell, fn(data bodyDataData) samples.Doubles { data.corners.Clone() }) }
 
     fn BoneNames(self) cells.List<String> { cells.Read(self.cell, fn(data bodyDataData) cells.List<String> { data.boneNames.Clone() }) }
 
@@ -744,6 +750,7 @@ struct BodyData implements cells.Handle<BodyData> {
         }
         self.Classify()
         self.Orient()
+        self.SetCorners(flatCorners(self.Triangles()))
     }
 
     fn Orient(self) void {
@@ -814,9 +821,11 @@ struct BodyData implements cells.Handle<BodyData> {
         if w == 0.0 || !self.DenseAt().Has(name) return
         const at = values.ValueOr<i32>(self.DenseAt().Get(name), 0)
         const k = values.Single(w)
+        const dense = self.Dense()
+        const end = self.Nv() * 3
         var i = 0
-        while i < self.Nv() * 3 {
-            pos.Set(i, values.Single(pos.At(i) + values.Single(self.Dense().At(at + i) * k)))
+        while i < end {
+            pos.Set(i, values.Single(pos.At(i) + values.Single(dense.At(at + i) * k)))
             i += 1
         }
     }
@@ -826,13 +835,16 @@ struct BodyData implements cells.Handle<BodyData> {
         const t = values.ValueOr<i32>(self.SparseAt().Get(name), 0)
         const off = self.SparseOffset().At(t)
         const k = values.Single(w)
+        const places = self.SparseIndex()
+        const delta = self.SparseDelta()
+        const end = self.SparseCount().At(t)
         var i = 0
-        while i < self.SparseCount().At(t) {
-            const v = i32.From(self.SparseIndex().At(off + i)) * 3
+        while i < end {
+            const v = i32.From(places.At(off + i)) * 3
             const s = (off + i) * 3
-            pos.Set(v, values.Single(pos.At(v) + values.Single(self.SparseDelta().At(s) * k)))
-            pos.Set(v + 1, values.Single(pos.At(v + 1) + values.Single(self.SparseDelta().At(s + 1) * k)))
-            pos.Set(v + 2, values.Single(pos.At(v + 2) + values.Single(self.SparseDelta().At(s + 2) * k)))
+            pos.Set(v, values.Single(pos.At(v) + values.Single(delta.At(s) * k)))
+            pos.Set(v + 1, values.Single(pos.At(v + 1) + values.Single(delta.At(s + 1) * k)))
+            pos.Set(v + 2, values.Single(pos.At(v + 2) + values.Single(delta.At(s + 2) * k)))
             i += 1
         }
     }
@@ -846,6 +858,7 @@ fn bodyDataFields() bodyDataData {
         nv = 0
         nrender = 0
         triangles = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        corners = samples.NewDoubles(0)
         boneNames = cells.Texts()
         boneParent = cells.Ints()
         boneHead = cells.Ints()
@@ -1536,34 +1549,64 @@ fn NewCut() Cut {
     made
 }
 
-/// The triangles that reach each band of heights, so a cut looks only at the ones near it.
+/// The triangles that reach each band of heights, so a cut looks only at the ones near it. The triangles
+/// of a band are the places of `order` from `starts` of the band to that of the next.
 struct sliceLevels {
     pos samples.Singles
+    corners samples.Doubles
     least f64
-    rows cells.List<cells.List<i32>>
+    starts samples.Doubles
+    order samples.Doubles
+
+    fn Bands(self) i32 { self.starts.Size() - 1 }
 
     fn Row(self, y f64) i32 { values.IntOfF64(numeric.Floor((y - self.least) / 8.0)) }
 }
 
-fn newSliceLevels(pos samples.Singles, tri cells.List<u32>) sliceLevels {
+fn cornerAt(corners samples.Doubles, at i32) i32 { values.IntOfF64(corners.At(at)) }
+
+fn flatCorners(tri cells.List<u32>) samples.Doubles {
+    const corners = samples.NewDoubles(tri.Size())
+    var at = 0
+    for corner in tri.Items() {
+        corners.Set(at, sinty.FloatOfInt(values.IntOfU32(corner)))
+        at += 1
+    }
+    corners
+}
+
+fn newSliceLevels(pos samples.Singles, corners samples.Doubles) sliceLevels {
     var least = numeric.Infinity()
     var most = -numeric.Infinity()
     for i in range(1, pos.Size(), 3) {
         least = numeric.Min(least, pos.At(i))
         most = numeric.Max(most, pos.At(i))
     }
-    const levels = sliceLevels { pos = pos.Clone() least = least rows = cells.Handles<cells.List<i32>>() }
-    if pos.Size() == 0 return levels
-    for row in range(0, levels.Row(most) + 1, 1) { levels.rows.Add(cells.Ints()) }
-    for t in range(0, tri.Size() - 2, 3) {
-        const ya = pos.At(values.IntOfU32(tri.At(t)) * 3 + 1)
-        const yb = pos.At(values.IntOfU32(tri.At(t + 1)) * 3 + 1)
-        const yc = pos.At(values.IntOfU32(tri.At(t + 2)) * 3 + 1)
-        const first = levels.Row(numeric.Min(ya, numeric.Min(yb, yc)))
-        const last = levels.Row(numeric.Max(ya, numeric.Max(yb, yc)))
-        for row in range(first, last + 1, 1) { levels.rows.At(row).Add(t) }
+    const band = fn(y f64) i32 capture(least) { values.IntOfF64(numeric.Floor((y - least) / 8.0)) }
+    const bands = 0 if pos.Size() == 0 else band(most) + 1
+    const starts = samples.NewDoubles(bands + 1)
+    const lowest = samples.NewDoubles(corners.Size() / 3)
+    const highest = samples.NewDoubles(corners.Size() / 3)
+    for t in range(0, corners.Size() / 3, 1) {
+        const ya = pos.At(cornerAt(corners, t * 3) * 3 + 1)
+        const yb = pos.At(cornerAt(corners, t * 3 + 1) * 3 + 1)
+        const yc = pos.At(cornerAt(corners, t * 3 + 2) * 3 + 1)
+        const first = band(numeric.Min(ya, numeric.Min(yb, yc)))
+        const last = band(numeric.Max(ya, numeric.Max(yb, yc)))
+        lowest.Set(t, sinty.FloatOfInt(first))
+        highest.Set(t, sinty.FloatOfInt(last))
+        for row in range(first, last + 1, 1) { starts.Set(row + 1, starts.At(row + 1) + 1.0) }
     }
-    levels
+    for row in range(0, bands, 1) { starts.Set(row + 1, starts.At(row + 1) + starts.At(row)) }
+    const next = starts.Copy()
+    const order = samples.NewDoubles(values.IntOfF64(starts.At(bands)))
+    for t in range(0, corners.Size() / 3, 1) {
+        for row in range(cornerAt(lowest, t), cornerAt(highest, t) + 1, 1) {
+            order.Set(cornerAt(next, row), sinty.FloatOfInt(t * 3))
+            next.Set(row, next.At(row) + 1.0)
+        }
+    }
+    sliceLevels { pos = pos.Clone() corners = corners.Clone() least = least starts = starts order = order }
 }
 
 struct bodyData {
@@ -1711,10 +1754,11 @@ struct Body implements cells.Handle<Body> {
             }
             i += 1
         }
+        const rest = self.Rest()
         for i2 in range(0, nv, 1) {
-            self.Rest().Set(i2 * 3, values.Single(self.Rest().At(i2 * 3) * s))
-            self.Rest().Set(i2 * 3 + 1, values.Single(values.Single(self.Rest().At(i2 * 3 + 1) - miny) * s))
-            self.Rest().Set(i2 * 3 + 2, values.Single(self.Rest().At(i2 * 3 + 2) * s))
+            rest.Set(i2 * 3, values.Single(rest.At(i2 * 3) * s))
+            rest.Set(i2 * 3 + 1, values.Single(values.Single(rest.At(i2 * 3 + 1) - miny) * s))
+            rest.Set(i2 * 3 + 2, values.Single(rest.At(i2 * 3 + 2) * s))
         }
         self.SetJoints(self.JointPositions(self.Rest()))
     }
@@ -2256,21 +2300,21 @@ struct Body implements cells.Handle<Body> {
         const where = self.Data().Part().At(nearest)
         const limb = i32.From(where) != i32.From(BodyDataPartTorso()) && i32.From(where) != i32.From(BodyDataPartHead())
         const side = 1.0 if at.X >= 0.0 else -1.0
-        const tri = self.Data().Triangles()
+        const tri = self.Data().Corners()
         var xs = samples.NewDoubles(0)
         var zs = samples.NewDoubles(0)
         const fy = values.Single(at.Y)
         var t = 0
         while t + 2 < tri.Size() {
-            const corner = values.IntOfU32(tri.At(t))
+            const corner = cornerAt(tri, t)
             const same = i32.From(self.Data().Part().At(corner)) == i32.From(where) && self.Posed().At(corner * 3) * side >= 0.0 if limb else i32.From(self.Data().Part().At(corner)) != i32.From(BodyDataPartArm())
             if !same {
                 t += 3
                 continue
             }
             for e in range(0, 3, 1) {
-                const p = values.IntOfU32(tri.At(t + e))
-                const q = values.IntOfU32(tri.At(t + (e + 1) % 3))
+                const p = cornerAt(tri, t + e)
+                const q = cornerAt(tri, t + (e + 1) % 3)
                 const py = self.Posed().At(p * 3 + 1)
                 const qy = self.Posed().At(q * 3 + 1)
                 if values.Single(values.Single(py - fy) * values.Single(qy - fy)) >= 0.0 continue
@@ -2370,16 +2414,16 @@ struct Body implements cells.Handle<Body> {
     }
 
     fn Slice(self, levels sliceLevels, y f64, mask i32, cut Cut) void {
-        const tri = self.Data().Triangles()
         const part = self.Data().Part()
         const pos = levels.pos.Clone()
         const fy = values.Single(y)
         const row = levels.Row(fy)
-        if row < 0 || row >= levels.rows.Size() return
-        for t in levels.rows.At(row).Items() {
-            const a = values.IntOfU32(tri.At(t))
-            const b = values.IntOfU32(tri.At(t + 1))
-            const c = values.IntOfU32(tri.At(t + 2))
+        if row < 0 || row >= levels.Bands() return
+        for place in range(cornerAt(levels.starts, row), cornerAt(levels.starts, row + 1), 1) {
+            const t = cornerAt(levels.order, place)
+            const a = cornerAt(levels.corners, t)
+            const b = cornerAt(levels.corners, t + 1)
+            const c = cornerAt(levels.corners, t + 2)
             const ya = pos.At(a * 3 + 1)
             const yb = pos.At(b * 3 + 1)
             const yc = pos.At(c * 3 + 1)
@@ -2400,19 +2444,19 @@ struct Body implements cells.Handle<Body> {
     }
 
     fn CrotchHeight(self) f64 {
-        const tri = self.Data().Triangles()
+        const tri = self.Data().Corners()
         var best = numeric.Infinity()
         const limit = self.Joints().At(self.Data().BoneHead().At(self.Data().Bone("spine05")) * 3 + 1)
         var t = 0
         while t + 2 < tri.Size() {
-            const corner = values.IntOfU32(tri.At(t))
+            const corner = cornerAt(tri, t)
             if i32.From(self.Data().Part().At(corner)) == i32.From(BodyDataPartArm()) || i32.From(self.Data().Part().At(corner)) == i32.From(BodyDataPartHead()) {
                 t += 3
                 continue
             }
             for e in range(0, 3, 1) {
-                const p = values.IntOfU32(tri.At(t + e))
-                const q = values.IntOfU32(tri.At(t + (e + 1) % 3))
+                const p = cornerAt(tri, t + e)
+                const q = cornerAt(tri, t + (e + 1) % 3)
                 const px = self.Rest().At(p * 3)
                 const qx = self.Rest().At(q * 3)
                 if values.Single(px * qx) > 0.0 continue
@@ -2440,7 +2484,7 @@ struct Body implements cells.Handle<Body> {
         }
         m.SetHeight(top)
         const torso = ((values.ShlI32(1, i32.From(BodyDataPartTorso())) | values.ShlI32(1, i32.From(BodyDataPartLegL()))) | values.ShlI32(1, i32.From(BodyDataPartLegR()))) | values.ShlI32(1, i32.From(BodyDataPartHead()))
-        const levels = newSliceLevels(self.Rest(), self.Data().Triangles())
+        const levels = newSliceLevels(self.Rest(), self.Data().Corners())
         const shL = self.Joint("upperarm01.L", false, false)
         const shR = self.Joint("upperarm01.R", false, false)
         const neck = self.Joint("neck01", false, false)
@@ -2525,21 +2569,21 @@ struct Body implements cells.Handle<Body> {
         const n = axis.Normalized()
         const u = n.AnyPerpendicular()
         const w = n.Cross(u).Normalized()
-        const tri = self.Data().Triangles()
+        const tri = self.Data().Corners()
         const part = self.Data().Part()
         const rest = self.Rest()
         var xs = samples.NewDoubles(0)
         var zs = samples.NewDoubles(0)
         var t = 0
         while t + 2 < tri.Size() {
-            const corner = values.IntOfU32(tri.At(t))
+            const corner = cornerAt(tri, t)
             if i32.From(part.At(corner)) != i32.From(BodyDataPartArm()) || rest.At(corner * 3) < 0.0 {
                 t += 3
                 continue
             }
             for e in range(0, 3, 1) {
-                const p = values.IntOfU32(tri.At(t + e))
-                const q = values.IntOfU32(tri.At(t + (e + 1) % 3))
+                const p = cornerAt(tri, t + e)
+                const q = cornerAt(tri, t + (e + 1) % 3)
                 const a = NewVec3(rest.At(p * 3), rest.At(p * 3 + 1), rest.At(p * 3 + 2)).Sub(at)
                 const b = NewVec3(rest.At(q * 3), rest.At(q * 3 + 1), rest.At(q * 3 + 2)).Sub(at)
                 const da = a.Dot(n)
@@ -2895,32 +2939,32 @@ fn BodyHairStyles() cells.List<String> {
 fn BodyHullPerimeter(xs samples.Doubles, zs samples.Doubles) f64 {
     const n = xs.Size()
     if n < 3 return 0.0
-    const order = values.IntsFilled(n, 0)
+    const order = samples.NewDoubles(n)
     for i in range(0, n, 1) {
-        order.Set(i, i)
+        order.Set(i, sinty.FloatOfInt(i))
     }
     var gap = n / 2
     while gap > 0 {
         for i in range(gap, n, 1) {
-            const v = order.At(i)
+            const v = cornerAt(order, i)
             var j = i
-            while j >= gap && xs.At(order.At(j - gap)) > xs.At(v) {
+            while j >= gap && xs.At(cornerAt(order, j - gap)) > xs.At(v) {
                 order.Set(j, order.At(j - gap))
                 j -= gap
             }
-            order.Set(j, v)
+            order.Set(j, sinty.FloatOfInt(v))
         }
         gap /= 2
     }
-    const hull = values.IntsFilled(2 * n + 2, 0)
+    const hull = samples.NewDoubles(2 * n + 2)
     var k = 0
     for pass in range(0, 2, 1) {
         const start = k
         for s in range(0, n, 1) {
-            const i = order.At(s if pass == 0 else n - 1 - s)
+            const i = cornerAt(order, s if pass == 0 else n - 1 - s)
             while k >= start + 2 {
-                const a = hull.At(k - 2)
-                const b = hull.At(k - 1)
+                const a = cornerAt(hull, k - 2)
+                const b = cornerAt(hull, k - 1)
                 const cr = (xs.At(b) - xs.At(a)) * (zs.At(i) - zs.At(a)) - (zs.At(b) - zs.At(a)) * (xs.At(i) - xs.At(a))
                 if cr <= 0.0 {
                     k -= 1
@@ -2930,14 +2974,14 @@ fn BodyHullPerimeter(xs samples.Doubles, zs samples.Doubles) f64 {
             }
             const before = k
             k += 1
-            hull.Set(before, i)
+            hull.Set(before, sinty.FloatOfInt(i))
         }
         k -= 1
     }
     var per = 0.0
     for i in range(0, k, 1) {
-        const a = hull.At(i)
-        const b = hull.At((i + 1) % k)
+        const a = cornerAt(hull, i)
+        const b = cornerAt(hull, (i + 1) % k)
         per += numeric.Hypot(xs.At(b) - xs.At(a), zs.At(b) - zs.At(a))
     }
     return per

@@ -5,6 +5,7 @@ import sinty.cells
 import sinty.numeric
 import sinty.platform
 import sinty.samples
+import sinty.scan
 import sinty.values
 import std.format
 import std.text as strings
@@ -236,7 +237,7 @@ fn NewFbxNode(name String) FbxNode {
 }
 
 struct lexerData {
-    src String
+    src scan.Text
     pos i32
 }
 
@@ -251,19 +252,19 @@ struct Lexer implements cells.Handle<Lexer> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Src(self) String { cells.Read(self.cell, fn(data lexerData) String { strings.Copy(data.src) }) }
+    fn Src(self) scan.Text { cells.Read(self.cell, fn(data lexerData) scan.Text { data.src.Clone() }) }
 
-    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data lexerData) void capture(value) { data.src = strings.Copy(value) }) }
+    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data lexerData) void capture(value) { data.src = scan.NewText(strings.Copy(value)) }) }
 
     fn Pos(self) i32 { cells.Read(self.cell, fn(data lexerData) i32 { data.pos }) }
 
     fn SetPos(self, value i32) void { self.cell.Edit(fn(&data lexerData) void capture(value) { data.pos = value }) }
 
     fn Skip(self) void {
-        while self.Pos() < cells.Length(self.Src()) {
-            const c = cells.ByteAt(self.Src(), self.Pos())
+        while self.Pos() < self.Src().Len() {
+            const c = self.Src().ByteAt(self.Pos())
             if c == 59 {
-                while self.Pos() < cells.Length(self.Src()) && cells.ByteAt(self.Src(), self.Pos()) != 10 {
+                while self.Pos() < self.Src().Len() && self.Src().ByteAt(self.Pos()) != 10 {
                     self.SetPos(self.Pos() + 1)
                 }
             } else {
@@ -277,45 +278,45 @@ struct Lexer implements cells.Handle<Lexer> {
     }
 
     fn SkipInline(self) void {
-        while self.Pos() < cells.Length(self.Src()) && (cells.ByteAt(self.Src(), self.Pos()) == 32 || cells.ByteAt(self.Src(), self.Pos()) == 9) {
+        while self.Pos() < self.Src().Len() && (self.Src().ByteAt(self.Pos()) == 32 || self.Src().ByteAt(self.Pos()) == 9) {
             self.SetPos(self.Pos() + 1)
         }
     }
 
     fn AtEnd(self) bool {
         self.Skip()
-        return self.Pos() >= cells.Length(self.Src())
+        return self.Pos() >= self.Src().Len()
     }
 
     fn Peek(self) u8 {
         self.Skip()
-        return cells.ByteAt(self.Src(), self.Pos()) if self.Pos() < cells.Length(self.Src()) else 0
+        return self.Src().ByteAt(self.Pos()) if self.Pos() < self.Src().Len() else 0
     }
 
     fn Word(self) String {
         self.Skip()
         const s = self.Pos()
-        while self.Pos() < cells.Length(self.Src()) {
-            const c = cells.ByteAt(self.Src(), self.Pos())
+        while self.Pos() < self.Src().Len() {
+            const c = self.Src().ByteAt(self.Pos())
             if cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 45 || c == 43 || c == 46 || c == 42 {
                 self.SetPos(self.Pos() + 1)
             } else {
                 break
             }
         }
-        return cells.Substring(self.Src(), s, self.Pos() - s)
+        return self.Src().Substring(s, self.Pos() - s)
     }
 
     fn Str(self) Result<String, values.Fault> {
         self.Skip()
-        if cells.ByteAt(self.Src(), self.Pos()) != 34 {
+        if self.Src().ByteAt(self.Pos()) != 34 {
             return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: string expected at " + format.I32(self.Pos())))
         }
-        const e = cells.IndexOfChar(self.Src(), 34, self.Pos() + 1)
+        const e = self.Src().IndexOfChar(34, self.Pos() + 1)
         if e < 0 {
             return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", "FBX: unterminated string"))
         }
-        const v = values.Replaced(cells.Substring(self.Src(), self.Pos() + 1, e - self.Pos() - 1), "&quot;", "\"")
+        const v = values.Replaced(self.Src().Substring(self.Pos() + 1, e - self.Pos() - 1), "&quot;", "\"")
         self.SetPos(e + 1)
         return .Ok(v)
     }
@@ -326,7 +327,7 @@ fn NoLexer() Lexer { Lexer { cell = cells.NullCell<lexerData>() } }
 fn lexerFields() lexerData {
 
     lexerData {
-        src = ""
+        src = scan.NewText("")
         pos = 0
     }
 }
@@ -841,7 +842,7 @@ fn FbxParseAsciiNode(lx Lexer, name String, depth i32) Result<FbxNode, values.Fa
     }
     const n = NewFbxNode(name)
     lx.SkipInline()
-    if lx.Pos() < cells.Length(lx.Src()) && cells.ByteAt(lx.Src(), lx.Pos()) == 42 {
+    if lx.Pos() < lx.Src().Len() && lx.Src().ByteAt(lx.Pos()) == 42 {
         lx.SetPos(lx.Pos() + 1)
         discard lx.Word()
         if lx.Peek() != 123 {
@@ -876,8 +877,8 @@ fn FbxParseAsciiNode(lx Lexer, name String, depth i32) Result<FbxNode, values.Fa
     }
     while true {
         lx.SkipInline()
-        if lx.Pos() >= cells.Length(lx.Src()) return .Ok(n.Clone())
-        const c = cells.ByteAt(lx.Src(), lx.Pos())
+        if lx.Pos() >= lx.Src().Len() return .Ok(n.Clone())
+        const c = lx.Src().ByteAt(lx.Pos())
         if c == 123 break
         if c == 10 || c == 13 || c == 59 || c == 125 return .Ok(n.Clone())
         if c == 34 {
@@ -891,11 +892,11 @@ fn FbxParseAsciiNode(lx Lexer, name String, depth i32) Result<FbxNode, values.Fa
             discard n.Add(FbxScalar(w))
         }
         lx.SkipInline()
-        if lx.Pos() < cells.Length(lx.Src()) && cells.ByteAt(lx.Src(), lx.Pos()) == 44 {
+        if lx.Pos() < lx.Src().Len() && lx.Src().ByteAt(lx.Pos()) == 44 {
             lx.SetPos(lx.Pos() + 1)
             continue
         }
-        if lx.Pos() < cells.Length(lx.Src()) && cells.ByteAt(lx.Src(), lx.Pos()) == 123 break
+        if lx.Pos() < lx.Src().Len() && lx.Src().ByteAt(lx.Pos()) == 123 break
         return .Ok(n.Clone())
     }
     if lx.Peek() == 123 {
