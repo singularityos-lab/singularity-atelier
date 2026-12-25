@@ -460,6 +460,9 @@ fn GltfParse(data values.Octets, baseDir Option<String>, scale f64) Result<cells
             if po.HasMember("indices") {
                 const got3 = GltfReadInts(accs, views, buffers, values.IntOfI64(po.GetIntMember("indices"))) else fault { return .Err(fault) }
                 for i2 in got3.Items() {
+                    if i2 < 0 || i2 >= m.Vertices().Size() {
+                        return .Err(values.NewFault("Singularity.Apps.Atelier.MeshIOError.INVALID", i18n.TrIn("singularity-atelier", "Bad glTF buffer view")))
+                    }
                     m.Triangles().Add(i2)
                 }
             } else {

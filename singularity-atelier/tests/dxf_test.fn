@@ -37,7 +37,7 @@ fn dxfCompare(src Pattern, imported cells.List<Piece>, flavor DxfFlavor) void {
             var i2 = 0
             while i2 < numeric.MinInt(fg.Notches().Size(), g.Notches().Size()) {
                 Check(fg.Notches().At(i2).At().Distance(g.Notches().At(i2).CutAt()) < 0.001, label + ": notch position")
-                const da = numeric.Abs(turnBetween(fg.Notches().At(i).Angle(), g.Notches().At(i).Angle()))
+                const da = numeric.Abs(turnBetween(fg.Notches().At(i2).Angle(), g.Notches().At(i2).Angle()))
                 Check(da < 0.001, label + ": notch angle " + values.Fixed(da, 6))
                 i2 += 1
             }
