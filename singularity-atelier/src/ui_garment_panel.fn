@@ -12,10 +12,11 @@ import sinty.shapes
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct setterData {
-    run fn(FabricPreset, f64) void
+    run shared.Shared<fn(FabricPreset, f64) void>
 }
 
 struct Setter implements cells.Handle<Setter> {
@@ -29,14 +30,15 @@ struct Setter implements cells.Handle<Setter> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, f FabricPreset, v f64) void { self.cell.With(fn(data setterData) void capture(f, v) { runSetter(data.run, f, v) }) }
+    fn Call(self, f FabricPreset, v f64) void {
+        const held = cells.Read(self.cell, fn(data setterData) shared.Shared<fn(FabricPreset, f64) void> { data.run.Clone() })
+        held.With(fn(run fn(FabricPreset, f64) void) void capture(f, v) { run(f, v) })
+    }
 }
 
 fn NoSetter() Setter { Setter { cell = cells.NullCell<setterData>() } }
 
-fn NewSetter($run fn(FabricPreset, f64) void) Setter { Setter { cell = cells.NewCell<setterData>(setterData { run = run }) } }
-
-fn runSetter(call fn(FabricPreset, f64) void, f FabricPreset, v f64) void { call(f, v) }
+fn NewSetter($run fn(FabricPreset, f64) void) Setter { Setter { cell = cells.NewCell<setterData>(setterData { run = shared.New<fn(FabricPreset, f64) void>($run) }) } }
 
 struct garmentPanelData {
     project Project

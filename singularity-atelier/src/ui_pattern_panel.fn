@@ -8,10 +8,11 @@ import sinty.shapes
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct formulaSetData {
-    run fn(String) void
+    run shared.Shared<fn(String) void>
 }
 
 struct FormulaSet implements cells.Handle<FormulaSet> {
@@ -25,14 +26,15 @@ struct FormulaSet implements cells.Handle<FormulaSet> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, text String) void { self.cell.With(fn(data formulaSetData) void capture(text) { runFormulaSet(data.run, text) }) }
+    fn Call(self, text String) void {
+        const held = cells.Read(self.cell, fn(data formulaSetData) shared.Shared<fn(String) void> { data.run.Clone() })
+        held.With(fn(run fn(String) void) void capture(text) { run(text) })
+    }
 }
 
 fn NoFormulaSet() FormulaSet { FormulaSet { cell = cells.NullCell<formulaSetData>() } }
 
-fn NewFormulaSet($run fn(String) void) FormulaSet { FormulaSet { cell = cells.NewCell<formulaSetData>(formulaSetData { run = run }) } }
-
-fn runFormulaSet(call fn(String) void, text String) void { call(text) }
+fn NewFormulaSet($run fn(String) void) FormulaSet { FormulaSet { cell = cells.NewCell<formulaSetData>(formulaSetData { run = shared.New<fn(String) void>($run) }) } }
 
 struct patternPanelData {
     win AtelierWindow

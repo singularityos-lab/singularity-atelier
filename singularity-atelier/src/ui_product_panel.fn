@@ -11,10 +11,11 @@ import sinty.shapes
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct editData {
-    run fn() bool
+    run shared.Shared<fn() bool>
 }
 
 struct Edit implements cells.Handle<Edit> {
@@ -28,17 +29,21 @@ struct Edit implements cells.Handle<Edit> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) bool { cells.Read(self.cell, fn(data editData) bool { runEdit(data.run) }) }
+    fn Call(self) bool {
+        const held = cells.Read(self.cell, fn(data editData) shared.Shared<fn() bool> { data.run.Clone() })
+        var given Option<bool> = .None
+        held.With(fn(run fn() bool) void capture(&given) { given = .Some(run()) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoEdit() Edit { Edit { cell = cells.NullCell<editData>() } }
 
-fn NewEdit($run fn() bool) Edit { Edit { cell = cells.NewCell<editData>(editData { run = run }) } }
-
-fn runEdit(call fn() bool) bool { call() }
+fn NewEdit($run fn() bool) Edit { Edit { cell = cells.NewCell<editData>(editData { run = shared.New<fn() bool>($run) }) } }
 
 struct buildData {
-    run fn() Result<bool, values.Fault>
+    run shared.Shared<fn() Result<bool, values.Fault>>
 }
 
 struct Build implements cells.Handle<Build> {
@@ -52,14 +57,18 @@ struct Build implements cells.Handle<Build> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) Result<bool, values.Fault> { cells.Read(self.cell, fn(data buildData) Result<bool, values.Fault> { runBuild(data.run) }) }
+    fn Call(self) Result<bool, values.Fault> {
+        const held = cells.Read(self.cell, fn(data buildData) shared.Shared<fn() Result<bool, values.Fault>> { data.run.Clone() })
+        var given Option<Result<bool, values.Fault>> = .None
+        held.With(fn(run fn() Result<bool, values.Fault>) void capture(&given) { given = .Some(run()) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoBuild() Build { Build { cell = cells.NullCell<buildData>() } }
 
-fn NewBuild($run fn() Result<bool, values.Fault>) Build { Build { cell = cells.NewCell<buildData>(buildData { run = run }) } }
-
-fn runBuild(call fn() Result<bool, values.Fault>) Result<bool, values.Fault> { call() }
+fn NewBuild($run fn() Result<bool, values.Fault>) Build { Build { cell = cells.NewCell<buildData>(buildData { run = shared.New<fn() Result<bool, values.Fault>>($run) }) } }
 
 struct productPanelData {
     project Project

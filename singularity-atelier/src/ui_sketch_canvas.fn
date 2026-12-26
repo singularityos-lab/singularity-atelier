@@ -7,10 +7,11 @@ import sinty.numeric
 import sinty.shapes
 import sinty.values
 import sit
+import std.shared
 import std.text as strings
 
 struct transformPointData {
-    run fn(shapes.Point) shapes.Point
+    run shared.Shared<fn(shapes.Point) shapes.Point>
 }
 
 struct TransformPoint implements cells.Handle<TransformPoint> {
@@ -24,14 +25,18 @@ struct TransformPoint implements cells.Handle<TransformPoint> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, p shapes.Point) shapes.Point { cells.Read(self.cell, fn(data transformPointData) shapes.Point capture(p) { runTransformPoint(data.run, p) }) }
+    fn Call(self, p shapes.Point) shapes.Point {
+        const held = cells.Read(self.cell, fn(data transformPointData) shared.Shared<fn(shapes.Point) shapes.Point> { data.run.Clone() })
+        var given Option<shapes.Point> = .None
+        held.With(fn(run fn(shapes.Point) shapes.Point) void capture(p, &given) { given = .Some(run(p)) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoTransformPoint() TransformPoint { TransformPoint { cell = cells.NullCell<transformPointData>() } }
 
-fn NewTransformPoint($run fn(shapes.Point) shapes.Point) TransformPoint { TransformPoint { cell = cells.NewCell<transformPointData>(transformPointData { run = run }) } }
-
-fn runTransformPoint(call fn(shapes.Point) shapes.Point, p shapes.Point) shapes.Point { call(p) }
+fn NewTransformPoint($run fn(shapes.Point) shapes.Point) TransformPoint { TransformPoint { cell = cells.NewCell<transformPointData>(transformPointData { run = shared.New<fn(shapes.Point) shapes.Point>($run) }) } }
 
 struct sketchCanvasData {
     project Project

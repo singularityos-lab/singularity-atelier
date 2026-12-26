@@ -9,10 +9,11 @@ import sinty.shapes
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct setTextData {
-    run fn(String) void
+    run shared.Shared<fn(String) void>
 }
 
 struct SetText implements cells.Handle<SetText> {
@@ -26,14 +27,15 @@ struct SetText implements cells.Handle<SetText> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, t String) void { self.cell.With(fn(data setTextData) void capture(t) { runSetText(data.run, t) }) }
+    fn Call(self, t String) void {
+        const held = cells.Read(self.cell, fn(data setTextData) shared.Shared<fn(String) void> { data.run.Clone() })
+        held.With(fn(run fn(String) void) void capture(t) { run(t) })
+    }
 }
 
 fn NoSetText() SetText { SetText { cell = cells.NullCell<setTextData>() } }
 
-fn NewSetText($run fn(String) void) SetText { SetText { cell = cells.NewCell<setTextData>(setTextData { run = run }) } }
-
-fn runSetText(call fn(String) void, t String) void { call(t) }
+fn NewSetText($run fn(String) void) SetText { SetText { cell = cells.NewCell<setTextData>(setTextData { run = shared.New<fn(String) void>($run) }) } }
 
 struct techPackViewData {
     project Project

@@ -4,10 +4,11 @@ import sinty.cells
 import sinty.numeric
 import sinty.scan
 import sinty.values
+import std.shared
 import std.text as strings
 
 struct variableLookupData {
-    run fn(String, &f64) bool
+    run shared.Shared<fn(String, &f64) bool>
 }
 
 struct VariableLookup implements cells.Handle<VariableLookup> {
@@ -21,14 +22,18 @@ struct VariableLookup implements cells.Handle<VariableLookup> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, name String, &valueValue f64) bool { cells.Read(self.cell, fn(data variableLookupData) bool capture(name, &valueValue) { runVariableLookup(data.run, name, &valueValue) }) }
+    fn Call(self, name String, &valueValue f64) bool {
+        const held = cells.Read(self.cell, fn(data variableLookupData) shared.Shared<fn(String, &f64) bool> { data.run.Clone() })
+        var given Option<bool> = .None
+        held.With(fn(run fn(String, &f64) bool) void capture(name, &valueValue, &given) { given = .Some(run(name, &valueValue)) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoVariableLookup() VariableLookup { VariableLookup { cell = cells.NullCell<variableLookupData>() } }
 
-fn NewVariableLookup($run fn(String, &f64) bool) VariableLookup { VariableLookup { cell = cells.NewCell<variableLookupData>(variableLookupData { run = run }) } }
-
-fn runVariableLookup(call fn(String, &f64) bool, name String, &valueValue f64) bool { call(name, &valueValue) }
+fn NewVariableLookup($run fn(String, &f64) bool) VariableLookup { VariableLookup { cell = cells.NewCell<variableLookupData>(variableLookupData { run = shared.New<fn(String, &f64) bool>($run) }) } }
 
 enum Kind {
     Number

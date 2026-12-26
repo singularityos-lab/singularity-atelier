@@ -8,6 +8,7 @@ import sinty.samples
 import sinty.scene
 import sinty.values
 import sit
+import std.shared
 import std.text as strings
 
 struct bodyDimsData {
@@ -1761,14 +1762,8 @@ struct Body implements cells.Handle<Body> {
         }
         const s = values.Single(self.Shape().Scale())
         var miny = values.Single(3.4028234663852886e38)
-        var i = 0
-        while i < self.Data().Nrender() {
-            if self.Rest().At(i * 3 + 1) < miny {
-                miny = self.Rest().At(i * 3 + 1)
-            }
-            i += 1
-        }
         const rest = self.Rest()
+        for i in range(0, self.Data().Nrender(), 1) { miny = numeric.Min(miny, rest.At(i * 3 + 1)) }
         for i2 in range(0, nv, 1) {
             rest.Set(i2 * 3, values.Single(rest.At(i2 * 3) * s))
             rest.Set(i2 * 3 + 1, values.Single(values.Single(rest.At(i2 * 3 + 1) - miny) * s))
@@ -1816,16 +1811,18 @@ struct Body implements cells.Handle<Body> {
     }
 
     fn JointPositions(self, pos samples.Singles) samples.Singles {
-        const nj = self.Data().JointStart().Size() - 1
+        const starts = self.Data().JointStart()
+        const verts = self.Data().JointVerts()
+        const nj = starts.Size() - 1
         const outJ = samples.NewSingles(nj * 3)
         for j in range(0, nj, 1) {
             var x = 0.0
             var y = 0.0
             var z = 0.0
-            const a = self.Data().JointStart().At(j)
-            const b = self.Data().JointStart().At(j + 1)
+            const a = starts.At(j)
+            const b = starts.At(j + 1)
             for k in range(a, b, 1) {
-                const v = self.Data().JointVerts().At(k) * 3
+                const v = verts.At(k) * 3
                 x += pos.At(v)
                 y += pos.At(v + 1)
                 z += pos.At(v + 2)
@@ -1839,6 +1836,8 @@ struct Body implements cells.Handle<Body> {
     }
 
     fn ApplyPose(self) void {
+        const allBoneParent = self.Data().BoneParent()
+        const allRest = self.Rest()
         const nv = self.Data().Nv()
         const nb = self.Data().BoneNames().Size()
         self.SetPosed(samples.NewSingles(nv * 3))
@@ -1899,7 +1898,7 @@ struct Body implements cells.Handle<Body> {
             } else {
                 BodyMatIdentity(g)
             }
-            const p = self.Data().BoneParent().At(b)
+            const p = allBoneParent.At(b)
             if p >= 0 {
                 for k in range(0, 12, 1) {
                     tmp.Set(k, global.At(p * 12 + k))
@@ -1913,9 +1912,9 @@ struct Body implements cells.Handle<Body> {
         const sb = self.Data().SkinBone()
         const sw = self.Data().SkinWeight()
         for v in range(0, nv, 1) {
-            const x = self.Rest().At(v * 3)
-            const y = self.Rest().At(v * 3 + 1)
-            const z = self.Rest().At(v * 3 + 2)
+            const x = allRest.At(v * 3)
+            const y = allRest.At(v * 3 + 1)
+            const z = allRest.At(v * 3 + 2)
             var ox = 0.0
             var oy = 0.0
             var oz = 0.0
@@ -2008,18 +2007,20 @@ struct Body implements cells.Handle<Body> {
     }
 
     fn Extent(self, y f64, &cx f64, &cz f64, &rx f64, &rz f64) void {
+        const allPart = self.Data().Part()
+        const allPosed = self.Posed()
         var x0 = numeric.Infinity()
         var x1 = -numeric.Infinity()
         var z0 = numeric.Infinity()
         var z1 = -numeric.Infinity()
         var i = 0
         while i < self.Data().Nrender() {
-            if i32.From(self.Data().Part().At(i)) == i32.From(BodyDataPartArm()) || numeric.Abs(self.Posed().At(i * 3 + 1) - y) > 14.0 {
+            if i32.From(allPart.At(i)) == i32.From(BodyDataPartArm()) || numeric.Abs(allPosed.At(i * 3 + 1) - y) > 14.0 {
                 i += 1
                 continue
             }
-            const x = self.Posed().At(i * 3)
-            const z = self.Posed().At(i * 3 + 2)
+            const x = allPosed.At(i * 3)
+            const z = allPosed.At(i * 3 + 2)
             if x < x0 {
                 x0 = x
             }
@@ -2048,6 +2049,17 @@ struct Body implements cells.Handle<Body> {
     }
 
     fn SplitEyes(self) void {
+        const allRest = self.Rest()
+        const allPart = self.Data().Part()
+        const allProxyNames = self.Data().ProxyNames()
+        const allProxyHideCount = self.Data().ProxyHideCount()
+        const allProxyHide = self.Data().ProxyHide()
+        const allProxyHideFirst = self.Data().ProxyHideFirst()
+        const allBrow = self.Data().Brow()
+        const allSkinBone = self.Data().SkinBone()
+        const allSkinWeight = self.Data().SkinWeight()
+        const allPosed = self.Posed()
+        const allLips = self.Data().Lips()
         self.SetExtras(cells.Handles<scene.Mesh>())
         const left = self.Data().Bone("eye.L")
         const right = self.Data().Bone("eye.R")
@@ -2058,8 +2070,8 @@ struct Body implements cells.Handle<Body> {
         const low = samples.NewSingles(n0)
         const high = samples.NewSingles(n0)
         for i in range(0, n0, 1) {
-            const y = self.Rest().At(i * 3 + 1)
-            const where = self.Data().Part().At(i)
+            const y = allRest.At(i * 3 + 1)
+            const where = allPart.At(i)
             const limb = i32.From(where) == i32.From(BodyDataPartArm()) || i32.From(where) == i32.From(BodyDataPartHead())
             low.Set(i, -20.0 if limb else values.Single(numeric.Min(y - (self.Measures().YCrotch() - 30.0), self.Measures().YHip() + 85.0 - y)))
             high.Set(i, -20.0 if !female || i32.From(where) != i32.From(BodyDataPartTorso()) else values.Single(numeric.Min(y - (self.Measures().YBust() - 80.0), self.Measures().YBust() + 62.0 - y)))
@@ -2070,10 +2082,10 @@ struct Body implements cells.Handle<Body> {
         const gone = values.FlagsFilled(n0, false)
         for worn in cells.TextsOf(["shoes01" if self.Look().Shoes() else "", "fedora01" if self.Look().Hat() else ""]).Items() {
             for q in range(0, self.Data().ProxyNames().Size(), 1) {
-                if worn == "" || self.Data().ProxyNames().At(q) != worn continue
+                if worn == "" || allProxyNames.At(q) != worn continue
                 var k = 0
-                while k < self.Data().ProxyHideCount().At(q) {
-                    gone.Set(self.Data().ProxyHide().At(self.Data().ProxyHideFirst().At(q) + k), true)
+                while k < allProxyHideCount.At(q) {
+                    gone.Set(allProxyHide.At(allProxyHideFirst.At(q) + k), true)
                     k += 1
                 }
             }
@@ -2082,7 +2094,7 @@ struct Body implements cells.Handle<Body> {
         const thin = 0.09000000357627869 if young else (0.05999999865889549 if self.Shape().Gender() == "female" else 0.0)
         const brow = samples.NewSingles(self.Data().Brow().Size())
         for i in range(0, brow.Size(), 1) {
-            brow.Set(i, values.Single(self.Data().Brow().At(i) - thin))
+            brow.Set(i, values.Single(allBrow.At(i) - thin))
         }
         const lip = 0.4 if young else 1.0
         var mouth = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
@@ -2098,13 +2110,13 @@ struct Body implements cells.Handle<Body> {
         const seen = values.IntsFilled(2, 0)
         var i = 0
         while i < self.Data().Nrender() {
-            const b = i32.From(self.Data().SkinBone().At(i * 4))
+            const b = i32.From(allSkinBone.At(i * 4))
             const e = 0 if b == left else (1 if b == right else -1)
-            if e < 0 || i32.From(self.Data().SkinWeight().At(i * 4)) < 250 {
+            if e < 0 || i32.From(allSkinWeight.At(i * 4)) < 250 {
                 i += 1
                 continue
             }
-            centre.Set(e, centre.At(e).Add(NewVec3(self.Posed().At(i * 3), self.Posed().At(i * 3 + 1), self.Posed().At(i * 3 + 2))))
+            centre.Set(e, centre.At(e).Add(NewVec3(allPosed.At(i * 3), allPosed.At(i * 3 + 1), allPosed.At(i * 3 + 2))))
             seen.Set(e, seen.At(e) + 1)
             i += 1
         }
@@ -2116,14 +2128,14 @@ struct Body implements cells.Handle<Body> {
         const axis = NewVec3(0.0, 0.0, 1.0).RotateX(-self.Look().GazeY() * numeric.Pi() / 180.0).RotateY(self.Look().GazeX() * numeric.Pi() / 180.0)
         var t = 0
         while t + 2 < tri.Size() {
-            const b = i32.From(self.Data().SkinBone().At(values.IntOfU32(values.MulU32(cornerNumber(tri, t), 4))))
+            const b = i32.From(allSkinBone.At(values.IntOfU32(values.MulU32(cornerNumber(tri, t), 4))))
             const e = 0 if b == left else (1 if b == right else -1)
-            if e < 0 || i32.From(self.Data().SkinWeight().At(values.IntOfU32(values.MulU32(cornerNumber(tri, t), 4)))) < 250 || seen.At(e) == 0 {
+            if e < 0 || i32.From(allSkinWeight.At(values.IntOfU32(values.MulU32(cornerNumber(tri, t), 4)))) < 250 || seen.At(e) == 0 {
                 if gone.At(cornerAt(tri, t)) && gone.At(cornerAt(tri, t + 1)) && gone.At(cornerAt(tri, t + 2)) {
                     t += 3
                     continue
                 }
-                if self.Data().Brow().At(cornerAt(tri, t)) > 0.0 || self.Data().Brow().At(cornerAt(tri, t + 1)) > 0.0 || self.Data().Brow().At(cornerAt(tri, t + 2)) > 0.0 {
+                if allBrow.At(cornerAt(tri, t)) > 0.0 || allBrow.At(cornerAt(tri, t + 1)) > 0.0 || allBrow.At(cornerAt(tri, t + 2)) > 0.0 {
                     const dark = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
                     const bare = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
                     const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
@@ -2140,7 +2152,7 @@ struct Body implements cells.Handle<Body> {
                     t += 3
                     continue
                 }
-                if self.Data().Lips().At(cornerAt(tri, t)) > 0.0 || self.Data().Lips().At(cornerAt(tri, t + 1)) > 0.0 || self.Data().Lips().At(cornerAt(tri, t + 2)) > 0.0 {
+                if allLips.At(cornerAt(tri, t)) > 0.0 || allLips.At(cornerAt(tri, t + 1)) > 0.0 || allLips.At(cornerAt(tri, t + 2)) > 0.0 {
                     const red = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
                     const plain = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
                     const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
@@ -2190,7 +2202,7 @@ struct Body implements cells.Handle<Body> {
             var far = 0.0
             for k in range(0, 3, 1) {
                 const v = cornerNumber(tri, t + k)
-                const dir = NewVec3(self.Posed().At(values.IntOfU32(values.MulU32(v, 3))), self.Posed().At(values.IntOfU32(values.AddU32(values.MulU32(v, 3), 1))), self.Posed().At(values.IntOfU32(values.AddU32(values.MulU32(v, 3), 2)))).Sub(centre.At(e)).Normalized()
+                const dir = NewVec3(allPosed.At(values.IntOfU32(values.MulU32(v, 3))), allPosed.At(values.IntOfU32(values.AddU32(values.MulU32(v, 3), 1))), allPosed.At(values.IntOfU32(values.AddU32(values.MulU32(v, 3), 2)))).Sub(centre.At(e)).Normalized()
                 far = numeric.Max(far, numeric.Acos(numeric.Clamp(dir.Dot(axis), -1.0, 1.0)))
             }
             for k in range(0, 3, 1) {
@@ -2252,6 +2264,9 @@ struct Body implements cells.Handle<Body> {
     }
 
     fn TurnEyes(self, left i32, right i32) void {
+        const allSkinBone = self.Data().SkinBone()
+        const allSkinWeight = self.Data().SkinWeight()
+        const allPosed = self.Posed()
         const bones = cells.IntsOf([left, right])
         for bone in bones.Items() {
             var cx = 0.0
@@ -2260,13 +2275,13 @@ struct Body implements cells.Handle<Body> {
             var count = 0
             var i = 0
             while i < self.Data().Nrender() {
-                if i32.From(self.Data().SkinBone().At(i * 4)) != bone || i32.From(self.Data().SkinWeight().At(i * 4)) < 250 {
+                if i32.From(allSkinBone.At(i * 4)) != bone || i32.From(allSkinWeight.At(i * 4)) < 250 {
                     i += 1
                     continue
                 }
-                cx += self.Posed().At(i * 3)
-                cy += self.Posed().At(i * 3 + 1)
-                cz += self.Posed().At(i * 3 + 2)
+                cx += allPosed.At(i * 3)
+                cy += allPosed.At(i * 3 + 1)
+                cz += allPosed.At(i * 3 + 2)
                 count += 1
                 i += 1
             }
@@ -2276,14 +2291,14 @@ struct Body implements cells.Handle<Body> {
             const pitch = -self.Look().GazeY() * numeric.Pi() / 180.0
             var i2 = 0
             while i2 < self.Data().Nrender() {
-                if i32.From(self.Data().SkinBone().At(i2 * 4)) != bone || i32.From(self.Data().SkinWeight().At(i2 * 4)) < 250 {
+                if i32.From(allSkinBone.At(i2 * 4)) != bone || i32.From(allSkinWeight.At(i2 * 4)) < 250 {
                     i2 += 1
                     continue
                 }
-                const v = NewVec3(self.Posed().At(i2 * 3), self.Posed().At(i2 * 3 + 1), self.Posed().At(i2 * 3 + 2)).Sub(centre).RotateX(pitch).RotateY(yaw).Add(centre)
-                self.Posed().Set(i2 * 3, values.Single(v.X))
-                self.Posed().Set(i2 * 3 + 1, values.Single(v.Y))
-                self.Posed().Set(i2 * 3 + 2, values.Single(v.Z))
+                const v = NewVec3(allPosed.At(i2 * 3), allPosed.At(i2 * 3 + 1), allPosed.At(i2 * 3 + 2)).Sub(centre).RotateX(pitch).RotateY(yaw).Add(centre)
+                allPosed.Set(i2 * 3, values.Single(v.X))
+                allPosed.Set(i2 * 3 + 1, values.Single(v.Y))
+                allPosed.Set(i2 * 3 + 2, values.Single(v.Z))
                 i2 += 1
             }
         }
@@ -2292,17 +2307,19 @@ struct Body implements cells.Handle<Body> {
     fn Tape(self, at Vec3, &ring cells.List<Vec3>) f64 {
         ring = cells.NewList<Vec3>(fn(value Vec3) Vec3 { value }, fn(left Vec3, right Vec3) bool { false })
         const n = self.Data().Nrender()
+        const posed = self.Posed()
+        const part = self.Data().Part()
         var nearest = -1
         var best = numeric.Infinity()
         for i in range(0, n, 1) {
-            const d = NewVec3(self.Posed().At(i * 3), self.Posed().At(i * 3 + 1), self.Posed().At(i * 3 + 2)).Distance(at)
+            const d = NewVec3(posed.At(i * 3), posed.At(i * 3 + 1), posed.At(i * 3 + 2)).Distance(at)
             if d < best {
                 best = d
                 nearest = i
             }
         }
         if nearest < 0 return 0.0
-        const where = self.Data().Part().At(nearest)
+        const where = part.At(nearest)
         const limb = i32.From(where) != i32.From(BodyDataPartTorso()) && i32.From(where) != i32.From(BodyDataPartHead())
         const side = 1.0 if at.X >= 0.0 else -1.0
         const tri = self.Data().Corners()
@@ -2312,7 +2329,7 @@ struct Body implements cells.Handle<Body> {
         var t = 0
         while t + 2 < tri.Size() {
             const corner = cornerAt(tri, t)
-            const same = i32.From(self.Data().Part().At(corner)) == i32.From(where) && self.Posed().At(corner * 3) * side >= 0.0 if limb else i32.From(self.Data().Part().At(corner)) != i32.From(BodyDataPartArm())
+            const same = i32.From(part.At(corner)) == i32.From(where) && posed.At(corner * 3) * side >= 0.0 if limb else i32.From(part.At(corner)) != i32.From(BodyDataPartArm())
             if !same {
                 t += 3
                 continue
@@ -2320,12 +2337,12 @@ struct Body implements cells.Handle<Body> {
             for e in range(0, 3, 1) {
                 const p = cornerAt(tri, t + e)
                 const q = cornerAt(tri, t + (e + 1) % 3)
-                const py = self.Posed().At(p * 3 + 1)
-                const qy = self.Posed().At(q * 3 + 1)
+                const py = posed.At(p * 3 + 1)
+                const qy = posed.At(q * 3 + 1)
                 if values.Single(values.Single(py - fy) * values.Single(qy - fy)) >= 0.0 continue
                 const k = values.Single(values.Single(fy - py) / values.Single(qy - py))
-                xs.Add(values.Single(self.Posed().At(p * 3) + values.Single(values.Single(self.Posed().At(q * 3) - self.Posed().At(p * 3)) * k)))
-                zs.Add(values.Single(self.Posed().At(p * 3 + 2) + values.Single(values.Single(self.Posed().At(q * 3 + 2) - self.Posed().At(p * 3 + 2)) * k)))
+                xs.Add(values.Single(posed.At(p * 3) + values.Single(values.Single(posed.At(q * 3) - posed.At(p * 3)) * k)))
+                zs.Add(values.Single(posed.At(p * 3 + 2) + values.Single(values.Single(posed.At(q * 3 + 2) - posed.At(p * 3 + 2)) * k)))
             }
             t += 3
         }
@@ -2359,21 +2376,32 @@ struct Body implements cells.Handle<Body> {
     }
 
     fn AddProxy(self, wanted String, color Rgba, roughness f64, sheen f64) void {
+        const allProxyNames = self.Data().ProxyNames()
+        const allProxyCount = self.Data().ProxyCount()
+        const allProxyFirst = self.Data().ProxyFirst()
+        const allProxyRef = self.Data().ProxyRef()
+        const allProxyDen = self.Data().ProxyDen()
+        const allRest = self.Rest()
+        const allPosed = self.Posed()
+        const allProxyVert = self.Data().ProxyVert()
+        const allProxyWeight = self.Data().ProxyWeight()
+        const allProxyTriFirst = self.Data().ProxyTriFirst()
+        const allProxyTriCount = self.Data().ProxyTriCount()
         var index = -1
         for i in range(0, self.Data().ProxyNames().Size(), 1) {
-            if self.Data().ProxyNames().At(i) == wanted {
+            if allProxyNames.At(i) == wanted {
                 index = i
             }
         }
         if index < 0 return
-        const count = self.Data().ProxyCount().At(index)
-        const first = self.Data().ProxyFirst().At(index)
+        const count = allProxyCount.At(index)
+        const first = allProxyFirst.At(index)
         const factor = samples.NewDoubles(3)
         for a in range(0, 3, 1) {
-            const ra = self.Data().ProxyRef().At((index * 3 + a) * 2)
-            const rb = self.Data().ProxyRef().At((index * 3 + a) * 2 + 1)
-            const den = self.Data().ProxyDen().At(index * 3 + a)
-            factor.Set(a, values.Single(numeric.Abs(values.Single(self.Rest().At(ra * 3 + a) - self.Rest().At(rb * 3 + a))) / den) if den > 0.0 else 100.0 * self.Shape().Scale())
+            const ra = allProxyRef.At((index * 3 + a) * 2)
+            const rb = allProxyRef.At((index * 3 + a) * 2 + 1)
+            const den = allProxyDen.At(index * 3 + a)
+            factor.Set(a, values.Single(numeric.Abs(values.Single(allRest.At(ra * 3 + a) - allRest.At(rb * 3 + a))) / den) if den > 0.0 else 100.0 * self.Shape().Scale())
         }
         const m = scene.NewMesh()
         m.SetName(strings.Copy(wanted))
@@ -2384,12 +2412,12 @@ struct Body implements cells.Handle<Body> {
             for a in range(0, 3, 1) {
                 var at = 0.0
                 for q in range(0, 3, 1) {
-                    at += values.Single(self.Posed().At(self.Data().ProxyVert().At(v + q) * 3 + a) * self.Data().ProxyWeight().At(w + q))
+                    at += values.Single(allPosed.At(allProxyVert.At(v + q) * 3 + a) * allProxyWeight.At(w + q))
                 }
-                m.Positions().Set(k * 3 + a, values.Single(at + self.Data().ProxyWeight().At(w + 3 + a) * factor.At(a)))
+                m.Positions().Set(k * 3 + a, values.Single(at + allProxyWeight.At(w + 3 + a) * factor.At(a)))
             }
         }
-        m.SetTriangles(self.Data().ProxyTris().Slice(self.Data().ProxyTriFirst().At(index), self.Data().ProxyTriFirst().At(index) + self.Data().ProxyTriCount().At(index)))
+        m.SetTriangles(self.Data().ProxyTris().Slice(allProxyTriFirst.At(index), allProxyTriFirst.At(index) + allProxyTriCount.At(index)))
         m.ComputeNormals()
         m.SetPickable(false)
         m.Material().SetColor(sit.Rgba { Red = values.Single(color.R) Green = values.Single(color.G) Blue = values.Single(color.B) Alpha = 1.0 })
@@ -2450,23 +2478,28 @@ struct Body implements cells.Handle<Body> {
 
     fn CrotchHeight(self) f64 {
         const tri = self.Data().Corners()
+        const part = self.Data().Part()
+        const rest = self.Rest()
+        const arm = i32.From(BodyDataPartArm())
+        const head = i32.From(BodyDataPartHead())
         var best = numeric.Infinity()
         const limit = self.Joints().At(self.Data().BoneHead().At(self.Data().Bone("spine05")) * 3 + 1)
         var t = 0
         while t + 2 < tri.Size() {
             const corner = cornerAt(tri, t)
-            if i32.From(self.Data().Part().At(corner)) == i32.From(BodyDataPartArm()) || i32.From(self.Data().Part().At(corner)) == i32.From(BodyDataPartHead()) {
+            const where = i32.From(part.At(corner))
+            if where == arm || where == head {
                 t += 3
                 continue
             }
             for e in range(0, 3, 1) {
                 const p = cornerAt(tri, t + e)
                 const q = cornerAt(tri, t + (e + 1) % 3)
-                const px = self.Rest().At(p * 3)
-                const qx = self.Rest().At(q * 3)
+                const px = rest.At(p * 3)
+                const qx = rest.At(q * 3)
                 if values.Single(px * qx) > 0.0 continue
                 const k = values.Single(px / values.Single(px - qx)) if numeric.Abs(values.Single(px - qx)) > 1e-9 else 0.0
-                const y = self.Rest().At(p * 3 + 1) + values.Single(self.Rest().At(q * 3 + 1) - self.Rest().At(p * 3 + 1)) * k
+                const y = rest.At(p * 3 + 1) + values.Single(rest.At(q * 3 + 1) - rest.At(p * 3 + 1)) * k
                 if y < limit + 200.0 && y < best {
                     best = y
                 }
@@ -2479,14 +2512,9 @@ struct Body implements cells.Handle<Body> {
     fn Measure(self) BodyMeasures {
         const m = NewBodyMeasures()
         if !self.Data().Valid() return m
+        const rest = self.Rest()
         var top = 0.0
-        var i = 0
-        while i < self.Data().Nrender() {
-            if self.Rest().At(i * 3 + 1) > top {
-                top = self.Rest().At(i * 3 + 1)
-            }
-            i += 1
-        }
+        for i in range(0, self.Data().Nrender(), 1) { top = numeric.Max(top, rest.At(i * 3 + 1)) }
         m.SetHeight(top)
         const torso = ((values.ShlI32(1, i32.From(BodyDataPartTorso())) | values.ShlI32(1, i32.From(BodyDataPartLegL()))) | values.ShlI32(1, i32.From(BodyDataPartLegR()))) | values.ShlI32(1, i32.From(BodyDataPartHead()))
         const levels = newSliceLevels(self.Rest(), self.Data().Corners())
@@ -3137,7 +3165,7 @@ fn GrowValue(f samples.Singles, v u32) f64 {
 }
 
 struct probeData {
-    run fn(BodyMeasures) f64
+    run shared.Shared<fn(BodyMeasures) f64>
 }
 
 struct Probe implements cells.Handle<Probe> {
@@ -3151,14 +3179,18 @@ struct Probe implements cells.Handle<Probe> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, m BodyMeasures) f64 { cells.Read(self.cell, fn(data probeData) f64 capture(m) { runProbe(data.run, m) }) }
+    fn Call(self, m BodyMeasures) f64 {
+        const held = cells.Read(self.cell, fn(data probeData) shared.Shared<fn(BodyMeasures) f64> { data.run.Clone() })
+        var given Option<f64> = .None
+        held.With(fn(run fn(BodyMeasures) f64) void capture(m, &given) { given = .Some(run(m)) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoProbe() Probe { Probe { cell = cells.NullCell<probeData>() } }
 
-fn NewProbe($run fn(BodyMeasures) f64) Probe { Probe { cell = cells.NewCell<probeData>(probeData { run = run }) } }
-
-fn runProbe(call fn(BodyMeasures) f64, m BodyMeasures) f64 { call(m) }
+fn NewProbe($run fn(BodyMeasures) f64) Probe { Probe { cell = cells.NewCell<probeData>(probeData { run = shared.New<fn(BodyMeasures) f64>($run) }) } }
 
 struct bodyFitData {
     made bool

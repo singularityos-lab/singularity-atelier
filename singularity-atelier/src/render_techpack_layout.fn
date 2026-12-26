@@ -10,10 +10,11 @@ import sinty.shapes
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct tpPainterData {
-    run fn(sit.Canvas, f64, f64) void
+    run shared.Shared<fn(sit.Canvas, f64, f64) void>
 }
 
 struct TpPainter implements cells.Handle<TpPainter> {
@@ -27,14 +28,15 @@ struct TpPainter implements cells.Handle<TpPainter> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, cr sit.Canvas, width f64, height f64) void { self.cell.With(fn(data tpPainterData) void capture(cr, width, height) { runTpPainter(data.run, cr, width, height) }) }
+    fn Call(self, cr sit.Canvas, width f64, height f64) void {
+        const held = cells.Read(self.cell, fn(data tpPainterData) shared.Shared<fn(sit.Canvas, f64, f64) void> { data.run.Clone() })
+        held.With(fn(run fn(sit.Canvas, f64, f64) void) void capture(cr, width, height) { run(cr, width, height) })
+    }
 }
 
 fn NoTpPainter() TpPainter { TpPainter { cell = cells.NullCell<tpPainterData>() } }
 
-fn NewTpPainter($run fn(sit.Canvas, f64, f64) void) TpPainter { TpPainter { cell = cells.NewCell<tpPainterData>(tpPainterData { run = run }) } }
-
-fn runTpPainter(call fn(sit.Canvas, f64, f64) void, cr sit.Canvas, width f64, height f64) void { call(cr, width, height) }
+fn NewTpPainter($run fn(sit.Canvas, f64, f64) void) TpPainter { TpPainter { cell = cells.NewCell<tpPainterData>(tpPainterData { run = shared.New<fn(sit.Canvas, f64, f64) void>($run) }) } }
 
 struct tpBlockData {
     spaceAfter f64

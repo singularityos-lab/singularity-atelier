@@ -8,10 +8,11 @@ import sinty.numeric
 import sinty.platform
 import sinty.values
 import sit
+import std.shared
 import std.text as strings
 
 struct confirmedFuncData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct ConfirmedFunc implements cells.Handle<ConfirmedFunc> {
@@ -25,14 +26,15 @@ struct ConfirmedFunc implements cells.Handle<ConfirmedFunc> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data confirmedFuncData) void { runConfirmedFunc(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data confirmedFuncData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoConfirmedFunc() ConfirmedFunc { ConfirmedFunc { cell = cells.NullCell<confirmedFuncData>() } }
 
-fn NewConfirmedFunc($run fn() void) ConfirmedFunc { ConfirmedFunc { cell = cells.NewCell<confirmedFuncData>(confirmedFuncData { run = run }) } }
-
-fn runConfirmedFunc(call fn() void) void { call() }
+fn NewConfirmedFunc($run fn() void) ConfirmedFunc { ConfirmedFunc { cell = cells.NewCell<confirmedFuncData>(confirmedFuncData { run = shared.New<fn() void>($run) }) } }
 
 struct dialogsData {
     made bool
