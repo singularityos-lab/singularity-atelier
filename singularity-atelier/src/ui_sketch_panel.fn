@@ -146,7 +146,7 @@ fn CurveEditorHandle(cr sit.Canvas, x f64, y f64) void {
 }
 
 struct sketchPanelData {
-    win AtelierWindow
+    win weakAtelierWindow
     canvas SketchCanvas
     brushesGroup Option<sinty.PreferencesGroup>
     layerList LayerList
@@ -174,9 +174,9 @@ struct SketchPanel implements cells.Handle<SketchPanel> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Win(self) AtelierWindow { cells.Read(self.cell, fn(data sketchPanelData) AtelierWindow { data.win.Clone() }) }
+    fn Win(self) AtelierWindow { cells.Read(self.cell, fn(data sketchPanelData) AtelierWindow { data.win.Get() }) }
 
-    fn SetWin(self, value AtelierWindow) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.win = value.Clone() }) }
+    fn SetWin(self, value AtelierWindow) void { self.cell.Edit(fn(&data sketchPanelData) void capture(value) { data.win = value.Weak() }) }
 
     fn Canvas(self) SketchCanvas { cells.Read(self.cell, fn(data sketchPanelData) SketchCanvas { data.canvas.Clone() }) }
 
@@ -1069,7 +1069,7 @@ fn NoSketchPanel() SketchPanel { SketchPanel { base = NoInspectorPanel() cell = 
 fn sketchPanelFields() sketchPanelData {
 
     sketchPanelData {
-        win = NoAtelierWindow()
+        win = NoAtelierWindow().Weak()
         canvas = NoSketchCanvas()
         brushesGroup = .None
         layerList = NoLayerList()

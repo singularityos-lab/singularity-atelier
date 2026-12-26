@@ -9,7 +9,7 @@ import sit
 import std.text as strings
 
 struct patternRibbonData {
-    win AtelierWindow
+    win weakAtelierWindow
     sizeSelectors cells.List<sinty.RibbonSelector>
     units Option<sinty.RibbonSelector>
     grading Option<sinty.RibbonSelector>
@@ -32,9 +32,9 @@ struct PatternRibbon implements cells.Handle<PatternRibbon> {
 
     fn base(self) sinty.ContextRibbon { values.Must(self.native) }
 
-    fn Win(self) AtelierWindow { cells.Read(self.cell, fn(data patternRibbonData) AtelierWindow { data.win.Clone() }) }
+    fn Win(self) AtelierWindow { cells.Read(self.cell, fn(data patternRibbonData) AtelierWindow { data.win.Get() }) }
 
-    fn SetWin(self, value AtelierWindow) void { self.cell.Edit(fn(&data patternRibbonData) void capture(value) { data.win = value.Clone() }) }
+    fn SetWin(self, value AtelierWindow) void { self.cell.Edit(fn(&data patternRibbonData) void capture(value) { data.win = value.Weak() }) }
 
     fn SizeSelectors(self) cells.List<sinty.RibbonSelector> { cells.Read(self.cell, fn(data patternRibbonData) cells.List<sinty.RibbonSelector> { data.sizeSelectors.Clone() }) }
 
@@ -257,7 +257,7 @@ fn NoPatternRibbon() PatternRibbon { PatternRibbon { native = .None cell = cells
 fn patternRibbonFields() patternRibbonData {
 
     patternRibbonData {
-        win = NoAtelierWindow()
+        win = NoAtelierWindow().Weak()
         sizeSelectors = cells.NewList<sinty.RibbonSelector>(fn(value sinty.RibbonSelector) sinty.RibbonSelector { value }, fn(left sinty.RibbonSelector, right sinty.RibbonSelector) bool { false })
         units = .None
         grading = .None

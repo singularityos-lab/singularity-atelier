@@ -37,7 +37,7 @@ fn NoFormulaSet() FormulaSet { FormulaSet { cell = cells.NullCell<formulaSetData
 fn NewFormulaSet($run fn(String) void) FormulaSet { FormulaSet { cell = cells.NewCell<formulaSetData>(formulaSetData { run = shared.New<fn(String) void>($run) }) } }
 
 struct patternPanelData {
-    win AtelierWindow
+    win weakAtelierWindow
     canvas PatternCanvas
     actionBox Option<sit.Box>
     inspector Option<sit.Box>
@@ -63,9 +63,9 @@ struct PatternPanel implements cells.Handle<PatternPanel> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Win(self) AtelierWindow { cells.Read(self.cell, fn(data patternPanelData) AtelierWindow { data.win.Clone() }) }
+    fn Win(self) AtelierWindow { cells.Read(self.cell, fn(data patternPanelData) AtelierWindow { data.win.Get() }) }
 
-    fn SetWin(self, value AtelierWindow) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.win = value.Clone() }) }
+    fn SetWin(self, value AtelierWindow) void { self.cell.Edit(fn(&data patternPanelData) void capture(value) { data.win = value.Weak() }) }
 
     fn Canvas(self) PatternCanvas { cells.Read(self.cell, fn(data patternPanelData) PatternCanvas { data.canvas.Clone() }) }
 
@@ -1526,7 +1526,7 @@ fn NoPatternPanel() PatternPanel { PatternPanel { base = NoInspectorPanel() cell
 fn patternPanelFields() patternPanelData {
 
     patternPanelData {
-        win = NoAtelierWindow()
+        win = NoAtelierWindow().Weak()
         canvas = NoPatternCanvas()
         actionBox = .None
         inspector = .None

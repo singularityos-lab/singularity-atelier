@@ -2509,7 +2509,11 @@ struct Body implements cells.Handle<Body> {
         return 0.0 if best == numeric.Infinity() else best
     }
 
-    fn Measure(self) BodyMeasures {
+    fn Measure(self) BodyMeasures { self.Gauge(true) }
+
+    /// Measures the body. Without the trunk its girths, which take a scan of the whole height, stay at zero, and
+    /// so does the calf.
+    fn Gauge(self, trunk bool) BodyMeasures {
         const m = NewBodyMeasures()
         if !self.Data().Valid() return m
         const rest = self.Rest()
@@ -2525,6 +2529,37 @@ struct Body implements cells.Handle<Body> {
         m.SetYShoulder((shL.Y + shR.Y) / 2.0)
         m.SetYCrotch(self.CrotchHeight())
         m.SetInseam(m.YCrotch())
+        if trunk { self.gaugeTrunk(m, levels, torso) }
+        const n2 = self.Joint("neck02", false, false)
+        m.SetNeck(self.Girth(levels, (neck.Y + n2.Y) / 2.0 + 10.0, torso))
+        const leg = values.ShlI32(1, i32.From(BodyDataPartLegL()))
+        m.SetThigh(self.Girth(levels, m.YCrotch() - 30.0, leg))
+        const knee = self.Joint("lowerleg01.L", false, false)
+        const ankle = self.Joint("foot.L", false, false)
+        m.SetYKnee(knee.Y)
+        m.SetYAnkle(ankle.Y)
+        m.SetKnee(self.Girth(levels, knee.Y, leg))
+        if trunk { m.SetCalf(self.calfGirth(levels, ankle.Y, knee.Y, leg)) }
+        var best = numeric.Infinity()
+        var y5 = ankle.Y + 15.0
+        while y5 < ankle.Y + (knee.Y - ankle.Y) * 0.3 {
+            const g = self.Girth(levels, y5, leg)
+            if g > 0.0 {
+                best = numeric.Min(best, g)
+            }
+            y5 = y5 + 6.0
+        }
+        m.SetAnkle(0.0 if best == numeric.Infinity() else best)
+        const el = self.Joint("lowerarm01.L", false, false)
+        const wr = self.Joint("wrist.L", false, false)
+        m.SetArm(shL.Distance(el) + el.Distance(wr) + 0.027 * m.Height())
+        m.SetShoulderWidth(shL.Distance(shR))
+        m.SetUpperArm(self.LimbGirth(shL.Lerp(el, 0.45), el.Sub(shL)))
+        m.SetWrist(self.LimbGirth(wr.Lerp(el, 0.06), wr.Sub(el)))
+        return m
+    }
+
+    fn gaugeTrunk(self, m BodyMeasures, levels sliceLevels, torso i32) void {
         const armPit = m.YShoulder() - 0.05 * m.Height()
         const span = armPit - m.YCrotch()
         var best = 0.0
@@ -2563,39 +2598,16 @@ struct Body implements cells.Handle<Body> {
         m.SetHip(best)
         m.SetBackWaist(m.YNeck() - m.YWaist())
         m.SetWaistHip(m.YWaist() - m.YHip())
-        const n2 = self.Joint("neck02", false, false)
-        m.SetNeck(self.Girth(levels, (neck.Y + n2.Y) / 2.0 + 10.0, torso))
-        const leg = values.ShlI32(1, i32.From(BodyDataPartLegL()))
-        m.SetThigh(self.Girth(levels, m.YCrotch() - 30.0, leg))
-        const knee = self.Joint("lowerleg01.L", false, false)
-        const ankle = self.Joint("foot.L", false, false)
-        m.SetYKnee(knee.Y)
-        m.SetYAnkle(ankle.Y)
-        m.SetKnee(self.Girth(levels, knee.Y, leg))
-        best = 0.0
-        var y4 = ankle.Y + (knee.Y - ankle.Y) * 0.45
-        while y4 < knee.Y - 20.0 {
-            best = numeric.Max(best, self.Girth(levels, y4, leg))
-            y4 = y4 + 8.0
+    }
+
+    fn calfGirth(self, levels sliceLevels, ankle f64, knee f64, leg i32) f64 {
+        var best = 0.0
+        var y = ankle + (knee - ankle) * 0.45
+        while y < knee - 20.0 {
+            best = numeric.Max(best, self.Girth(levels, y, leg))
+            y = y + 8.0
         }
-        m.SetCalf(best)
-        best = numeric.Infinity()
-        var y5 = ankle.Y + 15.0
-        while y5 < ankle.Y + (knee.Y - ankle.Y) * 0.3 {
-            const g = self.Girth(levels, y5, leg)
-            if g > 0.0 {
-                best = numeric.Min(best, g)
-            }
-            y5 = y5 + 6.0
-        }
-        m.SetAnkle(0.0 if best == numeric.Infinity() else best)
-        const el = self.Joint("lowerarm01.L", false, false)
-        const wr = self.Joint("wrist.L", false, false)
-        m.SetArm(shL.Distance(el) + el.Distance(wr) + 0.027 * m.Height())
-        m.SetShoulderWidth(shL.Distance(shR))
-        m.SetUpperArm(self.LimbGirth(shL.Lerp(el, 0.45), el.Sub(shL)))
-        m.SetWrist(self.LimbGirth(wr.Lerp(el, 0.06), wr.Sub(el)))
-        return m
+        best
     }
 
     fn LimbGirth(self, at Vec3, axis Vec3) f64 {
@@ -3020,12 +3032,14 @@ fn BodyHullPerimeter(xs samples.Doubles, zs samples.Doubles) f64 {
     return per
 }
 
-fn BodyRestMeasures(shape BodyShape) BodyMeasures {
+fn BodyRestMeasures(shape BodyShape) BodyMeasures { restMeasures(shape, true) }
+
+fn restMeasures(shape BodyShape, trunk bool) BodyMeasures {
     const b = NewBody()
     b.SetData(BodyDataGetDefault())
     b.SetShape(shape.Clone())
     b.Morph()
-    return b.Measure()
+    return b.Gauge(trunk)
 }
 
 struct growData {
@@ -3239,8 +3253,8 @@ fn BodyFitSetParam(s BodyShape, name String, v f64) void {
     }
 }
 
-fn BodyFitSolve(s BodyShape, names cells.List<String>, target f64, probe Probe, lo f64, hi f64) void {
-    const m = BodyRestMeasures(s)
+fn BodyFitSolve(s BodyShape, names cells.List<String>, target f64, probe Probe, lo f64, hi f64, trunk bool) void {
+    const m = restMeasures(s, trunk)
     const cur = probe.Call(m)
     if numeric.Abs(cur - target) < 1.0 return
     const p = BodyFitParam(s, names.At(0))
@@ -3248,7 +3262,7 @@ fn BodyFitSolve(s BodyShape, names cells.List<String>, target f64, probe Probe, 
     for n in names.Items() {
         BodyFitSetParam(s, n, p + step)
     }
-    const slope = (probe.Call(BodyRestMeasures(s)) - cur) / step
+    const slope = (probe.Call(restMeasures(s, trunk)) - cur) / step
     if numeric.Abs(slope) < 1e-6 {
         for n2 in names.Items() {
             BodyFitSetParam(s, n2, p)
@@ -3289,46 +3303,46 @@ fn BodyFitFit(d BodyDims, gender String, muscle f64, cup f64) BodyShape {
     }
     s.SetWeight(w1)
     for sweep in range(0, 3, 1) {
-        m = BodyRestMeasures(s)
+        m = restMeasures(s, false)
         s.SetScale(s.Scale() * (d.Height() / numeric.Max(1.0, m.Height())))
         BodyFitSolve(s, cells.TextsOf(["hips-circ"]), d.Hip(), NewProbe(fn(q BodyMeasures) f64 {
             q.Hip()
-        }), -0.6, 0.6)
+        }), -0.6, 0.6, true)
         BodyFitSolve(s, cells.TextsOf(["waist-circ"]), d.Waist(), NewProbe(fn(q BodyMeasures) f64 {
             q.Waist()
-        }), -0.6, 0.6)
+        }), -0.6, 0.6, true)
         BodyFitSolve(s, cells.TextsOf(["bust-circ"]), d.Bust(), NewProbe(fn(q BodyMeasures) f64 {
             q.Bust()
-        }), -0.5, 0.5)
+        }), -0.5, 0.5, true)
         BodyFitSolve(s, cells.TextsOf(["upperleg-height", "lowerleg-height"]), d.Inseam(), NewProbe(fn(q BodyMeasures) f64 {
             q.Inseam()
-        }), -0.5, 0.5)
+        }), -0.5, 0.5, false)
         BodyFitSolve(s, cells.TextsOf(["upperarm-length", "lowerarm-length"]), d.Arm(), NewProbe(fn(q BodyMeasures) f64 {
             q.Arm()
-        }), -0.5, 0.5)
+        }), -0.5, 0.5, false)
         BodyFitSolve(s, cells.TextsOf(["shoulder-dist"]), d.AcrossBack() * 1.02, NewProbe(fn(q BodyMeasures) f64 {
             q.ShoulderWidth()
-        }), -0.5, 0.5)
+        }), -0.5, 0.5, false)
         BodyFitSolve(s, cells.TextsOf(["neck-circ"]), d.Neck(), NewProbe(fn(q BodyMeasures) f64 {
             q.Neck()
-        }), -0.5, 0.5)
+        }), -0.5, 0.5, false)
         BodyFitSolve(s, cells.TextsOf(["upperarm-circ"]), d.UpperArm(), NewProbe(fn(q BodyMeasures) f64 {
             q.UpperArm()
-        }), -0.5, 0.5)
+        }), -0.5, 0.5, false)
         BodyFitSolve(s, cells.TextsOf(["wrist-circ"]), d.Wrist(), NewProbe(fn(q BodyMeasures) f64 {
             q.Wrist()
-        }), -0.5, 0.5)
+        }), -0.5, 0.5, false)
         BodyFitSolve(s, cells.TextsOf(["thigh-circ"]), d.Thigh(), NewProbe(fn(q BodyMeasures) f64 {
             q.Thigh()
-        }), -0.5, 0.5)
+        }), -0.5, 0.5, false)
         BodyFitSolve(s, cells.TextsOf(["knee-circ"]), d.Knee(), NewProbe(fn(q BodyMeasures) f64 {
             q.Knee()
-        }), -0.5, 0.5)
+        }), -0.5, 0.5, false)
         BodyFitSolve(s, cells.TextsOf(["ankle-circ"]), d.Ankle(), NewProbe(fn(q BodyMeasures) f64 {
             q.Ankle()
-        }), -0.5, 0.5)
+        }), -0.5, 0.5, false)
     }
-    m = BodyRestMeasures(s)
+    m = restMeasures(s, false)
     s.SetScale(s.Scale() * (d.Height() / numeric.Max(1.0, m.Height())))
     return s
 }
