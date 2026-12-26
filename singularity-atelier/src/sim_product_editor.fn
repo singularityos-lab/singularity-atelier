@@ -345,10 +345,12 @@ fn NewProductEditor(project Project, history History) ProductEditor {
     const made = freshProductEditor()
     made.SetProject(project.Clone())
     made.SetHistory(history.Clone())
-    const owner = made.Clone()
+    const owner = made.cell.Weak()
     discard history.OnRestored(fn() void capture($owner) {
-        owner.SetStroke(NoPlaneCurve())
-        owner.SetStrokeSnapshot(.None)
+        const editor = ProductEditor { cell = owner.Get() }
+        if editor.IsNull() return
+        editor.SetStroke(NoPlaneCurve())
+        editor.SetStrokeSnapshot(.None)
     })
     made
 }
