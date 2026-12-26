@@ -320,10 +320,18 @@ double atelier_garment_gap(uint64_t handle)
     return of(handle)->shot_gap;
 }
 
+static void hold_scratch(uint64_t handle)
+{
+    garment *g = of(handle);
+    if (g->scratch == NULL || g->scratch_count != at_cloth_count(g->cloth))
+        atelier_garment_prepare(handle);
+}
+
 double atelier_garment_most_strain(uint64_t handle)
 {
     garment *g = of(handle);
     double worst = 0;
+    hold_scratch(handle);
     at_cloth_strain(g->cloth, g->scratch);
     for (int i = 0; i < g->scratch_count; i++)
         if (g->scratch[i] > worst)
@@ -335,6 +343,7 @@ double atelier_garment_least_distance(uint64_t handle)
 {
     garment *g = of(handle);
     double best = INFINITY;
+    hold_scratch(handle);
     at_cloth_distance(g->cloth, g->scratch);
     for (int i = 0; i < g->scratch_count; i++)
         if (g->scratch[i] < best)

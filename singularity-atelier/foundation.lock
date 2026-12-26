@@ -1,7 +1,7 @@
 format foundation.lock/v1
 root singularity-atelier 0.1.0
 target linux
-foreign c atelier-native 0.1.0 path native abi c/v1 sha256:54ddf8a760f0091c25ca9b2d8b3ffceebaead394d04505a0fb2afa7a1039da7e
+foreign c atelier-native 0.1.0 path native abi c/v1 sha256:16889132ab5dc899502e4d062df5990af7829960320beeddb1f9709064736f54
 package dbus 0.1.9 sha256:ab9190361ba02d85cb9f6132c4ba5dc8e65f4e13666bcb559106448ae807e119 registry foundation
 package dirwatch 0.1.1 sha256:328f2788933a3fd132e2ba1f668ab70f4ef3bf394652afbbde0ec46b57148b87 registry foundation
 package download 0.1.5 sha256:cbe158093005ad2f8c86e1e79f60b0252a39a3e54785763603fe708bb00589f0 registry foundation
@@ -20,7 +20,7 @@ package sinty.drawing 0.1.0 sha256:8188d3d345e62a9cc79ad6b6edb4ccfb3f07eff3052cb
 package sinty.fibercore 0.1.1 sha256:5531c1a6700bec6584833aaf61ce6c4f384466c4a2d4f9c9633b97b846211875 registry foundation
 package sinty.fibers 0.1.1 sha256:b6936b043ffab68f17d0c756201b3f5fb5126c88e60503de6d3b01a003f9f3f2 registry foundation
 package sinty.i18n 0.1.7 sha256:ba3a5358932fc81c9093c16ab95eeeff263ca26f9ed57f8d0e58b2ce0809bc79 registry foundation
-package sinty.imaging 0.2.2 sha256:f680171d5d5fd8bbe06bed1ec0a234172a6dd1334609f27c4a18c3fd7dfda1e2 registry foundation
+package sinty.imaging 0.2.3 sha256:753e72c3c6c45cf18d08ab1677e5611a28104479cadc788919caedae9771eb4e registry foundation
 package sinty.iride 0.1.0 sha256:7aba9b49f49afe30cc9bd9a90ac1a45025cb9e1d145fc317c4a359046afb8f97 registry foundation
 package sinty.iride.native 0.1.0 sha256:0e31e722639b18e6440a7de27a08fb1cd1ec88b3b88a131d65fdf62bf191543c registry foundation
 package sinty.json 0.1.5 sha256:d4ce1658f885ce70cbc8f8f3b8d3c7695f168b854100b661e1f8f4e571f96e7d registry foundation
