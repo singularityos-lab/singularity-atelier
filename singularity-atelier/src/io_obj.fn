@@ -106,7 +106,7 @@ fn ObjMatName(m Mesh, index i32) String {
 fn ObjWrite(meshes cells.List<Mesh>, mtlFile String, &mtl String) String {
     const sb = cells.NewWriter()
     const ms = cells.NewWriter()
-    sb.Append("# Singularity Atelier\n")
+    sb.Append("# Sinty Atelier\n")
     if mtlFile != "" {
         sb.Append("mtllib " + mtlFile + "\n")
     }

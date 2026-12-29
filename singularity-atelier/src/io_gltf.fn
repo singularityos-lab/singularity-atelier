@@ -276,7 +276,7 @@ fn GltfWrite(meshes cells.List<Mesh>, binary bool, scale f64) values.Octets {
     const root = jsondoc.NewObject()
     const asset = jsondoc.NewObject()
     asset.SetStringMember("version", "2.0")
-    asset.SetStringMember("generator", "Singularity Atelier")
+    asset.SetStringMember("generator", "Sinty Atelier")
     root.SetObjectMember("asset", asset)
     root.SetIntMember("scene", 0)
     const scenes = jsondoc.NewArray()
