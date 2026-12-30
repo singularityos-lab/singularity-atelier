@@ -238,7 +238,7 @@ msgid "Airbrush"
 msgstr "Aerógrafo"
 
 msgid "All"
-msgstr "Todo"
+msgstr "Todos"
 
 msgid "All Colorways"
 msgstr "Todas las variantes de color"
@@ -350,7 +350,7 @@ msgid "Axis Through"
 msgstr "Eje por"
 
 msgid "Back"
-msgstr "Atrás"
+msgstr "Espalda"
 
 msgid "Back Length"
 msgstr "Largo de espalda"
@@ -616,6 +616,9 @@ msgstr "Comprobar"
 
 msgid "Check the printer scale with a ruler"
 msgstr "Comprueba la escala de la impresora con una regla"
+
+msgid "Checks"
+msgstr "Cuadros"
 
 msgid "Chest width"
 msgstr "Ancho de pecho"
@@ -891,7 +894,7 @@ msgid "Curly"
 msgstr "Rizado"
 
 msgid "Currency"
-msgstr "Monedas"
+msgstr "Moneda"
 
 msgid "Curvature"
 msgstr "Curvatura"
@@ -1331,7 +1334,7 @@ msgstr "Exportar para Seamly2D"
 
 #, c-format
 msgid "Exported %s"
-msgstr "Exportada %s"
+msgstr "%s exportado"
 
 msgid "Export…"
 msgstr "Exportar…"
@@ -1633,10 +1636,10 @@ msgid "Handles"
 msgstr "Tiradores"
 
 msgid "Hardware"
-msgstr "Hardware"
+msgstr "Herrajes"
 
 msgid "Hat"
-msgstr "Circunflejo"
+msgstr "Sombrero"
 
 msgid "Hat Colour"
 msgstr "Color del sombrero"
@@ -1732,7 +1735,7 @@ msgid "Import a Palette"
 msgstr "Importar una paleta"
 
 msgid "Imported"
-msgstr "Importadas"
+msgstr "Importado"
 
 #, c-format
 msgid "In %s"
@@ -1833,7 +1836,7 @@ msgid "Kind"
 msgstr "Tipo"
 
 msgid "Knee"
-msgstr "Codo"
+msgstr "Rodilla"
 
 msgid "Knife Pleat"
 msgstr "Pliegue simple"
@@ -1883,7 +1886,7 @@ msgid "Layers"
 msgstr "Capas"
 
 msgid "Layout"
-msgstr "Disposición"
+msgstr "Distribución"
 
 msgid "Leather"
 msgstr "Cuero"
@@ -2302,7 +2305,7 @@ msgid "Not simulated yet"
 msgstr "Todavía sin simular"
 
 msgid "Notch"
-msgstr "Notch"
+msgstr "Piquete"
 
 msgid "Note"
 msgstr "Nota"
@@ -2394,7 +2397,7 @@ msgid "Options"
 msgstr "Opciones"
 
 msgid "Outline"
-msgstr "Esquema"
+msgstr "Contorno"
 
 msgid "Overall Length"
 msgstr "Longitud total"
@@ -2421,7 +2424,7 @@ msgid "PNG images"
 msgstr "Imágenes PNG"
 
 msgid "Package"
-msgstr "Paquete"
+msgstr "Configuración"
 
 msgid "Package Outline"
 msgstr "Contorno de la arquitectura"
@@ -2749,7 +2752,7 @@ msgid "Reinforcement"
 msgstr "Refuerzo"
 
 msgid "Relaxed"
-msgstr "Relajado"
+msgstr "Relajada"
 
 msgid "Remove"
 msgstr "Quitar"
@@ -2954,7 +2957,7 @@ msgid "Scale"
 msgstr "Escala"
 
 msgid "Screen"
-msgstr "Pantalla"
+msgstr "Trama"
 
 msgid "Screen Colours"
 msgstr "Colores de pantalla"
@@ -3167,7 +3170,7 @@ msgid "Sizes in %s"
 msgstr "Medidas en %s"
 
 msgid "Sketch"
-msgstr "Dibujo"
+msgstr "Boceto"
 
 msgid "Sketch Time-Lapse…"
 msgstr "Time-lapse del boceto…"
@@ -3385,7 +3388,7 @@ msgid "Swatch Image"
 msgstr "Imagen de la muestra"
 
 msgid "Sweep"
-msgstr "Limpiar"
+msgstr "Barrido"
 
 msgid "Symmetric Pair"
 msgstr "Par simétrico"
@@ -3625,7 +3628,7 @@ msgid "Tracing"
 msgstr "Calco"
 
 msgid "Trim"
-msgstr "Recortar"
+msgstr "Avío"
 
 msgid "Trims"
 msgstr "Fornituras"
@@ -3780,7 +3783,7 @@ msgid "Waistband"
 msgstr "Cinturilla"
 
 msgid "Walk"
-msgstr "A pie"
+msgstr "Recorrer"
 
 msgid "Walking"
 msgstr "Caminando"
@@ -3795,7 +3798,7 @@ msgid "Weave Depth"
 msgstr "Relieve del tejido"
 
 msgid "Weight"
-msgstr "Grosor"
+msgstr "Peso"
 
 msgid "Welt Pocket"
 msgstr "Bolsillo de ribete"

@@ -240,7 +240,7 @@ struct LibraryPage implements cells.Handle<LibraryPage> {
                     ws = i
                 }
             }
-            weave.Set(DialogsChoiceRow(g, i18n.TrIn("singularity-atelier", "Weave"), cells.TextsOf([i18n.TrIn("singularity-atelier", "Plain"), i18n.TrIn("singularity-atelier", "Twill"), i18n.TrIn("singularity-atelier", "Check"), i18n.TrIn("singularity-atelier", "Stripe")]), ws))
+            weave.Set(DialogsChoiceRow(g, i18n.TrIn("singularity-atelier", "Weave"), cells.TextsOf([i18n.TrIn("singularity-atelier", "Plain"), i18n.TrIn("singularity-atelier", "Twill"), i18n.TrIn("singularity-atelier", "Checks"), i18n.TrIn("singularity-atelier", "Stripe")]), ws))
             var pl = cells.Texts()
             var psel = 0
             for i in range(0, presets.Size(), 1) {

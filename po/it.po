@@ -350,7 +350,7 @@ msgid "Axis Through"
 msgstr "Asse per"
 
 msgid "Back"
-msgstr "Indietro"
+msgstr "Dietro"
 
 msgid "Back Length"
 msgstr "Lunghezza schiena"
@@ -469,7 +469,7 @@ msgid "Both Ends"
 msgstr "Entrambe le estremità"
 
 msgid "Bottom"
-msgstr "In basso"
+msgstr "Sotto"
 
 msgid "Bottom Diameter"
 msgstr "Diametro inferiore"
@@ -533,7 +533,7 @@ msgid "Bust"
 msgstr "Seno"
 
 msgid "Button"
-msgstr "Pulsante"
+msgstr "Bottone"
 
 msgid "By Measurements"
 msgstr "Per misure"
@@ -616,6 +616,9 @@ msgstr "Controlla"
 
 msgid "Check the printer scale with a ruler"
 msgstr "Controlla la scala della stampante con un righello"
+
+msgid "Checks"
+msgstr "Quadri"
 
 msgid "Chest width"
 msgstr "Larghezza petto"
@@ -891,7 +894,7 @@ msgid "Curly"
 msgstr "Ricci"
 
 msgid "Currency"
-msgstr "Valute"
+msgstr "Valuta"
 
 msgid "Curvature"
 msgstr "Curvatura"
@@ -1331,7 +1334,7 @@ msgstr "Esporta per Seamly2D"
 
 #, c-format
 msgid "Exported %s"
-msgstr "Esportata %s"
+msgstr "%s esportato"
 
 msgid "Export…"
 msgstr "Esporta…"
@@ -1633,7 +1636,7 @@ msgid "Handles"
 msgstr "Maniglie"
 
 msgid "Hardware"
-msgstr "Hardware"
+msgstr "Minuteria"
 
 msgid "Hat"
 msgstr "Cappello"
@@ -1732,7 +1735,7 @@ msgid "Import a Palette"
 msgstr "Importa una tavolozza"
 
 msgid "Imported"
-msgstr "Importate"
+msgstr "Importato"
 
 #, c-format
 msgid "In %s"
@@ -1883,7 +1886,7 @@ msgid "Layers"
 msgstr "Livelli"
 
 msgid "Layout"
-msgstr "Disposizione"
+msgstr "Impaginazione"
 
 msgid "Leather"
 msgstr "Pelle"
@@ -1928,7 +1931,7 @@ msgid "Lighten"
 msgstr "Schiarisci"
 
 msgid "Line"
-msgstr "Riga"
+msgstr "Linea"
 
 #, c-format
 msgid "Line %d is not a DXF group code"
@@ -2302,7 +2305,7 @@ msgid "Not simulated yet"
 msgstr "Non ancora simulato"
 
 msgid "Notch"
-msgstr "Notch"
+msgstr "Tacca"
 
 msgid "Note"
 msgstr "Nota"
@@ -2394,7 +2397,7 @@ msgid "Options"
 msgstr "Opzioni"
 
 msgid "Outline"
-msgstr "Struttura"
+msgstr "Contorno"
 
 msgid "Overall Length"
 msgstr "Lunghezza totale"
@@ -2421,7 +2424,7 @@ msgid "PNG images"
 msgstr "Immagini PNG"
 
 msgid "Package"
-msgstr "Pacchetto"
+msgstr "Configurazione"
 
 msgid "Package Outline"
 msgstr "Contorno dell'architettura"
@@ -2449,7 +2452,7 @@ msgid "Path of a repeating image"
 msgstr "Percorso di un'immagine ripetibile"
 
 msgid "Pattern"
-msgstr "Sequenza"
+msgstr "Cartamodello"
 
 msgid "Pattern Pieces"
 msgstr "Pezzi del cartamodello"
@@ -2749,7 +2752,7 @@ msgid "Reinforcement"
 msgstr "Rinforzo"
 
 msgid "Relaxed"
-msgstr "Rilassato"
+msgstr "Rilassata"
 
 msgid "Remove"
 msgstr "Rimuovi"
@@ -2954,7 +2957,7 @@ msgid "Scale"
 msgstr "Scala"
 
 msgid "Screen"
-msgstr "Schermo"
+msgstr "Scolora"
 
 msgid "Screen Colours"
 msgstr "Colori dello schermo"
@@ -3167,7 +3170,7 @@ msgid "Sizes in %s"
 msgstr "Misure in %s"
 
 msgid "Sketch"
-msgstr "Disegno"
+msgstr "Bozzetto"
 
 msgid "Sketch Time-Lapse…"
 msgstr "Time-lapse del bozzetto…"
@@ -3385,7 +3388,7 @@ msgid "Swatch Image"
 msgstr "Immagine del campione"
 
 msgid "Sweep"
-msgstr "Pulisci"
+msgstr "Estrusione su percorso"
 
 msgid "Symmetric Pair"
 msgstr "Coppia simmetrica"
@@ -3550,13 +3553,13 @@ msgid "This is not an Atelier project"
 msgstr "Questo non è un progetto di Atelier"
 
 msgid "Thread"
-msgstr "Conversazione"
+msgstr "Filo"
 
 msgid "Thread Colour"
 msgstr "Colore del filo"
 
 msgid "Threads"
-msgstr "Thread"
+msgstr "Fili"
 
 #, c-format
 msgid "Through %s"
@@ -3585,7 +3588,7 @@ msgid "Tol -"
 msgstr "Toll. -"
 
 msgid "Top"
-msgstr "In alto"
+msgstr "Sopra"
 
 msgid "Top Band"
 msgstr "Fascia superiore"
@@ -3625,7 +3628,7 @@ msgid "Tracing"
 msgstr "Ricalco"
 
 msgid "Trim"
-msgstr "Taglia"
+msgstr "Finitura"
 
 msgid "Trims"
 msgstr "Accessori"
@@ -3780,7 +3783,7 @@ msgid "Waistband"
 msgstr "Cintura"
 
 msgid "Walk"
-msgstr "A piedi"
+msgstr "Accosta"
 
 msgid "Walking"
 msgstr "Camminata"
@@ -3795,7 +3798,7 @@ msgid "Weave Depth"
 msgstr "Rilievo della trama"
 
 msgid "Weight"
-msgstr "Spessore"
+msgstr "Peso"
 
 msgid "Welt Pocket"
 msgstr "Tasca a filetto"
