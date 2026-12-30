@@ -1,0 +1,3909 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: singularity-atelier\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, c-format
+msgid "%d Stroke Selected"
+msgid_plural "%d Strokes Selected"
+msgstr[0] "%d tratto selezionato"
+msgstr[1] "%d tratti selezionati"
+
+#, c-format
+msgid "%d dependent object was removed too"
+msgid_plural "%d dependent objects were removed too"
+msgstr[0] "È stato rimosso anche %d oggetto dipendente"
+msgstr[1] "Sono stati rimossi anche %d oggetti dipendenti"
+
+#, c-format
+msgid "%d formula has an error"
+msgid_plural "%d formulas have errors"
+msgstr[0] "%d formula ha un errore"
+msgstr[1] "%d formule hanno errori"
+
+#, c-format
+msgid "%d grade rule"
+msgid_plural "%d grade rules"
+msgstr[0] "%d regola di sviluppo"
+msgstr[1] "%d regole di sviluppo"
+
+#, c-format
+msgid "%d layer"
+msgid_plural "%d layers"
+msgstr[0] "%d livello"
+msgstr[1] "%d livelli"
+
+#, c-format
+msgid "%d object depends on this point"
+msgid_plural "%d objects depend on this point"
+msgstr[0] "%d oggetto dipende da questo punto"
+msgstr[1] "%d oggetti dipendono da questo punto"
+
+#, c-format
+msgid "%d particles, %.0f steps per second, seam gap %.1f mm"
+msgstr "%d particelle, %.0f passi al secondo, apertura cuciture %.1f mm"
+
+#, c-format
+msgid "%d pieces"
+msgstr "%d pezzi"
+
+#, c-format
+msgid "%d stroke"
+msgid_plural "%d strokes"
+msgstr[0] "%d tratto"
+msgstr[1] "%d tratti"
+
+#, c-format
+msgid "%s Lining"
+msgstr "Fodera %s"
+
+#, c-format
+msgid "%s Reinforcement"
+msgstr "Rinforzo %s"
+
+#, c-format
+msgid "%s and %s %s, difference %s"
+msgstr "%s e %s %s, differenza %s"
+
+#, c-format
+msgid "%s base"
+msgstr "%s base"
+
+#, c-format
+msgid "%s by %s mm. Click another spot to trace again."
+msgstr "%s per %s mm. Fai clic in un altro punto per ricalcare di nuovo."
+
+#, c-format
+msgid "%s cm"
+msgstr "%s cm"
+
+#, c-format
+msgid "%s to %s"
+msgstr "Da %s a %s"
+
+#, c-format
+msgid "%s, cut 2"
+msgstr "%s, tagliare 2"
+
+#, c-format
+msgid "%s, outside the printable range"
+msgstr "%s, fuori dai colori stampabili"
+
+#, c-format
+msgid "%s: %s m per garment"
+msgstr "%s: %s m per capo"
+
+#, c-format
+msgid "%s: page %d of %d, row %d, column %d"
+msgstr "%s: pagina %d di %d, riga %d, colonna %d"
+
+msgid "1 Point"
+msgstr "1 punto"
+
+msgid "1 cm below the armhole, edge to edge"
+msgstr "1 cm sotto il giromanica, da bordo a bordo"
+
+msgid "1 piece"
+msgstr "1 pezzo"
+
+msgid "2 Points"
+msgstr "2 punti"
+
+msgid "3 Points"
+msgstr "3 punti"
+
+msgid "3D"
+msgstr "3D"
+
+msgid "3D Mode"
+msgstr "Modalità 3D"
+
+msgid "3D Model (glTF, OBJ)…"
+msgstr "Modello 3D (glTF, OBJ)…"
+
+msgid "3D Placement"
+msgstr "Collocazione 3D"
+
+msgid "3D models"
+msgstr "Modelli 3D"
+
+msgid "50 mm Test Square"
+msgstr "Quadrato di prova da 50 mm"
+
+msgid "50 mm test square"
+msgstr "Quadrato di prova da 50 mm"
+
+msgid "A block replaces the current pattern and its seams."
+msgstr "Un cartamodello base sostituisce quello attuale e le sue cuciture."
+
+msgid "A body with the proportions of a package, ready to reshape."
+msgstr "Una carrozzeria con le proporzioni di un'architettura, pronta da modellare."
+
+msgid "A buffer has no data"
+msgstr "Un buffer non ha dati"
+
+msgid "A formula with measurements and pattern values, for example bust_circ / 2 + 5 or Line_A_B * 2"
+msgstr "Una formula con misure e valori del cartamodello, per esempio bust_circ / 2 + 5 o Line_A_B * 2"
+
+msgid "A free point where you clicked"
+msgstr "Un punto libero dove hai fatto clic"
+
+msgid "A lining piece with its own allowance"
+msgstr "Un pezzo di fodera con il suo margine"
+
+msgid "A number or a formula such as bust_circ / 4"
+msgstr "Un numero o una formula come bust_circ / 4"
+
+msgid "A piece needs at least two points or curves"
+msgstr "Un pezzo richiede almeno due punti o curve"
+
+msgid "A primitive replaces the current cage"
+msgstr "Una primitiva sostituisce la gabbia attuale"
+
+msgid "A rectangle of known size in the photo, such as a sheet of paper or a cutting mat"
+msgstr "Un rettangolo di misura nota nella foto, come un foglio di carta o un tappetino da taglio"
+
+msgid "A scanned or modelled body from an OBJ, glTF or FBX file"
+msgstr "Un corpo scansionato o modellato da un file OBJ, glTF o FBX"
+
+msgid "A smaller piece inside this one"
+msgstr "Un pezzo più piccolo dentro questo"
+
+msgid "A-Pose"
+msgstr "Posa ad A"
+
+msgid "ASTM grade rules"
+msgstr "Regole di sviluppo ASTM"
+
+msgid "Across Back"
+msgstr "Larghezza schiena"
+
+msgid "Add"
+msgstr "Aggiungi"
+
+msgid "Add Measurement"
+msgstr "Aggiungi misura"
+
+msgid "Add Piece"
+msgstr "Aggiungi pezzo"
+
+msgid "Add Size"
+msgstr "Aggiungi taglia"
+
+msgid "Add a Colour"
+msgstr "Aggiungi un colore"
+
+msgid "Add a Drawing"
+msgstr "Aggiungi un disegno"
+
+msgid "Add a Fabric"
+msgstr "Aggiungi un tessuto"
+
+msgid "Add a Layer, a Group or a Template"
+msgstr "Aggiungi un livello, un gruppo o un modello"
+
+msgid "Add a Trim"
+msgstr "Aggiungi un accessorio"
+
+msgid "Add a blank sheet or start from a template"
+msgstr "Aggiungi un foglio vuoto o inizia da un modello"
+
+msgid "Add a fabric first"
+msgstr "Aggiungi prima un tessuto"
+
+msgid "Add a fabric to the bill of materials first"
+msgstr "Aggiungi prima un tessuto alla distinta materiali"
+
+msgid "Add fabrics in the Tech Pack library to fill shapes with them."
+msgstr "Aggiungi tessuti alla libreria della scheda tecnica per riempirci le forme."
+
+msgid "Add pattern pieces before simulating"
+msgstr "Aggiungi pezzi del cartamodello prima di simulare"
+
+msgid "Add to Library"
+msgstr "Aggiungi alla libreria"
+
+#, c-format
+msgid "Added %d colours to the library"
+msgstr "%d colori aggiunti alla libreria"
+
+msgid "Adds a smaller face inside it"
+msgstr "Aggiunge una faccia più piccola al suo interno"
+
+msgid "Airbrush"
+msgstr "Aerografo"
+
+msgid "All"
+msgstr "Tutti"
+
+msgid "All Colorways"
+msgstr "Tutte le varianti colore"
+
+msgid "All Sizes Nested"
+msgstr "Tutte le taglie sovrapposte"
+
+#, c-format
+msgid "Allowance %s"
+msgstr "Margine %s"
+
+msgid "Allowance After"
+msgstr "Margine dopo"
+
+msgid "Allowance Included"
+msgstr "Margine incluso"
+
+msgid "Allowance after each node, corner style and notches"
+msgstr "Margine dopo ogni nodo, stile degli angoli e tacche"
+
+msgid "Along a Curve"
+msgstr "Lungo una curva"
+
+msgid "Along a Line"
+msgstr "Lungo una linea"
+
+msgid "Amount"
+msgstr "Intensità"
+
+msgid "Analysis"
+msgstr "Analisi"
+
+msgid "Angle"
+msgstr "Angolo"
+
+msgid "Angle or Y"
+msgstr "Angolo o Y"
+
+msgid "Ankle"
+msgstr "Caviglia"
+
+msgid "Appearance"
+msgstr "Aspetto"
+
+msgid "Apply"
+msgstr "Applica"
+
+msgid "Apply Colour"
+msgstr "Applica colore"
+
+msgid "Approved"
+msgstr "Approvato"
+
+msgid "Area (cm²)"
+msgstr "Area (cm²)"
+
+msgid "Arm Length"
+msgstr "Lunghezza braccio"
+
+msgid "Armhole Curve"
+msgstr "Curva del giromanica"
+
+msgid "Arms Away from the Body"
+msgstr "Braccia lontane dal corpo"
+
+msgid "Arms Down"
+msgstr "Braccia abbassate"
+
+msgid "Arms Forward"
+msgstr "Braccia in avanti"
+
+msgid "Arrangement"
+msgstr "Disposizione"
+
+msgid "At the narrowest point"
+msgstr "Nel punto più stretto"
+
+msgid "Atelier"
+msgstr "Atelier"
+
+msgid "Atelier and pattern files"
+msgstr "File di Atelier e cartamodelli"
+
+msgid "Atelier projects"
+msgstr "Progetti di Atelier"
+
+msgid "Atelier projects, DXF AAMA and ASTM, Seamly2D and Valentina"
+msgstr "Progetti di Atelier, DXF AAMA e ASTM, Seamly2D e Valentina"
+
+msgid "Attach sleeves"
+msgstr "Attacca le maniche"
+
+msgid "Auburn"
+msgstr "Ramato"
+
+msgid "Author"
+msgstr "Autore"
+
+msgid "Auto Sew"
+msgstr "Cucito automatico"
+
+msgid "Automotive Concept"
+msgstr "Idea di automobile"
+
+msgid "Avatar"
+msgstr "Avatar"
+
+msgid "Axis Through"
+msgstr "Asse per"
+
+msgid "Back"
+msgstr "Indietro"
+
+msgid "Back Length"
+msgstr "Lunghezza schiena"
+
+msgid "Back Panel"
+msgstr "Pannello posteriore"
+
+msgid "Back Pocket"
+msgstr "Tasca posteriore"
+
+msgid "Back of the Legs"
+msgstr "Dietro delle gambe"
+
+msgid "Back, from the Waist"
+msgstr "Dietro, dalla vita"
+
+msgid "Backpack"
+msgstr "Zaino"
+
+msgid "Bad GLB chunk"
+msgstr "Blocco GLB non valido"
+
+#, c-format
+msgid "Bad face on line %d"
+msgstr "Faccia non valida alla riga %d"
+
+msgid "Bad glTF accessor"
+msgstr "Accessor glTF non valido"
+
+msgid "Bad glTF buffer view"
+msgstr "Vista buffer glTF non valida"
+
+#, c-format
+msgid "Bad vertex on line %d"
+msgstr "Vertice non valido alla riga %d"
+
+msgid "Bag Body"
+msgstr "Corpo della borsa"
+
+msgid "Bag with Boxed Corners…"
+msgstr "Borsa con angoli a scatola…"
+
+msgid "Bag with Gusset…"
+msgstr "Borsa con soffietto…"
+
+msgid "Bags and small leather goods with thickness, turn allowances and developed pieces"
+msgstr "Borse e piccola pelletteria con spessore, margini di risvolto e pezzi sviluppati"
+
+msgid "Base"
+msgstr "Base"
+
+msgid "Base Point"
+msgstr "Punto base"
+
+msgid "Base Size"
+msgstr "Taglia base"
+
+msgid "Behaves Like"
+msgstr "Si comporta come"
+
+msgid "Bending Warp"
+msgstr "Flessione in ordito"
+
+msgid "Bending Weft"
+msgstr "Flessione in trama"
+
+msgid "Between the last two curves"
+msgstr "Tra le ultime due curve"
+
+msgid "Bevel"
+msgstr "Smusso"
+
+msgid "Bill of Materials"
+msgstr "Distinta materiali"
+
+msgid "Bill of Materials as CSV…"
+msgstr "Distinta materiali in CSV…"
+
+msgid "Bisector"
+msgstr "Bisettrice"
+
+msgid "Black"
+msgstr "Nero"
+
+msgid "Blank Sheet"
+msgstr "Foglio vuoto"
+
+msgid "Blind Hem"
+msgstr "Orlo invisibile"
+
+msgid "Blonde"
+msgstr "Biondo"
+
+msgid "Blue"
+msgstr "Blu"
+
+msgid "Bob"
+msgstr "Caschetto"
+
+msgid "Bob with a Fringe"
+msgstr "Caschetto con frangia"
+
+msgid "Bodice"
+msgstr "Corpetto"
+
+msgid "Body"
+msgstr "Corpo"
+
+msgid "Body and Wheels"
+msgstr "Carrozzeria e ruote"
+
+msgid "Body length from HPS"
+msgstr "Lunghezza corpo dal punto alto della spalla"
+
+msgid "Both Ends"
+msgstr "Entrambe le estremità"
+
+msgid "Bottom"
+msgstr "In basso"
+
+msgid "Bottom Diameter"
+msgstr "Diametro inferiore"
+
+msgid "Box Pleat"
+msgstr "Cannone"
+
+msgid "Boy"
+msgstr "Bambino"
+
+msgid "Boys EU 104 to 152"
+msgstr "Bambino EU da 104 a 152"
+
+msgid "Braid"
+msgstr "Treccia"
+
+msgid "Brand"
+msgstr "Marchio"
+
+msgid "Bring to Front"
+msgstr "Porta in primo piano"
+
+msgid "Brown"
+msgstr "Marrone"
+
+msgid "Brush (B)"
+msgstr "Pennello (B)"
+
+msgid "Brush Marker"
+msgstr "Pennarello a pennello"
+
+msgid "Brushed Metal"
+msgstr "Metallo spazzolato"
+
+msgid "Brushes"
+msgstr "Pennelli"
+
+msgid "Bucket or Cone…"
+msgstr "Secchiello o cono…"
+
+msgid "Buckle"
+msgstr "Fibbia"
+
+msgid "Build"
+msgstr "Corporatura"
+
+msgid "Build Surfaces"
+msgstr "Costruisci superfici"
+
+msgid "Build a surface or draw a curve first"
+msgstr "Costruisci prima una superficie o disegna una curva"
+
+msgid "Built Surfaces"
+msgstr "Superfici costruite"
+
+#, c-format
+msgid "Built from %d selected points"
+msgstr "Costruito da %d punti selezionati"
+
+msgid "Bust"
+msgstr "Seno"
+
+msgid "Button"
+msgstr "Pulsante"
+
+msgid "By Measurements"
+msgstr "Per misure"
+
+msgid "By Rules"
+msgstr "Per regole"
+
+msgid "By the X, Y and Z offsets"
+msgstr "Secondo gli spostamenti X, Y e Z"
+
+msgid "CSV tables"
+msgstr "Tabelle CSV"
+
+msgid "Callout"
+msgstr "Richiamo"
+
+msgid "Callouts"
+msgstr "Richiami"
+
+msgid "Camera"
+msgstr "Fotocamera"
+
+msgid "Can't Apply the Rules"
+msgstr "Impossibile applicare le regole"
+
+msgid "Can't Export"
+msgstr "Impossibile esportare"
+
+msgid "Can't Import"
+msgstr "Impossibile importare"
+
+msgid "Can't Open"
+msgstr "Impossibile aprire"
+
+msgid "Can't Save"
+msgstr "Impossibile salvare"
+
+#, c-format
+msgid "Can't open \"%s\": %s"
+msgstr "Impossibile aprire \"%s\": %s"
+
+msgid "Cancel"
+msgstr "Annulla"
+
+msgid "Cannot Be Placed"
+msgstr "Impossibile posizionarlo"
+
+msgid "Car Paint"
+msgstr "Vernice auto"
+
+msgid "Castle"
+msgstr "Merlo"
+
+msgid "Category"
+msgstr "Categoria"
+
+msgid "Center Back Seam"
+msgstr "Cucitura centro dietro"
+
+msgid "Centimetres"
+msgstr "Centimetri"
+
+msgid "Centre"
+msgstr "Centro"
+
+msgid "Chain Stitch"
+msgstr "Punto catenella"
+
+msgid "Change"
+msgstr "Cambia"
+
+msgid "Change per size for sizes without their own value"
+msgstr "Variazione per taglia, dove la taglia non ha un valore proprio"
+
+msgid "Changing a value switches the pose to Custom."
+msgstr "Cambiare un valore passa alla posa personalizzata."
+
+msgid "Check"
+msgstr "Controlla"
+
+msgid "Check the printer scale with a ruler"
+msgstr "Controlla la scala della stampante con un righello"
+
+msgid "Chest width"
+msgstr "Larghezza petto"
+
+msgid "Chestnut"
+msgstr "Castano"
+
+msgid "Chiffon"
+msgstr "Chiffon"
+
+msgid "Chisel Marker"
+msgstr "Pennarello a scalpello"
+
+msgid "Choose"
+msgstr "Scegli"
+
+msgid "Choose a Body"
+msgstr "Scegli un corpo"
+
+msgid "Choose a Folder for the Time-Lapse"
+msgstr "Scegli una cartella per il time-lapse"
+
+msgid "Choose a Folder for the Turntable"
+msgstr "Scegli una cartella per la rotazione"
+
+msgid "Choose a new position away from the dart"
+msgstr "Scegli una nuova posizione lontana dalla pince"
+
+msgid "Choose an Image"
+msgstr "Scegli un'immagine"
+
+msgid "Choose an unlocked drawing layer first"
+msgstr "Scegli prima un livello di disegno sbloccato"
+
+msgid "Choose from a Colour Book"
+msgstr "Scegli da un catalogo colori"
+
+msgid "Chrome"
+msgstr "Cromo"
+
+msgid "Circle Radius"
+msgstr "Raggio del cerchio"
+
+msgid "Circle and Line"
+msgstr "Cerchio e linea"
+
+#, c-format
+msgid "Circumference at %s %s from the floor"
+msgstr "Circonferenza a %s %s da terra"
+
+msgid "Clear"
+msgstr "Cancella"
+
+msgid "Clear Search"
+msgstr "Cancella ricerca"
+
+msgid "Click a line or seam to measure along it"
+msgstr "Fai clic su una linea o una cucitura per misurarla"
+
+msgid "Click a piece in the pattern window to change only that one."
+msgstr "Fai clic su un pezzo nella finestra del cartamodello per cambiare solo quello."
+
+msgid "Click a piece or a seam"
+msgstr "Fai clic su un pezzo o una cucitura"
+
+msgid "Click a point inside a piece to place a drill hole"
+msgstr "Fai clic su un punto dentro un pezzo per mettere un foro"
+
+msgid "Click a point of a piece to add or remove a notch there, or click an edge."
+msgstr "Fai clic su un punto di un pezzo per aggiungere o togliere una tacca, oppure fai clic su un bordo."
+
+msgid "Click a seam to select it, Delete removes it"
+msgstr "Fai clic su una cucitura per selezionarla, Canc la rimuove"
+
+msgid "Click inside a closed area to fill it"
+msgstr "Fai clic dentro un'area chiusa per riempirla"
+
+msgid "Click inside a piece first, then Shift click two points."
+msgstr "Fai clic prima dentro un pezzo, poi Maiusc e clic su due punti."
+
+msgid "Click inside the pattern piece to trace it."
+msgstr "Fai clic dentro il pezzo del cartamodello per ricalcarlo."
+
+msgid "Click on the canvas to place a point, or select existing points first to build from them."
+msgstr "Fai clic sull'area di disegno per mettere un punto, oppure seleziona prima dei punti esistenti per costruirlo da quelli."
+
+msgid "Click on the drawing to place one."
+msgstr "Fai clic sul disegno per collocarne uno."
+
+#, c-format
+msgid "Click the %s corner of the reference rectangle."
+msgstr "Fai clic sull'angolo %s del rettangolo di riferimento."
+
+msgid "Click the body to read the circumference at that height"
+msgstr "Fai clic sul corpo per leggere la circonferenza a quell'altezza"
+
+msgid "Click the corners, close on the first one or press Enter"
+msgstr "Fai clic sugli angoli, chiudi sul primo o premi Invio"
+
+msgid "Click the edge to sew it to, near the matching end"
+msgstr "Fai clic sul bordo a cui cucirlo, vicino all'estremità corrispondente"
+
+msgid "Click the first edge to sew"
+msgstr "Fai clic sul primo bordo da cucire"
+
+msgid "Click to select, Shift to add, drag base points to move them."
+msgstr "Clic per selezionare, Maiusc per aggiungere, trascina i punti base per spostarli."
+
+msgid "Click where it ends"
+msgstr "Fai clic dove finisce"
+
+msgid "Click where it ends on the same edge"
+msgstr "Fai clic dove finisce, sullo stesso bordo"
+
+msgid "Click where it starts on the other edge"
+msgstr "Fai clic dove inizia sull'altro bordo"
+
+msgid "Click where the seam starts"
+msgstr "Fai clic dove inizia la cucitura"
+
+msgid "Close"
+msgstr "Chiudi"
+
+msgid "Close Project"
+msgstr "Chiudi progetto"
+
+msgid "Close Project (Ctrl+W)"
+msgstr "Chiudi progetto (Ctrl+W)"
+
+msgid "Close Window"
+msgstr "Chiudi finestra"
+
+msgid "Close Without Saving"
+msgstr "Chiudi senza salvare"
+
+msgid "Close Without Saving?"
+msgstr "Chiudere senza salvare?"
+
+msgid "Close side seams"
+msgstr "Chiudi i fianchi"
+
+msgid "Code"
+msgstr "Codice"
+
+msgid "Collapse"
+msgstr "Comprimi"
+
+msgid "Collar"
+msgstr "Collo"
+
+msgid "Colorway"
+msgstr "Variante colore"
+
+#, c-format
+msgid "Colorway %d"
+msgstr "Variante colore %d"
+
+msgid "Colorways"
+msgstr "Varianti colore"
+
+msgid "Colour"
+msgstr "Colore"
+
+msgid "Colour Book"
+msgstr "Catalogo colori"
+
+msgid "Colour Palette (GPL, ASE)…"
+msgstr "Tavolozza colori (GPL, ASE)…"
+
+msgid "Colour palettes"
+msgstr "Tavolozze di colori"
+
+msgid "Colours"
+msgstr "Colori"
+
+msgid "Comment"
+msgstr "Commento"
+
+msgid "Comment added; write it in the Tech Pack"
+msgstr "Commento aggiunto; scrivilo nella scheda tecnica"
+
+msgid "Comments"
+msgstr "Commenti"
+
+msgid "Component"
+msgstr "Componente"
+
+msgid "Composition"
+msgstr "Composizione"
+
+msgid "Compute a Rule Table that Reproduces the Current Grading"
+msgstr "Calcola una tabella di regole che riproduce lo sviluppo attuale"
+
+msgid "Concept"
+msgstr "Idea"
+
+msgid "Concept Sketch"
+msgstr "Bozzetto iniziale"
+
+msgid "Concept sketches, perspective grids and subdivision models"
+msgstr "Bozzetti, griglie prospettiche e modelli a suddivisione"
+
+msgid "Construction"
+msgstr "Confezione"
+
+msgid "Construction Step"
+msgstr "Fase di confezione"
+
+msgid "Consumption"
+msgstr "Consumo"
+
+msgid "Continuity"
+msgstr "Continuità"
+
+msgid "Copy"
+msgstr "Copia"
+
+msgid "Corner"
+msgstr "Angolo"
+
+msgid "Cost"
+msgstr "Costo"
+
+msgid "Cost per Garment"
+msgstr "Costo per capo"
+
+msgid "Cotton Jersey"
+msgstr "Jersey di cotone"
+
+msgid "Cotton Poplin"
+msgstr "Popeline di cotone"
+
+msgid "Cotton Twill"
+msgstr "Twill di cotone"
+
+msgid "Coupé"
+msgstr "Coupé"
+
+msgid "Cover, drawings, measurements, materials, construction, pieces, colorways and revisions"
+msgstr "Copertina, disegni, misure, materiali, confezione, pezzi, varianti colore e revisioni"
+
+msgid "Coverstitch"
+msgstr "Punto di copertura"
+
+msgid "Crease"
+msgstr "Piega stirata"
+
+msgid "Creases the edges of the face"
+msgstr "Rende netti gli spigoli della faccia"
+
+msgid "Create"
+msgstr "Crea"
+
+msgid "Create Curve"
+msgstr "Crea curva"
+
+msgid "Create Piece"
+msgstr "Crea pezzo"
+
+msgid "Create Pieces"
+msgstr "Crea pezzi"
+
+msgid "Cropped"
+msgstr "Cortissimi"
+
+msgid "Cube"
+msgstr "Cubo"
+
+msgid "Cup"
+msgstr "Coppa"
+
+msgid "Curly"
+msgstr "Ricci"
+
+msgid "Currency"
+msgstr "Valute"
+
+msgid "Curvature"
+msgstr "Curvatura"
+
+msgid "Curvature Combs"
+msgstr "Pettini di curvatura"
+
+msgid "Curvature Continuous (G2)"
+msgstr "Curvatura continua (G2)"
+
+msgid "Curvature along each curve"
+msgstr "La curvatura lungo ogni curva"
+
+msgid "Curve"
+msgstr "Curva"
+
+#, c-format
+msgid "Curve %s"
+msgstr "Curva %s"
+
+msgid "Curve and Axis"
+msgstr "Curva e asse"
+
+msgid "Curve from Selection"
+msgstr "Curva dalla selezione"
+
+msgid "Curve points are missing"
+msgstr "Mancano punti della curva"
+
+msgid "Custom"
+msgstr "Personalizzato"
+
+msgid "Custom Curve"
+msgstr "Curva personalizzata"
+
+msgid "Custom Hair Colour"
+msgstr "Colore dei capelli personalizzato"
+
+msgid "Custom Pose"
+msgstr "Posa personalizzata"
+
+msgid "Cut"
+msgstr "Taglia"
+
+#, c-format
+msgid "Cut %d"
+msgstr "Tagliare %d"
+
+#, c-format
+msgid "Cut %d, %d pairs"
+msgstr "Tagliare %d, %d paia"
+
+msgid "Cut Quantity"
+msgstr "Quantità da tagliare"
+
+msgid "Cut in Pairs"
+msgstr "Taglia a coppie"
+
+msgid "Cuts and places a mirrored second piece"
+msgstr "Taglia e colloca un secondo pezzo speculare"
+
+msgid "Cuts the ring of faces across the selected edge"
+msgstr "Taglia l'anello di facce attraverso lo spigolo selezionato"
+
+msgid "Cylinder"
+msgstr "Cilindro"
+
+msgid "Cylinder or Duffel…"
+msgstr "Cilindro o borsone…"
+
+msgid "D-Ring"
+msgstr "Anello a D"
+
+msgid "DXF Pattern (AAMA or ASTM)…"
+msgstr "Cartamodello DXF (AAMA o ASTM)…"
+
+msgid "DXF patterns"
+msgstr "Cartamodelli DXF"
+
+msgid "Dark Brown"
+msgstr "Castano scuro"
+
+msgid "Darken"
+msgstr "Scurisci"
+
+msgid "Dart"
+msgstr "Pince"
+
+msgid "Dashed"
+msgstr "Tratteggiata"
+
+msgid "Date"
+msgstr "Data"
+
+msgid "Degrees, 0 is right and 90 is up"
+msgstr "Gradi, 0 è a destra e 90 in alto"
+
+msgid "Delete"
+msgstr "Elimina"
+
+msgid "Delete Colorway"
+msgstr "Elimina variante colore"
+
+msgid "Delete Comment"
+msgstr "Elimina commento"
+
+msgid "Delete Layer"
+msgstr "Elimina livello"
+
+msgid "Delete the Face"
+msgstr "Elimina la faccia"
+
+msgid "Denim"
+msgstr "Denim"
+
+msgid "Depth"
+msgstr "Profondità"
+
+msgid "Depth or Diameter"
+msgstr "Profondità o diametro"
+
+msgid "Derive Rules"
+msgstr "Ricava regole"
+
+msgid "Description"
+msgstr "Descrizione"
+
+msgid "Design Marker"
+msgstr "Pennarello da design"
+
+msgid "Designer"
+msgstr "Stilista"
+
+msgid "Detail"
+msgstr "Dettaglio"
+
+#, c-format
+msgid "Detail %d"
+msgstr "Dettaglio %d"
+
+msgid "Develop a Solid"
+msgstr "Sviluppa un solido"
+
+msgid "Development"
+msgstr "Sviluppo"
+
+msgid "Diameter"
+msgstr "Diametro"
+
+msgid "Dimension: two clicks"
+msgstr "Quota: due clic"
+
+msgid "Dimensions"
+msgstr "Dimensioni"
+
+msgid "Direction"
+msgstr "Direzione"
+
+msgid "Distance"
+msgstr "Distanza"
+
+#, c-format
+msgid "Distance %s %s"
+msgstr "Distanza %s %s"
+
+msgid "Distance from Edge"
+msgstr "Distanza dal bordo"
+
+msgid "Distance from a Point on a Line"
+msgstr "Distanza da un punto su una linea"
+
+msgid "Done"
+msgstr "Fatto"
+
+msgid "Double Needle Topstitch"
+msgstr "Impuntura a due aghi"
+
+msgid "Draft"
+msgstr "Bozza"
+
+msgid "Drag a point, drag an edge to curve it, C toggles corner and curve, Delete removes a point"
+msgstr "Trascina un punto, trascina un bordo per curvarlo, C alterna angolo e curva, Canc rimuove un punto"
+
+msgid "Drag between two points to measure."
+msgstr "Trascina tra due punti per misurare."
+
+msgid "Drag in the view to draw a curve"
+msgstr "Trascina nella vista per disegnare una curva"
+
+msgid "Drag inside to move, corners to scale, Ctrl and a corner to distort in perspective, the circle to rotate."
+msgstr "Trascina all'interno per spostare, gli angoli per ridimensionare, Ctrl e un angolo per distorcere in prospettiva, il cerchio per ruotare."
+
+msgid "Drag the two handles"
+msgstr "Trascina le due maniglie"
+
+msgid "Drag to draw a rectangular piece"
+msgstr "Trascina per disegnare un pezzo rettangolare"
+
+msgid "Draped"
+msgstr "Drappeggiato"
+
+msgid "Draw a curve on a plane first"
+msgstr "Disegna prima una curva su un piano"
+
+msgid "Draw at least two curves"
+msgstr "Disegna almeno due curve"
+
+msgid "Draw at least two curves to loft between"
+msgstr "Disegna almeno due curve da unire con un loft"
+
+msgid "Draw curves on a plane, then build surfaces from them"
+msgstr "Disegna curve su un piano, poi costruisci superfici da quelle"
+
+msgid "Draw like the pen, press Enter to finish."
+msgstr "Disegna come con la penna, premi Invio per finire."
+
+msgid "Draw near a guide to follow it; use Move Guides to place it"
+msgstr "Disegna vicino a una guida per seguirla; usa Sposta guide per collocarla"
+
+msgid "Draw on the Plane"
+msgstr "Disegna sul piano"
+
+msgid "Drawcord"
+msgstr "Coulisse"
+
+msgid "Drawing"
+msgstr "Disegno"
+
+msgid "Drawing Options"
+msgstr "Opzioni disegno"
+
+msgid "Drawings"
+msgstr "Disegni"
+
+msgid "Dress"
+msgstr "Abito"
+
+msgid "Drill Hole"
+msgstr "Foro"
+
+msgid "Duplicate"
+msgstr "Duplica"
+
+msgid "Duplicate Layer"
+msgstr "Duplica livello"
+
+#, c-format
+msgid "Each cell is the X, Y increment from the previous size, Y pointing up, in %s."
+msgstr "Ogni cella è l'incremento X, Y dalla taglia precedente, con Y verso l'alto, in %s."
+
+msgid "Each revision keeps a copy of the whole project."
+msgstr "Ogni revisione conserva una copia di tutto il progetto."
+
+msgid "Edges"
+msgstr "Bordi"
+
+msgid "Edit"
+msgstr "Modifica"
+
+#, c-format
+msgid "Edit %s"
+msgstr "Modifica %s"
+
+msgid "Edit Pattern (Z)"
+msgstr "Modifica cartamodello (Z)"
+
+msgid "Edit Sewing (B)"
+msgstr "Modifica cucito (B)"
+
+msgid "Edit Strokes"
+msgstr "Modifica tratti"
+
+msgid "Edit This Fabric"
+msgstr "Modifica questo tessuto"
+
+msgid "Edit the Cage"
+msgstr "Modifica la gabbia"
+
+msgid "Edit the Measurement Table"
+msgstr "Modifica la tabella delle misure"
+
+msgid "Elbow Bend"
+msgstr "Piega del gomito"
+
+msgid "Ellipse"
+msgstr "Ellisse"
+
+msgid "Empty Item"
+msgstr "Voce vuota"
+
+msgid "Empty shows the measured length"
+msgstr "Se vuoto mostra la lunghezza misurata"
+
+msgid "End Panel"
+msgstr "Pannello di testa"
+
+msgid "Eraser"
+msgstr "Gomma"
+
+msgid "Eraser (E)"
+msgstr "Gomma (E)"
+
+msgid "Evens out the selected strokes"
+msgstr "Uniforma i tratti selezionati"
+
+msgid "Exact Circle"
+msgstr "Cerchio esatto"
+
+msgid "Excel workbooks"
+msgstr "Cartelle di lavoro Excel"
+
+msgid "Expand"
+msgstr "Espandi"
+
+msgid "Export"
+msgstr "Esporta"
+
+msgid "Export Bill of Materials"
+msgstr "Esporta distinta materiali"
+
+msgid "Export Bill of Materials as CSV"
+msgstr "Esporta distinta materiali in CSV"
+
+msgid "Export DXF AAMA"
+msgstr "Esporta DXF AAMA"
+
+msgid "Export DXF ASTM"
+msgstr "Esporta DXF ASTM"
+
+msgid "Export DXF ASTM and Grade Rules"
+msgstr "Esporta DXF ASTM e regole di sviluppo"
+
+msgid "Export Flats as Image"
+msgstr "Esporta disegni in piano come immagine"
+
+msgid "Export Flats as PDF"
+msgstr "Esporta disegni in piano in PDF"
+
+msgid "Export Flats as SVG"
+msgstr "Esporta disegni in piano in SVG"
+
+msgid "Export Garment as Binary FBX"
+msgstr "Esporta capo in FBX binario"
+
+msgid "Export Garment as Binary glTF"
+msgstr "Esporta capo in glTF binario"
+
+msgid "Export Garment as FBX"
+msgstr "Esporta capo in FBX"
+
+msgid "Export Garment as OBJ"
+msgstr "Esporta capo in OBJ"
+
+msgid "Export Garment as glTF Scene"
+msgstr "Esporta capo come scena glTF"
+
+msgid "Export Large Format PDF"
+msgstr "Esporta PDF di grande formato"
+
+msgid "Export Measurements"
+msgstr "Esporta misure"
+
+msgid "Export Pattern as SVG"
+msgstr "Esporta cartamodello in SVG"
+
+msgid "Export Product as Binary FBX"
+msgstr "Esporta prodotto in FBX binario"
+
+msgid "Export Product as Binary glTF"
+msgstr "Esporta prodotto in glTF binario"
+
+msgid "Export Product as FBX"
+msgstr "Esporta prodotto in FBX"
+
+msgid "Export Product as OBJ"
+msgstr "Esporta prodotto in OBJ"
+
+msgid "Export Product as STEP"
+msgstr "Esporta prodotto in STEP"
+
+msgid "Export Product as glTF Scene"
+msgstr "Esporta prodotto come scena glTF"
+
+msgid "Export Render as Image"
+msgstr "Esporta rendering come immagine"
+
+msgid "Export Sketch as Image"
+msgstr "Esporta bozzetto come immagine"
+
+msgid "Export Sketch as OpenRaster"
+msgstr "Esporta bozzetto in OpenRaster"
+
+msgid "Export Sketch as PDF"
+msgstr "Esporta bozzetto in PDF"
+
+msgid "Export Sketch as SVG"
+msgstr "Esporta bozzetto in SVG"
+
+msgid "Export Tables"
+msgstr "Esporta tabelle"
+
+msgid "Export Tables as OpenDocument Spreadsheet"
+msgstr "Esporta tabelle come foglio di calcolo OpenDocument"
+
+msgid "Export Tables as Spreadsheet (XLSX)"
+msgstr "Esporta tabelle come foglio di calcolo (XLSX)"
+
+msgid "Export Tech Pack as PDF"
+msgstr "Esporta scheda tecnica in PDF"
+
+msgid "Export Tech Pack for Write"
+msgstr "Esporta scheda tecnica per Write"
+
+msgid "Export Tech Pack for Write (ODT)"
+msgstr "Esporta scheda tecnica per Write (ODT)"
+
+msgid "Export Tiled PDF"
+msgstr "Esporta PDF a più pagine"
+
+msgid "Export Time-Lapse"
+msgstr "Esporta time-lapse"
+
+msgid "Export Turntable Frames"
+msgstr "Esporta fotogrammi della rotazione"
+
+msgid "Export Video"
+msgstr "Esporta video"
+
+msgid "Export for Plotter"
+msgstr "Esporta per plotter"
+
+msgid "Export for Plotter (HPGL)"
+msgstr "Esporta per plotter (HPGL)"
+
+msgid "Export for Seamly2D"
+msgstr "Esporta per Seamly2D"
+
+#, c-format
+msgid "Exported %s"
+msgstr "Esportata %s"
+
+msgid "Export…"
+msgstr "Esporta…"
+
+msgid "Extrude"
+msgstr "Estrudi"
+
+msgid "Extrude the Face"
+msgstr "Estrudi la faccia"
+
+msgid "Extrusion"
+msgstr "Estrusione"
+
+msgid "Eyelet"
+msgstr "Occhiello"
+
+msgid "Eyes"
+msgstr "Occhi"
+
+msgid "Fabric"
+msgstr "Tessuto"
+
+#, c-format
+msgid "Fabric %d"
+msgstr "Tessuto %d"
+
+msgid "Fabric Width"
+msgstr "Altezza del tessuto"
+
+msgid "Fabric and Print"
+msgstr "Tessuto e stampa"
+
+msgid "Fabric from Marker"
+msgstr "Tessuto dal piazzamento"
+
+msgid "Fabrics"
+msgstr "Tessuti"
+
+#, c-format
+msgid "Face %d Selected"
+msgstr "Faccia %d selezionata"
+
+msgid "Faces"
+msgstr "Facce"
+
+msgid "File"
+msgstr "File"
+
+msgid "Fill"
+msgstr "Riempimento"
+
+msgid "Fill (G)"
+msgstr "Riempi (G)"
+
+msgid "Fill With"
+msgstr "Riempi con"
+
+msgid "Fine Marker"
+msgstr "Pennarello fine"
+
+msgid "Firm Leather"
+msgstr "Pelle rigida"
+
+msgid "First"
+msgstr "Primo"
+
+msgid "Fit"
+msgstr "Adatta"
+
+msgid "Fit Map"
+msgstr "Mappa di vestibilità"
+
+msgid "Fit to Window"
+msgstr "Adatta alla finestra"
+
+msgid "Fit to Window (Ctrl+0)"
+msgstr "Adatta alla finestra (Ctrl+0)"
+
+msgid "Fixed Length"
+msgstr "Lunghezza fissa"
+
+msgid "Flat Pieces for Bags, Cylinders and Cones"
+msgstr "Pezzi in piano per borse, cilindri e coni"
+
+msgid "Flats"
+msgstr "Disegni in piano"
+
+msgid "Flats as Image…"
+msgstr "Disegni in piano come immagine…"
+
+msgid "Flats as PDF…"
+msgstr "Disegni in piano in PDF…"
+
+msgid "Flats as SVG…"
+msgstr "Disegni in piano in SVG…"
+
+msgid "Fleece"
+msgstr "Pile"
+
+msgid "Flip"
+msgstr "Capovolgi"
+
+msgid "Fly"
+msgstr "Patta"
+
+msgid "Fold Edge"
+msgstr "Bordo sulla piega"
+
+msgid "Foot of Perpendicular"
+msgstr "Piede della perpendicolare"
+
+#, c-format
+msgid "For %s"
+msgstr "Per %s"
+
+msgid "For example 100% cotton"
+msgstr "Per esempio 100% cotone"
+
+msgid "For example 40 or M"
+msgstr "Per esempio 40 o M"
+
+msgid "Formula"
+msgstr "Formula"
+
+#, c-format
+msgid "Formulas keep their numbers; new values are read in %s"
+msgstr "Le formule conservano i loro numeri; i nuovi valori si leggono in %s"
+
+msgid "Free Sewing (M)"
+msgstr "Cucito libero (M)"
+
+msgid "French Curve"
+msgstr "Curvilineo"
+
+msgid "Friction"
+msgstr "Attrito"
+
+msgid "From"
+msgstr "Da"
+
+msgid "From Library"
+msgstr "Dalla libreria"
+
+msgid "From flat to full"
+msgstr "Da piatta a piena"
+
+msgid "From slender to athletic"
+msgstr "Da esile ad atletica"
+
+msgid "From the high point of the shoulder to the hem"
+msgstr "Dal punto alto della spalla all'orlo"
+
+msgid "From the marker layout"
+msgstr "Dal piazzamento"
+
+msgid "Front"
+msgstr "Davanti"
+
+msgid "Front Edge"
+msgstr "Bordo davanti"
+
+msgid "Front Overhang"
+msgstr "Sbalzo anteriore"
+
+msgid "Front Panel"
+msgstr "Pannello davanti"
+
+msgid "Front Pocket"
+msgstr "Tasca davanti"
+
+msgid "Front and Back"
+msgstr "Davanti e dietro"
+
+msgid "Front of the Legs"
+msgstr "Davanti delle gambe"
+
+msgid "Front, from the Waist"
+msgstr "Davanti, dalla vita"
+
+msgid "Full Screen"
+msgstr "Schermo intero"
+
+msgid "GIMP palettes and Adobe swatch exchange files"
+msgstr "Tavolozze di GIMP e file di scambio campioni Adobe"
+
+msgid "GNU General Public License, version 3 only"
+msgstr "GNU General Public License, solo versione 3"
+
+msgid "Gap kept between cloth and body, 0 picks it from the particle distance"
+msgstr "Spazio tra tessuto e corpo, 0 lo ricava dalla distanza tra le particelle"
+
+msgid "Garment"
+msgstr "Capo"
+
+msgid "Garment as FBX…"
+msgstr "Capo in FBX…"
+
+msgid "Garment as glTF…"
+msgstr "Capo in glTF…"
+
+msgid "Garments of each size in the lay"
+msgstr "Capi di ogni taglia nel piazzamento"
+
+msgid "Gaze Sideways"
+msgstr "Sguardo laterale"
+
+msgid "Gaze Up and Down"
+msgstr "Sguardo in alto e in basso"
+
+msgid "Girl"
+msgstr "Bambina"
+
+msgid "Girls EU 104 to 152"
+msgstr "Bambina EU da 104 a 152"
+
+msgid "Glass"
+msgstr "Vetro"
+
+msgid "Grade Rule"
+msgstr "Regola di sviluppo"
+
+msgid "Grade Rules"
+msgstr "Regole di sviluppo"
+
+msgid "Grade Rules (RUL)…"
+msgstr "Regole di sviluppo taglie (RUL)…"
+
+msgid "Grade Rules from a Plugin"
+msgstr "Regole di sviluppo da un plugin"
+
+msgid "Grade Sizes"
+msgstr "Sviluppa taglie"
+
+msgid "Gradient"
+msgstr "Sfumatura"
+
+msgid "Gradient End"
+msgstr "Fine della sfumatura"
+
+msgid "Grain Angle"
+msgstr "Angolo del drittofilo"
+
+msgid "Grain Arrows"
+msgstr "Frecce del drittofilo"
+
+msgid "Grain Line"
+msgstr "Drittofilo"
+
+msgid "Grams per square metre"
+msgstr "Grammi al metro quadro"
+
+msgid "Grey"
+msgstr "Grigio"
+
+msgid "Ground Clearance"
+msgstr "Altezza da terra"
+
+#, c-format
+msgid "Group %d"
+msgstr "Gruppo %d"
+
+msgid "Group with Layer Below"
+msgstr "Raggruppa con il livello sotto"
+
+msgid "Guides"
+msgstr "Guide"
+
+msgid "Gusset"
+msgstr "Soffietto"
+
+msgid "HPGL plot files"
+msgstr "File plotter HPGL"
+
+msgid "Hair"
+msgstr "Capelli"
+
+msgid "Hair Colour"
+msgstr "Colore dei capelli"
+
+msgid "Half Turn"
+msgstr "Mezzo giro"
+
+msgid "Handle"
+msgstr "Manico"
+
+msgid "Handle In Angle"
+msgstr "Angolo maniglia in entrata"
+
+msgid "Handle In Length"
+msgstr "Lunghezza maniglia in entrata"
+
+msgid "Handle Out Angle"
+msgstr "Angolo maniglia in uscita"
+
+msgid "Handle Out Length"
+msgstr "Lunghezza maniglia in uscita"
+
+msgid "Handles"
+msgstr "Maniglie"
+
+msgid "Hardware"
+msgstr "Hardware"
+
+msgid "Hat"
+msgstr "Cappello"
+
+msgid "Hat Colour"
+msgstr "Colore del cappello"
+
+msgid "Hatchback"
+msgstr "Due volumi"
+
+msgid "Heel Counter"
+msgstr "Contrafforte"
+
+msgid "Height"
+msgstr "Altezza"
+
+msgid "Hem"
+msgstr "Orlo"
+
+msgid "Hem with coverstitch"
+msgstr "Orlo con punto di copertura"
+
+msgid "Hide"
+msgstr "Nascondi"
+
+msgid "Hide in the Draft"
+msgstr "Nascondi nella costruzione"
+
+msgid "Hip Curve"
+msgstr "Curva dei fianchi"
+
+msgid "Hips"
+msgstr "Fianchi"
+
+msgid "Hold to Straighten"
+msgstr "Tieni fermo per raddrizzare"
+
+msgid "Hood"
+msgstr "Cappuccio"
+
+msgid "Hoodie"
+msgstr "Felpa con cappuccio"
+
+msgid "Horizontal"
+msgstr "Orizzontale"
+
+msgid "How the sketch is placed on the paper"
+msgstr "Come il bozzetto si dispone sulla carta"
+
+msgid "How to Measure"
+msgstr "Come misurare"
+
+msgid "Images"
+msgstr "Immagini"
+
+msgid "Import"
+msgstr "Importa"
+
+msgid "Import 3D Model"
+msgstr "Importa modello 3D"
+
+msgid "Import Colour Palette"
+msgstr "Importa tavolozza colori"
+
+msgid "Import DXF Pattern"
+msgstr "Importa cartamodello DXF"
+
+msgid "Import Grade Rules"
+msgstr "Importa regole di sviluppo"
+
+msgid "Import Measurements"
+msgstr "Importa misure"
+
+msgid "Import OpenRaster Layers"
+msgstr "Importa livelli OpenRaster"
+
+msgid "Import Photoshop Layers"
+msgstr "Importa livelli Photoshop"
+
+msgid "Import Reference Image"
+msgstr "Importa immagine di riferimento"
+
+msgid "Import SVG Drawing"
+msgstr "Importa disegno SVG"
+
+msgid "Import Seamly2D Pattern"
+msgstr "Importa cartamodello Seamly2D"
+
+msgid "Import Table"
+msgstr "Importa tabella"
+
+msgid "Import a Measurement Table from Seamly2D, Valentina, CSV or XLSX"
+msgstr "Importa una tabella delle misure da Seamly2D, Valentina, CSV o XLSX"
+
+msgid "Import a Palette"
+msgstr "Importa una tavolozza"
+
+msgid "Imported"
+msgstr "Importate"
+
+#, c-format
+msgid "In %s"
+msgstr "In %s"
+
+#, c-format
+msgid "In %s. The avatar follows the size chart until a value is changed here."
+msgstr "In %s. L'avatar segue la tabella taglie finché non cambi un valore qui."
+
+msgid "In centimetres"
+msgstr "In centimetri"
+
+msgid "In degrees"
+msgstr "In gradi"
+
+msgid "In millimetres"
+msgstr "In millimetri"
+
+msgid "In millimetres, for taping pages together"
+msgstr "In millimetri, per unire le pagine con il nastro"
+
+msgid "In millimetres, smaller is finer and slower"
+msgstr "In millimetri, più piccola è più fine e più lenta"
+
+msgid "Inches"
+msgstr "Pollici"
+
+msgid "Increments"
+msgstr "Incrementi"
+
+msgid "Increments per Size Break for Every Rule"
+msgstr "Incrementi per salto di taglia di ogni regola"
+
+msgid "Individual"
+msgstr "Individuale"
+
+msgid "Ink"
+msgstr "Inchiostro"
+
+msgid "Ink Pen"
+msgstr "Penna a inchiostro"
+
+msgid "Inseam"
+msgstr "Interno gamba"
+
+msgid "Insert"
+msgstr "Inserisci"
+
+msgid "Insert Pleat"
+msgstr "Inserisci piega"
+
+msgid "Insert an Edge Loop"
+msgstr "Inserisci un anello di spigoli"
+
+msgid "Inset"
+msgstr "Rientro"
+
+msgid "Inset the Face"
+msgstr "Rientra la faccia"
+
+msgid "Interfacing"
+msgstr "Teletta"
+
+msgid "Intersect"
+msgstr "Interseca"
+
+msgid "Intersection of Lines"
+msgstr "Intersezione di linee"
+
+msgid "Item"
+msgstr "Voce"
+
+msgid "Its pieces go back to the first fabric"
+msgstr "I suoi pezzi tornano al primo tessuto"
+
+msgid "Jacket"
+msgstr "Giacca"
+
+msgid "Join shoulders"
+msgstr "Unisci le spalle"
+
+msgid "Joins all curves with one surface"
+msgstr "Unisce tutte le curve con una superficie"
+
+msgid "Kangaroo Pocket"
+msgstr "Tasca a marsupio"
+
+msgid "Keep"
+msgstr "Conserva"
+
+msgid "Keep These Seams"
+msgstr "Conserva queste cuciture"
+
+msgid "Keep the pen still to get a line, arc or ellipse"
+msgstr "Tieni ferma la penna per ottenere una linea, un arco o un'ellisse"
+
+msgid "Kind"
+msgstr "Tipo"
+
+msgid "Knee"
+msgstr "Ginocchio"
+
+msgid "Knife Pleat"
+msgstr "Piega semplice"
+
+msgid "Label"
+msgstr "Etichetta"
+
+msgid "Lapel"
+msgstr "Rever"
+
+msgid "Large PDF"
+msgstr "PDF grande"
+
+msgid "Large Photoshop documents are not supported"
+msgstr "I documenti Photoshop di grande formato non sono supportati"
+
+#, c-format
+msgid "Largest seam gap %.1f mm, largest stretch %.0f%%"
+msgstr "Apertura massima delle cuciture %.1f mm, allungamento massimo %.0f%%"
+
+msgid "Last Curve"
+msgstr "Ultima curva"
+
+msgid "Lateral"
+msgstr "Laterale"
+
+msgid "Lay Out"
+msgstr "Piazza"
+
+msgid "Lay Out the Pieces on the Fabric"
+msgstr "Piazza i pezzi sul tessuto"
+
+msgid "Layer"
+msgstr "Livello"
+
+#, c-format
+msgid "Layer %d"
+msgstr "Livello %d"
+
+msgid "Layer 1"
+msgstr "Livello 1"
+
+msgid "Layer Options"
+msgstr "Opzioni livello"
+
+msgid "Layers"
+msgstr "Livelli"
+
+msgid "Layout"
+msgstr "Disposizione"
+
+msgid "Leather"
+msgstr "Pelle"
+
+msgid "Leather Goods"
+msgstr "Pelletteria"
+
+msgid "Leather and Bags"
+msgstr "Pelle e borse"
+
+msgid "Leaves an opening in the cage"
+msgstr "Lascia un'apertura nella gabbia"
+
+msgid "Left Side"
+msgstr "Lato sinistro"
+
+msgid "Leg"
+msgstr "Gamba"
+
+msgid "Legs Apart"
+msgstr "Gambe divaricate"
+
+msgid "Length"
+msgstr "Lunghezza"
+
+msgid "Length and Angle"
+msgstr "Lunghezza e angolo"
+
+msgid "Length or X"
+msgstr "Lunghezza o X"
+
+msgid "Lengths"
+msgstr "Lunghezze"
+
+msgid "Library"
+msgstr "Libreria"
+
+msgid "Library Fabrics and Trims Appear Here"
+msgstr "Qui compaiono i tessuti e gli accessori della libreria"
+
+msgid "Lighten"
+msgstr "Schiarisci"
+
+msgid "Line"
+msgstr "Riga"
+
+#, c-format
+msgid "Line %d is not a DXF group code"
+msgstr "La riga %d non è un codice di gruppo DXF"
+
+msgid "Line 1 End"
+msgstr "Fine linea 1"
+
+msgid "Line 1 Start"
+msgstr "Inizio linea 1"
+
+msgid "Line 2 End"
+msgstr "Fine linea 2"
+
+msgid "Line 2 Start"
+msgstr "Inizio linea 2"
+
+msgid "Line Colour"
+msgstr "Colore della linea"
+
+msgid "Line End"
+msgstr "Fine linea"
+
+msgid "Line Start"
+msgstr "Inizio linea"
+
+msgid "Line To"
+msgstr "Linea fino a"
+
+msgid "Line Width"
+msgstr "Spessore della linea"
+
+msgid "Line and Axis"
+msgstr "Linea e asse"
+
+msgid "Linen"
+msgstr "Lino"
+
+msgid "Lining"
+msgstr "Fodera"
+
+msgid "Link"
+msgstr "Link"
+
+msgid "Linked To"
+msgstr "Collegato a"
+
+msgid "Lips"
+msgstr "Labbra"
+
+msgid "Liquify"
+msgstr "Fluidifica"
+
+msgid "Lock"
+msgstr "Blocca"
+
+msgid "Loft"
+msgstr "Loft"
+
+msgid "Long"
+msgstr "Lunghi"
+
+msgid "Machine"
+msgstr "Macchina"
+
+msgid "Made with Atelier"
+msgstr "Creato con Atelier"
+
+msgid "Main"
+msgstr "Principale"
+
+msgid "Main fabric"
+msgstr "Tessuto principale"
+
+msgid "Main label"
+msgstr "Etichetta principale"
+
+msgid "Make this the base size"
+msgstr "Usa come taglia base"
+
+msgid "Man"
+msgstr "Uomo"
+
+msgid "Mark Again"
+msgstr "Segna di nuovo"
+
+msgid "Mark the Reference"
+msgstr "Segna il riferimento"
+
+msgid "Mark the four corners of the reference first"
+msgstr "Segna prima i quattro angoli del riferimento"
+
+msgid "Marker"
+msgstr "Marcatore"
+
+msgid "Marker and Consumption"
+msgstr "Piazzamento e consumo"
+
+#, c-format
+msgid "Marker length %s m, efficiency %s%%, %d pieces"
+msgstr "Lunghezza piazzamento %s m, resa %s%%, %d pezzi"
+
+msgid "Matching edges between pieces, used for sewing in 3D and seam checks."
+msgstr "Bordi corrispondenti tra i pezzi, usati per cucire in 3D e controllare le cuciture."
+
+msgid "Material"
+msgstr "Materiale"
+
+#, c-format
+msgid "Material: %s"
+msgstr "Materiale: %s"
+
+msgid "Materials Cost"
+msgstr "Costo dei materiali"
+
+msgid "Measure"
+msgstr "Misura"
+
+msgid "Measure Along a Line"
+msgstr "Misura lungo una linea"
+
+msgid "Measure on Click"
+msgstr "Misura al clic"
+
+msgid "Measured"
+msgstr "Misurato"
+
+msgid "Measurement tables"
+msgstr "Tabelle di misure"
+
+msgid "Measurements"
+msgstr "Misure"
+
+msgid "Measurements (Seamly2D, CSV, XLSX)…"
+msgstr "Misure (Seamly2D, CSV, XLSX)…"
+
+msgid "Measurements for Seamly2D…"
+msgstr "Misure per Seamly2D…"
+
+msgid "Medial"
+msgstr "Mediale"
+
+msgid "Men EU 44 to 56"
+msgstr "Uomo EU da 44 a 56"
+
+msgid "Merge Down"
+msgstr "Unisci al sottostante"
+
+msgid "Mesh"
+msgstr "Trama"
+
+msgid "Midpoint"
+msgstr "Punto medio"
+
+msgid "Millimetres"
+msgstr "Millimetri"
+
+msgid "Millimetres of garment per drawing unit, used by dimensions"
+msgstr "Millimetri di capo per unità di disegno, usati dalle quote"
+
+msgid "Millimetres on the drawing"
+msgstr "Millimetri sul disegno"
+
+msgid "Millimetres, zero when the paper includes it"
+msgstr "Millimetri, zero quando la carta lo include già"
+
+msgid "Minutes"
+msgstr "Minuti"
+
+msgid "Mirror on the Centre Line"
+msgstr "Specchia sulla linea centrale"
+
+msgid "Mirrored left and right"
+msgstr "Speculare a sinistra e a destra"
+
+msgid "Mirrors every move across the centre plane"
+msgstr "Riflette ogni spostamento sul piano centrale"
+
+msgid "Move"
+msgstr "Sposta"
+
+msgid "Move Dart"
+msgstr "Sposta pince"
+
+msgid "Move Down"
+msgstr "Sposta in basso"
+
+msgid "Move Guides"
+msgstr "Sposta guide"
+
+msgid "Move Layer Down"
+msgstr "Sposta livello in basso"
+
+msgid "Move Layer Up"
+msgstr "Sposta livello in alto"
+
+msgid "Move Up"
+msgstr "Sposta in alto"
+
+msgid "Move X"
+msgstr "Sposta X"
+
+msgid "Move Y"
+msgstr "Sposta Y"
+
+msgid "Move Z"
+msgstr "Sposta Z"
+
+#, c-format
+msgid "Move into %s"
+msgstr "Sposta in %s"
+
+msgid "Move out of Group"
+msgstr "Sposta fuori dal gruppo"
+
+msgid "Move the Face"
+msgstr "Sposta la faccia"
+
+msgid "Moved Point"
+msgstr "Punto spostato"
+
+msgid "Moves a circle of the diameter along the last curve"
+msgstr "Muove un cerchio del diametro indicato lungo l'ultima curva"
+
+msgid "Multiply"
+msgstr "Moltiplica"
+
+msgid "Multisize"
+msgstr "Più taglie"
+
+msgid "Muscle"
+msgstr "Muscolatura"
+
+msgid "Name"
+msgstr "Nome"
+
+msgid "Name, colour, code and colour book"
+msgstr "Nome, colore, codice e catalogo colori"
+
+msgid "Name, colour, code and supplier"
+msgstr "Nome, colore, codice e fornitore"
+
+msgid "Named values such as ease, used in formulas as #name."
+msgstr "Valori con un nome, come la vestibilità, usati nelle formule come #nome."
+
+msgid "Natural"
+msgstr "Naturale"
+
+msgid "Neck"
+msgstr "Collo"
+
+msgid "Neckline"
+msgstr "Scollo"
+
+msgid "Needle Gap"
+msgstr "Distanza tra gli aghi"
+
+msgid "Neoprene"
+msgstr "Neoprene"
+
+msgid "New"
+msgstr "Nuovo"
+
+msgid "New Automotive Concept"
+msgstr "Nuova idea di automobile"
+
+msgid "New Curve"
+msgstr "Nuova curva"
+
+msgid "New Garment"
+msgstr "Nuovo capo"
+
+msgid "New Group"
+msgstr "Nuovo gruppo"
+
+msgid "New Layer"
+msgstr "Nuovo livello"
+
+msgid "New Leather Goods"
+msgstr "Nuovo articolo di pelletteria"
+
+msgid "New Piece"
+msgstr "Nuovo pezzo"
+
+msgid "New Point"
+msgstr "Nuovo punto"
+
+msgid "New Product Concept"
+msgstr "Nuova idea di prodotto"
+
+msgid "New Style"
+msgstr "Nuovo modello"
+
+msgid "New comment"
+msgstr "Nuovo commento"
+
+msgid "New item"
+msgstr "Nuova voce"
+
+msgid "New measurement"
+msgstr "Nuova misura"
+
+msgid "New operation"
+msgstr "Nuova operazione"
+
+msgid "New strokes go on the active layer."
+msgstr "I nuovi tratti vanno sul livello attivo."
+
+msgid "No"
+msgstr "No"
+
+msgid "No Comments"
+msgstr "Nessun commento"
+
+msgid "No Drawing"
+msgstr "Nessun disegno"
+
+msgid "No Drawings"
+msgstr "Nessun disegno"
+
+msgid "No Face Selected"
+msgstr "Nessuna faccia selezionata"
+
+msgid "No Matches"
+msgstr "Nessuna corrispondenza"
+
+msgid "No Matching Seams"
+msgstr "Nessuna cucitura corrispondente"
+
+msgid "No Measurement Yet"
+msgstr "Ancora nessuna misura"
+
+msgid "No colours in the library yet. Add them by hand or import a palette."
+msgstr "Ancora nessun colore nella libreria. Aggiungili a mano o importa una tavolozza."
+
+msgid "No edges of the same length were found between pieces"
+msgstr "Non sono stati trovati bordi della stessa lunghezza tra i pezzi"
+
+msgid "No fabrics in the library yet. Add them once and use them in every project."
+msgstr "Ancora nessun tessuto nella libreria. Aggiungili una volta e usali in tutti i progetti."
+
+msgid "No image"
+msgstr "Nessuna immagine"
+
+msgid "No results."
+msgstr "Nessun risultato."
+
+msgid "No trims in the library yet. Add buttons, zips and labels once and reuse them."
+msgstr "Ancora nessun accessorio nella libreria. Aggiungi bottoni, cerniere ed etichette una volta e riusali."
+
+msgid "None"
+msgstr "Nessuno"
+
+msgid "Normal"
+msgstr "Normale"
+
+msgid "Not Connected"
+msgstr "Non connesso"
+
+msgid "Not a Photoshop document"
+msgstr "Non è un documento Photoshop"
+
+msgid "Not an Adobe swatch exchange file"
+msgstr "Non è un file di scambio campioni Adobe"
+
+#, c-format
+msgid "Not saved to %s: %s"
+msgstr "Non salvato in %s: %s"
+
+msgid "Not simulated yet"
+msgstr "Non ancora simulato"
+
+msgid "Notch"
+msgstr "Notch"
+
+msgid "Note"
+msgstr "Nota"
+
+msgid "Notes"
+msgstr "Note"
+
+msgid "Number"
+msgstr "Numero"
+
+msgid "Numbered Callout: anchor, then label"
+msgstr "Richiamo numerato: punto, poi etichetta"
+
+msgid "Nylon Taffeta"
+msgstr "Taffetà di nylon"
+
+msgid "O-Ring"
+msgstr "Anello tondo"
+
+msgid "Off"
+msgstr "Disattivato"
+
+msgid "Offset"
+msgstr "Scostamento"
+
+#, c-format
+msgid "On %s"
+msgstr "Su %s"
+
+msgid "On Centre"
+msgstr "Al centro"
+
+msgid "On Fold"
+msgstr "Sulla piega"
+
+msgid "On Grain Line"
+msgstr "Sul drittofilo"
+
+msgid "On Top Left Corner"
+msgstr "Sull'angolo in alto a sinistra"
+
+msgid "Online Account"
+msgstr "Account online"
+
+msgid "Only 8 bit RGB and greyscale Photoshop documents are supported"
+msgstr "Sono supportati solo documenti Photoshop RGB a 8 bit e in scala di grigi"
+
+msgid "Only float vertex data is supported"
+msgstr "Sono supportati solo dati dei vertici in virgola mobile"
+
+msgid "Only pieces drawn here can be reshaped, drafted pieces follow their formulas"
+msgstr "Si possono modificare solo i pezzi disegnati qui; quelli costruiti seguono le loro formule"
+
+msgid "Opacity"
+msgstr "Opacità"
+
+#, c-format
+msgid "Opacity %d%%"
+msgstr "Opacità %d%%"
+
+msgid "Open"
+msgstr "Apri"
+
+msgid "Open from Online Account…"
+msgstr "Apri da un account online…"
+
+msgid "OpenDocument spreadsheets"
+msgstr "Fogli di calcolo OpenDocument"
+
+msgid "OpenDocument text"
+msgstr "Testo OpenDocument"
+
+msgid "OpenRaster Layers…"
+msgstr "Livelli OpenRaster…"
+
+msgid "OpenRaster images"
+msgstr "Immagini OpenRaster"
+
+msgid "Open…"
+msgstr "Apri…"
+
+msgid "Operation"
+msgstr "Operazione"
+
+msgid "Operations in sewing order with their standard minutes."
+msgstr "Operazioni in ordine di cucito con i loro minuti standard."
+
+msgid "Options"
+msgstr "Opzioni"
+
+msgid "Outline"
+msgstr "Struttura"
+
+msgid "Overall Length"
+msgstr "Lunghezza totale"
+
+msgid "Overlap"
+msgstr "Sovrapposizione"
+
+msgid "Overlay"
+msgstr "Sovrapponi"
+
+msgid "Overlock"
+msgstr "Tagliacuci"
+
+msgid "Overview"
+msgstr "Panoramica"
+
+msgid "Own Body"
+msgstr "Corpo proprio"
+
+msgid "PDF documents"
+msgstr "Documenti PDF"
+
+msgid "PNG images"
+msgstr "Immagini PNG"
+
+msgid "Package"
+msgstr "Pacchetto"
+
+msgid "Package Outline"
+msgstr "Contorno dell'architettura"
+
+msgid "Packaging"
+msgstr "Imballaggio"
+
+#, c-format
+msgid "Page %d of %d"
+msgstr "Pagina %d di %d"
+
+msgid "Page Labels and Alignment Marks"
+msgstr "Etichette di pagina e segni di allineamento"
+
+msgid "Pages"
+msgstr "Pagine"
+
+msgid "Part of a Curve"
+msgstr "Parte di una curva"
+
+msgid "Particle Distance"
+msgstr "Distanza tra le particelle"
+
+msgid "Path of a repeating image"
+msgstr "Percorso di un'immagine ripetibile"
+
+msgid "Pattern"
+msgstr "Sequenza"
+
+msgid "Pattern Pieces"
+msgstr "Pezzi del cartamodello"
+
+msgid "Pattern View"
+msgstr "Vista cartamodello"
+
+msgid "Pattern as DXF AAMA…"
+msgstr "Cartamodello in DXF AAMA…"
+
+msgid "Pattern as DXF ASTM…"
+msgstr "Cartamodello in DXF ASTM…"
+
+msgid "Pattern as Large Format PDF…"
+msgstr "Cartamodello in PDF di grande formato…"
+
+msgid "Pattern as SVG…"
+msgstr "Cartamodello in SVG…"
+
+msgid "Pattern as Tiled PDF…"
+msgstr "Cartamodello in PDF a più pagine…"
+
+msgid "Pattern changed, not simulated yet"
+msgstr "Cartamodello cambiato, non ancora simulato"
+
+msgid "Pattern for Plotter (HPGL)…"
+msgstr "Cartamodello per plotter (HPGL)…"
+
+msgid "Pattern for Seamly2D…"
+msgstr "Cartamodello per Seamly2D…"
+
+msgid "Pattern from Photo"
+msgstr "Cartamodello da foto"
+
+msgid "Pattern from Photo…"
+msgstr "Cartamodello da foto…"
+
+msgid "Pen: click for corners, drag for curves, close on the first point or press Enter"
+msgstr "Penna: clic per gli angoli, trascina per le curve, chiudi sul primo punto o premi Invio"
+
+msgid "Pencil"
+msgstr "Matita"
+
+msgid "Per millimetre"
+msgstr "Per millimetro"
+
+msgid "Percent of the cut length"
+msgstr "Percentuale della lunghezza tagliata"
+
+msgid "Percent of the cut width"
+msgstr "Percentuale della larghezza tagliata"
+
+msgid "Perpendicular"
+msgstr "Perpendicolare"
+
+msgid "Perspective"
+msgstr "Prospettiva"
+
+msgid "Photoshop Layers…"
+msgstr "Livelli Photoshop…"
+
+msgid "Photoshop documents"
+msgstr "Documenti Photoshop"
+
+msgid "Physical Properties"
+msgstr "Proprietà fisiche"
+
+msgid "Pick Colour"
+msgstr "Preleva colore"
+
+msgid "Pick a component, then drag it in the view. Faces move along their normal, Shift moves them freely."
+msgstr "Scegli un componente, poi trascinalo nella vista. Le facce si muovono lungo la normale, Maiusc le muove liberamente."
+
+msgid "Pickup"
+msgstr "Pickup"
+
+msgid "Piece"
+msgstr "Pezzo"
+
+#, c-format
+msgid "Piece %d"
+msgstr "Pezzo %d"
+
+#, c-format
+msgid "Piece %s"
+msgstr "Pezzo %s"
+
+msgid "Piece Traced"
+msgstr "Pezzo ricalcato"
+
+msgid "Pieces"
+msgstr "Pezzi"
+
+msgid "Pieces are arranged around the avatar and sewn. Drag the cloth while it runs."
+msgstr "I pezzi si dispongono intorno all'avatar e si cuciono. Trascina il tessuto mentre la simulazione gira."
+
+msgid "Pink"
+msgstr "Rosa"
+
+msgid "Placement"
+msgstr "Collocazione"
+
+msgid "Placket"
+msgstr "Abbottonatura"
+
+msgid "Placket Edge"
+msgstr "Bordo abbottonatura"
+
+msgid "Plain"
+msgstr "Tela"
+
+msgid "Plain Colour"
+msgstr "Tinta unita"
+
+msgid "Plain Line"
+msgstr "Linea semplice"
+
+msgid "Plane"
+msgstr "Piano"
+
+msgid "Plane Offset"
+msgstr "Spostamento del piano"
+
+msgid "Plastic"
+msgstr "Plastica"
+
+msgid "Platinum"
+msgstr "Platino"
+
+msgid "Pleat"
+msgstr "Piega"
+
+msgid "Plotter File"
+msgstr "File per plotter"
+
+msgid "Pocket"
+msgstr "Tasca"
+
+msgid "Point"
+msgstr "Punto"
+
+#, c-format
+msgid "Point %s"
+msgstr "Punto %s"
+
+msgid "Point of Measure"
+msgstr "Punto di misura"
+
+msgid "Points"
+msgstr "Punti"
+
+msgid "Points of Measure"
+msgstr "Punti di misura"
+
+msgid "Polygon (H)"
+msgstr "Poligono (H)"
+
+msgid "Ponytail"
+msgstr "Coda di cavallo"
+
+msgid "Pose"
+msgstr "Posa"
+
+msgid "Position"
+msgstr "Posizione"
+
+msgid "Predictive Stroke"
+msgstr "Tratto predittivo"
+
+msgid "Pressure Response"
+msgstr "Risposta alla pressione"
+
+msgid "Price per Metre"
+msgstr "Prezzo al metro"
+
+msgid "Print"
+msgstr "Stampa"
+
+msgid "Print (Ctrl+P)"
+msgstr "Stampa (Ctrl+P)"
+
+msgid "Print Angle"
+msgstr "Angolo della stampa"
+
+msgid "Print Scale"
+msgstr "Scala della stampa"
+
+msgid "Print Size"
+msgstr "Dimensione della stampa"
+
+msgid "Print the Guides"
+msgstr "Stampa le guide"
+
+msgid "Print the Paper Colour"
+msgstr "Stampa il colore della carta"
+
+msgid "Print…"
+msgstr "Stampa…"
+
+msgid "Product"
+msgstr "Prodotto"
+
+msgid "Product Concept"
+msgstr "Idea di prodotto"
+
+msgid "Product as STEP…"
+msgstr "Prodotto in STEP…"
+
+msgid "Product as glTF…"
+msgstr "Prodotto in glTF…"
+
+msgid "Production"
+msgstr "Produzione"
+
+msgid "Projects that use it keep their copy"
+msgstr "I progetti che lo usano conservano la loro copia"
+
+msgid "Proof For"
+msgstr "Prova colore per"
+
+msgid "Proportions…"
+msgstr "Proporzioni…"
+
+msgid "Prototype"
+msgstr "Prototipo"
+
+msgid "Pulls the last curve by the depth"
+msgstr "Tira l'ultima curva per la profondità indicata"
+
+msgid "Pushes it out by the amount"
+msgstr "La spinge in fuori della quantità indicata"
+
+msgid "Puts the pieces back around the avatar"
+msgstr "Rimette i pezzi intorno all'avatar"
+
+msgid "Quantity"
+msgstr "Quantità"
+
+msgid "Quarter Turns"
+msgstr "Quarti di giro"
+
+msgid "Quit"
+msgstr "Esci"
+
+msgid "Radial"
+msgstr "Radiale"
+
+msgid "Radial Copies"
+msgstr "Copie radiali"
+
+msgid "Radial Gradient"
+msgstr "Sfumatura radiale"
+
+msgid "Rational, on the plane"
+msgstr "Razionale, sul piano"
+
+msgid "Ready"
+msgstr "Pronto"
+
+msgid "Real Scale on Several Pages"
+msgstr "Grandezza naturale su più pagine"
+
+msgid "Real scale pages for cutting, or the whole pattern on one page"
+msgstr "Pagine a grandezza naturale per il taglio, o tutto il cartamodello su una pagina"
+
+msgid "Rear"
+msgstr "Posteriore"
+
+msgid "Recent"
+msgstr "Recenti"
+
+msgid "Record Strokes"
+msgstr "Registra tratti"
+
+msgid "Rectangle (S)"
+msgstr "Rettangolo (S)"
+
+msgid "Red"
+msgstr "Rosso"
+
+msgid "Redo"
+msgstr "Ripeti"
+
+msgid "Redo (Ctrl+Shift+Z)"
+msgstr "Ripeti (Ctrl+Maiusc+Z)"
+
+msgid "Reference"
+msgstr "Riferimento"
+
+msgid "Reference Image…"
+msgstr "Immagine di riferimento…"
+
+msgid "Reference image"
+msgstr "Immagine di riferimento"
+
+msgid "Reinforcement"
+msgstr "Rinforzo"
+
+msgid "Relaxed"
+msgstr "Rilassato"
+
+msgid "Remove"
+msgstr "Rimuovi"
+
+msgid "Remove from Library"
+msgstr "Rimuovi dalla libreria"
+
+msgid "Remove the Fabric"
+msgstr "Rimuovi il tessuto"
+
+msgid "Remove the Piece"
+msgstr "Rimuovi il pezzo"
+
+msgid "Remove the Seam"
+msgstr "Rimuovi la cucitura"
+
+msgid "Removes every built surface"
+msgstr "Rimuove tutte le superfici costruite"
+
+msgid "Removes the creases of the face"
+msgstr "Toglie gli spigoli netti della faccia"
+
+msgid "Removes the curve drawn last"
+msgstr "Rimuove l'ultima curva disegnata"
+
+msgid "Removes the selected strokes"
+msgstr "Rimuove i tratti selezionati"
+
+msgid "Rename"
+msgstr "Rinomina"
+
+msgid "Rename Colorway"
+msgstr "Rinomina variante colore"
+
+msgid "Rename Layer"
+msgstr "Rinomina livello"
+
+msgid "Reopen"
+msgstr "Riapri"
+
+msgid "Replaces the current cage and surfaces"
+msgstr "Sostituisce la gabbia e le superfici attuali"
+
+msgid "Replays the drawing stroke by stroke"
+msgstr "Riproduce il disegno tratto per tratto"
+
+msgid "Reply"
+msgstr "Rispondi"
+
+msgid "Reset"
+msgstr "Reimposta"
+
+msgid "Reset Arrangement"
+msgstr "Ripristina disposizione"
+
+msgid "Resistance across the grain"
+msgstr "Resistenza di traverso al drittofilo"
+
+msgid "Resistance along the grain"
+msgstr "Resistenza lungo il drittofilo"
+
+msgid "Resistance on the bias"
+msgstr "Resistenza in sbieco"
+
+msgid "Resolve"
+msgstr "Risolvi"
+
+msgid "Resolved"
+msgstr "Risolto"
+
+msgid "Restore"
+msgstr "Ripristina"
+
+#, c-format
+msgid "Restore Revision %d?"
+msgstr "Ripristinare la revisione %d?"
+
+msgid "Reverse"
+msgstr "Inverti"
+
+msgid "Reverts the project to this revision. Undo is available."
+msgstr "Riporta il progetto a questa revisione. Puoi annullare."
+
+msgid "Review Comment"
+msgstr "Commento di revisione"
+
+msgid "Revision"
+msgstr "Revisione"
+
+#, c-format
+msgid "Revision %d: %s"
+msgstr "Revisione %d: %s"
+
+msgid "Revisions"
+msgstr "Revisioni"
+
+msgid "Revisions and Comments"
+msgstr "Revisioni e commenti"
+
+msgid "Revolve"
+msgstr "Rivoluzione"
+
+msgid "Revolve, extrude and sweep use the last curve, loft joins all curves"
+msgstr "Rivoluzione, estrusione e sweep usano l'ultima curva, il loft unisce tutte le curve"
+
+msgid "Rib Hem"
+msgstr "Orlo a costine"
+
+msgid "Right Side"
+msgstr "Lato destro"
+
+msgid "Rivet"
+msgstr "Rivetto"
+
+msgid "Rotate 180°"
+msgstr "Ruota di 180°"
+
+msgid "Rotate 90°"
+msgstr "Ruota di 90°"
+
+msgid "Rotated Point"
+msgstr "Punto ruotato"
+
+msgid "Rotation"
+msgstr "Rotazione"
+
+msgid "Roughness"
+msgstr "Ruvidità"
+
+msgid "Round"
+msgstr "Tondo"
+
+msgid "Rubber"
+msgstr "Gomma"
+
+msgid "Rule"
+msgstr "Regola"
+
+msgid "Rule Table"
+msgstr "Tabella delle regole"
+
+msgid "Ruler"
+msgstr "Righello"
+
+msgid "SPI"
+msgstr "PPP"
+
+msgid "SUV"
+msgstr "SUV"
+
+msgid "SVG Drawing…"
+msgstr "Disegno SVG…"
+
+msgid "SVG drawings"
+msgstr "Disegni SVG"
+
+msgid "Sample"
+msgstr "Campione"
+
+msgid "Satin"
+msgstr "Raso"
+
+msgid "Save"
+msgstr "Salva"
+
+msgid "Save As"
+msgstr "Salva con nome"
+
+msgid "Save As…"
+msgstr "Salva come…"
+
+msgid "Save Changes?"
+msgstr "Salvare le modifiche?"
+
+msgid "Save Project"
+msgstr "Salva progetto"
+
+msgid "Save Revision"
+msgstr "Salva revisione"
+
+msgid "Save and Export"
+msgstr "Salva ed esporta"
+
+msgid "Save to Online Account"
+msgstr "Salva in un account online"
+
+msgid "Save to Online Account…"
+msgstr "Salva in un account online…"
+
+msgid "Saved 36 frames and a contact sheet"
+msgstr "Salvati 36 fotogrammi e un foglio di provini"
+
+#, c-format
+msgid "Saved to %s"
+msgstr "Salvato in %s"
+
+#, c-format
+msgid "Saving %s images is not available on this system"
+msgstr "Il salvataggio di immagini %s non è disponibile su questo sistema"
+
+msgid "Scale"
+msgstr "Scala"
+
+msgid "Screen"
+msgstr "Schermo"
+
+msgid "Screen Colours"
+msgstr "Colori dello schermo"
+
+msgid "Seam"
+msgstr "Cucitura"
+
+msgid "Seam Allowance"
+msgstr "Margine di cucitura"
+
+#, c-format
+msgid "Seam lengths %s and %s %s, difference %s"
+msgstr "Lunghezze delle cuciture %s e %s %s, differenza %s"
+
+msgid "Seamly2D and Valentina patterns"
+msgstr "Cartamodelli Seamly2D e Valentina"
+
+msgid "Seamly2D measurements"
+msgstr "Misure Seamly2D"
+
+msgid "Seamly2D or Valentina Pattern…"
+msgstr "Cartamodello Seamly2D o Valentina…"
+
+msgid "Seamly2D patterns"
+msgstr "Cartamodelli Seamly2D"
+
+msgid "Seams"
+msgstr "Cuciture"
+
+#, c-format
+msgid "Search %s"
+msgstr "Cerca %s"
+
+msgid "Season"
+msgstr "Stagione"
+
+msgid "Second"
+msgstr "Secondo"
+
+msgid "Sections and colorway of the printed tech pack"
+msgstr "Sezioni e variante colore della scheda tecnica stampata"
+
+msgid "Sedan"
+msgstr "Berlina"
+
+msgid "Segment Sewing (N)"
+msgstr "Cucito per segmenti (N)"
+
+msgid "Select"
+msgstr "Seleziona"
+
+msgid "Select (A)"
+msgstr "Seleziona (A)"
+
+msgid "Select and Move Points"
+msgstr "Seleziona e sposta punti"
+
+msgid "Select and Transform (V)"
+msgstr "Seleziona e trasforma (V)"
+
+msgid "Select the apex, the first leg, the second leg and the new position on the outline."
+msgstr "Seleziona il vertice, il primo lato, il secondo lato e la nuova posizione sul contorno."
+
+msgid "Select two points on the outline where the pleat line starts and ends."
+msgstr "Seleziona due punti sul contorno dove inizia e finisce la linea della piega."
+
+msgid "Select two points, then choose the piece."
+msgstr "Seleziona due punti, poi scegli il pezzo."
+
+msgid "Select, Move and Edit Nodes"
+msgstr "Seleziona, sposta e modifica nodi"
+
+#, c-format
+msgid "Selected %d points and curves. Go round the outline in order."
+msgstr "%d punti e curve selezionati. Segui il contorno in ordine."
+
+#, c-format
+msgid "Selected %d points. Select at least two, in order."
+msgstr "%d punti selezionati. Selezionane almeno due, in ordine."
+
+msgid "Selection"
+msgstr "Selezione"
+
+msgid "Send to Back"
+msgstr "Porta in fondo"
+
+msgid "Set Grain Line"
+msgstr "Imposta drittofilo"
+
+msgid "Set the Consumption of the Main Fabric in the Bill of Materials"
+msgstr "Imposta il consumo del tessuto principale nella distinta materiali"
+
+msgid "Sets the main fabric consumption from the marker layout"
+msgstr "Ricava il consumo del tessuto principale dal piazzamento"
+
+msgid "Settings"
+msgstr "Impostazioni"
+
+msgid "Sew edges in the pattern window with the sewing tools."
+msgstr "Cuci i bordi nella finestra del cartamodello con gli strumenti di cucito."
+
+msgid "Sewing"
+msgstr "Cucito"
+
+msgid "Sewing thread"
+msgstr "Filo da cucito"
+
+msgid "Shape"
+msgstr "Forma"
+
+msgid "Shared with the other creative apps through the asset library."
+msgstr "Condivisa con le altre app creative tramite la libreria delle risorse."
+
+msgid "Sharp Edges"
+msgstr "Spigoli vivi"
+
+msgid "Sharpen"
+msgstr "Nitidezza"
+
+msgid "Shear"
+msgstr "Inclina"
+
+msgid "Sheen"
+msgstr "Lucentezza"
+
+msgid "Sheet Names"
+msgstr "Nomi dei fogli"
+
+msgid "Shirt"
+msgstr "Camicia"
+
+msgid "Shoe Colour"
+msgstr "Colore delle scarpe"
+
+msgid "Shoes"
+msgstr "Scarpe"
+
+msgid "Short"
+msgstr "Corti"
+
+msgid "Short, Side Part"
+msgstr "Corti, riga di lato"
+
+msgid "Short, Tousled"
+msgstr "Corti, spettinati"
+
+msgid "Show"
+msgstr "Mostra"
+
+msgid "Shown"
+msgstr "Mostrata"
+
+msgid "Shown as an internal line, in millimetres"
+msgstr "Mostrata come linea interna, in millimetri"
+
+msgid "Shrinkage Warp"
+msgstr "Restringimento in ordito"
+
+msgid "Shrinkage Weft"
+msgstr "Restringimento in trama"
+
+msgid "Side"
+msgstr "Lato"
+
+msgid "Side Panel"
+msgstr "Pannello laterale"
+
+msgid "Side Panel (F9)"
+msgstr "Pannello laterale (F9)"
+
+msgid "Side profile, wheels and axle lines of the chosen package"
+msgstr "Profilo laterale, ruote e assi dell'architettura scelta"
+
+msgid "Side view templates with proportions, tape drawing and sketching"
+msgstr "Modelli in vista laterale con proporzioni, disegno a nastro e bozzetti"
+
+msgid "Silk Charmeuse"
+msgstr "Raso di seta"
+
+msgid "Simulate"
+msgstr "Simula"
+
+msgid "Simulating"
+msgstr "Simulazione in corso"
+
+msgid "Simulation"
+msgstr "Simulazione"
+
+msgid "Single Needle Topstitch"
+msgstr "Impuntura a un ago"
+
+msgid "Size"
+msgstr "Dimensione"
+
+#, c-format
+msgid "Size %s"
+msgstr "Taglia %s"
+
+msgid "Size Range"
+msgstr "Gamma di taglie"
+
+msgid "Size Ratio"
+msgstr "Rapporto taglie"
+
+msgid "Sizes"
+msgstr "Taglie"
+
+#, c-format
+msgid "Sizes in %s"
+msgstr "Misure in %s"
+
+msgid "Sketch"
+msgstr "Disegno"
+
+msgid "Sketch Time-Lapse…"
+msgstr "Time-lapse del bozzetto…"
+
+msgid "Sketch as Image…"
+msgstr "Bozzetto come immagine…"
+
+msgid "Sketch as OpenRaster…"
+msgstr "Bozzetto in OpenRaster…"
+
+msgid "Sketch as PDF…"
+msgstr "Bozzetto in PDF…"
+
+msgid "Sketch as SVG…"
+msgstr "Bozzetto in SVG…"
+
+msgid "Sketch on Planes"
+msgstr "Schizzo su piani"
+
+msgid "Sketch, make patterns, grade sizes and prepare tech packs"
+msgstr "Disegna bozzetti, crea cartamodelli, sviluppa taglie e prepara schede tecniche"
+
+msgid "Sketch, pattern with sizes, flats, tech pack and 3D fitting"
+msgstr "Bozzetto, cartamodello con taglie, disegni in piano, scheda tecnica e prova 3D"
+
+msgid "Skin"
+msgstr "Pelle"
+
+msgid "Skin Offset"
+msgstr "Distanza dalla pelle"
+
+msgid "Skirt"
+msgstr "Gonna"
+
+msgid "Skiving Width"
+msgstr "Larghezza di scarnitura"
+
+msgid "Sleeve"
+msgstr "Manica"
+
+msgid "Sleeve Cap Curve"
+msgstr "Curva del colmo della manica"
+
+msgid "Sleeve Hem"
+msgstr "Orlo manica"
+
+msgid "Sleeves"
+msgstr "Maniche"
+
+msgid "Slip Pocket"
+msgstr "Tasca interna aperta"
+
+msgid "Slit"
+msgstr "Taglietto"
+
+msgid "Small French Curve"
+msgstr "Curvilineo piccolo"
+
+msgid "Smooth"
+msgstr "Uniforma"
+
+msgid "Smooth Edges"
+msgstr "Spigoli morbidi"
+
+msgid "Smooth Through Points"
+msgstr "Morbida attraverso i punti"
+
+msgid "Smooth curves when the pen is lifted"
+msgstr "Ammorbidisce le curve quando alzi la penna"
+
+msgid "Smoothness"
+msgstr "Uniformità"
+
+msgid "Snap Fastener"
+msgstr "Bottone a pressione"
+
+msgid "Snap Strokes to Guides"
+msgstr "Aggancia i tratti alle guide"
+
+msgid "Sneaker"
+msgstr "Sneaker"
+
+msgid "Sole"
+msgstr "Suola"
+
+#, c-format
+msgid "Some Seamly2D tools are not supported yet and were skipped: %s"
+msgstr "Alcuni strumenti di Seamly2D non sono ancora supportati e sono stati saltati: %s"
+
+msgid "Some parts of the piece are not available"
+msgstr "Alcune parti del pezzo non sono disponibili"
+
+msgid "Someone"
+msgstr "Qualcuno"
+
+msgid "Speed Thins"
+msgstr "La velocità assottiglia"
+
+msgid "Sphere"
+msgstr "Sfera"
+
+msgid "Sports Car"
+msgstr "Auto sportiva"
+
+msgid "Square"
+msgstr "Quadrato"
+
+msgid "Stabilizer"
+msgstr "Stabilizzatore"
+
+msgid "Stack Sizes On"
+msgstr "Sovrapponi le taglie su"
+
+msgid "Standard Minutes"
+msgstr "Minuti standard"
+
+msgid "Standard Table"
+msgstr "Tabella standard"
+
+#, c-format
+msgid "Standard minutes: %s"
+msgstr "Minuti standard: %s"
+
+msgid "Start From"
+msgstr "Parti da"
+
+msgid "Start a new project: fashion, leather, product or automotive"
+msgstr "Inizia un nuovo progetto: moda, pelletteria, prodotto o automobile"
+
+msgid "Status"
+msgstr "Stato"
+
+msgid "Step"
+msgstr "Fase"
+
+msgid "Stiffness when folding across the grain"
+msgstr "Rigidità quando si piega di traverso al drittofilo"
+
+msgid "Stiffness when folding along the grain"
+msgstr "Rigidità quando si piega lungo il drittofilo"
+
+msgid "Stitch"
+msgstr "Punto"
+
+msgid "Stitch Length"
+msgstr "Lunghezza punto"
+
+msgid "Stitch Line"
+msgstr "Linea di cucitura"
+
+msgid "Stitch Line: draw like the pen, Enter to finish"
+msgstr "Linea di cucitura: disegna come con la penna, Invio per finire"
+
+msgid "Stitching"
+msgstr "Cuciture"
+
+msgid "Stop"
+msgstr "Ferma"
+
+msgid "Stop Mirroring"
+msgstr "Interrompi specchiatura"
+
+msgid "Straight Lines"
+msgstr "Linee rette"
+
+msgid "Straight Skirt"
+msgstr "Gonna dritta"
+
+msgid "Strap"
+msgstr "Tracolla"
+
+msgid "Strap Slider"
+msgstr "Regolatore"
+
+msgid "Stretch Warp"
+msgstr "Elasticità in ordito"
+
+msgid "Stretch Weft"
+msgstr "Elasticità in trama"
+
+msgid "Stripe"
+msgstr "Righe"
+
+msgid "Stroke"
+msgstr "Traccia"
+
+msgid "Stroke and Fill"
+msgstr "Tratto e riempimento"
+
+msgid "Style"
+msgstr "Stile"
+
+msgid "Style Name"
+msgstr "Nome del modello"
+
+msgid "Style Number"
+msgstr "Numero di modello"
+
+msgid "Subdivision levels"
+msgstr "Livelli di suddivisione"
+
+msgid "Supplier"
+msgstr "Fornitore"
+
+msgid "Surface"
+msgstr "Superficie"
+
+msgid "Surface of Revolution"
+msgstr "Superficie di rivoluzione"
+
+msgid "Swaps which ends are sewn together"
+msgstr "Scambia le estremità cucite insieme"
+
+msgid "Swatch Image"
+msgstr "Immagine del campione"
+
+msgid "Sweep"
+msgstr "Pulisci"
+
+msgid "Symmetric Pair"
+msgstr "Coppia simmetrica"
+
+msgid "Symmetry"
+msgstr "Simmetria"
+
+msgid "T"
+msgstr "T"
+
+msgid "T-Pose"
+msgstr "Posa a T"
+
+msgid "T-Shirt"
+msgstr "T-shirt"
+
+msgid "Table"
+msgstr "Tabella"
+
+msgid "Tables"
+msgstr "Tabelle"
+
+msgid "Tangent (G1)"
+msgstr "Tangente (G1)"
+
+msgid "Tape Drawing"
+msgstr "Disegno a nastro"
+
+msgid "Tape Measure"
+msgstr "Metro da sarto"
+
+msgid "Tech Pack"
+msgstr "Scheda tecnica"
+
+msgid "Tech Pack Tables as OpenDocument Spreadsheet…"
+msgstr "Tabelle della scheda tecnica come foglio di calcolo OpenDocument…"
+
+msgid "Tech Pack Tables as Spreadsheet (XLSX)…"
+msgstr "Tabelle della scheda tecnica come foglio di calcolo (XLSX)…"
+
+msgid "Tech Pack as PDF…"
+msgstr "Scheda tecnica in PDF…"
+
+msgid "Tech Pack as Text Document (ODT)…"
+msgstr "Scheda tecnica come documento di testo (ODT)…"
+
+msgid "Technical Drawing"
+msgstr "Disegno tecnico"
+
+#, c-format
+msgid "Technical Drawing: %s"
+msgstr "Disegno tecnico: %s"
+
+msgid "Technical Drawings"
+msgstr "Disegni tecnici"
+
+msgid "Technical Pen"
+msgstr "Penna tecnica"
+
+msgid "Template"
+msgstr "Modello"
+
+msgid "Tension"
+msgstr "Tensione"
+
+msgid "Text"
+msgstr "Testo"
+
+msgid "The 3D product in this project is damaged"
+msgstr "Il prodotto 3D di questo progetto è danneggiato"
+
+msgid "The GLB file is truncated"
+msgstr "Il file GLB è incompleto"
+
+msgid "The OpenRaster file has no layer list"
+msgstr "Il file OpenRaster non ha l'elenco dei livelli"
+
+msgid "The OpenRaster layer list is damaged"
+msgstr "L'elenco dei livelli OpenRaster è danneggiato"
+
+msgid "The Photoshop file is truncated"
+msgstr "Il file Photoshop è incompleto"
+
+msgid "The SVG file is not valid"
+msgstr "Il file SVG non è valido"
+
+msgid "The apex must be a point of a piece outline"
+msgstr "Il vertice deve essere un punto del contorno di un pezzo"
+
+#, c-format
+msgid "The body could not be used: %s"
+msgstr "Impossibile usare il corpo: %s"
+
+#, c-format
+msgid "The body would be %.0f cm tall"
+msgstr "Il corpo sarebbe alto %.0f cm"
+
+msgid "The dart and the new position must be points of the piece outline"
+msgstr "La pince e la nuova posizione devono essere punti del contorno del pezzo"
+
+msgid "The dart legs must be next to the apex in the outline"
+msgstr "I lati della pince devono essere accanto al vertice nel contorno"
+
+msgid "The file has no body mesh"
+msgstr "Il file non contiene la mesh di un corpo"
+
+msgid "The measurements file is not valid XML"
+msgstr "Il file delle misure non è un XML valido"
+
+msgid "The outline is already the cutting line"
+msgstr "Il contorno è già la linea di taglio"
+
+msgid "The pattern file is not valid XML"
+msgstr "Il file del cartamodello non è un XML valido"
+
+msgid "The pleat line must join two points of the piece outline"
+msgstr "La linea della piega deve unire due punti del contorno del pezzo"
+
+msgid "The point is outside the photo"
+msgstr "Il punto è fuori dalla foto"
+
+msgid "The project file is damaged"
+msgstr "Il file del progetto è danneggiato"
+
+msgid "The shape is too small"
+msgstr "La forma è troppo piccola"
+
+msgid "The shape touches the edge of the photo"
+msgstr "La forma tocca il bordo della foto"
+
+msgid "The sheet is damaged"
+msgstr "Il foglio è danneggiato"
+
+msgid "The table has no measurements"
+msgstr "La tabella non ha misure"
+
+msgid "The workbook has no such sheet"
+msgstr "La cartella di lavoro non ha questo foglio"
+
+msgid "There is no technical drawing"
+msgstr "Non c'è nessun disegno tecnico"
+
+msgid "Thickness"
+msgstr "Spessore"
+
+msgid "Thigh"
+msgstr "Coscia"
+
+msgid "Third"
+msgstr "Un terzo"
+
+msgid "This Photoshop compression is not supported"
+msgstr "Questa compressione Photoshop non è supportata"
+
+msgid "This is not a Seamly2D or Valentina measurements file"
+msgstr "Questo non è un file di misure di Seamly2D o Valentina"
+
+msgid "This is not a Seamly2D or Valentina pattern"
+msgstr "Questo non è un cartamodello di Seamly2D o Valentina"
+
+msgid "This is not an Atelier project"
+msgstr "Questo non è un progetto di Atelier"
+
+msgid "Thread"
+msgstr "Conversazione"
+
+msgid "Thread Colour"
+msgstr "Colore del filo"
+
+msgid "Threads"
+msgstr "Thread"
+
+#, c-format
+msgid "Through %s"
+msgstr "Attraverso %s"
+
+msgid "Tilt Widens"
+msgstr "L'inclinazione allarga"
+
+msgid "Time-Lapse"
+msgstr "Time-lapse"
+
+#, c-format
+msgid "Time-lapse saved as %s"
+msgstr "Time-lapse salvato come %s"
+
+msgid "Tobacco"
+msgstr "Tabacco"
+
+msgid "Toe Cap"
+msgstr "Puntale"
+
+msgid "Tol +"
+msgstr "Toll. +"
+
+msgid "Tol -"
+msgstr "Toll. -"
+
+msgid "Top"
+msgstr "In alto"
+
+msgid "Top Band"
+msgstr "Fascia superiore"
+
+msgid "Top Diameter"
+msgstr "Diametro superiore"
+
+msgid "Total"
+msgstr "Totale"
+
+#, c-format
+msgid "Total cost per garment: %s %s"
+msgstr "Costo totale per capo: %s %s"
+
+msgid "Totals"
+msgstr "Totali"
+
+msgid "Tote Bag"
+msgstr "Borsa shopper"
+
+msgid "Touching (G0)"
+msgstr "A contatto (G0)"
+
+msgid "Towards"
+msgstr "Verso"
+
+msgid "Trace a Paper Pattern Photographed on a Table"
+msgstr "Ricalca un cartamodello di carta fotografato su un tavolo"
+
+msgid "Trace the Piece"
+msgstr "Ricalca il pezzo"
+
+msgid "Traced Piece"
+msgstr "Pezzo ricalcato"
+
+msgid "Tracing"
+msgstr "Ricalco"
+
+msgid "Trim"
+msgstr "Taglia"
+
+msgid "Trims"
+msgstr "Accessori"
+
+msgid "Trims and Components"
+msgstr "Accessori e componenti"
+
+msgid "Triple Needle Topstitch"
+msgstr "Impuntura a tre aghi"
+
+msgid "Trousers"
+msgstr "Pantaloni"
+
+msgid "Turn Allowance"
+msgstr "Margine di risvolto"
+
+msgid "Turned Edge"
+msgstr "Bordo risvoltato"
+
+msgid "Turns the last curve around the vertical axis"
+msgstr "Ruota l'ultima curva intorno all'asse verticale"
+
+msgid "Twill"
+msgstr "Saia"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Underwear"
+msgstr "Intimo"
+
+msgid "Undo"
+msgstr "Annulla"
+
+msgid "Undo (Ctrl+Z)"
+msgstr "Annulla (Ctrl+Z)"
+
+msgid "Ungroup"
+msgstr "Separa"
+
+msgid "Unit"
+msgstr "Unità"
+
+msgid "Unit Cost"
+msgstr "Costo unitario"
+
+msgid "Units"
+msgstr "Unità"
+
+msgid "Unlock"
+msgstr "Sblocca"
+
+msgid "Unnamed"
+msgstr "Senza nome"
+
+msgid "Unsaved changes will be lost."
+msgstr "Le modifiche non salvate andranno perse."
+
+msgid "Untitled"
+msgstr "Senza titolo"
+
+msgid "Upper"
+msgstr "Tomaia"
+
+msgid "Upper Arm"
+msgstr "Braccio"
+
+msgid "Use"
+msgstr "Usa"
+
+msgid "Use Formula for All Sizes"
+msgstr "Usa la formula per tutte le taglie"
+
+msgid "Use the comment tool in Flats to pin a remark on a drawing"
+msgstr "Usa lo strumento commento nei Disegni in piano per fissare una nota su un disegno"
+
+msgid "Use the selected stroke as a free-form guide"
+msgstr "Usa il tratto selezionato come guida a forma libera"
+
+msgid "Used when grading by rules"
+msgstr "Usata nello sviluppo taglie per regole"
+
+msgid "Uses the stroke colour above"
+msgstr "Usa il colore del tratto qui sopra"
+
+msgid "V"
+msgstr "V"
+
+#, c-format
+msgid "Values follow the pattern grading through the formula; typing a value in a size overrides it. Values in %s."
+msgstr "I valori seguono lo sviluppo del cartamodello tramite la formula; scrivere un valore in una taglia lo sostituisce. Valori in %s."
+
+#, c-format
+msgid "Values in %s. Tolerances apply to every size."
+msgstr "Valori in %s. Le tolleranze valgono per tutte le taglie."
+
+msgid "Values in the table units. A formula overrides the values and can use other measurements. Click a size to make it the base size."
+msgstr "Valori nell'unità della tabella. Una formula sostituisce i valori e può usare altre misure. Fai clic su una taglia per usarla come taglia base."
+
+msgid "Van"
+msgstr "Furgone"
+
+msgid "Variables"
+msgstr "Variabili"
+
+msgid "Vehicle Body"
+msgstr "Carrozzeria"
+
+msgid "Vehicle Proportions"
+msgstr "Proporzioni del veicolo"
+
+msgid "Vehicle Template"
+msgstr "Modello di veicolo"
+
+msgid "Velvet"
+msgstr "Velluto"
+
+msgid "Vent"
+msgstr "Spacco"
+
+msgid "Vertex"
+msgstr "Vertice"
+
+msgid "Vertical"
+msgstr "Verticale"
+
+#, c-format
+msgid "Video encoding failed: %s. The frames are in %s"
+msgstr "Codifica video non riuscita: %s. I fotogrammi sono in %s"
+
+#, c-format
+msgid "Video encoding is not available: %s. The %d frames are in %s"
+msgstr "La codifica video non è disponibile: %s. I %d fotogrammi sono in %s"
+
+msgid "View"
+msgstr "Visualizza"
+
+#, c-format
+msgid "View %d"
+msgstr "Vista %d"
+
+msgid "Waist"
+msgstr "Vita"
+
+msgid "Waist Seam"
+msgstr "Cucitura in vita"
+
+msgid "Waist width"
+msgstr "Larghezza vita"
+
+msgid "Waistband"
+msgstr "Cintura"
+
+msgid "Walk"
+msgstr "A piedi"
+
+msgid "Walking"
+msgstr "Camminata"
+
+msgid "Waste %"
+msgstr "Scarto %"
+
+msgid "Weave"
+msgstr "Armatura"
+
+msgid "Weave Depth"
+msgstr "Rilievo della trama"
+
+msgid "Weight"
+msgstr "Spessore"
+
+msgid "Welt Pocket"
+msgstr "Tasca a filetto"
+
+msgid "What Changed"
+msgstr "Cosa è cambiato"
+
+msgid "Wheel Diameter"
+msgstr "Diametro delle ruote"
+
+msgid "Wheelbase"
+msgstr "Passo"
+
+msgid "When no grain points are set"
+msgstr "Quando non ci sono punti del drittofilo"
+
+msgid "White"
+msgstr "Bianco"
+
+msgid "Whole Pattern on One Page"
+msgstr "Tutto il cartamodello su una pagina"
+
+msgid "Width"
+msgstr "Larghezza"
+
+msgid "Width of one repeat in millimetres"
+msgstr "Larghezza di una ripetizione in millimetri"
+
+msgid "Width of the turn in millimetres, thickness is added"
+msgstr "Larghezza del risvolto in millimetri, lo spessore si aggiunge"
+
+msgid "Woman"
+msgstr "Donna"
+
+msgid "Women EU 34 to 46"
+msgstr "Donna EU da 34 a 46"
+
+msgid "Wool Suiting"
+msgstr "Lana da abito"
+
+msgid "Wrap Panel"
+msgstr "Pannello avvolgente"
+
+msgid "Wrap and Side Panels…"
+msgstr "Pannello avvolgente e laterali…"
+
+msgid "Wrist"
+msgstr "Polso"
+
+msgid "X"
+msgstr "X"
+
+msgid "X From"
+msgstr "X da"
+
+msgid "X of One Point, Y of Another"
+msgstr "X di un punto, Y di un altro"
+
+msgid "Y"
+msgstr "Y"
+
+msgid "Y From"
+msgstr "Y da"
+
+msgid "Yes"
+msgstr "Sì"
+
+msgid "Yoke"
+msgstr "Sprone"
+
+msgid "Yoke Seam"
+msgstr "Cucitura dello sprone"
+
+msgid "Zebra"
+msgstr "Zebra"
+
+msgid "Zigzag"
+msgstr "Zigzag"
+
+msgid "Zigzag, overlock and zipper"
+msgstr "Zigzag, tagliacuci e cerniera"
+
+msgid "Zipper"
+msgstr "Cerniera"
+
+msgid "Zoom In"
+msgstr "Ingrandisci"
+
+msgid "Zoom In (Ctrl+Plus)"
+msgstr "Aumenta zoom (Ctrl+Più)"
+
+msgid "Zoom Out"
+msgstr "Riduci"
+
+msgid "Zoom Out (Ctrl+Minus)"
+msgstr "Riduci zoom (Ctrl+Meno)"
+
+msgid "bottom left"
+msgstr "in basso a sinistra"
+
+msgid "bottom right"
+msgstr "in basso a destra"
+
+msgid "on fold"
+msgstr "sulla piega"
+
+msgid "top left"
+msgstr "in alto a sinistra"
+
+msgid "top right"
+msgstr "in alto a destra"

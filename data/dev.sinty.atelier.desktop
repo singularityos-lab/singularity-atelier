@@ -1,7 +1,11 @@
 [Desktop Entry]
 Name=Atelier
 GenericName=Fashion and Product Design
+GenericName[es]=Moda y diseño de producto
+GenericName[it]=Moda e design di prodotto
 Comment=Sketch, make patterns, grade sizes and prepare tech packs
+Comment[es]=Dibuja bocetos, crea patrones, escala tallas y prepara fichas técnicas
+Comment[it]=Disegna bozzetti, crea cartamodelli, sviluppa taglie e prepara schede tecniche
 Exec=singularity-atelier %U
 Icon=dev.sinty.atelier
 Terminal=false
@@ -10,16 +14,22 @@ Categories=Graphics;VectorGraphics;Engineering;
 X-Sinty-FormFactors=desktop;tablet;phone
 MimeType=application/x-atelier;image/vnd.dxf;application/x-seamly2d;application/x-valentina-pattern;application/x-seamly2d-measurements;model/gltf-binary;model/gltf+json;model/obj;
 Keywords=fashion;pattern;sewing;garment;tech pack;grading;dxf;aama;astm;sketch;leather;bag;product;cad;
+Keywords[es]=moda;patrón;costura;prenda;ficha técnica;tallas;dxf;aama;astm;boceto;cuero;bolso;producto;cad;
+Keywords[it]=moda;cartamodello;cucito;capo;scheda tecnica;taglie;dxf;aama;astm;bozzetto;pelle;borsa;prodotto;cad;
 StartupWMClass=dev.sinty.atelier
 X-Singularity-Dock-Recent=true
 Actions=new-garment;new-sketch;
 
 [Desktop Action new-garment]
 Name=New Garment
+Name[es]=Prenda nueva
+Name[it]=Nuovo capo
 Icon=document-new-symbolic
 Exec=singularity-atelier --new fashion
 
 [Desktop Action new-sketch]
 Name=New Sketch
+Name[es]=Boceto nuevo
+Name[it]=Nuovo bozzetto
 Icon=document-new-symbolic
 Exec=singularity-atelier --new product
